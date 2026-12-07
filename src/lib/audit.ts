@@ -1,0 +1,72 @@
+// Yönetim işlemleri kaydı. Kayıt, değişikliği yapan sorgularla aynı toplu işlemde (batch) yazılır:
+// ya ikisi birlikte kalıcı olur ya hiçbiri.
+import { nowIso, type SqlGuard } from "./db.ts";
+
+/** Kayıt türleri, yani işlemin yapıldığı tablolar; işlem kaydı ekranı bunları Türkçe adlarıyla gösterir. */
+export const AUDIT_ENTITY_LABELS = {
+  books: "Kitap",
+  publishers: "Yayınevi",
+  videos: "Video",
+  video_series: "Seri",
+  exams: "Sınav",
+  topics: "Konu",
+  announcements: "Duyuru",
+  social_links: "Sosyal medya",
+  questions: "Soru",
+  contact_messages: "Mesaj",
+  settings: "Ayar",
+  admins: "Yönetici",
+  email_outbox: "E-posta",
+} as const;
+
+export type AuditEntity = keyof typeof AUDIT_ENTITY_LABELS;
+
+/** İşlem kaydı sorgusu. `onlyIf` verilirse kayıt yalnız bu koşul toplu işlem sırasında doğruysa yazılır. */
+export function auditStatement(
+  db: D1Database,
+  actor: string,
+  action: string,
+  entity: AuditEntity,
+  entityId: string | number,
+  detail: Record<string, unknown> = {},
+  onlyIf?: SqlGuard,
+): D1PreparedStatement {
+  const values = [nowIso(), actor, action, entity, String(entityId), JSON.stringify(detail)];
+  if (!onlyIf) {
+    return db
+      .prepare("INSERT INTO audit_log (at, actor, action, entity, entity_id, detail) VALUES (?, ?, ?, ?, ?, ?)")
+      .bind(...values);
+  }
+  return db
+    .prepare(
+      `INSERT INTO audit_log (at, actor, action, entity, entity_id, detail) SELECT ?, ?, ?, ?, ?, ? WHERE ${onlyIf.sql}`,
+    )
+    .bind(...values, ...onlyIf.params);
+}
+
+/** Hemen önceki sorgu en az bir satırı değiştirdiyse doğru olan koşul; o sorgunun hemen ardına konmalıdır. */
+export const PREVIOUS_CHANGED: SqlGuard = { sql: "changes() > 0", params: [] };
+
+export const AUDIT_LABELS: Record<string, string> = {
+  "auth.login": "Panele giriş",
+  "auth.enroll": "İki adımlı doğrulama kuruldu",
+  "auth.reset_2fa": "İki adımlı doğrulama sıfırlandı",
+  "auth.recovery_regenerated": "Kurtarma kodları yenilendi",
+  "auth.logout": "Çıkış",
+  "question.answer_public": "Soru cevaplandı ve yayınlandı",
+  "question.answer_private": "Soru soran kişiye özel cevaplandı",
+  "question.save": "Soru taslağı kaydedildi",
+  "question.reject": "Soru reddedildi",
+  "question.spam": "Soru istenmeyen olarak işaretlendi",
+  "question.delete": "Soru silindi",
+  "question.unpublish": "Soru yayından kaldırıldı",
+  "question.deleted_by_asker": "Soru, soran kişi tarafından silindi",
+  "message.update": "Mesaj durumu değişti",
+  "message.delete": "Mesaj silindi",
+  "settings.update": "Ayarlar güncellendi",
+  "content.update": "Sayfa metni güncellendi",
+  "resource.create": "Kayıt eklendi",
+  "resource.update": "Kayıt güncellendi",
+  "resource.delete": "Kayıt silindi",
+  "youtube.sync": "YouTube eşitlemesi",
+};

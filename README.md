@@ -1,0 +1,107 @@
+# kadirbasar.com
+
+Türkçe öğretmeni Kadir Başar'ın kişisel sitesi. ALES ve DGS'ye hazırlanan öğrenciler için:
+
+- **Ana sayfa ve Hakkımda:** biyografi, öne çıkan kitaplar ve videolar.
+- **Yayınlar:** kitapların tanıtımı ve yayınevi/mağaza satın alma bağlantıları.
+- **Videolar:** YouTube videoları sitede izlenir (gizlilik dostu, tıklanınca yüklenen oynatıcı) ya da YouTube'da açılır.
+- **Soru-Cevap:** üye olmadan, fotoğraflı soru sorulur. Hoca cevaplayınca soru sitede yayınlanır ya da yalnız
+  soran kişiye özel kalır. Öğrenci sorusunu kendisine verilen takip bağlantısından izler.
+- **İletişim:** form ve e-posta adresi.
+- **Yönetim paneli:** hoca ve site yöneticisi Google hesabı + iki adımlı doğrulama ile girer. Sitenin yapısı
+  dışında her şey panelden düzenlenir. Panelin içinde [kullanım kılavuzu](docs/KULLANIM-KILAVUZU.md) vardır.
+
+Site tamamen Cloudflare'in ücretsiz katmanında çalışır: sunucu kiralanmaz. Sabit gider yalnız alan adıdır.
+Ayrıntılar ve isteğe bağlı ücretli kalemler için [docs/YAYINA-ALMA.md](docs/YAYINA-ALMA.md).
+
+## Bilgisayarınızda çalıştırma (demo)
+
+Gerekenler: **Node.js 22.18 veya üstü** (önerilen: 24 LTS, `.nvmrc`) ve **npm 11 veya üstü**
+(`npm install -g npm@11`). Hesap, alan adı ya da internet bağlantısı gerekmez; veritabanı ve dosya deposu
+bilgisayarınızda taklit edilir.
+
+```bash
+npm install
+```
+
+```bash
+npm run setup
+```
+
+`setup`: gizli değerler dosyasını (`.dev.vars`, depoya girmez) rastgele bir anahtar ve deneme hesaplarıyla
+oluşturur, stilleri ve betikleri derler, veritabanını kurar ve örnek içeriği (gerçek kitaplar, YouTube videoları,
+örnek sorular) yükler. Video kapakları için internet bağlantısı varsa YouTube'dan indirilir, yoksa kapaksız devam
+edilir.
+
+```bash
+npm run dev
+```
+
+- Site: <http://localhost:8787>
+- Yönetim paneli: <http://localhost:8787/yonetim>. Demoda Google yerine listeden bir deneme hesabı
+  (`hoca@demo.test` ya da `yonetici@demo.test`) seçilir. İlk girişte iki adımlı doğrulama kurulur: telefonunuzdaki
+  bir doğrulama uygulamasıyla (Google Authenticator, Microsoft Authenticator, 1Password vb.) ekrandaki QR kodu
+  okutun ve uygulamanın verdiği 6 haneli kodu yazın.
+- Demoda e-posta gönderilmez; gönderilecek e-postalar panelde **Giden posta** ekranında okunur.
+- Kodda yaptığınız değişiklikler `npm run dev` açıkken kendiliğinden yansır.
+
+Demo verisini baştan kurmak için (önce `npm run dev`'i Ctrl+C ile durdurun):
+
+```bash
+npm run db:reset
+```
+
+## Komutlar
+
+| Komut               | Ne yapar                                                                              |
+| ------------------- | ------------------------------------------------------------------------------------- |
+| `npm run setup`     | İlk kurulum: `.dev.vars`, derleme, veritabanı, örnek içerik. Tekrar çalıştırılabilir. |
+| `npm run dev`       | Yerel sunucu (<http://localhost:8787>).                                               |
+| `npm run db:reset`  | Yerel veritabanını ve dosyaları silip örnek içerikle yeniden kurar.                   |
+| `npm test`          | Birim ve entegrasyon testleri (gerçek Workers çalışma ortamında, Miniflare).          |
+| `npm run test:e2e`  | Tarayıcı testleri (Playwright; masaüstü ve telefon boyutu).                           |
+| `npm run check`     | Derleme + biçim/kalite denetimi (Biome) + tip denetimi + testler.                     |
+| `npm run format`    | Biçimlendirme ve otomatik düzeltmeler.                                                |
+| `npm run blocklist` | Yasaklı kelime listesini koda işler (ayrıntı: `scripts/blocklist.mjs`).               |
+| `npm run deploy`    | Canlıya alma: denetimler, veritabanı göçleri, yayın (bkz. docs/YAYINA-ALMA.md).       |
+
+Tarayıcı testleri ilk kez çalıştırılmadan önce tarayıcıyı bir kez indirin:
+
+```bash
+npx playwright install chromium
+```
+
+## Klasörler
+
+```text
+src/
+  index.ts          Worker giriş noktası: HTTP istekleri ve zamanlanmış görevler
+  app.tsx           Ara katmanlar, rotalar, hata yönetimi
+  config.ts         Ortam değişkenlerinin doğrulanması (eksik/hatalıysa site çalışmayı reddeder)
+  routes/           Herkese açık sayfalar ve yönetim paneli rotaları
+  services/         İş kuralları: soru gönderme, cevaplama, bakım
+  lib/              Altyapı: veritabanı, depo, e-posta, şifreleme, CSRF, Turnstile, Access, TOTP, görseller
+  views/            Sunucuda üretilen sayfalar (JSX)
+  admin/            Panelde düzenlenen içerik türlerinin ve ayar formlarının tanımları
+  client/           Tarayıcıda çalışan küçük betikler (fotoğraf küçültme, video oynatıcı, menü)
+  styles/           Site ve panel stilleri
+  shared/           Sunucu ve tarayıcının ortak kodu (metin işleme, sınırlar, içerik filtresi)
+migrations/         Veritabanı şeması (D1)
+seed/               Örnek içerik (yalnız yerel demo için)
+scripts/            Kurulum, derleme, örnek içerik, test sunucusu
+test/               unit/, integration/ (Vitest), e2e/ (Playwright)
+docs/               Mimari, yayına alma ve kullanım kılavuzu
+```
+
+## Belgeler
+
+- [docs/MIMARI.md](docs/MIMARI.md): sistemin nasıl çalıştığı, veri modeli, güvenlik ve tutarlılık kuralları.
+- [docs/YAYINA-ALMA.md](docs/YAYINA-ALMA.md): hesaplar, alan adı, Cloudflare kurulumu, gizli değerler, canlıya alma.
+- [docs/KULLANIM-KILAVUZU.md](docs/KULLANIM-KILAVUZU.md): hocanın panel kılavuzu (panelde de görünür).
+
+## Gizli değerler
+
+Depo herkese açık olabilir: hiçbir parola, anahtar ya da kişisel veri depoda tutulmaz. Yerelde gizli değerler
+`.dev.vars` dosyasındadır (`.gitignore` ile dışarıda). Canlıda Cloudflare'in şifreli deposuna
+`wrangler secret put` ile yazılır. Yönetim paneline giriş de parola değil, Google hesabı ve iki adımlı
+doğrulamayla yapılır; bu yüzden depoda saklanacak bir giriş bilgisi yoktur.

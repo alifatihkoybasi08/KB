@@ -1,0 +1,19 @@
+# Yerel geliştirme için gizli değerler. "npm run setup" bu dosyayı örnek alarak .dev.vars dosyasını
+# rastgele bir HASH_SECRET ile kendisi oluşturur; elle kopyalamanız gerekmez.
+# .dev.vars depoya girmez (.gitignore).
+
+# IP/cihaz özetleri, oturumlar, CSRF ve şifreleme anahtarlarının türetildiği ana gizli değer (en az 32 bayt).
+HASH_SECRET=
+
+# Yönetim paneline girebilecek adresler (virgülle ayrılır). Demoda giriş ekranında bu deneme hesapları listelenir.
+ADMIN_EMAILS=hoca@demo.test,yonetici@demo.test
+
+# Yeni soru ve mesaj bildirimlerinin gideceği adres. Demoda e-posta gönderilmez, panelde "Giden posta"da görünür.
+NOTIFY_EMAIL=hoca@demo.test
+
+# Turnstile'ı yerelde gerçek anahtarla denemek isterseniz (TURNSTILE_MODE=on) doldurun.
+# Cloudflare'in test anahtarı (her zaman geçer): 1x0000000000000000000000000000000AA
+TURNSTILE_SECRET_KEY=
+
+# YouTube eşitlemesini yerelde denemek isterseniz (isteğe bağlı).
+YOUTUBE_API_KEY=

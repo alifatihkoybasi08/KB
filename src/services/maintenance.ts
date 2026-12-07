@@ -1,0 +1,73 @@
+// Zamanlanmış bakım: saklama süresi dolan kişisel verilerin silinmesi (KVKK: veri en aza indirme).
+//
+//   * Cevapsız kalan sorular ve fotoğrafları: ayardaki süre (varsayılan 365 gün) sonunda silinir.
+//   * Reddedilen ve istenmeyen sorular: 90 gün sonra silinir.
+//   * İletişim mesajları: ayardaki süre (varsayılan 730 gün) sonunda silinir.
+//   * IP ve cihaz özetleri (yalnız günlük sınır için): 30 gün sonra boşaltılır.
+//   * Bildirim e-postası (şifreli): cevap verildiğinde silinir; unutulan kalırsa 365 gün sonra boşaltılır.
+//   * Giden e-posta kayıtları 30 gün, süresi dolan oturumlar hemen, işlem kaydı 2 yıl sonra silinir.
+//   * Silinen soruların fotoğrafları aynı işlemde "silinecek" diye işaretlenir; depodan kuyruk görevi siler.
+import type { Bindings } from "../bindings.ts";
+import { addDays, nowIso } from "../lib/db.ts";
+import { loadSettings } from "../lib/settings.ts";
+import { discardImageFilesStatements } from "../lib/storage.ts";
+
+const BATCH = 200;
+
+/**
+ * Koşula uyan soruları (en çok BATCH tane) fotoğraflarıyla siler ve silinen soru sayısını döner. Silinecek sorular
+ * toplu işlemin içinde seçilir: bütün sorgular aynı kümeyi görür ve seçimden sonra cevaplanan bir soru silinmez.
+ * Fotoğraflar aynı işlemde "silinecek" diye işaretlenir; depodan kuyruk görevi siler (lib/storage.ts).
+ */
+async function deleteQuestions(env: Bindings, where: string, params: (string | number)[]): Promise<number> {
+  const db = env.DB;
+  const target = `SELECT id FROM questions WHERE ${where} ORDER BY id LIMIT ${BATCH}`;
+  const results = await db.batch([
+    ...discardImageFilesStatements(db, { sql: `question_id IN (${target})`, params }, "all"),
+    db.prepare(`DELETE FROM email_outbox WHERE question_id IN (${target})`).bind(...params),
+    // RETURNING ile sayılır: D1'in "changes" değeri zincirleme silinen fotoğraf satırlarını da sayabilir.
+    db.prepare(`DELETE FROM questions WHERE id IN (${target}) RETURNING id`).bind(...params),
+  ]);
+  return results.at(-1)?.results.length ?? 0;
+}
+
+export async function runRetention(env: Bindings, nowMs = Date.now()): Promise<Record<string, number>> {
+  const db = env.DB;
+  const settings = await loadSettings(db);
+  const now = nowIso(nowMs);
+  const summary: Record<string, number> = {};
+
+  summary.unansweredQuestions = await deleteQuestions(env, "status = 'pending' AND created_at < ?", [
+    addDays(nowMs, -settings.retention.unansweredQuestionDays),
+  ]);
+  summary.rejectedQuestions = await deleteQuestions(env, "status IN ('rejected', 'spam') AND updated_at < ?", [
+    addDays(nowMs, -90),
+  ]);
+
+  const results = await db.batch([
+    db
+      .prepare("DELETE FROM contact_messages WHERE created_at < ?")
+      .bind(addDays(nowMs, -settings.retention.contactMessageDays)),
+    db
+      .prepare(
+        "UPDATE questions SET ip_hash = NULL, device_hash = NULL WHERE created_at < ? AND (ip_hash IS NOT NULL OR device_hash IS NOT NULL)",
+      )
+      .bind(addDays(nowMs, -30)),
+    db
+      .prepare("UPDATE contact_messages SET ip_hash = NULL WHERE created_at < ? AND ip_hash IS NOT NULL")
+      .bind(addDays(nowMs, -30)),
+    db
+      .prepare("UPDATE questions SET notify_enc = NULL WHERE created_at < ? AND notify_enc IS NOT NULL")
+      .bind(addDays(nowMs, -365)),
+    db
+      .prepare("DELETE FROM email_outbox WHERE status IN ('sent', 'failed', 'stored') AND created_at < ?")
+      .bind(addDays(nowMs, -30)),
+    db.prepare("DELETE FROM admin_sessions WHERE expires_at <= ?").bind(now),
+    db.prepare("DELETE FROM audit_log WHERE at < ?").bind(addDays(nowMs, -730)),
+  ]);
+  const names = ["contactMessages", "ipHashes", "contactIpHashes", "notifyAddresses", "outbox", "sessions", "auditLog"];
+  results.forEach((result, index) => {
+    summary[names[index] ?? `step${index}`] = result.meta.changes;
+  });
+  return summary;
+}

@@ -1,0 +1,1105 @@
+// Yönetim panelindeki içerik türlerinin (kitap, video, sınav, duyuru...) tanımı, doğrulaması ve kaydı.
+//
+// Her tür; tablo adı, alanlar ve alanların doğrulama kurallarıyla bir kez tanımlanır; liste, form,
+// doğrulama ve SQL bu tanımdan üretilir. SQL'deki tablo ve sütun adları yalnız bu dosyadaki sabit
+// tanımlardan gelir; kullanıcı girdisi her zaman parametre olarak bağlanır.
+//
+// Kayıt kuralları:
+//   * Ana satır, ilişkili satırlar (sınavlar, konular, satın alma bağlantıları) ve işlem kaydı tek bir
+//     toplu işlemde (batch) yazılır: ya hepsi kalıcı olur ya hiçbiri.
+//   * İyimser eşzamanlılık: form, açıldığı andaki "updated_at" değerini taşır. Kayıt bu arada başka bir
+//     oturumda değiştirildiyse güncelleme uygulanmaz ve kullanıcıya bildirilir (sessizce üzerine yazılmaz).
+//   * Görseller önce R2'ye yazılır; veritabanı yazımı başarısız olursa yeni görsel silinir, başarılı
+//     olursa eskisi (başka kayıt kullanmıyorsa) silinir. Böylece sahipsiz dosya ya da kırık görsel kalmaz.
+import type { Bindings } from "../bindings.ts";
+import { randomBytes, toHex } from "../lib/crypto.ts";
+import { errorText, likePattern, nowIso } from "../lib/db.ts";
+import {
+  formatClock,
+  fromIstanbulDate,
+  fromIstanbulInput,
+  parseClock,
+  toIstanbulDate,
+  toIstanbulInput,
+} from "../lib/format.ts";
+import { ImageError, type SanitizedImage, sanitizeImage } from "../lib/images.ts";
+import { putPublicImage } from "../lib/media.ts";
+import { parseYouTubeId, storeThumbnail } from "../lib/youtube.ts";
+import { cleanInput, slugify } from "../shared/text.ts";
+
+export type FieldKind =
+  | "text"
+  | "textarea"
+  | "markdown"
+  | "int"
+  | "clock"
+  | "bool"
+  | "select"
+  | "slug"
+  | "url"
+  | "link"
+  | "youtube"
+  | "date"
+  | "datetime"
+  | "image"
+  | "relation"
+  | "links";
+
+export interface Option {
+  value: string;
+  label: string;
+}
+
+export interface FieldDef {
+  name: string;
+  label: string;
+  kind: FieldKind;
+  required?: boolean;
+  /** Metinde en çok karakter; sayıda en büyük değer. */
+  max?: number;
+  min?: number;
+  hint?: string;
+  /** Liste tablosunun sütun başlığı; verilmezse alan adı kullanılır (uzun adlar tabloyu daraltmasın). */
+  listLabel?: string;
+  full?: boolean;
+  options?: Option[];
+  /** Seçenekleri veritabanından getiren sabit sorgu: "SELECT id AS value, name AS label ...". */
+  optionsSql?: string;
+  slugSource?: string;
+  relation?: { table: string; ownerColumn: string; targetColumn: string; optionsSql: string };
+  image?: { prefix: string; widthColumn?: string; heightColumn?: string; wide?: boolean };
+  pattern?: RegExp;
+  patternMessage?: string;
+  /** Boş metin veritabanına NULL olarak yazılır (NULL'a izin veren benzersiz sütunlar için). */
+  nullIfEmpty?: boolean;
+  /** Yeni kayıtta önerilen değer; boş bırakılan sayı alanında da bu kullanılır. */
+  initial?: string;
+}
+
+export interface UsageCheck {
+  /** Tek parametreli ("?" kaydın kimliği) sayım sorgusu: "SELECT COUNT(*) AS n ...". */
+  sql: string;
+  label: string;
+}
+
+export interface ResourceDef {
+  key: string;
+  table: string;
+  title: string;
+  singular: string;
+  lead?: string;
+  fields: FieldDef[];
+  /** Listede gösterilen sütunlar (alan adları). İlki kayda bağlantı olur ve kaydın adıdır. */
+  listFields: string[];
+  listImage?: string;
+  orderBy: string;
+  perPage: number;
+  /** Listede arama yapılan sütunlar. */
+  searchColumns?: string[];
+  /** Satırı benzersiz tanımlayan sütun: yeni kayıtta ilişkili satırlar bu sütun üzerinden bağlanır. */
+  uniqueColumn?: string;
+  /** Silme onayında gösterilen kullanım sayıları. */
+  usage?: UsageCheck[];
+  deleteHint?: string;
+  /** Kaydın sitedeki sayfası (yayında değilse null). */
+  publicPath?: (row: Record<string, unknown>) => string | null;
+  /** Kayıt değişince önbellekten silinecek sayfalar. */
+  purgePaths: (row: Record<string, unknown>) => string[];
+}
+
+const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const SITE_PATH_RE = /^\/(?!\/)[a-z0-9/_?=&#.%-]*$/i;
+
+const STATUS_OPTIONS: Option[] = [
+  { value: "published", label: "Yayında" },
+  { value: "draft", label: "Taslak (sitede görünmez)" },
+];
+
+const EXAM_OPTIONS_SQL = "SELECT id AS value, name AS label FROM exams ORDER BY sort_order, id";
+const TOPIC_OPTIONS_SQL = "SELECT id AS value, name AS label FROM topics ORDER BY sort_order, id";
+const ALL_PAGES = ["/", "/hakkimda", "/yayinlar", "/videolar", "/sorular", "/soru-sor", "/iletisim", "/kvkk"];
+
+export const RESOURCES: ResourceDef[] = [
+  {
+    key: "kitaplar",
+    table: "books",
+    title: "Yayınlar",
+    singular: "Kitap",
+    lead: "Kitaplarınızın tanıtımı ve satın alma bağlantıları. İlk bağlantı, kartlardaki “Satın al” düğmesi olur.",
+    uniqueColumn: "slug",
+    orderBy: "sort_order, edition_year DESC, id",
+    perPage: 50,
+    searchColumns: ["title", "subtitle"],
+    listImage: "cover_key",
+    listFields: ["title", "publisher_id", "edition_year", "status", "is_featured", "sort_order"],
+    usage: [
+      { sql: "SELECT COUNT(*) AS n FROM questions WHERE book_id = ?", label: "soruda kaynak kitap olarak seçili" },
+    ],
+    deleteHint: "Kitabı geçici olarak gizlemek için silmek yerine durumunu “Taslak” yapabilirsiniz.",
+    publicPath: (row) => (row.status === "published" ? `/yayinlar/${String(row.slug)}` : null),
+    purgePaths: (row) => ["/", "/yayinlar", `/yayinlar/${String(row.slug ?? "")}`],
+    fields: [
+      { name: "title", label: "Kitap adı", kind: "text", required: true, max: 200, full: true },
+      {
+        name: "slug",
+        label: "Adres (kısa ad)",
+        kind: "slug",
+        max: 80,
+        slugSource: "title",
+        full: true,
+        hint: "Sayfanın adresi: /yayinlar/kisa-ad. Boş bırakırsanız kitap adından üretilir. Yayındaki bir kitabın adresini değiştirirseniz eski bağlantılar çalışmaz.",
+      },
+      { name: "subtitle", label: "Alt başlık", kind: "text", max: 200 },
+      {
+        name: "publisher_id",
+        label: "Yayınevi",
+        kind: "select",
+        optionsSql: "SELECT id AS value, name AS label FROM publishers ORDER BY sort_order, name",
+      },
+      { name: "co_authors", label: "Diğer yazarlar", kind: "text", max: 200, hint: "Varsa, virgülle ayırarak." },
+      { name: "edition_year", label: "Baskı yılı", kind: "int", min: 1990, max: 2100 },
+      {
+        name: "isbn",
+        label: "ISBN",
+        kind: "text",
+        max: 20,
+        pattern: /^[0-9Xx-]*$/,
+        patternMessage: "Yalnız rakam, X ve tire kullanın.",
+      },
+      { name: "page_count", label: "Sayfa sayısı", kind: "text", max: 20 },
+      { name: "format", label: "Boyut", kind: "text", max: 40, hint: "Örnek: 19,5 × 27,5 cm" },
+      {
+        name: "exams",
+        label: "Sınavlar",
+        kind: "relation",
+        relation: {
+          table: "book_exams",
+          ownerColumn: "book_id",
+          targetColumn: "exam_id",
+          optionsSql: EXAM_OPTIONS_SQL,
+        },
+      },
+      { name: "description_md", label: "Tanıtım yazısı", kind: "markdown", max: 20_000, full: true },
+      {
+        name: "links",
+        label: "Satın alma bağlantıları",
+        kind: "links",
+        full: true,
+        hint: "Yukarıdan aşağıya sırayla gösterilir; ilki “Satın al” düğmesidir. Adresler https:// ile başlamalı.",
+      },
+      {
+        name: "cover_key",
+        label: "Kapak görseli",
+        kind: "image",
+        image: { prefix: "kapaklar", widthColumn: "cover_width", heightColumn: "cover_height" },
+        full: true,
+        hint: "JPEG, PNG veya WebP; en çok 10 MB. Dikey kapak (yaklaşık 3:4) en iyi sonucu verir.",
+      },
+      { name: "status", label: "Durum", kind: "select", required: true, options: STATUS_OPTIONS, initial: "published" },
+      {
+        name: "sort_order",
+        label: "Sıra",
+        kind: "int",
+        min: -1000,
+        max: 1000,
+        initial: "0",
+        hint: "Küçük sayı önce gösterilir.",
+      },
+      { name: "is_featured", label: "Ana sayfada göster", listLabel: "Ana sayfada", kind: "bool", initial: "1" },
+    ],
+  },
+  {
+    key: "yayinevleri",
+    table: "publishers",
+    title: "Yayınevleri",
+    singular: "Yayınevi",
+    uniqueColumn: "slug",
+    orderBy: "sort_order, name",
+    perPage: 50,
+    listFields: ["name", "website_url", "sort_order"],
+    usage: [
+      {
+        sql: "SELECT COUNT(*) AS n FROM books WHERE publisher_id = ?",
+        label: "kitapta yayınevi olarak seçili (silinirse kitaplar yayınevisiz kalır)",
+      },
+    ],
+    purgePaths: () => ["/", "/yayinlar"],
+    fields: [
+      { name: "name", label: "Yayınevi adı", kind: "text", required: true, max: 120 },
+      {
+        name: "slug",
+        label: "Kısa ad",
+        kind: "slug",
+        max: 80,
+        slugSource: "name",
+        hint: "Boş bırakırsanız addan üretilir.",
+      },
+      {
+        name: "website_url",
+        label: "Web sitesi",
+        kind: "url",
+        max: 500,
+        full: true,
+        hint: "Yayınevinin sitesi ya da sitedeki yazar sayfanız.",
+      },
+      { name: "sort_order", label: "Sıra", kind: "int", min: -1000, max: 1000, initial: "0" },
+    ],
+  },
+  {
+    key: "videolar",
+    table: "videos",
+    title: "Videolar",
+    singular: "Video",
+    lead: "YouTube videolarınız. Yeni video eklemek için YouTube bağlantısını yapıştırıp başlık yazmanız yeterli.",
+    uniqueColumn: "youtube_id",
+    orderBy: "series_id IS NULL, series_id, series_position, published_at, id",
+    perPage: 60,
+    searchColumns: ["title", "youtube_title"],
+    listImage: "thumbnail_key",
+    listFields: ["title", "series_id", "series_position", "duration_seconds", "status", "is_featured"],
+    usage: [
+      {
+        sql: "SELECT COUNT(*) AS n FROM questions WHERE answer_video_id = ?",
+        label: "soru cevabında çözüm videosu olarak kullanılıyor",
+      },
+    ],
+    deleteHint:
+      "Videoyu sitede gizlemek için silmek yerine durumunu “Taslak” yapabilirsiniz. Oynatma listesi eşitlenen bir seriden silinen video, sonraki eşitlemede yeniden eklenir.",
+    publicPath: (row) => (row.status === "published" ? `/videolar/${String(row.slug)}` : null),
+    purgePaths: (row) => ["/", "/videolar", `/videolar/${String(row.slug ?? "")}`],
+    fields: [
+      {
+        name: "youtube_id",
+        label: "YouTube bağlantısı",
+        kind: "youtube",
+        required: true,
+        full: true,
+        hint: "Örnek: https://www.youtube.com/watch?v=xl0uTwwuTc4 ya da https://youtu.be/xl0uTwwuTc4",
+      },
+      { name: "title", label: "Sitede görünen başlık", kind: "text", required: true, max: 200, full: true },
+      {
+        name: "slug",
+        label: "Adres (kısa ad)",
+        kind: "slug",
+        max: 100,
+        slugSource: "title",
+        full: true,
+        hint: "Boş bırakırsanız başlıktan üretilir. Yayındaki bir videonun adresini değiştirirseniz eski bağlantılar çalışmaz.",
+      },
+      {
+        name: "series_id",
+        label: "Seri",
+        kind: "select",
+        optionsSql: "SELECT id AS value, name AS label FROM video_series ORDER BY sort_order, id",
+      },
+      { name: "series_position", label: "Serideki sırası", listLabel: "Sıra", kind: "int", min: 1, max: 10_000 },
+      { name: "duration_seconds", label: "Süre", kind: "clock", hint: "dk:sn ya da sa:dk:sn; örnek 34:11" },
+      { name: "published_at", label: "YouTube'da yayın tarihi", kind: "date" },
+      {
+        name: "exams",
+        label: "Sınavlar",
+        kind: "relation",
+        relation: {
+          table: "video_exams",
+          ownerColumn: "video_id",
+          targetColumn: "exam_id",
+          optionsSql: EXAM_OPTIONS_SQL,
+        },
+      },
+      {
+        name: "topics",
+        label: "Konular",
+        kind: "relation",
+        relation: {
+          table: "video_topics",
+          ownerColumn: "video_id",
+          targetColumn: "topic_id",
+          optionsSql: TOPIC_OPTIONS_SQL,
+        },
+      },
+      { name: "description_md", label: "Açıklama", kind: "markdown", max: 5000, full: true },
+      {
+        name: "thumbnail_key",
+        label: "Kapak görseli",
+        kind: "image",
+        image: { prefix: "videolar", wide: true },
+        full: true,
+        hint: "Boş bırakırsanız YouTube'daki kapak kullanılır. Yatay (16:9) bir görsel yükleyin.",
+      },
+      { name: "status", label: "Durum", kind: "select", required: true, options: STATUS_OPTIONS, initial: "published" },
+      { name: "is_featured", label: "Ana sayfada öne çıkar", listLabel: "Öne çıkan", kind: "bool" },
+    ],
+  },
+  {
+    key: "seriler",
+    table: "video_series",
+    title: "Video serileri",
+    singular: "Seri",
+    lead: "Videoların gruplandığı seriler. YouTube oynatma listesi kimliği girilirse listeye eklenen yeni videolar her gece kendiliğinden siteye eklenir.",
+    uniqueColumn: "slug",
+    orderBy: "sort_order, id",
+    perPage: 50,
+    listFields: ["name", "youtube_playlist_id", "is_active", "sort_order"],
+    usage: [
+      {
+        sql: "SELECT COUNT(*) AS n FROM videos WHERE series_id = ?",
+        label: "video bu seride (silinirse videolar seriden çıkar, silinmez)",
+      },
+    ],
+    purgePaths: () => ["/", "/videolar"],
+    fields: [
+      { name: "name", label: "Seri adı", kind: "text", required: true, max: 120, full: true },
+      {
+        name: "slug",
+        label: "Kısa ad",
+        kind: "slug",
+        max: 80,
+        slugSource: "name",
+        hint: "Boş bırakırsanız addan üretilir.",
+      },
+      {
+        name: "youtube_playlist_id",
+        label: "YouTube oynatma listesi kimliği",
+        kind: "text",
+        max: 64,
+        nullIfEmpty: true,
+        pattern: /^[A-Za-z0-9_-]+$/,
+        patternMessage: "Yalnız harf, rakam, - ve _ kullanın.",
+        hint: "Oynatma listesi bağlantısındaki list= değeri (genellikle PL ile başlar).",
+      },
+      { name: "description_md", label: "Açıklama", kind: "markdown", max: 2000, full: true },
+      { name: "sort_order", label: "Sıra", kind: "int", min: -1000, max: 1000, initial: "0" },
+      { name: "is_active", label: "Sitede göster", kind: "bool", initial: "1" },
+    ],
+  },
+  {
+    key: "sinavlar",
+    table: "exams",
+    title: "Sınavlar",
+    singular: "Sınav",
+    lead: "Kitap, video ve soruların süzüldüğü sınavlar.",
+    uniqueColumn: "slug",
+    orderBy: "sort_order, id",
+    perPage: 50,
+    listFields: ["name", "slug", "is_active", "sort_order"],
+    usage: [
+      { sql: "SELECT COUNT(*) AS n FROM questions WHERE exam_id = ?", label: "soruda" },
+      { sql: "SELECT COUNT(*) AS n FROM book_exams WHERE exam_id = ?", label: "kitapta" },
+      { sql: "SELECT COUNT(*) AS n FROM video_exams WHERE exam_id = ?", label: "videoda" },
+    ],
+    deleteHint: "Silmek yerine “Sitede göster” kutusunu kaldırırsanız bağlantılar korunur.",
+    purgePaths: () => ALL_PAGES,
+    fields: [
+      { name: "name", label: "Sınav adı", kind: "text", required: true, max: 60 },
+      {
+        name: "slug",
+        label: "Kısa ad",
+        kind: "slug",
+        max: 80,
+        slugSource: "name",
+        hint: "Süzgeç adresinde kullanılır: /sorular?sinav=ales",
+      },
+      { name: "description", label: "Açıklama", kind: "textarea", max: 500, full: true },
+      { name: "sort_order", label: "Sıra", kind: "int", min: -1000, max: 1000, initial: "0" },
+      { name: "is_active", label: "Sitede göster", kind: "bool", initial: "1" },
+    ],
+  },
+  {
+    key: "konular",
+    table: "topics",
+    title: "Konular",
+    singular: "Konu",
+    lead: "Video ve soruların süzüldüğü konular.",
+    uniqueColumn: "slug",
+    orderBy: "sort_order, id",
+    perPage: 50,
+    listFields: ["name", "slug", "is_active", "sort_order"],
+    usage: [
+      { sql: "SELECT COUNT(*) AS n FROM questions WHERE topic_id = ?", label: "soruda" },
+      { sql: "SELECT COUNT(*) AS n FROM video_topics WHERE topic_id = ?", label: "videoda" },
+    ],
+    deleteHint: "Silmek yerine “Sitede göster” kutusunu kaldırırsanız bağlantılar korunur.",
+    purgePaths: () => ["/videolar", "/sorular"],
+    fields: [
+      { name: "name", label: "Konu adı", kind: "text", required: true, max: 60 },
+      {
+        name: "slug",
+        label: "Kısa ad",
+        kind: "slug",
+        max: 80,
+        slugSource: "name",
+        hint: "Süzgeç adresinde kullanılır: /videolar?konu=paragraf",
+      },
+      { name: "description", label: "Açıklama", kind: "textarea", max: 500, full: true },
+      { name: "sort_order", label: "Sıra", kind: "int", min: -1000, max: 1000, initial: "0" },
+      { name: "is_active", label: "Sitede göster", kind: "bool", initial: "1" },
+    ],
+  },
+  {
+    key: "duyurular",
+    table: "announcements",
+    title: "Duyurular",
+    singular: "Duyuru",
+    lead: "Sitenin en üstündeki şerit. Aynı anda yalnız bir duyuru gösterilir: etkin ve tarih aralığında olanlardan sıra numarası en küçük olanı.",
+    orderBy: "is_active DESC, sort_order, id DESC",
+    perPage: 50,
+    listFields: ["message", "starts_at", "ends_at", "is_active", "sort_order"],
+    purgePaths: () => ALL_PAGES,
+    fields: [
+      { name: "message", label: "Duyuru metni", kind: "text", required: true, max: 200, full: true },
+      {
+        name: "link_url",
+        label: "Bağlantı",
+        kind: "link",
+        max: 500,
+        hint: "https:// ile başlayan bir adres ya da site içi bir adres (örnek: /yayinlar).",
+      },
+      { name: "link_label", label: "Bağlantı yazısı", kind: "text", max: 40, hint: "Örnek: Hemen incele" },
+      { name: "starts_at", label: "Başlangıç", kind: "datetime", hint: "Boşsa hemen başlar." },
+      { name: "ends_at", label: "Bitiş", kind: "datetime", hint: "Boşsa siz kapatana kadar kalır." },
+      { name: "sort_order", label: "Sıra", kind: "int", min: -1000, max: 1000, initial: "0" },
+      { name: "is_active", label: "Etkin", kind: "bool", initial: "1" },
+    ],
+  },
+  {
+    key: "sosyal",
+    table: "social_links",
+    title: "Sosyal medya",
+    singular: "Bağlantı",
+    lead: "Sitenin alt bölümünde ve iletişim sayfasında görünen hesaplarınız.",
+    orderBy: "sort_order, id",
+    perPage: 50,
+    listFields: ["label", "platform", "url", "is_active", "sort_order"],
+    purgePaths: () => ALL_PAGES,
+    fields: [
+      {
+        name: "platform",
+        label: "Platform",
+        kind: "select",
+        required: true,
+        options: [
+          { value: "youtube", label: "YouTube" },
+          { value: "instagram", label: "Instagram" },
+          { value: "x", label: "X (Twitter)" },
+          { value: "tiktok", label: "TikTok" },
+          { value: "facebook", label: "Facebook" },
+          { value: "linkedin", label: "LinkedIn" },
+          { value: "telegram", label: "Telegram" },
+          { value: "website", label: "Web sitesi" },
+        ],
+      },
+      { name: "label", label: "Görünen ad", kind: "text", required: true, max: 60, hint: "Örnek: YouTube kanalım" },
+      { name: "url", label: "Adres", kind: "url", required: true, max: 500, full: true },
+      { name: "sort_order", label: "Sıra", kind: "int", min: -1000, max: 1000, initial: "0" },
+      { name: "is_active", label: "Sitede göster", kind: "bool", initial: "1" },
+    ],
+  },
+];
+
+export function findResource(key: string): ResourceDef | undefined {
+  return RESOURCES.find((resource) => resource.key === key);
+}
+
+/** Kaydın panelde ve işlem kaydında görünen adı (listedeki ilk alan). */
+export function rowLabel(resource: ResourceDef, row: Record<string, unknown>): string {
+  const first = resource.listFields[0];
+  const value = first ? row[first] : undefined;
+  const label = typeof value === "string" && value ? value : `#${String(row.id ?? "")}`;
+  return label.length > 80 ? `${label.slice(0, 79)}…` : label;
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Okuma
+
+export type LoadedOptions = Record<string, Option[]>;
+
+export async function loadOptions(db: D1Database, resource: ResourceDef): Promise<LoadedOptions> {
+  const options: LoadedOptions = {};
+  const dynamic = resource.fields.filter((field) => field.optionsSql || field.relation);
+  if (dynamic.length > 0) {
+    const results = await db.batch<{ value: number | string; label: string }>(
+      dynamic.map((field) => db.prepare(field.relation?.optionsSql ?? field.optionsSql ?? "")),
+    );
+    dynamic.forEach((field, index) => {
+      options[field.name] = (results[index]?.results ?? []).map((row) => ({
+        value: String(row.value),
+        label: row.label,
+      }));
+    });
+  }
+  for (const field of resource.fields) if (field.options) options[field.name] = field.options;
+  return options;
+}
+
+export interface ListResult {
+  rows: Record<string, unknown>[];
+  total: number;
+  page: number;
+  totalPages: number;
+}
+
+export async function listRows(
+  db: D1Database,
+  resource: ResourceDef,
+  search: string,
+  page: number,
+): Promise<ListResult> {
+  const columns = search && resource.searchColumns ? resource.searchColumns : [];
+  const where =
+    columns.length > 0 ? `WHERE ${columns.map((column) => `${column} LIKE ? ESCAPE '\\'`).join(" OR ")}` : "";
+  const params = columns.map(() => likePattern(search));
+  const [countResult, rowsResult] = await db.batch([
+    db.prepare(`SELECT COUNT(*) AS n FROM ${resource.table} ${where}`).bind(...params),
+    db
+      .prepare(`SELECT * FROM ${resource.table} ${where} ORDER BY ${resource.orderBy} LIMIT ? OFFSET ?`)
+      .bind(...params, resource.perPage, (page - 1) * resource.perPage),
+  ]);
+  const total = Number((countResult?.results[0] as { n?: number } | undefined)?.n ?? 0);
+  return {
+    rows: (rowsResult?.results ?? []) as Record<string, unknown>[],
+    total,
+    page,
+    totalPages: Math.max(1, Math.ceil(total / resource.perPage)),
+  };
+}
+
+export function loadRow(db: D1Database, resource: ResourceDef, id: number): Promise<Record<string, unknown> | null> {
+  return db.prepare(`SELECT * FROM ${resource.table} WHERE id = ?`).bind(id).first<Record<string, unknown>>();
+}
+
+export interface Usage {
+  count: number;
+  label: string;
+}
+
+export async function loadUsage(db: D1Database, resource: ResourceDef, id: number): Promise<Usage[]> {
+  if (!resource.usage || resource.usage.length === 0) return [];
+  const results = await db.batch<{ n: number }>(resource.usage.map((check) => db.prepare(check.sql).bind(id)));
+  return resource.usage
+    .map((check, index) => ({ count: Number(results[index]?.results[0]?.n ?? 0), label: check.label }))
+    .filter((usage) => usage.count > 0);
+}
+
+export interface LinkValue {
+  label: string;
+  url: string;
+}
+
+export type FormValues = Record<string, string | string[] | LinkValue[]>;
+
+/** Veritabanı satırını form değerlerine çevirir (düzenleme ekranı için). */
+export async function rowToValues(
+  db: D1Database,
+  resource: ResourceDef,
+  row: Record<string, unknown>,
+): Promise<FormValues> {
+  const values: FormValues = {};
+  const dependents: { field: FieldDef; statement: D1PreparedStatement }[] = [];
+  for (const field of resource.fields) {
+    const raw = row[field.name];
+    switch (field.kind) {
+      case "relation": {
+        const rel = field.relation;
+        if (rel) {
+          dependents.push({
+            field,
+            statement: db
+              .prepare(`SELECT ${rel.targetColumn} AS id FROM ${rel.table} WHERE ${rel.ownerColumn} = ?`)
+              .bind(row.id),
+          });
+        }
+        values[field.name] = [];
+        break;
+      }
+      case "links":
+        dependents.push({
+          field,
+          statement: db
+            .prepare("SELECT label, url FROM book_links WHERE book_id = ? ORDER BY sort_order, id")
+            .bind(row.id),
+        });
+        values[field.name] = [];
+        break;
+      case "clock":
+        values[field.name] = typeof raw === "number" ? formatClock(raw) : "";
+        break;
+      case "date":
+        values[field.name] = typeof raw === "string" ? toIstanbulDate(raw) : "";
+        break;
+      case "datetime":
+        values[field.name] = typeof raw === "string" ? toIstanbulInput(raw) : "";
+        break;
+      case "youtube":
+        values[field.name] = typeof raw === "string" ? `https://www.youtube.com/watch?v=${raw}` : "";
+        break;
+      case "bool":
+        values[field.name] = raw === 1 ? "1" : "";
+        break;
+      default:
+        values[field.name] = raw === null || raw === undefined ? "" : String(raw);
+    }
+  }
+  if (dependents.length > 0) {
+    const results = await db.batch(dependents.map((item) => item.statement));
+    dependents.forEach((item, index) => {
+      const rows = results[index]?.results ?? [];
+      values[item.field.name] =
+        item.field.kind === "links"
+          ? (rows as LinkValue[]).map((link) => ({ label: link.label, url: link.url }))
+          : (rows as { id: number }[]).map((link) => String(link.id));
+    });
+  }
+  return values;
+}
+
+export function initialValues(resource: ResourceDef): FormValues {
+  const values: FormValues = {};
+  for (const field of resource.fields) {
+    values[field.name] = field.kind === "relation" || field.kind === "links" ? [] : (field.initial ?? "");
+  }
+  return values;
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Doğrulama
+
+export const MAX_LINKS = 6;
+
+export interface ParsedImage {
+  field: FieldDef;
+  file: File | null;
+  remove: boolean;
+}
+
+export interface Parsed {
+  columns: Record<string, string | number | null>;
+  relations: Record<string, number[]>;
+  links: LinkValue[] | null;
+  image: ParsedImage | null;
+  /** Formun açıldığı andaki sürüm (updated_at); yeni kayıtta boş. */
+  version: string;
+}
+
+function formString(form: FormData, name: string): string {
+  const value = form.get(name);
+  return typeof value === "string" ? cleanInput(value) : "";
+}
+
+export function isHttpsUrl(value: string): boolean {
+  if (!/^https:\/\//i.test(value) || /\s/.test(value)) return false;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && url.hostname.includes(".") && !url.username && !url.password;
+  } catch {
+    return false;
+  }
+}
+
+export function parseForm(
+  resource: ResourceDef,
+  form: FormData,
+  options: LoadedOptions,
+): { parsed: Parsed; values: FormValues; errors: Record<string, string> } {
+  const errors: Record<string, string> = {};
+  const values: FormValues = {};
+  const parsed: Parsed = { columns: {}, relations: {}, links: null, image: null, version: formString(form, "surum") };
+
+  for (const field of resource.fields) {
+    const raw = formString(form, field.name);
+    const fail = (message: string) => {
+      errors[field.name] ??= message;
+    };
+    switch (field.kind) {
+      case "text":
+      case "textarea":
+      case "markdown": {
+        values[field.name] = raw;
+        if (field.required && !raw) fail("Bu alan zorunlu.");
+        else if (field.max !== undefined && raw.length > field.max)
+          fail(`En çok ${field.max} karakter olabilir (şu an ${raw.length}).`);
+        else if (field.kind === "text" && raw.includes("\n")) fail("Tek satır olmalı.");
+        else if (field.pattern && raw && !field.pattern.test(raw)) fail(field.patternMessage ?? "Geçersiz değer.");
+        parsed.columns[field.name] = field.nullIfEmpty && !raw ? null : raw;
+        break;
+      }
+      case "slug": {
+        const source = field.slugSource ? formString(form, field.slugSource) : "";
+        const max = field.max ?? 80;
+        const slug = raw ? raw.toLowerCase() : slugify(source, max);
+        values[field.name] = slug;
+        if (!slug) fail("Kısa ad üretilemedi; elle yazın.");
+        else if (slug.length > max) fail(`En çok ${max} karakter olabilir.`);
+        else if (!SLUG_RE.test(slug))
+          fail("Yalnız küçük harf (Türkçe karakter olmadan), rakam ve tire kullanın. Örnek: ales-paragraf-1");
+        parsed.columns[field.name] = slug;
+        break;
+      }
+      case "int": {
+        values[field.name] = raw;
+        if (!raw) {
+          if (field.required) fail("Bu alan zorunlu.");
+          parsed.columns[field.name] = field.initial !== undefined ? Number(field.initial) : null;
+          break;
+        }
+        const number = /^-?\d{1,9}$/.test(raw) ? Number(raw) : Number.NaN;
+        if (!Number.isSafeInteger(number)) fail("Tam sayı yazın.");
+        else if ((field.min !== undefined && number < field.min) || (field.max !== undefined && number > field.max)) {
+          fail(`${field.min ?? ""} ile ${field.max ?? ""} arasında bir sayı yazın.`);
+        }
+        parsed.columns[field.name] = Number.isSafeInteger(number) ? number : null;
+        break;
+      }
+      case "clock": {
+        values[field.name] = raw;
+        const seconds = raw ? parseClock(raw) : null;
+        if (raw && seconds === null) fail("Süreyi 34:11 ya da 1:02:03 biçiminde yazın.");
+        parsed.columns[field.name] = seconds;
+        break;
+      }
+      case "bool": {
+        const on = form.get(field.name) === "1";
+        values[field.name] = on ? "1" : "";
+        parsed.columns[field.name] = on ? 1 : 0;
+        break;
+      }
+      case "select": {
+        values[field.name] = raw;
+        if (!raw) {
+          if (field.required) fail("Bir seçim yapın.");
+          parsed.columns[field.name] = null;
+          break;
+        }
+        if (!(options[field.name] ?? []).some((option) => option.value === raw)) fail("Listeden bir seçim yapın.");
+        parsed.columns[field.name] = field.optionsSql ? Number(raw) : raw;
+        break;
+      }
+      case "url": {
+        values[field.name] = raw;
+        if (!raw) {
+          if (field.required) fail("Bu alan zorunlu.");
+        } else if (raw.length > (field.max ?? 500) || !isHttpsUrl(raw)) {
+          fail("https:// ile başlayan geçerli bir adres yazın.");
+        }
+        parsed.columns[field.name] = raw;
+        break;
+      }
+      case "link": {
+        values[field.name] = raw;
+        if (raw && (raw.length > (field.max ?? 500) || !(isHttpsUrl(raw) || SITE_PATH_RE.test(raw)))) {
+          fail("https:// ile başlayan bir adres ya da / ile başlayan site içi bir adres yazın.");
+        }
+        parsed.columns[field.name] = raw;
+        break;
+      }
+      case "youtube": {
+        values[field.name] = raw;
+        const id = raw ? parseYouTubeId(raw) : null;
+        if (!raw) fail("Bu alan zorunlu.");
+        else if (!id) fail("Geçerli bir YouTube video bağlantısı yapıştırın.");
+        parsed.columns[field.name] = id;
+        break;
+      }
+      case "date": {
+        values[field.name] = raw;
+        const iso = raw ? fromIstanbulDate(raw) : null;
+        if (raw && !iso) fail("Geçerli bir tarih seçin.");
+        parsed.columns[field.name] = iso;
+        break;
+      }
+      case "datetime": {
+        values[field.name] = raw;
+        const iso = raw ? fromIstanbulInput(raw) : null;
+        if (raw && !iso) fail("Geçerli bir tarih ve saat seçin.");
+        parsed.columns[field.name] = iso;
+        break;
+      }
+      case "relation": {
+        const allowed = new Set((options[field.name] ?? []).map((option) => option.value));
+        const selected = [
+          ...new Set(form.getAll(field.name).map((value) => (typeof value === "string" ? value.trim() : ""))),
+        ].filter((value) => allowed.has(value));
+        values[field.name] = selected;
+        parsed.relations[field.name] = selected.map(Number);
+        break;
+      }
+      case "links": {
+        const rows: LinkValue[] = [];
+        for (let i = 0; i < MAX_LINKS; i++) {
+          const label = formString(form, `${field.name}_yazi_${i}`);
+          const url = formString(form, `${field.name}_adres_${i}`);
+          if (!label && !url) continue;
+          rows.push({ label, url });
+          if (!label || label.length > 60 || label.includes("\n"))
+            fail(`${i + 1}. satırdaki bağlantı yazısı 1-60 karakter olmalı.`);
+          else if (url.length > 1000 || !isHttpsUrl(url)) fail(`${i + 1}. satırdaki adres https:// ile başlamalı.`);
+        }
+        values[field.name] = rows;
+        parsed.links = rows;
+        break;
+      }
+      case "image": {
+        const upload = form.get(field.name);
+        parsed.image = {
+          field,
+          file: upload && typeof upload !== "string" && upload.size > 0 ? upload : null,
+          remove: form.get(`${field.name}_kaldir`) === "1",
+        };
+        values[field.name] = "";
+        break;
+      }
+    }
+  }
+  if (resource.table === "announcements") {
+    const starts = parsed.columns.starts_at;
+    const ends = parsed.columns.ends_at;
+    if (typeof starts === "string" && typeof ends === "string" && ends <= starts)
+      errors.ends_at ??= "Bitiş, başlangıçtan sonra olmalı.";
+    if (parsed.columns.link_url && !parsed.columns.link_label)
+      errors.link_label ??= "Bağlantı için kısa bir yazı girin.";
+  }
+  if (resource.table === "videos" && parsed.columns.series_position !== null && parsed.columns.series_id === null) {
+    errors.series_position ??= "Sıra yalnız bir seri seçildiğinde kullanılır.";
+  }
+  return { parsed, values, errors };
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Kayıt
+
+export type SaveResult =
+  | {
+      ok: true;
+      id: number;
+      row: Record<string, unknown>;
+      previousRow: Record<string, unknown> | null;
+      warnings: string[];
+    }
+  | { ok: false; errors: Record<string, string> };
+
+export const CONFLICT_MESSAGE =
+  "Bu kayıt, siz düzenlerken başka bir oturumda değiştirildi; değişiklikleriniz kaydedilmedi. Sayfayı yenileyip güncel hâli üzerinde tekrar deneyin.";
+
+/** Görseli, aynı tabloda başka bir kayıt kullanmıyorsa siler (içerik özetli anahtarlar paylaşılabilir). */
+async function deleteImageIfUnused(env: Bindings, resource: ResourceDef, column: string, key: string): Promise<void> {
+  const used = await env.DB.prepare(`SELECT 1 FROM ${resource.table} WHERE ${column} = ? LIMIT 1`).bind(key).first();
+  if (!used) await env.MEDIA.delete(key).catch(() => undefined);
+}
+
+export async function saveResource(
+  env: Bindings,
+  resource: ResourceDef,
+  id: number | null,
+  parsed: Parsed,
+  actor: string,
+): Promise<SaveResult> {
+  const db = env.DB;
+  const previousRow = id === null ? null : await loadRow(db, resource, id);
+  if (id !== null && !previousRow)
+    return { ok: false, errors: { _: "Kayıt bulunamadı; başka bir oturumda silinmiş olabilir." } };
+  if (previousRow && parsed.version !== previousRow.updated_at) return { ok: false, errors: { _: CONFLICT_MESSAGE } };
+
+  const columns = { ...parsed.columns };
+  const warnings: string[] = [];
+  const writtenKeys: string[] = [];
+  let replacedKey: string | null = null;
+  const imageField = parsed.image?.field;
+
+  if (parsed.image && imageField?.image) {
+    const oldKey = (previousRow?.[imageField.name] as string | null | undefined) ?? null;
+    if (parsed.image.file) {
+      let image: SanitizedImage;
+      try {
+        image = sanitizeImage(new Uint8Array(await parsed.image.file.arrayBuffer()));
+      } catch (error) {
+        if (error instanceof ImageError) return { ok: false, errors: { [imageField.name]: error.message } };
+        throw error;
+      }
+      // Rastgele ara klasör: aynı görsel iki kayda yüklense de anahtarlar ayrı olur, biri silinince diğeri bozulmaz.
+      const key = await putPublicImage(env.MEDIA, `${imageField.image.prefix}/${toHex(randomBytes(6))}`, image);
+      writtenKeys.push(key);
+      columns[imageField.name] = key;
+      if (imageField.image.widthColumn) columns[imageField.image.widthColumn] = image.width;
+      if (imageField.image.heightColumn) columns[imageField.image.heightColumn] = image.height;
+      replacedKey = oldKey;
+    } else if (parsed.image.remove) {
+      columns[imageField.name] = null;
+      if (imageField.image.widthColumn) columns[imageField.image.widthColumn] = null;
+      if (imageField.image.heightColumn) columns[imageField.image.heightColumn] = null;
+      replacedKey = oldKey;
+    }
+  }
+
+  if (resource.table === "videos") {
+    // Kapak yüklenmediyse YouTube'daki kapak indirilir; ağ izin vermezse video kapaksız kaydedilir.
+    const hasThumbnail =
+      "thumbnail_key" in columns ? Boolean(columns.thumbnail_key) : Boolean(previousRow?.thumbnail_key);
+    if (!hasThumbnail && typeof columns.youtube_id === "string") {
+      const fetched = await storeThumbnail(env.MEDIA, columns.youtube_id);
+      if (fetched) {
+        columns.thumbnail_key = fetched;
+        writtenKeys.push(fetched);
+      } else {
+        warnings.push(
+          "YouTube kapak görseli indirilemedi; sitede yedek kapak gösterilir. Dilerseniz bir kapak görseli yükleyin.",
+        );
+      }
+    }
+  }
+
+  const now = nowIso();
+  const names = Object.keys(columns);
+  const values = names.map((name) => columns[name] ?? null);
+  const detail = JSON.stringify({ label: rowLabel(resource, { ...previousRow, ...columns }), type: resource.key });
+  const statements: D1PreparedStatement[] = [];
+  const unique = resource.uniqueColumn;
+  let ownerRef: string;
+  let ownerParams: (string | number | null)[];
+
+  if (id === null) {
+    statements.push(
+      db
+        .prepare(
+          `INSERT INTO ${resource.table} (${[...names, "created_at", "updated_at"].join(", ")})
+           VALUES (${[...names, "created_at", "updated_at"].map(() => "?").join(", ")}) RETURNING id`,
+        )
+        .bind(...values, now, now),
+      // Hemen ardından: last_insert_rowid() bu toplu işlemde az önce eklenen satırı gösterir.
+      db
+        .prepare(
+          "INSERT INTO audit_log (at, actor, action, entity, entity_id, detail) VALUES (?, ?, 'resource.create', ?, CAST(last_insert_rowid() AS TEXT), ?)",
+        )
+        .bind(now, actor, resource.table, detail),
+    );
+    ownerRef = `(SELECT id FROM ${resource.table} WHERE ${unique ?? "id"} = ?)`;
+    ownerParams = [unique ? (columns[unique] ?? null) : null];
+  } else {
+    statements.push(
+      db
+        .prepare(
+          `UPDATE ${resource.table} SET ${names.map((name) => `${name} = ?`).join(", ")}, updated_at = ? WHERE id = ? AND updated_at = ?`,
+        )
+        .bind(...values, now, id, parsed.version),
+      db
+        .prepare(
+          `INSERT INTO audit_log (at, actor, action, entity, entity_id, detail)
+           SELECT ?, ?, 'resource.update', ?, CAST(id AS TEXT), ? FROM ${resource.table} WHERE id = ? AND updated_at = ?`,
+        )
+        .bind(now, actor, resource.table, detail, id, now),
+    );
+    // Bağlı satırlar yalnız ana satır bu işlemde güncellendiyse yazılır; sürüm çakışmasında hiçbiri yazılmaz
+    // (alt sorgu NULL döner: silme hiçbir satıra dokunmaz, ekleme NOT NULL kuralına takılıp işlemi geri alır).
+    ownerRef = `(SELECT id FROM ${resource.table} WHERE id = ? AND updated_at = ?)`;
+    ownerParams = [id, now];
+  }
+
+  const hasDependents = resource.fields.some((field) => field.kind === "relation" || field.kind === "links");
+  if (hasDependents && id === null && !unique) throw new Error(`${resource.table} için benzersiz sütun tanımlı değil.`);
+  for (const field of resource.fields) {
+    if (field.kind === "relation" && field.relation) {
+      const rel = field.relation;
+      if (id !== null)
+        statements.push(
+          db.prepare(`DELETE FROM ${rel.table} WHERE ${rel.ownerColumn} = ${ownerRef}`).bind(...ownerParams),
+        );
+      for (const target of parsed.relations[field.name] ?? []) {
+        statements.push(
+          db
+            .prepare(`INSERT INTO ${rel.table} (${rel.ownerColumn}, ${rel.targetColumn}) VALUES (${ownerRef}, ?)`)
+            .bind(...ownerParams, target),
+        );
+      }
+    }
+    if (field.kind === "links" && parsed.links) {
+      if (id !== null)
+        statements.push(db.prepare(`DELETE FROM book_links WHERE book_id = ${ownerRef}`).bind(...ownerParams));
+      parsed.links.forEach((link, index) => {
+        statements.push(
+          db
+            .prepare(`INSERT INTO book_links (book_id, label, url, sort_order) VALUES (${ownerRef}, ?, ?, ?)`)
+            .bind(...ownerParams, link.label, link.url, index),
+        );
+      });
+    }
+  }
+
+  const cleanup = async () => {
+    if (!imageField) return;
+    for (const key of writtenKeys) await deleteImageIfUnused(env, resource, imageField.name, key);
+  };
+
+  let savedId: number;
+  try {
+    const results = await db.batch<{ id: number }>(statements);
+    const first = results[0];
+    if (id === null) {
+      savedId = Number(first?.results[0]?.id);
+    } else if ((first?.meta.changes ?? 0) === 0) {
+      await cleanup();
+      return { ok: false, errors: { _: CONFLICT_MESSAGE } };
+    } else {
+      savedId = id;
+    }
+  } catch (error) {
+    await cleanup();
+    const text = errorText(error);
+    const column = /UNIQUE constraint failed: \w+\.(\w+)/.exec(text)?.[1];
+    if (column) {
+      const known = resource.fields.some((field) => field.name === column);
+      return {
+        ok: false,
+        errors: {
+          [known ? column : "_"]:
+            `Bu değer başka bir ${resource.singular.toLocaleLowerCase("tr")} kaydında kullanılıyor; farklı bir değer girin.`,
+        },
+      };
+    }
+    if (/FOREIGN KEY constraint failed/.test(text)) {
+      return {
+        ok: false,
+        errors: {
+          _: "Seçtiğiniz bağlantılı kayıtlardan biri (yayınevi, seri, sınav, konu) bu arada silinmiş. Sayfayı yenileyip tekrar deneyin.",
+        },
+      };
+    }
+    if (id !== null && /NOT NULL constraint failed: \w+\.(book_id|video_id)/.test(text))
+      return { ok: false, errors: { _: CONFLICT_MESSAGE } };
+    throw error;
+  }
+
+  if (replacedKey && imageField && replacedKey !== columns[imageField.name])
+    await deleteImageIfUnused(env, resource, imageField.name, replacedKey);
+  const row = (await loadRow(db, resource, savedId)) ?? {};
+  return { ok: true, id: savedId, row, previousRow, warnings };
+}
+
+export async function deleteResource(
+  env: Bindings,
+  resource: ResourceDef,
+  id: number,
+  actor: string,
+): Promise<Record<string, unknown> | null> {
+  const db = env.DB;
+  const row = await loadRow(db, resource, id);
+  if (!row) return null;
+  const results = await db.batch([
+    db.prepare(`DELETE FROM ${resource.table} WHERE id = ?`).bind(id),
+    // changes(): az önceki DELETE'in sildiği satır sayısı; kayıt bu arada silinmişse işlem kaydı yazılmaz.
+    db
+      .prepare(
+        "INSERT INTO audit_log (at, actor, action, entity, entity_id, detail) SELECT ?, ?, 'resource.delete', ?, ?, ? WHERE changes() > 0",
+      )
+      .bind(
+        nowIso(),
+        actor,
+        resource.table,
+        String(id),
+        JSON.stringify({ label: rowLabel(resource, row), type: resource.key }),
+      ),
+  ]);
+  if ((results[0]?.meta.changes ?? 0) === 0) return null;
+  for (const field of resource.fields) {
+    const key = row[field.name];
+    if (field.kind === "image" && typeof key === "string") await deleteImageIfUnused(env, resource, field.name, key);
+  }
+  return row;
+}

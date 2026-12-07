@@ -1,0 +1,196 @@
+// Yönetim panelinden değiştirilebilen ayarlar ve sayfa metinleri. Değerler "settings" tablosunda JSON
+// olarak durur; eksik ya da bozuk bir değer varsa koddaki varsayılan kullanılır (site hiçbir zaman
+// ayar yüzünden açılmaz hale gelmez). Ayarların yapısı (hangi alanların olduğu) koddadır.
+import { z } from "zod";
+import { DEFAULT_KVKK_MD } from "../content/kvkk.ts";
+
+const text = (max: number) => z.string().max(max);
+
+export const SETTINGS_SCHEMAS = {
+  site: z.object({
+    name: text(80).min(1),
+    tagline: text(40),
+    description: text(300),
+    footerNote: text(300),
+  }),
+  home: z.object({
+    heroTitle: text(120).min(1),
+    heroBodyMd: text(4000),
+    heroButtonLabel: text(40),
+    heroImageKey: text(200),
+    heroImageAlt: text(200),
+    booksTitle: text(80),
+    booksIntro: text(400),
+    askBandTitle: text(80),
+    askBandText: text(400),
+    videosBandTitle: text(80),
+    videosBandText: text(600),
+    questionsTitle: text(80),
+  }),
+  about: z.object({
+    title: text(120).min(1),
+    bodyMd: text(20_000),
+    imageKey: text(200),
+    imageAlt: text(200),
+  }),
+  ask: z.object({
+    introMd: text(4000),
+    afterSubmitMd: text(2000),
+  }),
+  contact: z.object({
+    introMd: text(4000),
+    publicEmail: text(254),
+  }),
+  kvkk: z.object({
+    bodyMd: text(40_000),
+    updatedOn: text(40),
+  }),
+  questions: z.object({
+    open: z.boolean(),
+    closedMessage: text(300),
+    perDevicePerDay: z.number().int().min(1).max(50),
+    perIpPerDay: z.number().int().min(1).max(500),
+    notifyTeacher: z.boolean(),
+  }),
+  contactForm: z.object({
+    open: z.boolean(),
+    perIpPerDay: z.number().int().min(1).max(100),
+    notifyTeacher: z.boolean(),
+  }),
+  moderation: z.object({
+    /** Satır başına bir kelime; "+kök" ekli halleri de yakalar, "!kelime" yanlış alarmı düzeltir. */
+    extraWords: z.array(text(60)).max(500),
+  }),
+  retention: z.object({
+    unansweredQuestionDays: z.number().int().min(30).max(3650),
+    contactMessageDays: z.number().int().min(30).max(3650),
+  }),
+} as const;
+
+export type SettingsKey = keyof typeof SETTINGS_SCHEMAS;
+export type Settings = { [K in SettingsKey]: z.infer<(typeof SETTINGS_SCHEMAS)[K]> };
+
+export const DEFAULT_SETTINGS: Settings = {
+  site: {
+    name: "Kadir Başar",
+    tagline: "Türkçe · ALES · DGS",
+    description:
+      "Türkçe öğretmeni Kadir Başar'ın sitesi: ALES ve DGS Türkçe kitapları, ders videoları ve öğrencilerin sorularına verilen cevaplar.",
+    footerNote: "Sorularınız ve önerileriniz için her zaman buradayım.",
+  },
+  home: {
+    heroTitle: "Merhaba! Ben Kadir Başar",
+    heroBodyMd: [
+      "Türkçe öğretmeniyim. Yıllardır ALES ve DGS'ye hazırlanan öğrencilerle sözcükten paragrafa, sözel mantıktan soru çözümüne kadar Türkçenin her adımında birlikte çalışıyorum.",
+      "Benim Hocam Yayınları'ndan çıkan kitaplarımda ve YouTube'daki ücretsiz ders serilerimde anlattığım her konuyu, sınavda karşınıza çıkacak soru tipleriyle birlikte ele alıyorum.",
+      "Takıldığınız bir soru olursa buradan sorabilirsiniz; cevabını sizinle ve sizin gibi hazırlanan herkesle paylaşırım.",
+    ].join("\n\n"),
+    heroButtonLabel: "Hakkımda",
+    heroImageKey: "",
+    heroImageAlt: "Kadir Başar",
+    booksTitle: "Kitaplarım",
+    booksIntro: "Konu anlatımı, soru bankası ve deneme: hepsi ÖSYM'nin soru tarzına göre hazırlandı.",
+    askBandTitle: "Takıldığın bir soru mu var?",
+    askBandText: "Üye olmadan sor, fotoğrafını ekle. Cevapladığımda burada yayınlarım.",
+    videosBandTitle: "YouTube derslerim",
+    videosBandText:
+      "ALES ve DGS Türkçe konularını baştan sona anlattığım ücretsiz ders serileri: sözcükte anlamdan sözel mantığa, her konu soru çözümüyle birlikte.",
+    questionsTitle: "Son cevaplanan sorular",
+  },
+  about: {
+    title: "Hakkımda",
+    bodyMd: [
+      "Türkçe öğretmeniyim ve uzun süredir lisansüstü ve dikey geçiş sınavlarına, özellikle **ALES** ve **DGS**'ye hazırlanan öğrencilere Türkçe dersi veriyorum.",
+      "Derslerimde Türkçeyi ezberlenecek kurallar yığını olarak değil, okuduğunu doğru anlama becerisi olarak ele alıyorum: sözcükte ve cümlede anlam, paragraf ve sözel mantık konularını, ÖSYM'nin soru tarzını çözümleyerek anlatıyorum.",
+      "## Kitaplarım",
+      "Benim Hocam Yayınları'ndan çıkan ALES ve DGS Türkçe kitaplarımı; video ders notları, soru bankaları ve denemelerle konu anlatımından sınav provasına kadar her aşamada işinize yarayacak biçimde hazırladım.",
+      "## Videolarım",
+      "Benim Hocam YouTube kanalındaki ALES-DGS Türkçe serilerinde bütün konuları, konu anlatımı ve soru çözümüyle birlikte ücretsiz olarak izleyebilirsiniz.",
+    ].join("\n\n"),
+    imageKey: "",
+    imageAlt: "Kadir Başar",
+  },
+  ask: {
+    introMd:
+      "Takıldığınız soruyu yazın, isterseniz fotoğrafını ekleyin. Üye olmanız gerekmez. Sorunuzu cevapladığımda, gönderdikten sonra size verilen takip bağlantısından cevabı görebilirsiniz.",
+    afterSubmitMd:
+      "Sorunuz bana ulaştı. Cevapladığımda aşağıdaki takip bağlantısından görebilirsiniz. Sorunuz herkese yararlı olacaksa, adınız olmadan sitede de yayınlayabilirim.",
+  },
+  contact: {
+    introMd:
+      "Kitaplar, dersler, iş birlikleri ya da aklınıza takılan herhangi bir konu için bana bu formdan yazabilirsiniz. Ders konusundaki sorularınız için [Soru-Cevap](/soru-sor) bölümünü kullanmanız, cevabın herkese yararlı olmasını sağlar.",
+    publicEmail: "info@kadirbasar.com",
+  },
+  kvkk: {
+    bodyMd: DEFAULT_KVKK_MD,
+    updatedOn: "7 Aralık 2026",
+  },
+  questions: {
+    open: true,
+    closedMessage: "Soru alımına kısa bir ara verdim. Lütfen daha sonra tekrar deneyin.",
+    perDevicePerDay: 3,
+    perIpPerDay: 10,
+    notifyTeacher: true,
+  },
+  contactForm: {
+    open: true,
+    perIpPerDay: 5,
+    notifyTeacher: true,
+  },
+  moderation: {
+    extraWords: [],
+  },
+  retention: {
+    unansweredQuestionDays: 365,
+    contactMessageDays: 730,
+  },
+};
+
+export const SETTINGS_KEYS = Object.keys(SETTINGS_SCHEMAS) as SettingsKey[];
+
+/** Bütün ayarları tek sorguda okur; her anahtar ayrı ayrı doğrulanır ve varsayılanla birleştirilir. */
+export async function loadSettings(db: D1Database): Promise<Settings> {
+  const rows = await db.prepare("SELECT key, value FROM settings").all<{ key: string; value: string }>();
+  return settingsFromRows(rows.results);
+}
+
+export function settingsFromRows(rows: readonly { key: string; value: string }[]): Settings {
+  const stored = new Map(rows.map((row) => [row.key, row.value]));
+  const settings = structuredClone(DEFAULT_SETTINGS);
+  for (const key of SETTINGS_KEYS) {
+    const raw = stored.get(key);
+    if (raw === undefined) continue;
+    try {
+      const merged = { ...DEFAULT_SETTINGS[key], ...JSON.parse(raw) };
+      const parsed = SETTINGS_SCHEMAS[key].safeParse(merged);
+      if (parsed.success) (settings as Record<SettingsKey, unknown>)[key] = parsed.data;
+      else console.error(JSON.stringify({ msg: "settings_invalid", key, issues: parsed.error.issues.length }));
+    } catch {
+      console.error(JSON.stringify({ msg: "settings_unparseable", key }));
+    }
+  }
+  return settings;
+}
+
+/**
+ * Ayarı yazan sorgu. expectedUpdatedAt verilirse iyimser eşzamanlılık uygulanır: kayıt, form açıldıktan
+ * sonra başka bir oturumda değiştirildiyse (ya da ilk kez oluşturulduysa) hiçbir satır değişmez
+ * (meta.changes = 0). Boş dize "henüz hiç kaydedilmemiş" demektir.
+ */
+export function saveSettingStatement(
+  db: D1Database,
+  key: SettingsKey,
+  value: unknown,
+  actor: string,
+  expectedUpdatedAt?: string,
+  now: string = new Date().toISOString(),
+): D1PreparedStatement {
+  const parsed = SETTINGS_SCHEMAS[key].parse(value);
+  const guard = expectedUpdatedAt === undefined ? "" : " WHERE settings.updated_at = ?";
+  const statement = db.prepare(
+    `INSERT INTO settings (key, value, updated_at, updated_by) VALUES (?, ?, ?, ?)
+     ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at, updated_by = excluded.updated_by${guard}`,
+  );
+  const params = [key, JSON.stringify(parsed), now, actor];
+  return expectedUpdatedAt === undefined ? statement.bind(...params) : statement.bind(...params, expectedUpdatedAt);
+}

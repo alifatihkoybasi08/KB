@@ -1,0 +1,293 @@
+# Yönetim Paneli Kullanım Kılavuzu
+
+Bu kılavuz, kadirbasar.com yönetim panelinde yapabileceğiniz her şeyi adım adım anlatır. Panelde kaybolursanız sol menünün en altındaki **Kullanım kılavuzu** bağlantısıyla bu sayfaya dönebilirsiniz.
+
+Kısaca: sitenin **yapısı** (menüler, sayfa düzeni, renkler) sabittir; **içindeki her şey** (yazılar, fotoğraflar, kitaplar, videolar, soru-cevaplar, duyurular, sosyal medya hesapları) bu panelden değiştirilebilir.
+
+## 1. Panele giriş
+
+Panelin adresi: **kadirbasar.com/yonetim**
+
+Panele yalnız yönetici olarak tanımlanan iki Google hesabı girebilir. Giriş iki adımlıdır:
+
+1. **Google hesabınızla giriş:** Açılan ekranda “Google ile giriş yap”ı seçin ve her zamanki Google hesabınızla girin.
+2. **Doğrulama kodu:** Telefonunuzdaki doğrulama uygulamasının gösterdiği 6 haneli kodu yazın.
+
+Şifreniz hiçbir zaman sitede saklanmaz; Google hesabınızın güvenliği sizin güvenliğinizdir. Google hesabınızda da iki adımlı doğrulamanın açık olması önerilir.
+
+### İlk girişte doğrulama uygulamasını kurmak
+
+İlk girişinizde site sizden bir doğrulama uygulaması kurmanızı ister. Bir kez yapılır:
+
+1. Telefonunuza **Google Authenticator** ya da **Microsoft Authenticator** uygulamasını kurun (ücretsizdir).
+2. Uygulamada “+” düğmesine basıp **QR kodu tara**yı seçin ve ekrandaki kareyi okutun.
+3. Uygulamanın gösterdiği 6 haneli kodu siteye yazın ve **Doğrula**ya basın.
+4. Ekrana 10 adet **kurtarma kodu** gelir. Bunları **yazdırın** ya da güvenli bir yere kaydedin. Telefonunuzu kaybederseniz panele bu kodlardan biriyle girersiniz. Her kod bir kez kullanılır.
+
+### Oturum süresi
+
+Panelde oturumunuz 12 saat açık kalır; 3 saat hiçbir işlem yapmazsanız daha erken kapanır. İşiniz bitince sol menünün üstünde, e-posta adresinizin altındaki **Çıkış yap** düğmesine basmanız (telefonda önce sağ üstteki **Menü** düğmesine dokunun), özellikle ortak kullanılan bilgisayarlarda önemlidir.
+
+### Telefonumu kaybettim
+
+- Kurtarma kodlarınızdan biriyle girin, sonra **Hesap ve güvenlik** sayfasından doğrulamayı yeni telefonunuza kurmak için diğer yöneticiden sıfırlama isteyin ya da yeni kurtarma kodları oluşturun.
+- Kurtarma kodlarınız da yoksa: diğer yönetici **Hesap ve güvenlik → Telefonunu kaybetti: doğrulamayı sıfırla** düğmesiyle sizin doğrulamanızı sıfırlar. Bir sonraki girişinizde doğrulama uygulamasını yeniden kurarsınız.
+
+> Demo (deneme) sürümünde Google yerine yalnız e-posta adresiyle deneme girişi yapılır. Bu yalnız bilgisayardaki deneme kopyasında vardır; gerçek sitede bulunmaz.
+
+## 2. Panel (ana ekran)
+
+Girişten sonra ilk gördüğünüz ekrandır:
+
+- **Cevap bekleyen soru** ve **okunmamış mesaj** sayıları turuncu kutularda görünür. Kutuya tıklayınca ilgili listeye gidersiniz.
+- **Cevap bekleyen sorular** kutusunda en eski 5 soru listelenir: önce bekleyeni cevaplamanız için.
+- **Hızlı işlemler** ile sık yaptığınız işlere tek tıkla ulaşırsınız.
+
+Sol menüde **Sorular** ve **Mesajlar**ın yanındaki sayı, bekleyen iş sayısıdır.
+
+## 3. Soruları cevaplamak
+
+Öğrenciler **Soru sor** sayfasından üye olmadan soru gönderir. Sorular siz cevaplamadan sitede görünmez.
+
+### Soru listesi
+
+**Sorular** sayfasında sekmeler vardır:
+
+| Sekme      | Anlamı                                                      |
+| ---------- | ----------------------------------------------------------- |
+| Bekleyen   | Henüz cevaplanmamış sorular (en eskisi en üstte)            |
+| Yayında    | Cevaplanmış ve sitede herkese açık sorular                  |
+| Özel cevap | Cevaplanmış ama yalnız soran öğrencinin görebildiği sorular |
+| Reddedilen | Cevaplanmayacak sorular                                     |
+| İstenmeyen | Kötüye kullanım (reklam, hakaret vb.) olarak işaretlenenler |
+| Hepsi      | Bütün sorular                                               |
+
+Arama kutusuyla soru metninde arama yapabilirsiniz.
+
+### Bir soruyu cevaplamak
+
+Sorunun üzerine tıklayın. Ekranın solunda (telefonda üstte) öğrencinin **özgün sorusu**, gönderdiği **fotoğraflar** ve bilgiler (sınav, kitap, sayfa, e-posta bildirimi isteyip istemediği) görünür. Sağda (telefonda altta) cevap formu vardır:
+
+1. **Soru metni:** Sitede görünecek soru metni. Öğrencinin yazdığını düzeltebilirsiniz: yazım hatası, gereksiz selamlaşma, öğrencinin yanlışlıkla yazdığı telefon numarası gibi kişisel bilgiler. Özgün metin değişmez; solda durur.
+2. **Takma ad:** Öğrenci bir takma ad yazdıysa burada görünür. “Takma ad sitede görünsün” işaretli değilse sitede “Bir öğrenci” yazar.
+3. **Sınav, konu, kitap, sayfa:** Sorunun sitede doğru süzgeçlerde görünmesi için seçin. Özellikle **konu** seçmek, öğrencilerin benzer soruları bulmasını kolaylaştırır.
+4. **Cevap:** Çözümünüzü yazın. Kalın, italik, madde işareti kullanabilirsiniz (bkz. 15. bölüm, “Yazı biçimlendirme”).
+5. **Çözüm fotoğrafları:** Kâğıda yazdığınız çözümün fotoğrafını ekleyebilirsiniz (en çok 3).
+6. **Videolu anlatım:** Bu soruyu bir videonuzda çözdüyseniz videoyu listeden seçin ve isterseniz başlangıç dakikasını yazın (örnek: 12:30). Video öğrenciye o dakikadan başlar.
+7. **Öğrenci fotoğrafları:** Öğrencinin sorusunun yanındaki her fotoğrafın altında **Yayında göster** kutusu vardır. Sorunun anlaşılması için gerekli fotoğrafları işaretleyin. İşaretlemediğiniz fotoğraflar sitede görünmez; yalnız siz ve soran öğrenci görür.
+
+Sonra aşağıdaki düğmelerden birine basın:
+
+| Düğme                           | Ne olur?                                                                                                                                             |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Cevapla ve sitede yayınla**   | Soru ve cevap sitede herkese açılır. Öğrenci takip bağlantısından cevabı görür.                                                                      |
+| **Yalnız soran kişiye cevapla** | Cevap sitede yayınlanmaz; yalnız öğrenci takip bağlantısından görür. Kişisel ya da herkese yararlı olmayan sorular için.                             |
+| **Taslak olarak kaydet**        | Yazdıklarınız kaydedilir, soru “Bekleyen” olarak kalır. Sonra devam edebilirsiniz.                                                                   |
+| **Reddet**                      | Soru cevaplanmaz. “Soru cevaplanmayacaksa neden?” alanına yazdığınız açıklamayı öğrenci görür (örnek: “Fotoğraf okunmuyor, lütfen yeniden gönder.”). |
+
+**E-posta bildirimi:** Öğrenci soruyu gönderirken e-posta adresini bıraktıysa, soruyu ilk cevapladığınızda (ya da reddettiğinizde) ona otomatik bir e-posta gider. E-posta adresi bir kez kullanılır ve hemen silinir; panelde de görünmez. (Öğrencilere e-posta gönderimi sitenin kurulumunda kapatılmışsa soru formunda e-posta alanı hiç görünmez; öğrenciler cevabı takip bağlantısından izler.)
+
+### Yayındaki bir soruyu düzeltmek
+
+Yayında bir soruyu açın, değiştirin ve yeniden **Cevapla ve sitede yayınla**ya basın. Sitedeki sayfa güncellenir. Öğrenciye ikinci bir e-posta gitmez.
+
+### Tehlikeli işlemler
+
+Formun altındaki kırmızı çizgili bölümde:
+
+- **Yayından kaldır:** Soru sitede görünmez olur ama öğrenci cevabı görmeye devam eder (soru “Özel cevap” olur).
+- **İstenmeyen olarak işaretle:** Reklam, hakaret gibi kötüye kullanım için. Fotoğraflar hemen silinir.
+- **Kalıcı olarak sil:** Soru, fotoğrafları ve cevabı geri dönüşsüz silinir.
+
+### Günlük soru sınırı
+
+Bir öğrenci günde en çok **3** soru sorabilir (Ayarlar’dan değiştirilebilir). Bu sınır, birkaç kişinin siteyi soruyla doldurmasını engeller.
+
+### İki yönetici aynı anda aynı soruyu cevaplarsa
+
+Biriniz kaydettikten sonra diğeriniz kaydetmeye çalışırsa site “Bu soru siz düzenlerken başka bir oturumda değiştirildi” uyarısı verir ve hiçbir şeyin üzerine yazmaz. Sayfayı yenileyip son hâline bakın.
+
+## 4. Mesajlar
+
+**İletişim** sayfasındaki formdan gelen mesajlar buradadır. Bir mesajı açtığınızda “okundu” sayılır.
+
+- **E-postayla yanıtla:** Kendi e-posta programınızı, gönderenin adresi yazılı olarak açar. Yanıtınız sizin e-postanızdan gider.
+- **Arşivle:** Gelen kutusunu temiz tutmak için.
+- **Okunmadı olarak işaretle:** Sonra dönmek istediğiniz mesajlar için.
+- **Mesajı sil:** Kalıcı olarak siler.
+
+Mesajlar, Ayarlar’daki saklama süresi (varsayılan 2 yıl) dolunca kendiliğinden silinir.
+
+## 5. Yayınlar (kitaplar) ve yayınevleri
+
+### Yeni kitap eklemek
+
+**Yayınlar → Yeni kitap**:
+
+1. **Kitap adı** yazın. **Adres (kısa ad)** kendiliğinden dolar (örnek: `2027-ales-turkce-soru-bankasi`); kitabın sayfası `kadirbasar.com/yayinlar/2027-ales-turkce-soru-bankasi` olur.
+2. **Yayınevi**, **baskı yılı**, **ISBN**, **sayfa sayısı**, **boyut** gibi bilgileri doldurun. Boş bıraktıklarınız sitede görünmez.
+3. **Sınavlar:** Kitap hangi sınavlar içinse işaretleyin (ALES, DGS…). Yayınlar sayfasındaki süzgeçler buna göre çalışır.
+4. **Tanıtım yazısı:** Kitabın sayfasında görünen açıklama.
+5. **Satın alma bağlantıları:** Her satıra mağaza adı (örnek: “Kitapyurdu”) ve kitabın o mağazadaki adresini yapıştırın. **İlk satır**, kartlardaki büyük **Satın al** düğmesi olur. Bağlantıyı almak için mağazada kitabın sayfasını açın ve tarayıcının adres çubuğundaki adresi kopyalayın.
+6. **Kapak görseli:** Kitabın ön kapak fotoğrafını yükleyin (JPEG, PNG ya da WebP; en çok 10 MB).
+7. **Durum:** “Yayında” sitede görünür; “Taslak” görünmez.
+8. **Sıra:** Küçük sayı önce gösterilir. En yeni kitabınızın başta görünmesi için ona daha küçük bir sayı verin.
+9. **Ana sayfada göster:** İşaretli kitaplar ana sayfadaki “Kitaplarım” bölümünde görünür.
+
+**Kitap ekle**ye basın. Kayıttan sonra sayfanın altındaki **Sitede gör** bağlantısıyla sonucu kontrol edebilirsiniz.
+
+### Kitabı kaldırmak
+
+Kitabı geçici olarak gizlemek için durumunu **Taslak** yapın. Tamamen silmek için kitabı açın ve en alttaki **Kalıcı olarak sil** düğmesini kullanın.
+
+### Yayınevleri
+
+Kitap formundaki yayınevi listesi buradan gelir. Yeni bir yayınevinden kitabınız çıktıysa önce **Yayınevleri → Yeni yayınevi** ile ekleyin.
+
+## 6. Videolar ve seriler
+
+### Yeni video eklemek
+
+**Videolar → Yeni video**:
+
+1. YouTube’da videoyu açın, adres çubuğundaki bağlantıyı (ya da “Paylaş” düğmesindeki bağlantıyı) kopyalayıp **YouTube bağlantısı** alanına yapıştırın.
+2. **Sitede görünen başlık**ı yazın. YouTube’daki başlıktan farklı, daha kısa ve açık bir başlık yazabilirsiniz.
+3. Video bir seriye aitse **Seri**yi ve **Serideki sırası**nı seçin.
+4. **Sınavlar** ve **Konular**ı işaretleyin: Videolar sayfasındaki süzgeçler buna göre çalışır.
+5. Kapak görseli yüklemeniz gerekmez; YouTube’daki kapak kendiliğinden alınır.
+
+Videolar sitede, ziyaretçi oynat düğmesine basınca YouTube’dan yüklenir; ziyaretçi isterse YouTube’da da açabilir.
+
+### Seriler ve otomatik ekleme
+
+**Video serileri**, videoların gruplandığı başlıklardır (örnek: “ALES-DGS Paragraf”). Bir serinin **YouTube oynatma listesi kimliği** girilirse, o oynatma listesine eklediğiniz yeni videolar her gece kendiliğinden siteye eklenir. Hemen eklenmesini isterseniz **Videolar** sayfasındaki **YouTube’dan eşitle** düğmesine basın.
+
+Oynatma listesi kimliği, YouTube’da oynatma listesinin bağlantısındaki `list=` kısmından sonra gelen yazıdır (genellikle `PL` ile başlar).
+
+> Otomatik ekleme için sitenin YouTube anahtarının tanımlı olması gerekir (bir kez, kurulumda yapılır). Tanımlı değilse düğme bunu söyler; videoları elle eklemeye devam edebilirsiniz.
+
+## 7. Sınavlar ve konular
+
+Sitedeki süzgeçlerde görünen sınav (ALES, DGS…) ve konu (Paragraf, Sözcükte Anlam…) listeleridir. Yeni bir sınava hazırlık vermeye başlarsanız buradan ekleyin; kitap, video ve soru formlarında seçenek olarak çıkar.
+
+Bir sınavı ya da konuyu silmek yerine **Sitede göster** kutusunu kaldırmanız önerilir: böylece eski soruların ve videoların bağlantıları bozulmaz.
+
+## 8. Duyurular
+
+Sitenin en üstünde, bütün sayfalarda görünen ince şerittir. Yeni kitap, kampanya, canlı yayın gibi haberler için kullanın.
+
+- **Duyuru metni:** Kısa tutun (en çok 200 karakter).
+- **Bağlantı** ve **bağlantı yazısı:** İsterseniz duyuruya bir bağlantı ekleyin (örnek: bağlantı `/yayinlar`, yazı “Hemen incele”).
+- **Başlangıç** ve **bitiş:** Duyurunun hangi tarihler arasında görüneceği. Boş bırakırsanız hemen başlar ve siz kapatana kadar kalır.
+- Aynı anda yalnız **bir** duyuru görünür. Listede “Şu an sitede” etiketi hangisinin göründüğünü gösterir.
+
+Ziyaretçi duyuruyu kapatırsa, o duyuru o ziyaretçiye bir daha gösterilmez; yeni bir duyuru eklediğinizde yeniden görünür.
+
+## 9. Sosyal medya
+
+Sitenin alt bölümünde ve İletişim sayfasında görünen hesaplarınız. Her hesap için platformu, görünen adı ve adresi (örnek: `https://www.youtube.com/@benimhocam`) yazın. Bir hesabı geçici olarak gizlemek için **Sitede göster** kutusunu kaldırın.
+
+## 10. Sayfa metinleri
+
+**Sayfa metinleri** bölümünden sitedeki yazıları değiştirirsiniz:
+
+| Sayfa                     | Neler var?                                                  |
+| ------------------------- | ----------------------------------------------------------- |
+| **Ana sayfa**             | Karşılama başlığı ve yazısı, fotoğrafınız, bölüm başlıkları |
+| **Hakkımda**              | Biyografiniz ve fotoğrafınız                                |
+| **Soru sor**              | Soru formunun üstündeki açıklama, gönderimden sonraki mesaj |
+| **İletişim**              | Açıklama ve sayfada görünen e-posta adresi                  |
+| **KVKK aydınlatma metni** | Formların altında bağlantısı verilen yasal metin            |
+| **Genel bilgiler**        | Site adı, Google’da görünen açıklama, alt bilgi notu        |
+
+Her sayfada **Kaydet**ten sonra **Sitede gör** bağlantısıyla sonucu kontrol edin.
+
+**Fotoğrafınız:** Ana sayfaya fotoğraf yüklemezseniz karşılama bölümünde kitap kapaklarınız gösterilir. Dikey ya da kare, yüzünüzün net göründüğü bir portre en iyi sonucu verir.
+
+**KVKK metni** yasal bir metindir; değiştirirseniz bir hukukçuya kontrol ettirmeniz önerilir.
+
+## 11. Ayarlar
+
+**Ayarlar** sayfasında dört bölüm vardır; her biri kendi **Kaydet** düğmesiyle kaydedilir:
+
+- **Soru alma:** Soru formunu geçici olarak kapatabilir (örnek: tatildeyken), kapalıyken gösterilecek mesajı yazabilir, öğrenci başına günlük soru sınırını değiştirebilir ve yeni soru gelince e-posta alıp almayacağınızı seçebilirsiniz.
+- **İletişim formu:** Aynı seçenekler iletişim formu için.
+- **Yasaklı kelimeler:** Site yaygın küfür ve hakaretleri zaten tanır ve bu sözcükleri içeren soruları kabul etmez. Buraya yalnız ek kelimeler yazın; her satıra bir kelime:
+  - `kelime`: yalnız bu kelimeyi yakalar.
+  - `+kök`: kelimenin ekli hallerini de yakalar (örnek: `+reklam` → reklamlar, reklamcı…). En az 4 harf olmalı.
+  - `!kelime`: yanlışlıkla engellenen masum bir kelimeye izin verir.
+- **Saklama süreleri:** Kişisel verilerin gereğinden uzun tutulmaması için (KVKK) eski kayıtlar her gece kendiliğinden silinir. Cevaplanmamış sorular ve iletişim mesajlarının kaç gün saklanacağını buradan ayarlayın.
+
+## 12. Giden posta
+
+Sitenin gönderdiği bütün e-postaların listesidir: öğrencilere “sorunuz cevaplandı” bildirimleri ve size gelen “yeni soru”, “yeni mesaj” bildirimleri.
+
+- **Gönderildi:** E-posta alıcısına ulaştı. Gizlilik gereği içeriği silinir, yalnız özeti kalır.
+- **Sırada:** Birkaç dakika içinde gönderilecek.
+- **Gönderilemedi:** E-posta servisi altı denemede de gönderemedi. E-postayı açıp **Yeniden dene** diyebilirsiniz. Sol menüde kırmızı bir sayı görürseniz buraya bakın.
+
+> Demo sürümünde hiçbir e-posta gönderilmez; gönderilecek e-postaları burada okuyabilirsiniz (“Demo: gönderilmedi”).
+
+## 13. İşlem kaydı
+
+Panelde kimin, ne zaman, ne yaptığının listesidir: soru cevaplama, kitap ekleme, ayar değiştirme, giriş gibi. Bir şeyin neden değiştiğini merak ederseniz buraya bakın. Kayıtlar iki yıl saklanır.
+
+## 14. Hesap ve güvenlik
+
+- **Hesabım:** Giriş hesabınız, iki adımlı doğrulamanın durumu ve kalan kurtarma kodu sayısı. Kodlarınız azaldıysa **Yeni kurtarma kodları oluştur**a basın; yeni kodları yazdırın. Eski kodlar artık çalışmaz.
+- **Açık oturumlarım:** Panelin açık olduğu cihazlar. Tanımadığınız bir cihaz görürseniz **Diğer oturumları kapat**a basın ve Google şifrenizi değiştirin.
+- **Yöneticiler:** Panele girebilen hesaplar ve doğrulama durumları. Diğer yönetici telefonunu kaybederse doğrulamasını buradan sıfırlayabilirsiniz.
+
+Yönetici e-posta adresleri güvenlik gereği panelden değiştirilemez; sitenin kurulum ayarlarındadır (yayına alma belgesine bakın).
+
+## 15. Yazı biçimlendirme (Markdown)
+
+Uzun metin alanlarında (cevaplar, tanıtım yazıları, biyografi) şu basit işaretlerle biçim verebilirsiniz:
+
+| Yazdığınız                | Sitede görünen                     |
+| ------------------------- | ---------------------------------- |
+| `**önemli**`              | **önemli** (kalın)                 |
+| `*vurgu*`                 | _vurgu_ (italik)                   |
+| `## Ara başlık`           | Ara başlık                         |
+| `- madde` (satır başında) | • madde                            |
+| `1. adım` (satır başında) | 1. adım (numaralı liste)           |
+| `[Kitaplarım](/yayinlar)` | [Kitaplarım](/yayinlar) (bağlantı) |
+| `> alıntı`                | Girintili alıntı                   |
+| Boş satır                 | Yeni paragraf                      |
+
+Örnek bir cevap:
+
+```
+Doğru cevap **C** seçeneği.
+
+Paragrafın ana düşüncesi son cümlede verilmiş:
+- Birinci cümle konuya giriş yapıyor.
+- İkinci ve üçüncü cümleler örnek veriyor.
+
+Bu konuyu [Paragraf serisinin 3. videosunda](/videolar) ayrıntılı anlattım.
+```
+
+Güvenlik gereği metinlere HTML kodu ya da betik eklenemez; eklenirse düz yazı olarak görünür.
+
+## 16. Sık karşılaşılan durumlar
+
+**Yaptığım değişiklik sitede görünmüyor.**
+Site hızlı açılsın diye sayfalar kısa süre (en çok 2 dakika) önbellekte tutulur. Değişiklikler genellikle hemen görünür; görünmezse 2 dakika bekleyip sayfayı yenileyin.
+
+**“Bu kayıt, siz düzenlerken başka bir oturumda değiştirildi” uyarısı aldım.**
+Diğer yönetici (ya da başka bir sekmede siz) aynı kaydı sizden önce kaydetti. Değişiklikleriniz kaydedilmedi ve kimsenin yazdığı kaybolmadı. Yazdıklarınızı kopyalayın, sayfayı yenileyin ve güncel hâli üzerinde tekrar kaydedin.
+
+**Fotoğraf yüklenmiyor.**
+Yalnız JPEG, PNG ve WebP kabul edilir; dosya en çok 10 MB olabilir. iPhone fotoğrafları yüklenirken telefon onları kendiliğinden JPEG’e çevirir.
+
+**Form hata verince seçtiğim fotoğraf kayboldu.**
+Tarayıcılar güvenlik gereği seçilen dosyayı sayfa yenilendiğinde hatırlamaz. Hatayı düzelttikten sonra fotoğrafı yeniden seçin.
+
+**Bir öğrenci takip bağlantısını kaybetmiş.**
+Takip bağlantısı yalnız öğrencide olan gizli bir anahtardır; sitede bir kopyası yoktur (öğrencinin gizliliği için). Öğrenci aynı tarayıcıdan **Sorularım** sayfasına bakabilir. Bulamazsa sorusunu yeniden göndermesini isteyin. Soru herkese açık yayınlandıysa Soru-Cevap sayfasında da bulabilir.
+
+**Uygunsuz bir soru geldi.**
+Soruyu açıp **İstenmeyen olarak işaretle** deyin. Fotoğrafları hemen silinir, soru hiçbir yerde görünmez.
+
+**Bir şey ters gitti, ne yapayım?**
+Ekrandaki hata mesajının fotoğrafını çekin (sayfanın altında küçük bir “İstek no” varsa onu da) ve site yöneticisine gönderin. Sitede yapılan her işlem kayıt altında olduğu için sorun bulunabilir.

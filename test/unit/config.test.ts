@@ -1,0 +1,122 @@
+import { describe, expect, it } from "vitest";
+import devVarsExample from "../../.dev.vars.example?raw";
+import type { Bindings } from "../../src/bindings.ts";
+import { parseConfig } from "../../src/config.ts";
+import { DAILY_CRON, QUEUE_CRON } from "../../src/crons.ts";
+import wranglerSource from "../../wrangler.jsonc?raw";
+
+/** JSONC (yorumlu JSON): metin içindeki "//" dokunulmadan yorumlar ve sondaki virgüller atılır. */
+function parseJsonc(source: string): unknown {
+  let out = "";
+  let inString = false;
+  for (let i = 0; i < source.length; i++) {
+    const ch = source[i];
+    if (inString) {
+      out += ch;
+      if (ch === "\\") out += source[++i] ?? "";
+      else if (ch === '"') inString = false;
+    } else if (ch === '"') {
+      inString = true;
+      out += ch;
+    } else if (ch === "/" && source[i + 1] === "/") {
+      while (i < source.length && source[i] !== "\n") i++;
+      out += "\n";
+    } else if (ch === "/" && source[i + 1] === "*") {
+      i = source.indexOf("*/", i + 2) + 1;
+    } else {
+      out += ch;
+    }
+  }
+  return JSON.parse(out.replace(/,(\s*[}\]])/g, "$1"));
+}
+
+/** .dev.vars biçimi: "AD=değer" satırları; "#" ile başlayan satırlar yorumdur. */
+function parseDevVars(source: string): Record<string, string> {
+  const vars: Record<string, string> = {};
+  for (const line of source.split(/\r?\n/)) {
+    const match = /^\s*([A-Z][A-Z0-9_]*)\s*=(.*)$/.exec(line);
+    if (match?.[1]) vars[match[1]] = (match[2] ?? "").trim();
+  }
+  return vars;
+}
+
+interface WranglerConfig {
+  vars: Record<string, string>;
+  triggers: { crons: string[] };
+  env: { production: { vars: Record<string, string>; triggers: { crons: string[] } } };
+}
+
+const wrangler = parseJsonc(wranglerSource) as WranglerConfig;
+const fakeBindings = { DB: {}, UPLOADS: {}, MEDIA: {}, ASSETS: {} } as unknown as Bindings;
+const SECRET = "x".repeat(48);
+/** "npm run setup"ın .dev.vars dosyasını oluşturduğu örnek (HASH_SECRET boş; kurulum rastgele doldurur). */
+const localSecrets = parseDevVars(devVarsExample);
+
+describe("yapılandırma", () => {
+  it("zamanlanmış görevler wrangler.jsonc ile koddaki sabitlerle aynı", () => {
+    expect([...wrangler.triggers.crons].sort()).toEqual([DAILY_CRON, QUEUE_CRON].sort());
+    expect([...wrangler.env.production.triggers.crons].sort()).toEqual([DAILY_CRON, QUEUE_CRON].sort());
+  });
+
+  it("yerel geliştirme ayarları geçerli (wrangler.jsonc ve .dev.vars örneği)", () => {
+    const result = parseConfig({ ...fakeBindings, ...wrangler.vars, ...localSecrets, HASH_SECRET: SECRET });
+    expect(result.ok ? [] : result.errors).toEqual([]);
+  });
+
+  it("e-posta adresleri ve gizli değerler herkese açık yapılandırma dosyasında durmaz", () => {
+    for (const name of ["HASH_SECRET", "ADMIN_EMAILS", "NOTIFY_EMAIL", "TURNSTILE_SECRET_KEY", "YOUTUBE_API_KEY"]) {
+      expect(wrangler.vars, name).not.toHaveProperty(name);
+      expect(wrangler.env.production.vars, name).not.toHaveProperty(name);
+    }
+  });
+
+  it("HASH_SECRET olmadan çalışmaz ve kurulum komutunu söyler", () => {
+    const result = parseConfig({ ...fakeBindings, ...wrangler.vars, ...localSecrets });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.errors.join(" ")).toContain("npm run setup");
+  });
+
+  it("canlı ortam doldurulmamış değerlerle çalışmayı reddeder", () => {
+    const result = parseConfig({ ...fakeBindings, ...wrangler.env.production.vars, HASH_SECRET: SECRET });
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      const errors = result.errors.join("\n");
+      expect(errors).toContain("ACCESS_TEAM_DOMAIN");
+      expect(errors).toContain("ACCESS_AUD");
+      expect(errors).toContain("TURNSTILE_SITE_KEY");
+      expect(errors).toContain("ADMIN_EMAILS");
+      expect(errors).toContain("STUDENT_EMAIL");
+    }
+  });
+
+  it("canlı ortam eksiksiz ayarlarla çalışır; yerel giriş ve kapalı bot doğrulaması kabul edilmez", () => {
+    const production = {
+      ...fakeBindings,
+      ...wrangler.env.production.vars,
+      MAILER: {} as SendEmail,
+      ACCESS_TEAM_DOMAIN: "kadirbasar.cloudflareaccess.com",
+      ACCESS_AUD: "a".repeat(64),
+      TURNSTILE_SITE_KEY: "0x4AAAAAAA",
+      TURNSTILE_SECRET_KEY: "0x4AAAAAAA-gizli",
+      ADMIN_EMAILS: "hoca@ornek.com, yonetici@ornek.com",
+      NOTIFY_EMAIL: "hoca@ornek.com",
+      STUDENT_EMAIL: "off",
+      HASH_SECRET: SECRET,
+    };
+    const ok = parseConfig(production);
+    expect(ok.ok ? [] : ok.errors).toEqual([]);
+    if (ok.ok) {
+      expect(ok.config.secureCookies).toBe(true);
+      expect([...ok.config.adminEmails]).toEqual(["hoca@ornek.com", "yonetici@ornek.com"]);
+    }
+    expect(parseConfig({ ...production, ADMIN_AUTH_MODE: "dev" }).ok).toBe(false);
+    expect(parseConfig({ ...production, TURNSTILE_MODE: "off" }).ok).toBe(false);
+    expect(parseConfig({ ...production, SITE_URL: "http://kadirbasar.com" }).ok).toBe(false);
+    expect(parseConfig({ ...production, HASH_SECRET: "kisa" }).ok).toBe(false);
+    expect(parseConfig({ ...production, MAILER: undefined }).ok).toBe(false);
+    expect(parseConfig({ ...production, STUDENT_EMAIL: "evet" }).ok).toBe(false);
+    const paid = parseConfig({ ...production, STUDENT_EMAIL: "on" });
+    expect(paid.ok && paid.config.email.students).toBe(true);
+    expect(ok.ok && ok.config.email.students).toBe(false);
+  });
+});

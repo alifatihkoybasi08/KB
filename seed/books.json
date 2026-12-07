@@ -1,0 +1,106 @@
+{
+  "_kaynak": "Benim Hocam Yayınları resmi sitesi (benimhocam.com) ürün sayfaları, 2026-12-07. Tanıtım metinleri kitapların önsözlerinden (yazarın kendi cümleleri) ve kapak bilgilerinden alındı.",
+  "publishers": [
+    {
+      "slug": "benim-hocam-yayinlari",
+      "name": "Benim Hocam Yayınları",
+      "websiteUrl": "https://www.benimhocam.com/kadir-basar"
+    }
+  ],
+  "books": [
+    {
+      "slug": "2027-ales-turkce-soru-bankasi",
+      "title": "2027 ALES Türkçe Soru Bankası",
+      "subtitle": "Sözel Yetenek ve Sözel Mantık",
+      "publisher": "benim-hocam-yayinlari",
+      "coAuthors": "",
+      "isbn": "9786255761415",
+      "pageCount": "320",
+      "format": "21 × 27 cm",
+      "editionYear": 2027,
+      "exams": ["ales"],
+      "featured": true,
+      "cover": "ales-soru-bankasi-2027.jpg",
+      "description": "Elinizdeki kitap, ÖSYM'nin ALES için hazırladığı sözel bölüm sorularının içeriklerinin tamamını kapsıyor. Kitaptaki bütün sorular ve çözümleri; sözcükleri, cümleleri ve metinleri anlama ve kavrama, metinlerdeki kavramlar arasındaki ilişkileri belirleme, yargılar arasında bağlantı kurma gibi becerileri geliştirmeye yönelik hazırlandı.\n\n- Çıkmış sorular\n- Bütün soru tiplerine özel testler\n- ÖSYM tarzı sorular\n- Özgün ve öğreten sorular",
+      "links": [
+        { "label": "Benim Hocam'dan satın al", "url": "https://www.benimhocam.com/2026-ales-turkce-sozel-yetenek-sozel-mantik-soru-bankasi-benim-hocam-yayinlari" },
+        { "label": "Kitapyurdu'nda ara", "url": "https://www.kitapyurdu.com/index.php?route=product/search&filter_name=9786255761415" }
+      ]
+    },
+    {
+      "slug": "2026-ales-dgs-turkce-video-ders-notlari",
+      "title": "2026 ALES - DGS Türkçe Video Ders Notları",
+      "subtitle": "Sözel Yetenek ve Sözel Mantık",
+      "publisher": "benim-hocam-yayinlari",
+      "coAuthors": "",
+      "isbn": "9786255761637",
+      "pageCount": "176",
+      "format": "27 × 19 cm",
+      "editionYear": 2026,
+      "exams": ["ales", "dgs"],
+      "featured": true,
+      "cover": "ales-dgs-video-ders-notlari-2026.jpg",
+      "description": "Bu kitap, ÖSYM'nin ALES ve DGS'de Sözel Bölüm testinde sorduğu Türkçe sorularının içeriklerinin tamamını kapsıyor. Kitapta karşılaşacağınız bütün başlıklar ve sorular; sözcükleri, cümleleri ve metinleri anlama ve kavrama, kavramlar arasındaki ilişkileri belirleme, yargılar arasında bağlantı kurma gibi becerileri geliştirmeye yönelik hazırlandı.\n\nKitaptaki konuları, YouTube'daki **2026 ALES/DGS Türkçe** serisinde gün gün anlatıyorum: notları açıp videoyla birlikte çalışabilirsiniz.",
+      "links": [
+        { "label": "Benim Hocam'dan satın al", "url": "https://www.benimhocam.com/2026-ales-dgs-turkce-sozel-yetenek-sozel-mantik-video-ders-notlari-benim-hocam-yayinlari" },
+        { "label": "Kitapyurdu'nda ara", "url": "https://www.kitapyurdu.com/index.php?route=product/search&filter_name=9786255761637" }
+      ]
+    },
+    {
+      "slug": "2026-dgs-turkce-soru-bankasi",
+      "title": "2026 DGS Türkçe Soru Bankası",
+      "subtitle": "Sözel Yetenek ve Sözel Mantık",
+      "publisher": "benim-hocam-yayinlari",
+      "coAuthors": "",
+      "isbn": "9786255761095",
+      "pageCount": "318",
+      "format": "21 × 27 cm",
+      "editionYear": 2026,
+      "exams": ["dgs"],
+      "featured": true,
+      "cover": "dgs-soru-bankasi-2026.jpg",
+      "description": "DGS Sözel Bölüm'deki Türkçe sorularının bütün soru tiplerini kapsayan soru bankası: sözcükte ve cümlede anlamdan paragrafa ve sözel mantığa kadar her konu, ÖSYM'nin soru tarzına uygun testlerle çalışılıyor.",
+      "links": [
+        { "label": "Benim Hocam'dan satın al", "url": "https://www.benimhocam.com/2025-dgs-turkce-tamami-cozumlu-soru-bankasi-benim-hocam-yayinlari" },
+        { "label": "Kitapyurdu'nda ara", "url": "https://www.kitapyurdu.com/index.php?route=product/search&filter_name=9786255761095" }
+      ]
+    },
+    {
+      "slug": "2026-dgs-6li-deneme",
+      "title": "2026 DGS 6'lı Deneme",
+      "subtitle": "Sayısal Bölüm ve Sözel Bölüm",
+      "publisher": "benim-hocam-yayinlari",
+      "coAuthors": "Olcay Küçükçelik",
+      "isbn": "9786255761262",
+      "pageCount": "Fasikül",
+      "format": "21 × 29,7 cm",
+      "editionYear": 2026,
+      "exams": ["dgs"],
+      "featured": false,
+      "cover": "dgs-6li-deneme-2026.jpg",
+      "description": "Sınav provası için hazırlanmış, sayısal ve sözel bölümlerden oluşan altı tam DGS denemesi. Fasikül biçiminde, gerçek sınavın düzenine uygun.",
+      "links": [
+        { "label": "Benim Hocam'dan satın al", "url": "https://www.benimhocam.com/2026-dgs-6li-deneme-sayisal-bolum-sozel-bolum-benim-hocam-yayinlari" },
+        { "label": "Kitapyurdu'nda ara", "url": "https://www.kitapyurdu.com/index.php?route=product/search&filter_name=9786255761262" }
+      ]
+    },
+    {
+      "slug": "2026-ales-dgs-turkce-seti",
+      "title": "2026 ALES - DGS Türkçe Seti",
+      "subtitle": "Video Ders Notları ve DGS Türkçe Soru Bankası",
+      "publisher": "benim-hocam-yayinlari",
+      "coAuthors": "",
+      "isbn": "9921550487",
+      "pageCount": "176 + 318",
+      "format": "27 × 19 cm ve 21 × 27 cm",
+      "editionYear": 2026,
+      "exams": ["ales", "dgs"],
+      "featured": false,
+      "cover": "ales-dgs-turkce-set-2026.jpg",
+      "description": "Konu anlatımı ve soru çözümü bir arada: **2026 ALES - DGS Türkçe Video Ders Notları** ile **2026 DGS Türkçe Soru Bankası** tek sette.",
+      "links": [
+        { "label": "Benim Hocam'dan satın al", "url": "https://www.benimhocam.com/2026-ales-dgs-turkce-video-ders-notlari-ve-dgs-turkce-sozel-yetenek-sozel-mantik-soru-bankasi-seti-benim-hocam-yayinlari" }
+      ]
+    }
+  ]
+}

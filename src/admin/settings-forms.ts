@@ -1,0 +1,456 @@
+// Sayfa metinleri ve ayarların yönetim panelindeki formları. Değerlerin asıl kuralları
+// src/lib/settings.ts'teki şemalardadır; buradaki tanımlar formun nasıl çizileceğini ve okunacağını
+// söyler. Okunan değer her zaman şemayla bir kez daha doğrulanır.
+import type { Bindings } from "../bindings.ts";
+import { isEmail } from "../config.ts";
+import { randomBytes, toHex } from "../lib/crypto.ts";
+import { nowIso } from "../lib/db.ts";
+import { ImageError, type SanitizedImage, sanitizeImage } from "../lib/images.ts";
+import { putPublicImage } from "../lib/media.ts";
+import { SETTINGS_SCHEMAS, type Settings, type SettingsKey, saveSettingStatement } from "../lib/settings.ts";
+import { cleanInput } from "../shared/text.ts";
+
+export type SettingFieldKind = "text" | "textarea" | "markdown" | "int" | "bool" | "email" | "lines" | "image";
+
+export interface SettingField {
+  name: string;
+  label: string;
+  kind: SettingFieldKind;
+  max?: number;
+  min?: number;
+  required?: boolean;
+  hint?: string;
+  full?: boolean;
+  rows?: number;
+}
+
+export interface SettingsForm {
+  key: SettingsKey;
+  slug: string;
+  title: string;
+  lead: string;
+  fields: SettingField[];
+  /** Değişince önbellekten silinecek sayfalar. */
+  purge: string[];
+  /** Sitede ilgili sayfa (önizleme bağlantısı). */
+  publicPath?: string;
+}
+
+const ALL_PAGES = ["/", "/hakkimda", "/yayinlar", "/videolar", "/sorular", "/soru-sor", "/iletisim", "/kvkk"];
+export const MARKDOWN_HINT =
+  "Biçim için: **kalın**, *italik*, ## ara başlık, satır başında - ile madde, [yazı](adres) ile bağlantı. Boş satır yeni paragraf başlatır.";
+
+/** Sayfa metinleri: /yonetim/sayfalar/<slug>. */
+export const PAGE_FORMS: SettingsForm[] = [
+  {
+    key: "home",
+    slug: "ana-sayfa",
+    title: "Ana sayfa",
+    lead: "Karşılama bölümü, fotoğrafınız ve ana sayfadaki bölüm başlıkları.",
+    publicPath: "/",
+    purge: ["/"],
+    fields: [
+      { name: "heroTitle", label: "Karşılama başlığı", kind: "text", max: 120, required: true, full: true },
+      { name: "heroBodyMd", label: "Karşılama yazısı", kind: "markdown", max: 4000, full: true, rows: 8 },
+      { name: "heroButtonLabel", label: "Hakkımda düğmesinin yazısı", kind: "text", max: 40 },
+      {
+        name: "heroImageKey",
+        label: "Fotoğrafınız",
+        kind: "image",
+        full: true,
+        hint: "Dikey ya da kare bir portre en iyi sonucu verir. Yüklenmezse kitap kapakları gösterilir.",
+      },
+      {
+        name: "heroImageAlt",
+        label: "Fotoğrafın açıklaması",
+        kind: "text",
+        max: 200,
+        hint: "Görme engelli ziyaretçiler için; örnek: Kadir Başar sınıfta ders anlatırken.",
+      },
+      { name: "booksTitle", label: "Kitaplar bölümü başlığı", kind: "text", max: 80 },
+      { name: "booksIntro", label: "Kitaplar bölümü açıklaması", kind: "textarea", max: 400, full: true, rows: 2 },
+      { name: "askBandTitle", label: "Soru şeridi başlığı", kind: "text", max: 80 },
+      { name: "askBandText", label: "Soru şeridi yazısı", kind: "textarea", max: 400, full: true, rows: 2 },
+      { name: "videosBandTitle", label: "Videolar bölümü başlığı", kind: "text", max: 80 },
+      { name: "videosBandText", label: "Videolar bölümü yazısı", kind: "textarea", max: 600, full: true, rows: 3 },
+      { name: "questionsTitle", label: "Son sorular bölümü başlığı", kind: "text", max: 80 },
+    ],
+  },
+  {
+    key: "about",
+    slug: "hakkimda",
+    title: "Hakkımda",
+    lead: "Biyografiniz ve fotoğrafınız.",
+    publicPath: "/hakkimda",
+    purge: ["/hakkimda", "/"],
+    fields: [
+      { name: "title", label: "Sayfa başlığı", kind: "text", max: 120, required: true },
+      { name: "bodyMd", label: "Biyografi", kind: "markdown", max: 20_000, full: true, rows: 18 },
+      { name: "imageKey", label: "Fotoğraf", kind: "image", full: true },
+      { name: "imageAlt", label: "Fotoğrafın açıklaması", kind: "text", max: 200 },
+    ],
+  },
+  {
+    key: "ask",
+    slug: "soru-sor",
+    title: "Soru sor",
+    lead: "Soru formunun üstündeki açıklama ve soru gönderildikten sonra gösterilen mesaj.",
+    publicPath: "/soru-sor",
+    purge: ["/soru-sor"],
+    fields: [
+      { name: "introMd", label: "Formun üstündeki açıklama", kind: "markdown", max: 4000, full: true, rows: 6 },
+      { name: "afterSubmitMd", label: "Gönderimden sonraki mesaj", kind: "markdown", max: 2000, full: true, rows: 4 },
+    ],
+  },
+  {
+    key: "contact",
+    slug: "iletisim",
+    title: "İletişim",
+    lead: "İletişim sayfasındaki açıklama ve herkese açık e-posta adresi.",
+    publicPath: "/iletisim",
+    purge: ["/iletisim"],
+    fields: [
+      { name: "introMd", label: "Açıklama", kind: "markdown", max: 4000, full: true, rows: 6 },
+      {
+        name: "publicEmail",
+        label: "Sayfada gösterilen e-posta",
+        kind: "email",
+        max: 254,
+        hint: "Boş bırakırsanız e-posta adresi gösterilmez; yalnız form kalır.",
+      },
+    ],
+  },
+  {
+    key: "kvkk",
+    slug: "kvkk",
+    title: "KVKK aydınlatma metni",
+    lead: "Formların altında bağlantısı verilen aydınlatma metni. Değişiklikleri bir hukukçuya kontrol ettirmeniz önerilir.",
+    publicPath: "/kvkk",
+    purge: ["/kvkk"],
+    fields: [
+      { name: "bodyMd", label: "Metin", kind: "markdown", max: 40_000, full: true, rows: 24 },
+      {
+        name: "updatedOn",
+        label: "Son güncelleme tarihi",
+        kind: "text",
+        max: 40,
+        hint: "Sayfada gösterilir; örnek: 7 Aralık 2026",
+      },
+    ],
+  },
+  {
+    key: "site",
+    slug: "genel",
+    title: "Genel bilgiler",
+    lead: "Sitenin adı, arama motorlarında görünen açıklaması ve alt bilgi notu.",
+    publicPath: "/",
+    purge: ALL_PAGES,
+    fields: [
+      { name: "name", label: "Site adı", kind: "text", max: 80, required: true },
+      {
+        name: "tagline",
+        label: "Kısa tanıtım",
+        kind: "text",
+        max: 40,
+        hint: "Logonun üstündeki kavisli yazıda ve ana sayfadaki yuvarlak etikette görünür; kısa tutun. Örnek: Türkçe · ALES · DGS",
+      },
+      {
+        name: "description",
+        label: "Arama motoru açıklaması",
+        kind: "textarea",
+        max: 300,
+        full: true,
+        rows: 3,
+        hint: "Google sonuçlarında sitenin altında görünen 1-2 cümle.",
+      },
+      { name: "footerNote", label: "Alt bilgi notu", kind: "textarea", max: 300, full: true, rows: 2 },
+    ],
+  },
+];
+
+/** Ayarlar: /yonetim/ayarlar sayfasında ayrı ayrı formlar. */
+export const SETTING_FORMS: SettingsForm[] = [
+  {
+    key: "questions",
+    slug: "sorular",
+    title: "Soru alma",
+    lead: "Soru formunun açık olup olmadığı ve kötüye kullanıma karşı günlük sınırlar.",
+    purge: ["/", "/soru-sor"],
+    fields: [
+      { name: "open", label: "Soru formu açık", kind: "bool" },
+      {
+        name: "closedMessage",
+        label: "Form kapalıyken gösterilecek mesaj",
+        kind: "textarea",
+        max: 300,
+        full: true,
+        rows: 2,
+      },
+      {
+        name: "perDevicePerDay",
+        label: "Bir öğrenci günde en çok kaç soru sorabilir",
+        kind: "int",
+        min: 1,
+        max: 50,
+        hint: "Aynı cihazdan son 24 saatte gönderilen soru sayısı.",
+      },
+      {
+        name: "perIpPerDay",
+        label: "Aynı internet bağlantısından günde en çok",
+        kind: "int",
+        min: 1,
+        max: 500,
+        hint: "Okul ve yurtlarda birçok öğrenci aynı bağlantıyı kullanır; bu sınırı yüksek tutun.",
+      },
+      { name: "notifyTeacher", label: "Yeni soru gelince bana e-posta gönder", kind: "bool" },
+    ],
+  },
+  {
+    key: "contactForm",
+    slug: "iletisim-formu",
+    title: "İletişim formu",
+    lead: "İletişim formunun açık olup olmadığı ve günlük sınır.",
+    purge: ["/iletisim"],
+    fields: [
+      { name: "open", label: "İletişim formu açık", kind: "bool" },
+      { name: "perIpPerDay", label: "Aynı bağlantıdan günde en çok mesaj", kind: "int", min: 1, max: 100 },
+      { name: "notifyTeacher", label: "Yeni mesaj gelince bana e-posta gönder", kind: "bool" },
+    ],
+  },
+  {
+    key: "moderation",
+    slug: "moderasyon",
+    title: "Yasaklı kelimeler",
+    lead: "Soru ve mesajlarda geçmesini istemediğiniz kelimeler. Site, yaygın küfür ve hakaretleri zaten tanır; buraya yalnız ek kelimeleri yazın.",
+    purge: [],
+    fields: [
+      {
+        name: "extraWords",
+        label: "Ek kelimeler (her satıra bir tane)",
+        kind: "lines",
+        max: 60,
+        full: true,
+        rows: 8,
+        hint: "kelime: yalnız kendisini yakalar · +kök: ekli hallerini de yakalar (en az 4 harf) · !kelime: yanlışlıkla engellenen bir kelimeye izin verir.",
+      },
+    ],
+  },
+  {
+    key: "retention",
+    slug: "saklama",
+    title: "Saklama süreleri",
+    lead: "Kişisel verileri gerektiğinden uzun tutmamak için (KVKK) eski kayıtlar her gece otomatik silinir.",
+    purge: [],
+    fields: [
+      {
+        name: "unansweredQuestionDays",
+        label: "Cevaplanmayan sorular kaç gün saklansın",
+        kind: "int",
+        min: 30,
+        max: 3650,
+      },
+      { name: "contactMessageDays", label: "İletişim mesajları kaç gün saklansın", kind: "int", min: 30, max: 3650 },
+    ],
+  },
+];
+
+export function findPageForm(slug: string): SettingsForm | undefined {
+  return PAGE_FORMS.find((form) => form.slug === slug);
+}
+
+export function findSettingForm(slug: string): SettingsForm | undefined {
+  return SETTING_FORMS.find((form) => form.slug === slug);
+}
+
+export type SettingValues = Record<string, string>;
+
+/** Geçerli ayarı form değerlerine çevirir. */
+export function settingToValues(form: SettingsForm, settings: Settings): SettingValues {
+  const current = settings[form.key] as Record<string, unknown>;
+  const values: SettingValues = {};
+  for (const field of form.fields) {
+    const value = current[field.name];
+    if (field.kind === "bool") values[field.name] = value ? "1" : "";
+    else if (field.kind === "lines") values[field.name] = Array.isArray(value) ? value.join("\n") : "";
+    else values[field.name] = value === undefined || value === null ? "" : String(value);
+  }
+  return values;
+}
+
+export interface ImageChange {
+  field: string;
+  file: File | null;
+  remove: boolean;
+}
+
+/**
+ * Formu okur ve doğrular. Görsel alanlarının yeni değeri burada belirlenmez (yükleme ayrı yapılır);
+ * dönen değerde görsel alanları geçerli değerlerini korur.
+ */
+export function parseSettingsForm(
+  form: SettingsForm,
+  data: FormData,
+  current: Settings,
+): { value: Record<string, unknown>; values: SettingValues; errors: Record<string, string>; images: ImageChange[] } {
+  const errors: Record<string, string> = {};
+  const values: SettingValues = {};
+  const value: Record<string, unknown> = { ...(current[form.key] as Record<string, unknown>) };
+  const images: ImageChange[] = [];
+  for (const field of form.fields) {
+    const entry = data.get(field.name);
+    const raw = typeof entry === "string" ? cleanInput(entry) : "";
+    const fail = (message: string) => {
+      errors[field.name] ??= message;
+    };
+    switch (field.kind) {
+      case "text":
+      case "textarea":
+      case "markdown":
+      case "email": {
+        values[field.name] = raw;
+        if (field.required && !raw) fail("Bu alan zorunlu.");
+        else if (field.max !== undefined && raw.length > field.max)
+          fail(`En çok ${field.max} karakter olabilir (şu an ${raw.length}).`);
+        else if (field.kind === "text" && raw.includes("\n")) fail("Tek satır olmalı.");
+        else if (field.kind === "email" && raw && !isEmail(raw.toLowerCase()))
+          fail("Geçerli bir e-posta adresi yazın.");
+        value[field.name] = field.kind === "email" ? raw.toLowerCase() : raw;
+        break;
+      }
+      case "int": {
+        values[field.name] = raw;
+        const number = /^\d{1,6}$/.test(raw) ? Number(raw) : Number.NaN;
+        if (!Number.isSafeInteger(number)) fail("Tam sayı yazın.");
+        else if ((field.min !== undefined && number < field.min) || (field.max !== undefined && number > field.max)) {
+          fail(`${field.min} ile ${field.max} arasında bir sayı yazın.`);
+        }
+        value[field.name] = number;
+        break;
+      }
+      case "bool": {
+        const on = data.get(field.name) === "1";
+        values[field.name] = on ? "1" : "";
+        value[field.name] = on;
+        break;
+      }
+      case "lines": {
+        values[field.name] = raw;
+        const lines = [
+          ...new Set(
+            raw
+              .split("\n")
+              .map((line) => line.trim())
+              .filter(Boolean),
+          ),
+        ];
+        const tooLong = lines.find((line) => line.length > (field.max ?? 60));
+        if (tooLong)
+          fail(`“${tooLong.slice(0, 20)}…” çok uzun; her satır en çok ${field.max ?? 60} karakter olabilir.`);
+        else if (lines.length > 500) fail("En çok 500 satır yazılabilir.");
+        value[field.name] = lines;
+        break;
+      }
+      case "image": {
+        const upload = data.get(field.name);
+        images.push({
+          field: field.name,
+          file: upload && typeof upload !== "string" && upload.size > 0 ? upload : null,
+          remove: data.get(`${field.name}_kaldir`) === "1",
+        });
+        values[field.name] = String(value[field.name] ?? "");
+        break;
+      }
+    }
+  }
+  if (Object.keys(errors).length === 0) {
+    const checked = SETTINGS_SCHEMAS[form.key].safeParse(value);
+    if (!checked.success) {
+      for (const issue of checked.error.issues) {
+        const name = String(issue.path[0] ?? "_");
+        errors[name] ??= "Geçersiz değer.";
+      }
+    }
+  }
+  return { value, values, errors, images };
+}
+
+export const SETTINGS_CONFLICT_MESSAGE =
+  "Bu bölüm, siz düzenlerken başka bir oturumda değiştirildi; değişiklikleriniz kaydedilmedi. Sayfayı yenileyip güncel hâli üzerinde tekrar deneyin.";
+
+/** Ayarın son kaydedilme zamanı (form sürümü) ve kaydeden; hiç kaydedilmemişse boş. */
+export async function settingVersion(
+  db: D1Database,
+  key: SettingsKey,
+): Promise<{ updatedAt: string; updatedBy: string }> {
+  const row = await db
+    .prepare("SELECT updated_at, updated_by FROM settings WHERE key = ?")
+    .bind(key)
+    .first<{ updated_at: string; updated_by: string }>();
+  return { updatedAt: row?.updated_at ?? "", updatedBy: row?.updated_by ?? "" };
+}
+
+async function deletePageImageIfUnused(env: Bindings, key: string): Promise<void> {
+  if (!key) return;
+  const used = await env.DB.prepare("SELECT 1 FROM settings WHERE instr(value, ?) > 0 LIMIT 1")
+    .bind(JSON.stringify(key))
+    .first();
+  if (!used) await env.MEDIA.delete(key).catch(() => undefined);
+}
+
+/**
+ * Ayarı kaydeder: önce yeni görseller R2'ye yazılır, sonra ayar ve işlem kaydı tek toplu işlemde yazılır.
+ * Sürüm çakışmasında ya da hatada yeni görseller silinir; başarıda değiştirilen eski görseller silinir.
+ */
+export async function saveSettingsForm(
+  env: Bindings,
+  form: SettingsForm,
+  input: { value: Record<string, unknown>; images: ImageChange[]; version: string },
+  actor: string,
+): Promise<{ ok: true } | { ok: false; errors: Record<string, string> }> {
+  const value = { ...input.value };
+  const written: string[] = [];
+  const replaced: string[] = [];
+  for (const change of input.images) {
+    const oldKey = typeof value[change.field] === "string" ? (value[change.field] as string) : "";
+    if (change.file) {
+      let image: SanitizedImage;
+      try {
+        image = sanitizeImage(new Uint8Array(await change.file.arrayBuffer()));
+      } catch (error) {
+        for (const key of written) await env.MEDIA.delete(key).catch(() => undefined);
+        if (error instanceof ImageError) return { ok: false, errors: { [change.field]: error.message } };
+        throw error;
+      }
+      const key = await putPublicImage(env.MEDIA, `sayfalar/${toHex(randomBytes(6))}`, image);
+      written.push(key);
+      value[change.field] = key;
+      if (oldKey) replaced.push(oldKey);
+    } else if (change.remove) {
+      value[change.field] = "";
+      if (oldKey) replaced.push(oldKey);
+    }
+  }
+
+  const db = env.DB;
+  const now = nowIso();
+  const action = PAGE_FORMS.includes(form) ? "content.update" : "settings.update";
+  try {
+    const results = await db.batch([
+      saveSettingStatement(db, form.key, value, actor, input.version, now),
+      db
+        .prepare(
+          "INSERT INTO audit_log (at, actor, action, entity, entity_id, detail) SELECT ?, ?, ?, 'settings', ?, ? WHERE changes() > 0",
+        )
+        .bind(now, actor, action, form.key, JSON.stringify({ label: form.title })),
+    ]);
+    if ((results[0]?.meta.changes ?? 0) === 0) {
+      for (const key of written) await env.MEDIA.delete(key).catch(() => undefined);
+      return { ok: false, errors: { _: SETTINGS_CONFLICT_MESSAGE } };
+    }
+  } catch (error) {
+    for (const key of written) await env.MEDIA.delete(key).catch(() => undefined);
+    throw error;
+  }
+  for (const key of replaced) await deletePageImageIfUnused(env, key);
+  return { ok: true };
+}

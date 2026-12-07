@@ -1,0 +1,32 @@
+# Bağımlılıklar ve araç çıktıları
+node_modules/
+.wrangler/
+dist/
+coverage/
+test-results/
+playwright-report/
+
+# Derleme çıktıları (scripts/build.mjs üretir)
+public/assets/js/
+public/assets/css/
+public/assets/fonts/
+public/assets/img/
+public/_headers
+src/generated/
+
+# Gizli değerler: asla depoya girmez
+# (yasaklı kelime dosyası depo dışında tutulmalı; yanlışlıkla buraya konursa da eklenmesin)
+kelimeler*.txt
+blocklist*.txt
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+.env
+.env.*
+
+# İşletim sistemi ve editör
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json

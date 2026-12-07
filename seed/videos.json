@@ -1,0 +1,490 @@
+{
+  "_kaynak": "YouTube - Benim Hocam kanali (UCjLv1XVYi5K4Pq33lY0K22w), Kadir BAŞAR oynatma listeleri. yt-dlp ve kanalin RSS akisi ile 2026-12-07 tarihinde alindi. Uretimde YouTube Data API ile gunluk esitlenir.",
+  "channel": {
+    "id": "UCjLv1XVYi5K4Pq33lY0K22w",
+    "handle": "@BenimHocam",
+    "name": "Benim Hocam",
+    "url": "https://www.youtube.com/@BenimHocam"
+  },
+  "series": [
+    {
+      "playlistId": "PL5kIOunpmSBOsvV7FIl5BILxoinDrOAxL",
+      "slug": "2026-ales-dgs-turkce",
+      "name": "2026 ALES/DGS Türkçe Konu Anlatımı",
+      "url": "https://www.youtube.com/playlist?list=PL5kIOunpmSBOsvV7FIl5BILxoinDrOAxL",
+      "description": "ALES ve DGS Türkçe konularını sözcükte anlamdan sözel mantığa kadar gün gün anlattığım, her konunun soru çözümüyle pekiştirildiği güncel seri."
+    },
+    {
+      "playlistId": "PL5kIOunpmSBOklXxnIvAQ3v2Ksjc3Ho34",
+      "slug": "2024-ales-dgs-turkce",
+      "name": "2024 ALES/DGS Türkçe Konu Anlatımı",
+      "url": "https://www.youtube.com/playlist?list=PL5kIOunpmSBOklXxnIvAQ3v2Ksjc3Ho34",
+      "description": "ALES ve DGS Türkçe konu anlatımı ve soru çözümlerinden oluşan önceki dönem serisi. Konular güncelliğini koruyor."
+    }
+  ],
+  "videos": [
+    {
+      "youtubeId": "C2mWWsIFAPw",
+      "title": "ALES - DGS - Türkçe - ''1.GÜN'' - Tanıtım - Kadir BAŞAR - 2026",
+      "durationSeconds": 434,
+      "publishedAt": "2024-12-27T16:00:08Z",
+      "playlistId": "PL5kIOunpmSBOsvV7FIl5BILxoinDrOAxL",
+      "position": 1,
+      "cleanTitle": "Tanıtım",
+      "topic": "tanitim",
+      "day": 1
+    },
+    {
+      "youtubeId": "xl0uTwwuTc4",
+      "title": "1) ALES - DGS - Türkçe - ''1.GÜN'' - Sözcükte Anlam 1 - Kadir BAŞAR - 2026",
+      "durationSeconds": 2051,
+      "publishedAt": "2024-12-27T16:15:03Z",
+      "playlistId": "PL5kIOunpmSBOsvV7FIl5BILxoinDrOAxL",
+      "position": 2,
+      "cleanTitle": "Sözcükte Anlam 1",
+      "topic": "sozcukte-anlam",
+      "day": 1
+    },
+    {
+      "youtubeId": "GRzfpoI6YFg",
+      "title": "2) ALES - DGS - Türkçe - ''2.GÜN'' - Sözcükte Anlam 2 - Kadir BAŞAR - 2026",
+      "durationSeconds": 2136,
+      "publishedAt": "2024-12-28T16:15:00Z",
+      "playlistId": "PL5kIOunpmSBOsvV7FIl5BILxoinDrOAxL",
+      "position": 3,
+      "cleanTitle": "Sözcükte Anlam 2",
+      "topic": "sozcukte-anlam",
+      "day": 2
+    },
+    {
+      "youtubeId": "cmr5scKETJw",
+      "title": "3) ALES - DGS - Türkçe - ''3.GÜN'' - Sözcükte Anlam 3 Soru Çözümü - Kadir BAŞAR - 2026",
+      "durationSeconds": 2269,
+      "publishedAt": "2024-12-28T16:30:09Z",
+      "playlistId": "PL5kIOunpmSBOsvV7FIl5BILxoinDrOAxL",
+      "position": 4,
+      "cleanTitle": "Sözcükte Anlam 3: Soru Çözümü",
+      "topic": "sozcukte-anlam",
+      "day": 3
+    },
+    {
+      "youtubeId": "rdZwUB8Zxak",
+      "title": "4) ALES - DGS - Türkçe - ''4.GÜN'' - Cümlede Anlam 1 - Kadir BAŞAR - 2026",
+      "durationSeconds": 1728,
+      "publishedAt": "2024-12-29T16:30:15Z",
+      "playlistId": "PL5kIOunpmSBOsvV7FIl5BILxoinDrOAxL",
+      "position": 5,
+      "cleanTitle": "Cümlede Anlam 1",
+      "topic": "cumlede-anlam",
+      "day": 4
+    },
+    {
+      "youtubeId": "WjJ7ZMDvfGQ",
+      "title": "5) ALES - DGS - Türkçe - ''5.GÜN'' - Cümlede Anlam 2 - Kadir BAŞAR - 2026",
+      "durationSeconds": 2015,
+      "publishedAt": "2024-12-30T16:30:07Z",
+      "playlistId": "PL5kIOunpmSBOsvV7FIl5BILxoinDrOAxL",
+      "position": 6,
+      "cleanTitle": "Cümlede Anlam 2",
+      "topic": "cumlede-anlam",
+      "day": 5
+    },
+    {
+      "youtubeId": "fPGTzL5vaGU",
+      "title": "6) ALES - DGS - Türkçe - ''6.GÜN'' - Cümlede Anlam 3 Soru Çözümü - (Kesin Yargı) - Kadir BAŞAR -2026",
+      "durationSeconds": 2164,
+      "publishedAt": "2024-12-31T16:00:42Z",
+      "playlistId": "PL5kIOunpmSBOsvV7FIl5BILxoinDrOAxL",
+      "position": 7,
+      "cleanTitle": "Cümlede Anlam 3: Soru Çözümü (Kesin Yargı)",
+      "topic": "cumlede-anlam",
+      "day": 6
+    },
+    {
+      "youtubeId": "562MGTod-m4",
+      "title": "7) ALES-DGS-Türkçe-'7.GÜN'-Cümlede Anlam 4 Soru Çözümü(Anlam Yorumu ve Cümlenin Anlatım Özellikleri)",
+      "durationSeconds": 2490,
+      "publishedAt": "2025-01-01T16:00:05Z",
+      "playlistId": "PL5kIOunpmSBOsvV7FIl5BILxoinDrOAxL",
+      "position": 8,
+      "cleanTitle": "Cümlede Anlam 4: Soru Çözümü (Anlam Yorumu ve Cümlenin Anlatım Özellikleri)",
+      "topic": "cumlede-anlam",
+      "day": 7
+    },
+    {
+      "youtubeId": "Z8bwOiF9bQo",
+      "title": "8) ALES - DGS - Türkçe - ''8.GÜN'' Cümlede Anlam 5 Soru Çözümü (Cümle Oluşturma) - Kadir Başar -2026",
+      "durationSeconds": 2070,
+      "publishedAt": "2025-01-02T16:00:27Z",
+      "playlistId": "PL5kIOunpmSBOsvV7FIl5BILxoinDrOAxL",
+      "position": 9,
+      "cleanTitle": "Cümlede Anlam 5: Soru Çözümü (Cümle Oluşturma)",
+      "topic": "cumlede-anlam",
+      "day": 8
+    },
+    {
+      "youtubeId": "UD-8m5CsT38",
+      "title": "9) ALES - DGS - Türkçe - ''9.GÜN'' - Paragrafta Anlam - Kadir Başar - 2026",
+      "durationSeconds": 2600,
+      "publishedAt": "2025-01-28T14:00:28Z",
+      "playlistId": "PL5kIOunpmSBOsvV7FIl5BILxoinDrOAxL",
+      "position": 10,
+      "cleanTitle": "Paragrafta Anlam",
+      "topic": "paragraf",
+      "day": 9
+    },
+    {
+      "youtubeId": "y4k7ZraUGis",
+      "title": "10) ALES - DGS - Türkçe - ''10.GÜN'' Soru Çözümü 5 (Paragrafta Yardımcı Düşünce) -Kadir Başar - 2026",
+      "durationSeconds": 2997,
+      "publishedAt": "2025-01-28T14:15:04Z",
+      "playlistId": "PL5kIOunpmSBOsvV7FIl5BILxoinDrOAxL",
+      "position": 11,
+      "cleanTitle": "Paragraf Soru Çözümü: Yardımcı Düşünce",
+      "topic": "paragraf",
+      "day": 10
+    },
+    {
+      "youtubeId": "rvXsxW7CtYk",
+      "title": "11) ALES - DGS - Türkçe - ''11.GÜN'' - Soru Çözümü 6 (Paragrafta Ana Düşünce) - Kadir Başar - 2026",
+      "durationSeconds": 2356,
+      "publishedAt": "2025-01-29T14:38:48Z",
+      "playlistId": "PL5kIOunpmSBOsvV7FIl5BILxoinDrOAxL",
+      "position": 12,
+      "cleanTitle": "Paragraf Soru Çözümü: Ana Düşünce",
+      "topic": "paragraf",
+      "day": 11
+    },
+    {
+      "youtubeId": "RWHAGbqBwVI",
+      "title": "12) ALES-DGS -Türkçe-''12.GÜN'' -Soru Çözümü 7-Paragrafta Akışı Bozan Cümle ve Paragrafı İkiye Bölme",
+      "durationSeconds": 3218,
+      "publishedAt": "2025-01-30T14:30:20Z",
+      "playlistId": "PL5kIOunpmSBOsvV7FIl5BILxoinDrOAxL",
+      "position": 13,
+      "cleanTitle": "Paragraf Soru Çözümü: Akışı Bozan Cümle ve Paragrafı İkiye Bölme",
+      "topic": "paragraf",
+      "day": 12
+    },
+    {
+      "youtubeId": "ivM0DxpRfwM",
+      "title": "13) ALES-DGS -Türkçe-''13.GÜN'' -Soru Çözümü 8 -Paragraf Oluşturma -Yer Değiştirme -Kadir Başar-2026",
+      "durationSeconds": 3520,
+      "publishedAt": "2025-01-31T14:30:26Z",
+      "playlistId": "PL5kIOunpmSBOsvV7FIl5BILxoinDrOAxL",
+      "position": 14,
+      "cleanTitle": "Paragraf Soru Çözümü: Paragraf Oluşturma ve Yer Değiştirme",
+      "topic": "paragraf",
+      "day": 13
+    },
+    {
+      "youtubeId": "5m-PyA-Lah4",
+      "title": "14)ALES-DGS-Türkçe-''14.GÜN''-Paragrafta Boşluk Tamamlama ve Paragrafa Cümle Yerleştirme-Kadir Başar",
+      "durationSeconds": 2495,
+      "publishedAt": "2025-02-01T13:00:01Z",
+      "playlistId": "PL5kIOunpmSBOsvV7FIl5BILxoinDrOAxL",
+      "position": 15,
+      "cleanTitle": "Paragrafta Boşluk Tamamlama ve Paragrafa Cümle Yerleştirme",
+      "topic": "paragraf",
+      "day": 14
+    },
+    {
+      "youtubeId": "E8-wRGqWruQ",
+      "title": "15) ALES - DGS -Türkçe -''15.GÜN'' - Sözel Mantık 1 - Kadir BAŞAR - 2026",
+      "durationSeconds": 4001,
+      "publishedAt": "2025-02-02T14:00:17Z",
+      "playlistId": "PL5kIOunpmSBOsvV7FIl5BILxoinDrOAxL",
+      "position": 16,
+      "cleanTitle": "Sözel Mantık 1",
+      "topic": "sozel-mantik",
+      "day": 15
+    },
+    {
+      "youtubeId": "UjbyxlgZXHI",
+      "title": "16) ALES - DGS -Türkçe -''16.GÜN'' - Sözel Mantık 2 - Kadir BAŞAR - 2026",
+      "durationSeconds": 4006,
+      "publishedAt": "2025-02-03T14:00:38Z",
+      "playlistId": "PL5kIOunpmSBOsvV7FIl5BILxoinDrOAxL",
+      "position": 17,
+      "cleanTitle": "Sözel Mantık 2",
+      "topic": "sozel-mantik",
+      "day": 16
+    },
+    {
+      "youtubeId": "UgQ0-7Q3aPE",
+      "title": "17) ALES - DGS -Türkçe -''17.GÜN'' - Sözel Mantık 3 - Kadir BAŞAR - 2026",
+      "durationSeconds": 3703,
+      "publishedAt": "2025-02-04T13:44:00Z",
+      "playlistId": "PL5kIOunpmSBOsvV7FIl5BILxoinDrOAxL",
+      "position": 18,
+      "cleanTitle": "Sözel Mantık 3",
+      "topic": "sozel-mantik",
+      "day": 17
+    },
+    {
+      "youtubeId": "qrjDGwgblzM",
+      "title": "18) ALES - DGS -Türkçe -''18.GÜN'' - Sözel Mantık 4 - Kadir BAŞAR - 2026",
+      "durationSeconds": 2757,
+      "publishedAt": "2025-02-05T14:13:00Z",
+      "playlistId": "PL5kIOunpmSBOsvV7FIl5BILxoinDrOAxL",
+      "position": 19,
+      "cleanTitle": "Sözel Mantık 4",
+      "topic": "sozel-mantik",
+      "day": 18
+    },
+    {
+      "youtubeId": "EpD6v58ehsM",
+      "title": "19) ALES - DGS - Türkçe - ''19.GÜN'' - Sözel Mantık 5 - Kadir BAŞAR - 2026",
+      "durationSeconds": 4454,
+      "publishedAt": "2025-02-06T15:10:55Z",
+      "playlistId": "PL5kIOunpmSBOsvV7FIl5BILxoinDrOAxL",
+      "position": 20,
+      "cleanTitle": "Sözel Mantık 5",
+      "topic": "sozel-mantik",
+      "day": 19
+    },
+    {
+      "youtubeId": "XJ3-BpmTow4",
+      "title": "2024 ALES - DGS Türkçe - Tanıtım - Kadir BAŞAR",
+      "durationSeconds": 897,
+      "publishedAt": "2021-12-31T08:11:21Z",
+      "playlistId": "PL5kIOunpmSBOklXxnIvAQ3v2Ksjc3Ho34",
+      "position": 1,
+      "cleanTitle": "Tanıtım",
+      "topic": "tanitim",
+      "day": null
+    },
+    {
+      "youtubeId": "PRQQ8405hl8",
+      "title": "1) 2024 ALES - DGS Türkçe - Sözcükte Anlam 1 - Kadir BAŞAR",
+      "durationSeconds": 1843,
+      "publishedAt": "2021-12-31T08:13:02Z",
+      "playlistId": "PL5kIOunpmSBOklXxnIvAQ3v2Ksjc3Ho34",
+      "position": 2,
+      "cleanTitle": "Sözcükte Anlam 1",
+      "topic": "sozcukte-anlam",
+      "day": null
+    },
+    {
+      "youtubeId": "YmUCc07Bhvg",
+      "title": "2) 2024 ALES - DGS Türkçe - Sözcükte Anlam 2 - Kadir BAŞAR",
+      "durationSeconds": 782,
+      "publishedAt": "2021-12-31T08:14:11Z",
+      "playlistId": "PL5kIOunpmSBOklXxnIvAQ3v2Ksjc3Ho34",
+      "position": 3,
+      "cleanTitle": "Sözcükte Anlam 2",
+      "topic": "sozcukte-anlam",
+      "day": null
+    },
+    {
+      "youtubeId": "vzwlhEOUx-c",
+      "title": "3) 2024 ALES - DGS Türkçe - Sözcükte Anlam 3 - Kadir BAŞAR",
+      "durationSeconds": 1234,
+      "publishedAt": "2021-12-31T08:14:58Z",
+      "playlistId": "PL5kIOunpmSBOklXxnIvAQ3v2Ksjc3Ho34",
+      "position": 4,
+      "cleanTitle": "Sözcükte Anlam 3",
+      "topic": "sozcukte-anlam",
+      "day": null
+    },
+    {
+      "youtubeId": "cNK4YcYKLEw",
+      "title": "4) 2024 ALES - DGS Türkçe - Sözcükte Anlam 4 - Kadir BAŞAR",
+      "durationSeconds": 2564,
+      "publishedAt": "2021-12-31T08:15:54Z",
+      "playlistId": "PL5kIOunpmSBOklXxnIvAQ3v2Ksjc3Ho34",
+      "position": 5,
+      "cleanTitle": "Sözcükte Anlam 4",
+      "topic": "sozcukte-anlam",
+      "day": null
+    },
+    {
+      "youtubeId": "U8-MNCWmvYA",
+      "title": "5) 2024 ALES - DGS Türkçe - Sözcükte Anlam 5 - Kadir BAŞAR",
+      "durationSeconds": 1029,
+      "publishedAt": "2021-12-31T08:18:00Z",
+      "playlistId": "PL5kIOunpmSBOklXxnIvAQ3v2Ksjc3Ho34",
+      "position": 6,
+      "cleanTitle": "Sözcükte Anlam 5",
+      "topic": "sozcukte-anlam",
+      "day": null
+    },
+    {
+      "youtubeId": "CJ87zIaeGgI",
+      "title": "6) 2024 ALES - DGS Türkçe - Sözcükte Anlam Soru Çözümü - Kadir BAŞAR",
+      "durationSeconds": 2418,
+      "publishedAt": "2022-01-03T08:47:19Z",
+      "playlistId": "PL5kIOunpmSBOklXxnIvAQ3v2Ksjc3Ho34",
+      "position": 7,
+      "cleanTitle": "Sözcükte Anlam: Soru Çözümü",
+      "topic": "sozcukte-anlam",
+      "day": null
+    },
+    {
+      "youtubeId": "qV0p93Q2amU",
+      "title": "7) 2024 ALES - DGS Türkçe - Cümlede Anlam 1 - Kadir BAŞAR",
+      "durationSeconds": 1506,
+      "publishedAt": "2022-01-03T08:49:48Z",
+      "playlistId": "PL5kIOunpmSBOklXxnIvAQ3v2Ksjc3Ho34",
+      "position": 8,
+      "cleanTitle": "Cümlede Anlam 1",
+      "topic": "cumlede-anlam",
+      "day": null
+    },
+    {
+      "youtubeId": "2hGVXkz5X0Q",
+      "title": "8) 2024 ALES - DGS Türkçe - Cümlede Anlam 2 - Kadir BAŞAR",
+      "durationSeconds": 1418,
+      "publishedAt": "2022-01-03T08:51:18Z",
+      "playlistId": "PL5kIOunpmSBOklXxnIvAQ3v2Ksjc3Ho34",
+      "position": 9,
+      "cleanTitle": "Cümlede Anlam 2",
+      "topic": "cumlede-anlam",
+      "day": null
+    },
+    {
+      "youtubeId": "UIgvwzZZXTU",
+      "title": "9) 2024 ALES - DGS Türkçe - Cümlede Anlam 3 - Kadir BAŞAR",
+      "durationSeconds": 2715,
+      "publishedAt": "2022-01-03T08:56:37Z",
+      "playlistId": "PL5kIOunpmSBOklXxnIvAQ3v2Ksjc3Ho34",
+      "position": 10,
+      "cleanTitle": "Cümlede Anlam 3",
+      "topic": "cumlede-anlam",
+      "day": null
+    },
+    {
+      "youtubeId": "R3kO5PAWLR8",
+      "title": "10) 2024 ALES - DGS Türkçe - Cümlede Anlam Soru Çözümü 1 - Kadir BAŞAR",
+      "durationSeconds": 2504,
+      "publishedAt": "2022-01-03T08:57:41Z",
+      "playlistId": "PL5kIOunpmSBOklXxnIvAQ3v2Ksjc3Ho34",
+      "position": 11,
+      "cleanTitle": "Cümlede Anlam: Soru Çözümü 1",
+      "topic": "cumlede-anlam",
+      "day": null
+    },
+    {
+      "youtubeId": "4BPEKybujIE",
+      "title": "11) 2024 ALES - DGS Türkçe - Cümlede Anlam Soru Çözümü 2 - Kadir BAŞAR",
+      "durationSeconds": 1526,
+      "publishedAt": "2022-01-05T06:44:49Z",
+      "playlistId": "PL5kIOunpmSBOklXxnIvAQ3v2Ksjc3Ho34",
+      "position": 12,
+      "cleanTitle": "Cümlede Anlam: Soru Çözümü 2",
+      "topic": "cumlede-anlam",
+      "day": null
+    },
+    {
+      "youtubeId": "fZizKewLVpI",
+      "title": "12) 2024 ALES - DGS Türkçe - Cümlede Anlam Soru Çözümü 3 - Kadir BAŞAR",
+      "durationSeconds": 1669,
+      "publishedAt": "2022-01-05T06:46:17Z",
+      "playlistId": "PL5kIOunpmSBOklXxnIvAQ3v2Ksjc3Ho34",
+      "position": 13,
+      "cleanTitle": "Cümlede Anlam: Soru Çözümü 3",
+      "topic": "cumlede-anlam",
+      "day": null
+    },
+    {
+      "youtubeId": "iucXKYhV_vA",
+      "title": "13) 2024 ALES - DGS Türkçe - Paragrafta Anlam Anlatım Biçimleri - Kadir BAŞAR",
+      "durationSeconds": 2432,
+      "publishedAt": "2022-01-05T06:49:47Z",
+      "playlistId": "PL5kIOunpmSBOklXxnIvAQ3v2Ksjc3Ho34",
+      "position": 14,
+      "cleanTitle": "Paragrafta Anlam: Anlatım Biçimleri",
+      "topic": "paragraf",
+      "day": null
+    },
+    {
+      "youtubeId": "cbb110HXy5I",
+      "title": "14) 2024 ALES - DGS Türkçe - Paragrafta Anlam Düşünceyi Geliştirme Yolları - Kadir BAŞAR",
+      "durationSeconds": 1886,
+      "publishedAt": "2022-01-05T06:51:29Z",
+      "playlistId": "PL5kIOunpmSBOklXxnIvAQ3v2Ksjc3Ho34",
+      "position": 15,
+      "cleanTitle": "Paragrafta Anlam: Düşünceyi Geliştirme Yolları",
+      "topic": "paragraf",
+      "day": null
+    },
+    {
+      "youtubeId": "GvQtLsQv03Y",
+      "title": "15) 2024 ALES - DGS Türkçe - Paragrafta Anlam Anlatım İlkeleri - Kadir BAŞAR",
+      "durationSeconds": 1369,
+      "publishedAt": "2022-01-05T06:53:19Z",
+      "playlistId": "PL5kIOunpmSBOklXxnIvAQ3v2Ksjc3Ho34",
+      "position": 16,
+      "cleanTitle": "Paragrafta Anlam: Anlatım İlkeleri",
+      "topic": "paragraf",
+      "day": null
+    },
+    {
+      "youtubeId": "7tAeH--XeV0",
+      "title": "16) 2024 ALES - DGS Türkçe - Paragrafta Anlam Soru Çözümü 1 - Kadir BAŞAR",
+      "durationSeconds": 2156,
+      "publishedAt": "2022-01-07T10:31:22Z",
+      "playlistId": "PL5kIOunpmSBOklXxnIvAQ3v2Ksjc3Ho34",
+      "position": 17,
+      "cleanTitle": "Paragraf Soru Çözümü 1",
+      "topic": "paragraf",
+      "day": null
+    },
+    {
+      "youtubeId": "8XVedQ0z4no",
+      "title": "17) 2024 ALES - DGS Türkçe - Paragrafta Anlam Soru Çözümü 2 Ana Düşünce - Kadir BAŞAR",
+      "durationSeconds": 1819,
+      "publishedAt": "2022-01-07T10:35:38Z",
+      "playlistId": "PL5kIOunpmSBOklXxnIvAQ3v2Ksjc3Ho34",
+      "position": 18,
+      "cleanTitle": "Paragraf Soru Çözümü 2: Ana Düşünce",
+      "topic": "paragraf",
+      "day": null
+    },
+    {
+      "youtubeId": "4cdxGxvgRGs",
+      "title": "18) 2024 ALES - DGS Türkçe - Paragrafta Anlam Soru Çözümü 2 Yardımcı Düşünce - Kadir BAŞAR",
+      "durationSeconds": 2702,
+      "publishedAt": "2022-01-07T10:37:22Z",
+      "playlistId": "PL5kIOunpmSBOklXxnIvAQ3v2Ksjc3Ho34",
+      "position": 19,
+      "cleanTitle": "Paragraf Soru Çözümü 2: Yardımcı Düşünce",
+      "topic": "paragraf",
+      "day": null
+    },
+    {
+      "youtubeId": "IaF1uSM6D1Y",
+      "title": "19) 2024 ALES -DGS Türkçe - Paragrafta Anlam Soru Çözümü 3 İkiye Bölme Akışı Bozan Cümle-Kadir BAŞAR",
+      "durationSeconds": 2127,
+      "publishedAt": "2022-01-07T10:39:18Z",
+      "playlistId": "PL5kIOunpmSBOklXxnIvAQ3v2Ksjc3Ho34",
+      "position": 20,
+      "cleanTitle": "Paragraf Soru Çözümü 3: İkiye Bölme ve Akışı Bozan Cümle",
+      "topic": "paragraf",
+      "day": null
+    },
+    {
+      "youtubeId": "4bg-4JG629c",
+      "title": "20) ALES -DGS Türkçe-Paragrafta Anlam Soru Çözümü 4 Cümle Yerleştirme Boşluk Tamamlama-Kadir BAŞAR",
+      "durationSeconds": 2738,
+      "publishedAt": null,
+      "playlistId": "PL5kIOunpmSBOklXxnIvAQ3v2Ksjc3Ho34",
+      "position": 21,
+      "cleanTitle": "Paragraf Soru Çözümü 4: Cümle Yerleştirme ve Boşluk Tamamlama",
+      "topic": "paragraf",
+      "day": null
+    },
+    {
+      "youtubeId": "BqIijh1WLcI",
+      "title": "21) 2024 ALES -DGS Türkçe - Paragrafta Anlam Soru Çözümü 5 Paragraf Oluşturma - Kadir BAŞAR",
+      "durationSeconds": 1982,
+      "publishedAt": "2022-01-07T10:43:23Z",
+      "playlistId": "PL5kIOunpmSBOklXxnIvAQ3v2Ksjc3Ho34",
+      "position": 22,
+      "cleanTitle": "Paragraf Soru Çözümü 5: Paragraf Oluşturma",
+      "topic": "paragraf",
+      "day": null
+    }
+  ],
+  "_not": "cleanTitle/topic/day alanları sitede gösterilen başlık ve konu eşlemesidir (elle hazırlandı); title YouTube'daki özgün başlıktır."
+}

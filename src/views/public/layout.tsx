@@ -1,0 +1,255 @@
+import { raw } from "hono/html";
+import type { Child } from "hono/jsx";
+import type { AppConfig } from "../../config.ts";
+import type { Announcement, SocialLink } from "../../data/public.ts";
+import { ASSETS } from "../../generated/assets.ts";
+import type { Settings } from "../../lib/settings.ts";
+import { Icon, type IconName } from "../icon.tsx";
+
+export interface Chrome {
+  config: AppConfig;
+  settings: Settings;
+  announcement: Announcement | null;
+  social: SocialLink[];
+}
+
+export type NavKey = "home" | "about" | "books" | "videos" | "questions" | "ask" | "contact" | "none";
+
+export interface PageMeta {
+  /** Sekme başlığı (site adı sona eklenir). Ana sayfada site adıyla başlar. */
+  title: string;
+  description?: string;
+  /** Kanonik adres yolu ("/yayinlar/..."). */
+  path: string;
+  image?: string | null;
+  type?: "website" | "article" | "book" | "video.other";
+  jsonLd?: unknown[];
+  noindex?: boolean;
+  turnstile?: boolean;
+  nav?: NavKey;
+}
+
+const NAV: { key: NavKey; href: string; label: string }[] = [
+  { key: "about", href: "/hakkimda", label: "Hakkımda" },
+  { key: "books", href: "/yayinlar", label: "Yayınlar" },
+  { key: "videos", href: "/videolar", label: "Videolar" },
+  { key: "questions", href: "/sorular", label: "Soru-Cevap" },
+  { key: "contact", href: "/iletisim", label: "İletişim" },
+];
+
+const PLATFORM_ICONS: Record<string, IconName> = {
+  youtube: "youtube",
+  instagram: "instagram",
+  x: "x",
+  tiktok: "tiktok",
+  facebook: "facebook",
+  linkedin: "linkedin",
+  telegram: "telegram",
+  website: "website",
+};
+
+export function platformIcon(platform: string): IconName {
+  return PLATFORM_ICONS[platform] ?? "website";
+}
+
+export function absoluteUrl(config: AppConfig, path: string): string {
+  return /^https?:\/\//.test(path) ? path : `${config.origin}${path.startsWith("/") ? path : `/${path}`}`;
+}
+
+/** JSON-LD'yi <script> içine güvenle yazar: "</script>" kaçışı engellenir. */
+function jsonLdScript(data: unknown): string {
+  return JSON.stringify(data)
+    .replace(/</g, "\\u003c")
+    .replace(/\u2028/g, "\\u2028")
+    .replace(/\u2029/g, "\\u2029");
+}
+
+export function SocialLinks(props: { links: SocialLink[]; class?: string }) {
+  if (props.links.length === 0) return null;
+  return (
+    <div class={props.class}>
+      {props.links.map((link) => (
+        <a class="social-link" href={link.url} rel="noopener noreferrer me" target="_blank" title={link.label}>
+          <Icon name={platformIcon(link.platform)} />
+          <span class="visually-hidden">{link.label} (yeni sekmede açılır)</span>
+        </a>
+      ))}
+    </div>
+  );
+}
+
+// Logonun üstündeki kavisli yazı. Yolun uzunluğu yaklaşık 205 birimdir; kenarlarda pay bırakılır.
+// Yazı sığmayacak kadar uzunsa (yönetim panelinden değiştirilebilir) harfler yola sığacak kadar sıkıştırılır.
+const ARC_ROOM = 190;
+const ARC_CHAR_WIDTH = 9.2; // 12.5 birimlik kalın büyük harfin, harf aralığıyla birlikte ortalama genişliği
+
+function Logo(props: { name: string; tagline: string }) {
+  const tagline = props.tagline.toLocaleUpperCase("tr");
+  const fit =
+    tagline.length * ARC_CHAR_WIDTH > ARC_ROOM ? { textLength: ARC_ROOM, lengthAdjust: "spacingAndGlyphs" } : {};
+  return (
+    <a class="logo" href="/" aria-label={`${props.name}, ana sayfa`}>
+      {tagline ? (
+        <svg class="logo__arc" viewBox="0 0 224 32" aria-hidden="true">
+          <path id="logo-arc" d="M12 32 Q112 -6 212 32" fill="none" />
+          <text>
+            <textPath href="#logo-arc" startOffset="50%" text-anchor="middle" {...fit}>
+              {tagline}
+            </textPath>
+          </text>
+        </svg>
+      ) : null}
+      <span class="logo__name">{props.name}</span>
+    </a>
+  );
+}
+
+function initials(name: string): string {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part.charAt(0).toLocaleUpperCase("tr"))
+    .join("");
+}
+
+export function PublicLayout(props: { chrome: Chrome; meta: PageMeta; children?: Child }) {
+  const { config, settings, announcement, social } = props.chrome;
+  const { meta } = props;
+  const site = settings.site;
+  const fullTitle = meta.path === "/" ? `${site.name} | ${site.tagline}` : `${meta.title} | ${site.name}`;
+  const description = meta.description || site.description;
+  const canonical = absoluteUrl(config, meta.path);
+  const image = meta.image ? absoluteUrl(config, meta.image) : null;
+  const current = meta.nav ?? "none";
+  const year = new Date().getUTCFullYear();
+
+  return (
+    <html lang="tr">
+      <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>{fullTitle}</title>
+        <meta name="description" content={description} />
+        <link rel="canonical" href={canonical} />
+        {meta.noindex ? <meta name="robots" content="noindex, nofollow" /> : null}
+        <meta property="og:site_name" content={site.name} />
+        <meta property="og:locale" content="tr_TR" />
+        <meta property="og:type" content={meta.type ?? "website"} />
+        <meta property="og:title" content={meta.path === "/" ? site.name : meta.title} />
+        <meta property="og:description" content={description} />
+        <meta property="og:url" content={canonical} />
+        {image ? <meta property="og:image" content={image} /> : null}
+        <meta name="twitter:card" content={image ? "summary_large_image" : "summary"} />
+        <meta name="theme-color" content="#f7f5ef" />
+        <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+        <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png" />
+        <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+        <link rel="stylesheet" href={ASSETS.siteCss} />
+        <script type="module" src={ASSETS.siteJs} />
+        {meta.turnstile && config.turnstile.mode !== "off" ? (
+          <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer />
+        ) : null}
+        {config.analyticsToken ? (
+          <script
+            defer
+            src="https://static.cloudflareinsights.com/beacon.min.js"
+            data-cf-beacon={JSON.stringify({ token: config.analyticsToken })}
+          />
+        ) : null}
+        {(meta.jsonLd ?? []).map((data) => (
+          <script type="application/ld+json">{raw(jsonLdScript(data))}</script>
+        ))}
+      </head>
+      <body>
+        <a class="skip-link" href="#icerik">
+          İçeriğe geç
+        </a>
+        {announcement ? (
+          <div class="announcement" data-announcement={String(announcement.id)}>
+            <div class="announcement__inner">
+              {announcement.message}{" "}
+              {announcement.link_url ? (
+                <a href={announcement.link_url}>{announcement.link_label || "Ayrıntılar"}</a>
+              ) : null}
+            </div>
+            <button class="announcement__close" type="button" hidden aria-label="Duyuruyu kapat">
+              <Icon name="close" />
+            </button>
+          </div>
+        ) : null}
+        <header class="site-header">
+          <div class="container site-header__inner">
+            <Logo name={site.name} tagline={site.tagline} />
+            <nav class="site-nav" aria-label="Ana menü">
+              <ul class="site-nav__list">
+                {NAV.map((item) => (
+                  <li>
+                    <a class="site-nav__link" href={item.href} aria-current={item.key === current ? "page" : undefined}>
+                      {item.label}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+              <SocialLinks links={social.filter((link) => link.platform === "youtube")} class="site-nav__social" />
+              <a class="button button--small" href="/soru-sor">
+                Soru sor
+              </a>
+            </nav>
+            <details class="mobile-nav">
+              <summary class="mobile-nav__toggle">
+                <Icon name="menu" />
+                <span class="visually-hidden">Menüyü aç</span>
+              </summary>
+              <nav class="mobile-nav__panel" aria-label="Ana menü">
+                <ul class="mobile-nav__list">
+                  <li>
+                    <a href="/" aria-current={current === "home" ? "page" : undefined}>
+                      Ana sayfa
+                    </a>
+                  </li>
+                  {NAV.map((item) => (
+                    <li>
+                      <a href={item.href} aria-current={item.key === current ? "page" : undefined}>
+                        {item.label}
+                      </a>
+                    </li>
+                  ))}
+                  <li>
+                    <a href="/soru-sor" aria-current={current === "ask" ? "page" : undefined}>
+                      Soru sor
+                    </a>
+                  </li>
+                </ul>
+                <SocialLinks links={social} class="mobile-nav__social" />
+              </nav>
+            </details>
+          </div>
+        </header>
+        <main id="icerik">{props.children}</main>
+        <footer class="site-footer">
+          <div class="container">
+            <a class="monogram" href="/" aria-label={`${site.name}, ana sayfa`}>
+              {initials(site.name)}
+            </a>
+            <ul class="site-footer__nav">
+              {NAV.map((item) => (
+                <li>
+                  <a href={item.href}>{item.label}</a>
+                </li>
+              ))}
+              <li>
+                <a href="/soru-sor">Soru sor</a>
+              </li>
+            </ul>
+            <SocialLinks links={social} class="site-footer__social" />
+            {site.footerNote ? <p class="site-footer__note">{site.footerNote}</p> : null}
+            <p class="site-footer__legal">
+              © {year} {site.name} · <a href="/kvkk">KVKK Aydınlatma Metni</a> · <a href="/sorularim">Sorularım</a>
+            </p>
+          </div>
+        </footer>
+      </body>
+    </html>
+  );
+}

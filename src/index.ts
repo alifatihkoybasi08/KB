@@ -1,0 +1,71 @@
+// Worker giriş noktası: HTTP istekleri (fetch) ve zamanlanmış görevler (scheduled).
+import { createApp } from "./app.tsx";
+import type { Bindings } from "./bindings.ts";
+import { loadConfig } from "./config.ts";
+import { DAILY_CRON, QUEUE_CRON } from "./crons.ts";
+import { deliverPendingEmails } from "./lib/email.ts";
+import { purgeDue } from "./lib/storage.ts";
+import { syncYouTube } from "./lib/youtube.ts";
+import { runRetention } from "./services/maintenance.ts";
+
+const app = createApp();
+
+const EMAILS_PER_RUN = 15;
+
+export default {
+  fetch: app.fetch,
+
+  async scheduled(controller: ScheduledController, env: Bindings, _ctx: ExecutionContext): Promise<void> {
+    const result = loadConfig(env);
+    if (!result.ok) {
+      console.error(JSON.stringify({ msg: "scheduled_config_invalid", cron: controller.cron, errors: result.errors }));
+      return;
+    }
+    const config = result.config;
+    if (controller.cron === QUEUE_CRON) {
+      // İki kuyruk birbirinden bağımsızdır: biri hata verse de diğeri çalışır.
+      // Ücretsiz planda bir çağrı en çok 50 veritabanı sorgusu yapabilir: e-posta başına iki sorgu (sahiplenme ve
+      // sonuç) + bir okuma ile 15 e-posta 31 sorgu, depo temizliği en çok 3 sorgu tutar. Kalanlar sonraki turda.
+      const [email, storage] = await Promise.allSettled([
+        deliverPendingEmails(env, config, EMAILS_PER_RUN),
+        purgeDue(env),
+      ]);
+      if (email.status === "fulfilled" && email.value.sent + email.value.retried + email.value.failed > 0) {
+        console.log(JSON.stringify({ msg: "email_delivery", ...email.value }));
+      }
+      if (storage.status === "fulfilled" && storage.value > 0) {
+        console.log(JSON.stringify({ msg: "storage_purge", purged: storage.value }));
+      }
+      if (email.status === "rejected" || storage.status === "rejected") {
+        console.error(
+          JSON.stringify({
+            msg: "queue_failed",
+            email: email.status === "rejected" ? String(email.reason) : "ok",
+            storage: storage.status === "rejected" ? String(storage.reason) : "ok",
+          }),
+        );
+        throw new Error("Kuyruk görevlerinden biri başarısız oldu.");
+      }
+      return;
+    }
+    if (controller.cron !== DAILY_CRON) {
+      console.error(JSON.stringify({ msg: "scheduled_unknown_cron", cron: controller.cron }));
+      return;
+    }
+    // Günlük görevler: biri başarısız olsa da diğeri çalışır; hata loglanır ve görev başarısız sayılır.
+    const [retention, youtube] = await Promise.allSettled([
+      runRetention(env),
+      syncYouTube(env, config, "zamanlanmış görev"),
+    ]);
+    console.log(
+      JSON.stringify({
+        msg: "daily_maintenance",
+        retention: retention.status === "fulfilled" ? retention.value : String(retention.reason),
+        youtube: youtube.status === "fulfilled" ? youtube.value : String(youtube.reason),
+      }),
+    );
+    if (retention.status === "rejected" || youtube.status === "rejected") {
+      throw new Error("Günlük bakım görevlerinden biri başarısız oldu.");
+    }
+  },
+} satisfies ExportedHandler<Bindings>;

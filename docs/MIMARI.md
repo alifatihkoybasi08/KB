@@ -1,0 +1,162 @@
+# Mimari
+
+Bu belge sitenin nasıl çalıştığını ve hangi kurallara göre yazıldığını anlatır. Kurulum ve canlıya alma için
+[YAYINA-ALMA.md](YAYINA-ALMA.md), panel kullanımı için [KULLANIM-KILAVUZU.md](KULLANIM-KILAVUZU.md).
+
+## Genel bakış
+
+```text
+                       ┌───────────────────────── Cloudflare ─────────────────────────┐
+ Ziyaretçi ──HTTPS──▶  │  Statik dosyalar (public/)      Worker (src/index.ts, Hono)   │
+                       │  stil, betik, yazı tipi    ──▶  sayfaları sunucuda üretir      │
+ Hoca ──Google──▶ Access (yalnız /yonetim) ──JWT──▶     ├─ D1 (SQLite): bütün veriler   │
+                       │                                ├─ R2 UPLOADS: kapalı fotoğraflar│
+                       │                                ├─ R2 MEDIA: açık görseller      │
+                       │                                ├─ Cache API: sayfa önbelleği    │
+                       │                                ├─ Turnstile: bot koruması       │
+                       │                                └─ send_email: bildirimler       │
+                       │  Zamanlanmış görevler: 15 dakikada bir (e-posta, depo temizliği) │
+                       │                        her gece (YouTube eşitlemesi, saklama)    │
+                       └──────────────────────────────────────────────────────────────────┘
+```
+
+- **Çalışma ortamı:** Cloudflare Workers. Sunucu yoktur; kod her istekte Cloudflare'in en yakın veri
+  merkezinde çalışır. Ücretsiz katman bu sitenin trafiğine fazlasıyla yeter.
+- **Çatı:** [Hono](https://hono.dev) ve sunucuda üretilen JSX sayfalar. Tarayıcıya yalnız küçük, işlevsel
+  betikler gider (fotoğraf küçültme, video oynatıcı, menü); sayfalar betik kapalıyken de çalışır.
+- **Veritabanı:** D1 (SQLite). Bütün tablolar `STRICT`; kimlikler `AUTOINCREMENT` (silinen kaydın numarası
+  başka kayda verilmez, eski bir sayfadan gelen istek yanlış kayda dokunamaz).
+- **Dosyalar:** R2. `UPLOADS` herkese kapalıdır (öğrenci fotoğraflarının ham kopyaları); `MEDIA` herkese açık
+  görselleri tutar (kitap kapakları, video kapakları, yayınlanmış soru ve çözüm fotoğrafları).
+- **Yapılandırma:** `src/config.ts` her ortam değişkenini doğrular. Canlıda eksik, yer tutucu (`DOLDURULACAK`)
+  ya da güvensiz bir değer varsa site çalışmayı reddeder ve bakım sayfası gösterir (fail-closed).
+
+## İstek akışı
+
+`src/app.tsx` içinde her istek sırayla:
+
+1. Bir istek kimliği alır; yapılandırma doğrulanır.
+2. Durum değiştiren isteklerde (POST) köken denetlenir: `Origin` aynı site değilse istek reddedilir.
+   Formlarda ayrıca oturuma bağlı CSRF belirteci (panel) ya da imzalı form damgası (herkese açık formlar) vardır.
+3. Herkese açık sayfalar kenar önbelleğinden sunulabilir (aşağıda).
+4. Rota çalışır. Beklenmeyen hata kullanıcıya düzgün bir sayfayla döner, ayrıntısı istek kimliğiyle loglanır.
+5. Her yanıta güvenlik başlıkları eklenir (CSP, HSTS, `X-Content-Type-Options`, `Referrer-Policy`,
+   `Permissions-Policy`, çerçeveleme yasağı).
+
+## Veri modeli
+
+| Tablo                                                   | İçerik                                                                       |
+| ------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `settings`                                              | Sayfa metinleri ve site ayarları (anahtar → JSON)                            |
+| `admins`, `admin_recovery_codes`, `admin_sessions`      | Yöneticiler, iki adımlı doğrulama, kurtarma kodları (özet), oturumlar (özet) |
+| `audit_log`                                             | Panelde kim, ne zaman, ne yaptı (kişisel veri içermez; 2 yıl)                |
+| `exams`, `topics`                                       | Sınavlar (ALES, DGS) ve konular                                              |
+| `publishers`, `books`, `book_exams`, `book_links`       | Yayınevleri, kitaplar, satın alma bağlantıları                               |
+| `video_series`, `videos`, `video_exams`, `video_topics` | YouTube oynatma listeleri ve videolar                                        |
+| `questions`, `question_images`                          | Öğrenci soruları, cevaplar, soru/çözüm fotoğrafları                          |
+| `announcements`, `social_links`                         | Duyuru şeridi, sosyal medya bağlantıları                                     |
+| `contact_messages`                                      | İletişim formu mesajları                                                     |
+| `email_outbox`                                          | Giden e-posta kuyruğu (alıcı ve içerik şifreli)                              |
+| `storage_trash`                                         | Depodan silinecek dosyalar (aşağıda: "Depo ile veritabanının tutarlılığı")   |
+
+Şema `migrations/` altındadır; değişiklik yeni bir göç dosyasıyla yapılır, eski göç dosyası değiştirilmez.
+
+## Yönetim paneline giriş
+
+1. **Kimlik:** Canlıda `/yonetim` yolları Cloudflare Access arkasındadır; Access, Google ile giriş yaptırır ve
+   isteğe imzalı bir JWT ekler. Worker bu imzayı, yayıncıyı, hedef kitleyi ve süreyi kendisi de doğrular
+   (`src/lib/access.ts`): Access yanlış yapılandırılsa da panel açılmaz. E-posta, `ADMIN_EMAILS` listesinde
+   olmalıdır. Yerelde Access yerine deneme giriş ekranı vardır (`ADMIN_AUTH_MODE=dev`): canlıda yasaktır ve
+   yalnız bu bilgisayardan ya da yerel ağdan açılan adreslerde çalışır.
+2. **İkinci adım:** TOTP (doğrulama uygulaması, RFC 6238) ya da tek kullanımlık kurtarma kodu. Aynı kod iki kez
+   kullanılamaz; art arda yanlış denemede hesap geçici olarak kilitlenir. TOTP gizli anahtarı şifreli tutulur.
+3. **Oturum:** Çerezde yalnız rastgele bir anahtar vardır (`HttpOnly`, `Secure`, `SameSite=Strict`);
+   veritabanında bu anahtarın SHA-256 özeti durur. Oturum 12 saat, işlemsiz 3 saat sürer. Her istekte oturum
+   sahibiyle o anki Access kimliğinin aynı kişi olduğu yeniden denetlenir.
+
+## Soru-cevap
+
+- **Gönderme:** Metin, 0–3 fotoğraf, sınav, isteğe bağlı kitap/sayfa, takma ad ve e-posta. Bot koruması
+  (Turnstile), tuzak alan, en kısa doldurma süresi, içerik filtresi ve günlük sınırlar (cihaz başına ve
+  bağlantı başına; ayarlardan değişir) uygulanır. IP ve cihaz bilgisi yalnız HMAC özeti olarak, 30 gün tutulur.
+- **Fotoğraflar:** Tarayıcı fotoğrafı yüklemeden önce küçültür. Sunucu dosyanın türünü ilk baytlarından
+  belirler, görüntüyü yeniden kurarak EXIF/GPS dahil bütün üst verileri ve dosyaya eklenmiş fazlalıkları atar
+  (`src/lib/images.ts`). Ham kopya kapalı depoya yazılır; hoca yayınlamayı seçerse açık depoya bir kopyası çıkar,
+  yayından kalkınca bu kopya silinir.
+- **Takip bağlantısı:** Formdaki tekrar gönderim anahtarından HMAC ile türetilir; aynı form iki kez
+  gönderilirse soru ikinci kez kaydedilmez, öğrenci aynı bağlantıyı görür. Veritabanında yalnız bağlantının
+  özeti durur. Bağlantı adres çubuğunda `#` sonrasında taşınır (sunucu günlüklerine ve önbelleklere girmez).
+- **Cevaplama:** Hoca öğrenci metnini (yazım, kişisel bilgi) düzeltebilir, cevabı, çözüm fotoğraflarını ve video
+  bağlantısını ekler; soruyu sitede yayınlar ya da yalnız soran kişiye özel bırakır, reddeder veya spam sayar.
+- **Bildirim:** Öğrenci e-posta bıraktıysa ilk cevapta (ya da reddedilince) bir e-posta kuyruğa girer ve adres
+  hemen silinir. Öğrencilere e-posta göndermek Cloudflare'in ücretli planını gerektirdiği için
+  `STUDENT_EMAIL=off` ile kapatılabilir; o zaman formda e-posta alanı hiç görünmez.
+
+## Tutarlılık kuralları
+
+**Toplu işlemler.** Birbirine bağlı yazmalar tek bir D1 toplu işleminde (`batch`) yapılır; toplu işlem tek bir
+işlemdir (transaction): ya hepsi yazılır ya hiçbiri. İşlem kaydı ve e-posta kuyruğu da aynı toplu işlemdedir.
+
+**Eşzamanlı düzenleme.** Panelde bir kayıt açıldığında sürümü (`updated_at`) forma gizli alan olarak konur.
+Kaydetme toplu işlemindeki bütün sorgular "kayıt hâlâ bu sürümde mi" koşuluna bağlıdır ve kaydı güncelleyen sorgu
+en sondadır. Arada başka bir sekmede değişiklik olduysa hiçbir şey yazılmaz ve kullanıcıya 409 çakışma sayfası
+gösterilir (sessizce üzerine yazmak yerine). Yeni sürüm her zaman eskisinden büyüktür (aynı milisaniyede iki
+kayıt olsa bile).
+
+**Depo ile veritabanının tutarlılığı** (`src/lib/storage.ts`). R2 ile D1 arasında ortak bir işlem yoktur. Kural:
+veritabanı hiçbir an depoda olmayan bir dosyayı göstermez ve depoda sahipsiz dosya birikmez.
+
+- Yeni dosya yazılmadan önce `storage_trash` tablosuna bir saatlik bekleme payıyla "silinecek" diye eklenir;
+  dosyayı kullanan kayıt yazılırken aynı toplu işlemde bu satır kaldırılır. İstek yarıda kalırsa dosya sahipsiz
+  kalmaz: bekleme payı dolunca temizlenir.
+- Bir değişiklik dosyayı gereksiz kılıyorsa (soru silindi, fotoğraf yayından kalktı) dosya aynı toplu işlemde
+  "silinecek" diye işaretlenir; toplu işlem başarılı olduktan sonra depodan silinir. Silme başarısız olursa
+  15 dakikada bir çalışan görev yeniden dener.
+
+**E-posta kuyruğu** (`src/lib/email.ts`). E-posta, onu doğuran değişiklikle aynı toplu işlemde kuyruğa yazılır,
+hemen gönderilmeye çalışılır, olmazsa artan aralıklarla (en çok 6 deneme, son aralık 12 saat) yeniden denenir.
+Aynı e-postayı iki görevin birden göndermesi "sahiplenme" sorgusuyla engellenir. Alıcı ve içerik şifrelidir;
+gönderilince içerik silinir. Yerelde (`EMAIL_MODE=outbox`) e-posta gönderilmez, panelde okunur.
+
+## Önbellek
+
+Herkese açık sayfalar Cloudflare Cache API ile `PUBLIC_CACHE_SECONDS` (canlıda 120 sn) boyunca kenarda tutulur
+(`src/lib/page-cache.ts`). Panelde bir değişiklik yapılınca ilgili sayfalar o veri merkezinin önbelleğinden hemen
+silinir (Cache API veri merkezine özeldir); diğer veri merkezlerinde en geç bu süre dolunca yenilenir. Formlar,
+takip sayfası ve panel hiç önbelleğe alınmaz. Sayfa yeniden üretilirken veritabanı hata verirse son başarılı
+kopya (en çok 7 gün eski) sunulur: D1'deki geçici bir aksaklıkta site açık kalır. Statik dosyaların adlarında
+içerik özeti vardır ve bir yıl önbellekte kalırlar.
+
+## Güvenlik ve kişisel veriler
+
+- **Gizli değerler:** Tek bir ana gizli değerden (`HASH_SECRET`) amaç başına ayrı anahtarlar türetilir
+  (HMAC-SHA-256; şifreleme için HKDF → AES-256-GCM). Şifreli her değer, ait olduğu kayda bağlanır (AAD):
+  bir kaydın şifreli alanı başka bir kayda kopyalanırsa çözülmez.
+- **Girdi:** Her form alanı sunucuda doğrulanır (uzunluk, biçim, izinli değerler). Markdown ham HTML'e izin
+  vermeden işlenir; tehlikeli bağlantı türleri (`javascript:`, `data:` vb.) reddedilir, dış bağlantılar yeni
+  sekmede `noopener noreferrer` ile açılır.
+- **Başlıklar:** Sıkı CSP (satır içi betik yok; YouTube yalnız `youtube-nocookie.com` çerçevesi, Turnstile ve
+  Web Analytics dışında dış kaynak yok), HSTS, çerçeveleme yasağı.
+- **Kişisel veri en aza indirilir (KVKK):** öğrenci e-postası yalnız şifreli ve bildirim gidene kadar, IP/cihaz
+  yalnız özet olarak ve 30 gün tutulur. Cevapsız sorular (varsayılan 365 gün), reddedilenler (90 gün), iletişim
+  mesajları (varsayılan 730 gün), giden e-posta kayıtları (30 gün) ve işlem kaydı (2 yıl) her gece silinir
+  (`src/services/maintenance.ts`). Öğrenci sorusunu takip bağlantısından kendisi de kalıcı olarak silebilir.
+
+## Zamanlanmış görevler
+
+| Zaman                | Görev                                                                              |
+| -------------------- | ---------------------------------------------------------------------------------- |
+| 15 dakikada bir      | Bekleyen e-postaların gönderimi (tur başına 15), silinecek dosyaların silinmesi    |
+| Her gece 06:15 (TSİ) | YouTube oynatma listelerinin eşitlenmesi, saklama süresi dolan verilerin silinmesi |
+
+Workers ücretsiz planında tek bir çağrı en çok 50 veritabanı sorgusu (toplu işlem tek sorgu sayılır) ve 50 dış
+istek yapabilir. Görevler bu sınırların altında kalacak şekilde parça parça çalışır: kalan iş bir sonraki tura
+kalır. YouTube eşitlemesi 50 videoluk her sayfa için iki sorgu yapar ve bir turda en çok 20 yeni video ekler.
+
+## Testler
+
+- `test/unit`: saf işlevler (yapılandırma, şifreleme, CSRF, TOTP, görsel temizleme, Markdown, içerik filtresi…).
+- `test/integration`: gerçek Workers çalışma ortamında (Miniflare) uçtan uca istekler: soru gönderme, cevaplama,
+  çakışma (409), depo tutarlılığı, saklama süreleri, YouTube eşitlemesinin sorgu ve istek sayıları.
+- `test/e2e`: Playwright ile gerçek tarayıcıda masaüstü ve telefon boyutunda: menüler, kitap bağlantıları,
+  video oynatıcı, fotoğraflı soru, takip ve silme, yönetici girişi (TOTP kurulumu dahil), cevaplama ve yayınlama.

@@ -1,0 +1,566 @@
+// Herkese açık sayfalarda tekrar eden parçalar. Öğrencinin yazdığı metinler her zaman düz metin olarak
+// (kaçırılarak) basılır; yalnız yöneticinin yazdığı Markdown, güvenli işleyiciden geçip HTML olur.
+
+import { raw } from "hono/html";
+import type { Child } from "hono/jsx";
+import type { AppConfig } from "../../config.ts";
+import type { BookSummary, QuestionSummary, VideoSummary } from "../../data/public.ts";
+import { formatClock, formatDate } from "../../lib/format.ts";
+import { markdownToText, renderMarkdown, renderPlainText } from "../../lib/markdown.ts";
+import { mediaUrl } from "../../lib/media.ts";
+import { watchUrl } from "../../lib/youtube.ts";
+import { excerpt } from "../../shared/text.ts";
+import { Icon } from "../icon.tsx";
+
+export interface Crumb {
+  href?: string;
+  label: string;
+}
+
+export function Prose(props: { html: string; class?: string }) {
+  return <div class={props.class ? `prose ${props.class}` : "prose"}>{raw(props.html)}</div>;
+}
+
+/** Yöneticinin yazdığı Markdown metni. */
+export function Markdown(props: { source: string; class?: string }) {
+  return <Prose html={renderMarkdown(props.source)} class={props.class} />;
+}
+
+/** Öğrencinin yazdığı metin: hiçbir biçimlendirme yorumlanmaz. */
+export function PlainText(props: { text: string; class?: string }) {
+  return <Prose html={renderPlainText(props.text)} class={props.class} />;
+}
+
+export function Breadcrumb(props: { items: Crumb[] }) {
+  return (
+    <nav aria-label="Bulunduğunuz yer">
+      <ol class="breadcrumb">
+        {props.items.map((item) => (
+          <li>{item.href ? <a href={item.href}>{item.label}</a> : <span aria-current="page">{item.label}</span>}</li>
+        ))}
+      </ol>
+    </nav>
+  );
+}
+
+export function PageHead(props: { title: string; lead?: Child; breadcrumb?: Crumb[]; children?: Child }) {
+  return (
+    <div class="page-head">
+      <div class="container">
+        {props.breadcrumb ? <Breadcrumb items={props.breadcrumb} /> : null}
+        <h1>{props.title}</h1>
+        {props.lead ? <p class="page-head__lead">{props.lead}</p> : null}
+        {props.children}
+      </div>
+    </div>
+  );
+}
+
+export function SectionHead(props: { title: string; lead?: string; id?: string; center?: boolean; children?: Child }) {
+  return (
+    <div class={props.center ? "section__head section__head--center" : "section__head"}>
+      <div>
+        <h2 id={props.id}>{props.title}</h2>
+        {props.lead ? <p class="section__lead">{props.lead}</p> : null}
+      </div>
+      {props.children}
+    </div>
+  );
+}
+
+export function ExternalLabel() {
+  return <span class="visually-hidden"> (yeni sekmede açılır)</span>;
+}
+
+export function bookPath(slug: string): string {
+  return `/yayinlar/${slug}`;
+}
+
+export function videoPath(slug: string): string {
+  return `/videolar/${slug}`;
+}
+
+export function questionPath(question: { id: number; slug: string }): string {
+  return question.slug ? `/sorular/${question.id}-${question.slug}` : `/sorular/${question.id}`;
+}
+
+export function BookCover(props: {
+  config: AppConfig;
+  book: Pick<BookSummary, "title" | "cover_key" | "cover_width" | "cover_height">;
+  eager?: boolean;
+  alt?: string;
+}) {
+  const src = mediaUrl(props.config, props.book.cover_key);
+  if (!src) return <span class="cover-placeholder">{props.book.title}</span>;
+  return (
+    <img
+      src={src}
+      alt={props.alt ?? ""}
+      width={props.book.cover_width ?? 720}
+      height={props.book.cover_height ?? 990}
+      loading={props.eager ? "eager" : "lazy"}
+      decoding="async"
+    />
+  );
+}
+
+export function BookCard(props: { config: AppConfig; book: BookSummary }) {
+  const { book } = props;
+  const href = bookPath(book.slug);
+  const subtitle = book.subtitle || book.exam_names || "";
+  return (
+    <article class="book-card">
+      <div class="book-card__cover">
+        <BookCover config={props.config} book={book} />
+      </div>
+      <h3 class="book-card__title">
+        <a href={href}>{book.title}</a>
+      </h3>
+      {subtitle ? <p class="book-card__subtitle">{subtitle}</p> : null}
+      <div class="book-card__actions">
+        {book.buy_url ? (
+          <a class="button button--small" href={book.buy_url} target="_blank" rel="noopener noreferrer">
+            Satın al
+            <span class="visually-hidden">: {book.title}</span>
+            <ExternalLabel />
+          </a>
+        ) : (
+          <a class="button button--small button--outline" href={href}>
+            İncele<span class="visually-hidden">: {book.title}</span>
+          </a>
+        )}
+      </div>
+    </article>
+  );
+}
+
+export function VideoThumb(props: { config: AppConfig; thumbnailKey: string | null; eager?: boolean }) {
+  const src = mediaUrl(props.config, props.thumbnailKey);
+  if (!src) {
+    return (
+      <span class="video-card__placeholder">
+        <Icon name="play" />
+      </span>
+    );
+  }
+  return <img src={src} alt="" width={480} height={270} loading={props.eager ? "eager" : "lazy"} decoding="async" />;
+}
+
+export function VideoCard(props: { config: AppConfig; video: VideoSummary; meta?: string; eager?: boolean }) {
+  const { video } = props;
+  const href = videoPath(video.slug);
+  const clock = formatClock(video.duration_seconds);
+  return (
+    <article class="video-card">
+      <div class="video-card__thumb">
+        <VideoThumb config={props.config} thumbnailKey={video.thumbnail_key} eager={props.eager} />
+        {clock ? <span class="video-card__duration">{clock}</span> : null}
+      </div>
+      <h3 class="video-card__title">
+        <a href={href}>{video.title}</a>
+      </h3>
+      {props.meta ? <p class="video-card__meta">{props.meta}</p> : null}
+    </article>
+  );
+}
+
+/** Soran kişinin görünen adı: takma ad yoksa ya da gizlenmişse "Bir öğrenci". */
+export function askerName(question: { nickname: string; show_nickname: number }): string {
+  return question.show_nickname === 1 && question.nickname ? question.nickname : "Bir öğrenci";
+}
+
+export function QuestionTags(props: {
+  question: {
+    exam_name: string | null;
+    exam_slug: string | null;
+    topic_name: string | null;
+    topic_slug: string | null;
+  };
+  linked?: boolean;
+}) {
+  const { question } = props;
+  const items: { href: string; label: string; soft: boolean }[] = [];
+  if (question.exam_name && question.exam_slug) {
+    items.push({ href: `/sorular?sinav=${question.exam_slug}`, label: question.exam_name, soft: false });
+  }
+  if (question.topic_name && question.topic_slug) {
+    items.push({ href: `/sorular?konu=${question.topic_slug}`, label: question.topic_name, soft: true });
+  }
+  if (items.length === 0) return null;
+  return (
+    <ul class="tags">
+      {items.map((item) => (
+        <li>
+          {props.linked ? (
+            <a class={item.soft ? "tag tag--soft" : "tag"} href={item.href}>
+              {item.label}
+            </a>
+          ) : (
+            <span class={item.soft ? "tag tag--soft" : "tag"}>{item.label}</span>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function QuestionCard(props: { question: QuestionSummary }) {
+  const { question } = props;
+  const href = questionPath(question);
+  return (
+    <article class="qa-card">
+      <QuestionTags question={question} />
+      <h3 class="qa-card__question">
+        <a href={href}>{excerpt(question.public_body, 260)}</a>
+      </h3>
+      <p class="qa-card__answer">{excerpt(markdownToText(question.answer_md), 220)}</p>
+      <div class="qa-card__footer">
+        <span>
+          {askerName(question)} · {formatDate(question.published_at)}
+          {question.image_count > 0 ? " · fotoğraflı" : ""}
+        </span>
+        <a class="link-arrow" href={href}>
+          Cevap
+          <span class="visually-hidden">: {excerpt(question.public_body, 60)}</span>
+          <Icon name="arrow-right" />
+        </a>
+      </div>
+    </article>
+  );
+}
+
+/**
+ * YouTube oynatıcısı. Sayfa açıldığında YouTube'dan hiçbir şey yüklenmez (ziyaretçinin bilgisi Google'a
+ * gitmez); kapak görseli bizim sunucumuzdan gelir. Oynat düğmesine basılınca src/client/site.ts gömülü
+ * oynatıcıyı (youtube-nocookie.com) yerleştirir. JavaScript kapalıysa düğme videoyu YouTube'da açar.
+ */
+export function Player(props: {
+  config: AppConfig;
+  youtubeId: string;
+  title: string;
+  thumbnailKey: string | null;
+  start?: number | null;
+  eager?: boolean;
+}) {
+  const href = watchUrl(props.youtubeId, props.start);
+  return (
+    <div>
+      <div
+        class="player"
+        data-player={props.youtubeId}
+        data-start={props.start ? String(props.start) : undefined}
+        data-title={props.title}
+      >
+        <span class="player__poster">
+          <VideoThumb config={props.config} thumbnailKey={props.thumbnailKey} eager={props.eager} />
+        </span>
+        <a class="player__button" href={href} target="_blank" rel="noopener noreferrer" data-player-button>
+          <Icon name="play" />
+          <span class="visually-hidden">Videoyu oynat: {props.title}</span>
+        </a>
+      </div>
+      <p class="player__note">
+        Video, oynat düğmesine bastığınızda YouTube'dan yüklenir.{" "}
+        <a href={href} target="_blank" rel="noopener noreferrer">
+          YouTube'da izle
+          <ExternalLabel />
+        </a>
+      </p>
+    </div>
+  );
+}
+
+export function Notice(props: {
+  kind?: "success" | "error" | "warning";
+  title?: string;
+  role?: "alert" | "status";
+  id?: string;
+  children?: Child;
+}) {
+  return (
+    <div
+      class={props.kind ? `notice notice--${props.kind}` : "notice"}
+      role={props.role}
+      id={props.id}
+      tabindex={props.role === "alert" ? -1 : undefined}
+    >
+      {props.title ? <strong class="notice__title">{props.title}</strong> : null}
+      {props.children}
+    </div>
+  );
+}
+
+export function EmptyState(props: { children?: Child }) {
+  return <div class="empty">{props.children}</div>;
+}
+
+export function Pagination(props: { page: number; totalPages: number; href: (page: number) => string }) {
+  if (props.totalPages <= 1) return null;
+  const { page, totalPages } = props;
+  return (
+    <nav class="pagination" aria-label="Sayfalar">
+      {page > 1 ? (
+        <a class="button button--outline button--small" href={props.href(page - 1)} rel="prev">
+          <Icon name="arrow-left" /> Önceki
+        </a>
+      ) : null}
+      <span>
+        Sayfa {page} / {totalPages}
+      </span>
+      {page < totalPages ? (
+        <a class="button button--outline button--small" href={props.href(page + 1)} rel="next">
+          Sonraki <Icon name="arrow-right" />
+        </a>
+      ) : null}
+    </nav>
+  );
+}
+
+/** Filtre bağlantıları (sınav, konu). Seçili olan aria-current ile işaretlenir. */
+export function FilterChips(props: { label: string; items: { href: string; label: string; current: boolean }[] }) {
+  return (
+    <nav aria-label={props.label}>
+      <ul class="filters">
+        <li class="filters__label" aria-hidden="true">
+          {props.label}
+        </li>
+        {props.items.map((item) => (
+          <li>
+            <a class="chip" href={item.href} aria-current={item.current ? "true" : undefined}>
+              {item.label}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}
+
+// ---------- Form alanları ----------
+
+interface FieldBase {
+  name: string;
+  label: string;
+  hint?: string | undefined;
+  error?: string | undefined;
+  optional?: boolean;
+  full?: boolean;
+}
+
+function fieldIds(name: string, hint?: string, error?: string) {
+  const id = `alan-${name}`;
+  const hintId = hint ? `${id}-ipucu` : undefined;
+  const errorId = error ? `${id}-hata` : undefined;
+  const describedBy = [errorId, hintId].filter(Boolean).join(" ") || undefined;
+  return { id, hintId, errorId, describedBy };
+}
+
+function FieldFrame(props: FieldBase & { ids: ReturnType<typeof fieldIds>; children: Child }) {
+  return (
+    <div class={props.full ? "field field--full" : "field"}>
+      <label class="field__label" for={props.ids.id}>
+        {props.label}
+        {props.optional ? <span class="field__optional">(isteğe bağlı)</span> : null}
+      </label>
+      {props.hint ? (
+        <p class="field__hint" id={props.ids.hintId}>
+          {props.hint}
+        </p>
+      ) : null}
+      {props.children}
+      {props.error ? (
+        <p class="field__error" id={props.ids.errorId}>
+          {props.error}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+export function TextField(
+  props: FieldBase & {
+    type?: "text" | "email" | "tel" | "search" | "url" | "number" | "date" | "datetime-local";
+    value?: string | undefined;
+    required?: boolean;
+    minLength?: number;
+    maxLength?: number;
+    min?: number;
+    max?: number;
+    autocomplete?: string;
+    inputmode?: "text" | "email" | "tel" | "numeric" | "url" | "search";
+    placeholder?: string;
+    pattern?: string;
+    /** İstemci betiği için ek veri öznitelikleri (ör. kısa ad üretimi). */
+    data?: Record<string, string>;
+  },
+) {
+  const ids = fieldIds(props.name, props.hint, props.error);
+  return (
+    <FieldFrame {...props} ids={ids}>
+      <input
+        class="input"
+        id={ids.id}
+        name={props.name}
+        type={props.type ?? "text"}
+        value={props.value ?? ""}
+        required={props.required}
+        minlength={props.minLength}
+        maxlength={props.maxLength}
+        min={props.min}
+        max={props.max}
+        autocomplete={props.autocomplete}
+        inputmode={props.inputmode}
+        placeholder={props.placeholder}
+        pattern={props.pattern}
+        spellcheck={props.type === "email" || props.type === "url" ? false : undefined}
+        {...Object.fromEntries(Object.entries(props.data ?? {}).map(([key, value]) => [`data-${key}`, value]))}
+        aria-invalid={props.error ? "true" : undefined}
+        aria-describedby={ids.describedBy}
+      />
+    </FieldFrame>
+  );
+}
+
+export function TextAreaField(
+  props: FieldBase & {
+    value?: string | undefined;
+    required?: boolean;
+    minLength?: number;
+    maxLength: number;
+    rows?: number;
+    inputClass?: string;
+  },
+) {
+  const ids = fieldIds(props.name, props.hint, props.error);
+  return (
+    <FieldFrame {...props} ids={ids}>
+      <textarea
+        class={props.inputClass ? `textarea ${props.inputClass}` : "textarea"}
+        id={ids.id}
+        name={props.name}
+        rows={props.rows ?? 7}
+        required={props.required}
+        minlength={props.minLength}
+        maxlength={props.maxLength}
+        data-counter
+        aria-invalid={props.error ? "true" : undefined}
+        aria-describedby={ids.describedBy}
+      >
+        {props.value ?? ""}
+      </textarea>
+    </FieldFrame>
+  );
+}
+
+export function SelectField(
+  props: FieldBase & {
+    options: { value: string; label: string }[];
+    value?: string | undefined;
+    required?: boolean;
+    placeholder?: string;
+  },
+) {
+  const ids = fieldIds(props.name, props.hint, props.error);
+  return (
+    <FieldFrame {...props} ids={ids}>
+      <select
+        class="select"
+        id={ids.id}
+        name={props.name}
+        required={props.required}
+        aria-invalid={props.error ? "true" : undefined}
+        aria-describedby={ids.describedBy}
+      >
+        {props.placeholder !== undefined ? <option value="">{props.placeholder}</option> : null}
+        {props.options.map((option) => (
+          <option value={option.value} selected={option.value === props.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+    </FieldFrame>
+  );
+}
+
+export function CheckField(props: {
+  name: string;
+  label: Child;
+  checked?: boolean;
+  required?: boolean;
+  error?: string | undefined;
+}) {
+  const id = `alan-${props.name}`;
+  const errorId = props.error ? `${id}-hata` : undefined;
+  return (
+    <div class="field field--full">
+      <label class="check" for={id}>
+        <input
+          type="checkbox"
+          id={id}
+          name={props.name}
+          value="1"
+          checked={props.checked}
+          required={props.required}
+          aria-invalid={props.error ? "true" : undefined}
+          aria-describedby={errorId}
+        />
+        <span>{props.label}</span>
+      </label>
+      {props.error ? (
+        <p class="field__error" id={errorId}>
+          {props.error}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+/** Botların doldurduğu, insanların görmediği tuzak alanı. */
+export function Honeypot() {
+  return (
+    <div class="honeypot" aria-hidden="true">
+      <label for="alan-web-sitesi">Web siteniz (boş bırakın)</label>
+      <input type="text" id="alan-web-sitesi" name="web_sitesi" value="" tabindex={-1} autocomplete="off" />
+    </div>
+  );
+}
+
+export function TurnstileWidget(props: { config: AppConfig; action: string; error?: string | undefined }) {
+  if (props.config.turnstile.mode === "off") return null;
+  return (
+    <div class="field field--full">
+      <div
+        class="cf-turnstile"
+        data-sitekey={props.config.turnstile.siteKey}
+        data-action={props.action}
+        data-language="tr"
+        data-theme="light"
+        data-size="flexible"
+      />
+      {props.error ? <p class="field__error">{props.error}</p> : null}
+    </div>
+  );
+}
+
+/** Form hatalarının özeti: sayfa yenilendiğinde ilk okunan yer burasıdır. */
+export function ErrorSummary(props: { errors: Record<string, string>; labels: Record<string, string> }) {
+  const entries = Object.entries(props.errors);
+  if (entries.length === 0) return null;
+  return (
+    <Notice kind="error" title="Formda düzeltilmesi gereken yerler var" role="alert" id="form-hatalari">
+      <ul>
+        {entries.map(([name, message]) => (
+          <li>
+            {props.labels[name] ? (
+              <a href={`#alan-${name}`}>
+                {props.labels[name]}: {message}
+              </a>
+            ) : (
+              message
+            )}
+          </li>
+        ))}
+      </ul>
+    </Notice>
+  );
+}

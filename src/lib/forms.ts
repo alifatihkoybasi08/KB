@@ -1,0 +1,155 @@
+// Herkese açık formların ortak denetimleri: gövde boyutu ve türü, tuzak alanı (honeypot), imzalı zaman
+// damgası, Turnstile ve cihaz çerezi. İş kuralları (alanların anlamı) ilgili serviste kalır.
+import type { Context } from "hono";
+import { getCookie, setCookie } from "hono/cookie";
+import { LIMITS } from "../shared/limits.ts";
+import { cleanInput } from "../shared/text.ts";
+import type { AppEnv } from "../types.ts";
+import { hmacHex, randomToken } from "./crypto.ts";
+import { createFormStamp, verifyFormStamp } from "./csrf.ts";
+import { HttpError } from "./http.ts";
+import { verifyTurnstile } from "./turnstile.ts";
+
+type Ctx = Context<AppEnv>;
+
+export const DEVICE_COOKIE = "kb_cihaz";
+const DEVICE_RE = /^[A-Za-z0-9_-]{43}$/;
+
+/** Gövdeyi okur: yalnız form türleri kabul edilir ve beyan edilen boyut sınırı aşılamaz. */
+export async function readForm(c: Ctx, maxBytes: number): Promise<FormData> {
+  const type = (c.req.header("Content-Type") ?? "").toLowerCase();
+  if (!type.startsWith("multipart/form-data") && !type.startsWith("application/x-www-form-urlencoded")) {
+    throw new HttpError(415, "Form verisi bekleniyordu.");
+  }
+  const length = Number(c.req.header("Content-Length") ?? "NaN");
+  if (Number.isFinite(length) && length > maxBytes) {
+    throw new HttpError(413, "Gönderilen dosyalar çok büyük. Fotoğrafları küçültüp tekrar deneyin.");
+  }
+  try {
+    return await c.req.raw.formData();
+  } catch {
+    throw new HttpError(400, "Form verisi okunamadı.");
+  }
+}
+
+/** Metin alanı: yoksa ya da dosyaysa boş metin döner; görünmez karakterler temizlenir. */
+export function formText(form: FormData, name: string): string {
+  const value = form.get(name);
+  return typeof value === "string" ? cleanInput(value) : "";
+}
+
+export function formChecked(form: FormData, name: string): boolean {
+  return form.get(name) === "1";
+}
+
+export function formFiles(form: FormData, name: string): File[] {
+  return form.getAll(name).filter((value): value is File => typeof value !== "string" && value.size > 0);
+}
+
+export function clientIp(c: Ctx): string {
+  return c.req.header("CF-Connecting-IP") ?? "";
+}
+
+export async function ipHash(c: Ctx): Promise<string | null> {
+  const ip = clientIp(c);
+  return ip ? hmacHex(c.var.config.hashSecret, "ip", ip) : null;
+}
+
+/** Cihaz çerezi (rastgele kimlik): yalnız günlük soru sınırı için kullanılır, kişiyi tanımlamaz. */
+export function ensureDeviceCookie(c: Ctx): void {
+  const current = getCookie(c, DEVICE_COOKIE);
+  if (current && DEVICE_RE.test(current)) return;
+  setCookie(c, DEVICE_COOKIE, randomToken(32), {
+    path: "/",
+    httpOnly: true,
+    secure: c.var.config.secureCookies,
+    sameSite: "Lax",
+    maxAge: 400 * 24 * 60 * 60,
+  });
+}
+
+export async function deviceHash(c: Ctx): Promise<string | null> {
+  const value = getCookie(c, DEVICE_COOKIE);
+  return value && DEVICE_RE.test(value) ? hmacHex(c.var.config.hashSecret, "device", value) : null;
+}
+
+export interface FreshForm {
+  stamp: string;
+  idempotencyKey: string;
+}
+
+/** Her form gösteriminde yeni bir zaman damgası ve tekrar gönderim anahtarı üretilir. */
+export async function freshForm(c: Ctx, purpose: string): Promise<FreshForm> {
+  return { stamp: await createFormStamp(c.var.config.hashSecret, purpose), idempotencyKey: randomToken(18) };
+}
+
+export type GuardFailure =
+  | { kind: "problem"; status: number; title: string; message: string }
+  | { kind: "field"; status: number; field: string; message: string };
+
+/**
+ * Bot ve sahte gönderim denetimleri. Başarısızlıkta formu kullanıcının verisiyle yeniden göstermek için
+ * neden döner; insan kullanıcı uyarıyı okuyup tekrar gönderebilir.
+ */
+export async function guardPublicForm(c: Ctx, form: FormData, purpose: string): Promise<GuardFailure | null> {
+  const config = c.var.config;
+  const honeypot = form.get("web_sitesi");
+  if (typeof honeypot === "string" && honeypot.trim() !== "") {
+    console.warn(JSON.stringify({ msg: "honeypot_filled", purpose, requestId: c.var.requestId }));
+    return {
+      kind: "problem",
+      status: 400,
+      title: "Gönderim tamamlanamadı",
+      message: "Form beklenmedik bir alan içeriyordu. Lütfen sayfayı yenileyip tekrar deneyin.",
+    };
+  }
+  const stamp = await verifyFormStamp(config.hashSecret, purpose, form.get("damga"), {
+    minSeconds: LIMITS.formMinSeconds,
+    maxSeconds: LIMITS.formMaxSeconds,
+  });
+  if (stamp === "too_fast") {
+    return {
+      kind: "problem",
+      status: 400,
+      title: "Form çok hızlı gönderildi",
+      message: "Lütfen birkaç saniye bekleyip tekrar gönderin.",
+    };
+  }
+  if (stamp === "expired" || stamp === "invalid") {
+    return {
+      kind: "problem",
+      status: 400,
+      title: "Formun süresi doldu",
+      message: "Form uzun süre açık kaldığı için güvenlik amacıyla yenilendi. Lütfen tekrar gönderin.",
+    };
+  }
+  const turnstile = await verifyTurnstile(config, form.get("cf-turnstile-response"), {
+    ip: clientIp(c),
+    action: purpose,
+    idempotencyKey: crypto.randomUUID(),
+    hostname: config.siteUrl.hostname,
+  });
+  if (!turnstile.ok) {
+    if (turnstile.reason === "unavailable") {
+      return {
+        kind: "problem",
+        status: 503,
+        title: "Doğrulama hizmetine ulaşılamadı",
+        message: "Bot doğrulaması şu an yapılamıyor. Lütfen biraz sonra tekrar deneyin.",
+      };
+    }
+    return {
+      kind: "field",
+      status: 400,
+      field: "dogrulama",
+      message: "Doğrulama tamamlanamadı. Kutucuğun onaylanmasını bekleyip tekrar gönderin.",
+    };
+  }
+  return null;
+}
+
+/** Tekrar gönderim anahtarı: istemcinin gönderdiği değer biçim olarak doğrulanır. */
+export function readIdempotencyKey(form: FormData): string | null {
+  const value = form.get("islem");
+  return typeof value === "string" && /^[A-Za-z0-9_-]{24}$/.test(value) ? value : null;
+}

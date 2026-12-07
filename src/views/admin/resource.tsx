@@ -1,0 +1,565 @@
+// İçerik türleri (kitap, video, sınav...) için ortak liste ve form ekranları. Alanlar src/admin/resources.ts
+// tanımlarından çizilir.
+import type { Child } from "hono/jsx";
+import {
+  type FieldDef,
+  type FormValues,
+  type LinkValue,
+  type ListResult,
+  type LoadedOptions,
+  MAX_LINKS,
+  type ResourceDef,
+  type Usage,
+} from "../../admin/resources.ts";
+import { MARKDOWN_HINT } from "../../admin/settings-forms.ts";
+import type { AppConfig } from "../../config.ts";
+import { formatClock, formatDate, formatShortDateTime } from "../../lib/format.ts";
+import { mediaUrl } from "../../lib/media.ts";
+import { excerpt } from "../../shared/text.ts";
+import { CheckField, ExternalLabel, SelectField, TextAreaField, TextField } from "../public/components.tsx";
+import { AdminPagination, CsrfField, EmptyRow, StatusBadge } from "./layout.tsx";
+
+export function resourcePath(resource: ResourceDef, suffix = ""): string {
+  return `/yonetim/icerik/${resource.key}${suffix}`;
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Liste
+
+function displayValue(field: FieldDef, value: unknown, options: LoadedOptions): Child {
+  if (value === null || value === undefined || value === "") return <span class="table__muted">—</span>;
+  switch (field.kind) {
+    case "select": {
+      if (field.name === "status") {
+        return <StatusBadge status={String(value)} label={value === "published" ? "Yayında" : "Taslak"} />;
+      }
+      return options[field.name]?.find((option) => option.value === String(value))?.label ?? String(value);
+    }
+    case "bool":
+      if (field.name === "is_active") {
+        return value === 1 ? (
+          <StatusBadge status="active" label="Görünür" />
+        ) : (
+          <StatusBadge status="inactive" label="Gizli" />
+        );
+      }
+      return value === 1 ? "Evet" : <span class="table__muted">—</span>;
+    case "clock":
+      return formatClock(Number(value));
+    case "date":
+      return formatDate(String(value));
+    case "datetime":
+      return formatShortDateTime(String(value));
+    case "url": {
+      try {
+        const url = new URL(String(value));
+        return (
+          <span class="table__muted">
+            {excerpt(url.hostname.replace(/^www\./, "") + url.pathname.replace(/\/$/, ""), 48)}
+          </span>
+        );
+      } catch {
+        return String(value);
+      }
+    }
+    default:
+      return excerpt(String(value), 90);
+  }
+}
+
+export function ResourceListView(props: {
+  config: AppConfig;
+  resource: ResourceDef;
+  list: ListResult;
+  options: LoadedOptions;
+  search: string;
+  /** Duyurularda şu an sitede gösterilen kayıt. */
+  liveId?: number | null;
+}) {
+  const { resource, list } = props;
+  const fields = resource.listFields
+    .map((name) => resource.fields.find((field) => field.name === name))
+    .filter((field): field is FieldDef => Boolean(field));
+  const href = (page: number) => {
+    const params = new URLSearchParams();
+    if (props.search) params.set("ara", props.search);
+    if (page > 1) params.set("sayfa", String(page));
+    const query = params.toString();
+    return resourcePath(resource) + (query ? `?${query}` : "");
+  };
+  const imageField = resource.listImage
+    ? resource.fields.find((field) => field.name === resource.listImage)
+    : undefined;
+
+  return (
+    <>
+      {resource.searchColumns ? (
+        <form class="admin-search" method="get" action={resourcePath(resource)}>
+          <label class="visually-hidden" for="kayit-ara">
+            {resource.title} içinde ara
+          </label>
+          <input
+            class="input"
+            id="kayit-ara"
+            type="search"
+            name="ara"
+            value={props.search}
+            placeholder="Başlıkta ara"
+            maxlength={100}
+          />
+          <button class="button button--navy button--small" type="submit">
+            Ara
+          </button>
+          {props.search ? (
+            <a class="button button--outline button--small" href={resourcePath(resource)}>
+              Temizle
+            </a>
+          ) : null}
+        </form>
+      ) : null}
+      {list.rows.length === 0 ? (
+        <EmptyRow>
+          <p>
+            {props.search
+              ? "Aramanıza uyan kayıt yok."
+              : `Henüz ${resource.singular.toLocaleLowerCase("tr")} eklenmemiş.`}
+          </p>
+          {props.search ? null : (
+            <p>
+              <a class="button button--small" href={resourcePath(resource, "/yeni")}>
+                Yeni {resource.singular.toLocaleLowerCase("tr")} ekle
+              </a>
+            </p>
+          )}
+        </EmptyRow>
+      ) : (
+        <div class="table-wrap">
+          <table class="table">
+            <thead>
+              <tr>
+                {imageField ? (
+                  <th scope="col">
+                    <span class="visually-hidden">Görsel</span>
+                  </th>
+                ) : null}
+                {fields.map((field) => (
+                  <th scope="col">{field.listLabel ?? field.label}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {list.rows.map((row) => {
+                const editHref = resourcePath(resource, `/${String(row.id)}`);
+                const imageKey = imageField ? row[imageField.name] : null;
+                const src = typeof imageKey === "string" ? mediaUrl(props.config, imageKey) : null;
+                return (
+                  <tr>
+                    {imageField ? (
+                      <td class="table__thumb">
+                        {src ? (
+                          <img
+                            class={imageField.image?.wide ? "thumb thumb--wide" : "thumb"}
+                            src={src}
+                            alt=""
+                            loading="lazy"
+                            decoding="async"
+                          />
+                        ) : (
+                          <span class={imageField.image?.wide ? "thumb thumb--wide" : "thumb"} />
+                        )}
+                      </td>
+                    ) : null}
+                    {fields.map((field, index) =>
+                      index === 0 ? (
+                        <td class="table__primary">
+                          <a href={editHref}>{excerpt(String(row[field.name] ?? `#${String(row.id)}`), 110)}</a>
+                          {props.liveId !== undefined && props.liveId === row.id ? (
+                            <>
+                              {" "}
+                              <StatusBadge status="published" label="Şu an sitede" />
+                            </>
+                          ) : null}
+                        </td>
+                      ) : (
+                        <td data-label={field.listLabel ?? field.label}>
+                          {displayValue(field, row[field.name], props.options)}
+                        </td>
+                      ),
+                    )}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <p class="table__muted">Toplam {list.total} kayıt.</p>
+      <AdminPagination page={list.page} totalPages={list.totalPages} href={href} />
+    </>
+  );
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Form
+
+function stringValue(values: FormValues, name: string): string {
+  const value = values[name];
+  return typeof value === "string" ? value : "";
+}
+
+function FormErrors(props: { errors: Record<string, string>; resource: ResourceDef }) {
+  const entries = Object.entries(props.errors);
+  if (entries.length === 0) return null;
+  const labels = new Map(props.resource.fields.map((field) => [field.name, field.label]));
+  return (
+    <div class="flash flash--error" role="alert" id="form-hatalari" tabindex={-1}>
+      <strong>Kaydedilmedi.</strong>
+      <ul class="list-plain">
+        {entries.map(([name, message]) => {
+          const label = labels.get(name);
+          return <li>{label ? <a href={`#alan-${name}`}>{`${label}: ${message}`}</a> : message}</li>;
+        })}
+      </ul>
+    </div>
+  );
+}
+
+function ImageInput(props: {
+  config: AppConfig;
+  field: FieldDef;
+  currentKey: string | null;
+  error?: string | undefined;
+}) {
+  const { field } = props;
+  const src = props.currentKey ? mediaUrl(props.config, props.currentKey) : null;
+  const id = `alan-${field.name}`;
+  const wide = field.image?.wide;
+  return (
+    <div class="field field--full">
+      <span class="field__label">{field.label}</span>
+      {field.hint ? (
+        <p class="field__hint" id={`${id}-ipucu`}>
+          {field.hint}
+        </p>
+      ) : null}
+      <div class={wide ? "image-field image-field--wide" : "image-field"}>
+        {src ? (
+          <img class="image-field__preview" src={src} alt="Şu anki görsel" />
+        ) : (
+          <div class="image-field__preview image-field__empty" aria-hidden="true">
+            Görsel yok
+          </div>
+        )}
+        <div class="field">
+          <label class="field__label" for={id}>
+            {src ? "Yeni görsel seç (eskisinin yerine geçer)" : "Görsel seç"}
+          </label>
+          <input
+            class="input"
+            id={id}
+            name={field.name}
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            data-image-input
+            aria-invalid={props.error ? "true" : undefined}
+            aria-describedby={
+              [props.error ? `${id}-hata` : "", field.hint ? `${id}-ipucu` : ""].filter(Boolean).join(" ") || undefined
+            }
+          />
+          {src ? (
+            <label class="check" for={`${id}-kaldir`}>
+              <input type="checkbox" id={`${id}-kaldir`} name={`${field.name}_kaldir`} value="1" />
+              <span>Görseli kaldır</span>
+            </label>
+          ) : null}
+          {props.error ? (
+            <p class="field__error" id={`${id}-hata`}>
+              {props.error}
+            </p>
+          ) : null}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function LinksInput(props: { field: FieldDef; links: LinkValue[]; error?: string | undefined }) {
+  const { field } = props;
+  const rows = Array.from({ length: MAX_LINKS }, (_, index) => props.links[index] ?? { label: "", url: "" });
+  return (
+    <fieldset class="field field--full field-group" id={`alan-${field.name}`}>
+      <legend>{field.label}</legend>
+      {field.hint ? <p class="field__hint">{field.hint}</p> : null}
+      <div class="links-editor">
+        {rows.map((link, index) => (
+          <div class="links-editor__row">
+            <label class="visually-hidden" for={`alan-${field.name}-yazi-${index}`}>
+              {index + 1}. bağlantının yazısı
+            </label>
+            <input
+              class="input"
+              id={`alan-${field.name}-yazi-${index}`}
+              name={`${field.name}_yazi_${index}`}
+              value={link.label}
+              maxlength={60}
+              placeholder={index === 0 ? "Örnek: Kitapyurdu" : "Mağaza adı"}
+            />
+            <label class="visually-hidden" for={`alan-${field.name}-adres-${index}`}>
+              {index + 1}. bağlantının adresi
+            </label>
+            <input
+              class="input"
+              id={`alan-${field.name}-adres-${index}`}
+              name={`${field.name}_adres_${index}`}
+              type="url"
+              value={link.url}
+              maxlength={1000}
+              placeholder="https://"
+              spellcheck={false}
+            />
+          </div>
+        ))}
+      </div>
+      {props.error ? <p class="field__error">{props.error}</p> : null}
+    </fieldset>
+  );
+}
+
+function RelationInput(props: { field: FieldDef; options: LoadedOptions; selected: string[] }) {
+  const { field } = props;
+  const options = props.options[field.name] ?? [];
+  const selected = new Set(props.selected);
+  return (
+    <fieldset class="field field-group" id={`alan-${field.name}`}>
+      <legend>{field.label}</legend>
+      {options.length === 0 ? (
+        <p class="field__hint">Önce bu türden kayıt ekleyin.</p>
+      ) : (
+        <div class="checks">
+          {options.map((option) => (
+            <label class="check" for={`alan-${field.name}-${option.value}`}>
+              <input
+                type="checkbox"
+                id={`alan-${field.name}-${option.value}`}
+                name={field.name}
+                value={option.value}
+                checked={selected.has(option.value)}
+              />
+              <span>{option.label}</span>
+            </label>
+          ))}
+        </div>
+      )}
+    </fieldset>
+  );
+}
+
+function FieldInput(props: {
+  config: AppConfig;
+  field: FieldDef;
+  values: FormValues;
+  errors: Record<string, string>;
+  options: LoadedOptions;
+  row: Record<string, unknown> | null;
+}) {
+  const { field, values, errors } = props;
+  const value = stringValue(values, field.name);
+  const error = errors[field.name];
+  const common = {
+    name: field.name,
+    label: field.label,
+    hint: field.hint,
+    error,
+    full: field.full,
+    optional: !field.required,
+  };
+  switch (field.kind) {
+    case "text":
+      return <TextField {...common} value={value} required={field.required} maxLength={field.max} />;
+    case "textarea":
+      return (
+        <TextAreaField {...common} value={value} required={field.required} maxLength={field.max ?? 500} rows={3} />
+      );
+    case "markdown":
+      return (
+        <TextAreaField
+          {...common}
+          hint={field.hint ?? MARKDOWN_HINT}
+          value={value}
+          maxLength={field.max ?? 20_000}
+          rows={10}
+        />
+      );
+    case "slug":
+      return (
+        <TextField
+          {...common}
+          optional={false}
+          value={value}
+          maxLength={field.max}
+          data={{ slugFrom: `alan-${field.slugSource ?? ""}` }}
+        />
+      );
+    case "int":
+      return (
+        <TextField
+          {...common}
+          type="number"
+          value={value}
+          min={field.min}
+          max={field.max}
+          inputmode="numeric"
+          required={field.required}
+        />
+      );
+    case "clock":
+      return <TextField {...common} value={value} maxLength={8} inputmode="numeric" placeholder="34:11" />;
+    case "url":
+      return (
+        <TextField
+          {...common}
+          type="url"
+          value={value}
+          maxLength={field.max}
+          required={field.required}
+          placeholder="https://"
+        />
+      );
+    case "link":
+      return <TextField {...common} value={value} maxLength={field.max} placeholder="https:// ya da /yayinlar" />;
+    case "youtube":
+      return (
+        <TextField {...common} type="url" value={value} required placeholder="https://www.youtube.com/watch?v=..." />
+      );
+    case "date":
+      return <TextField {...common} type="date" value={value} />;
+    case "datetime":
+      return <TextField {...common} type="datetime-local" value={value} />;
+    case "bool":
+      return <CheckField name={field.name} label={field.label} checked={value === "1"} error={error} />;
+    case "select":
+      return (
+        <SelectField
+          {...common}
+          options={props.options[field.name] ?? []}
+          value={value}
+          required={field.required}
+          placeholder={field.required ? undefined : "— Seçilmedi —"}
+        />
+      );
+    case "relation": {
+      const selected = values[field.name];
+      return (
+        <RelationInput
+          field={field}
+          options={props.options}
+          selected={Array.isArray(selected) ? (selected as string[]) : []}
+        />
+      );
+    }
+    case "links": {
+      const links = values[field.name];
+      return <LinksInput field={field} links={Array.isArray(links) ? (links as LinkValue[]) : []} error={error} />;
+    }
+    case "image": {
+      const key = props.row?.[field.name];
+      return (
+        <ImageInput
+          config={props.config}
+          field={field}
+          currentKey={typeof key === "string" ? key : null}
+          error={error}
+        />
+      );
+    }
+  }
+}
+
+export function ResourceFormView(props: {
+  config: AppConfig;
+  csrf: string;
+  resource: ResourceDef;
+  values: FormValues;
+  errors: Record<string, string>;
+  options: LoadedOptions;
+  /** Düzenlenen kayıt (yeni kayıtta null). */
+  row: Record<string, unknown> | null;
+  /** Formun taşıdığı sürüm; çakışmadan sonra yeniden çizimde gönderilen eski sürüm korunur. */
+  version?: string;
+  usage?: Usage[];
+  extra?: Child;
+}) {
+  const { resource, row } = props;
+  const action = row ? resourcePath(resource, `/${String(row.id)}`) : resourcePath(resource, "/yeni");
+  const multipart = resource.fields.some((field) => field.kind === "image");
+  const publicPath = row && resource.publicPath ? resource.publicPath(row) : null;
+  const singular = resource.singular.toLocaleLowerCase("tr");
+  return (
+    <>
+      <form
+        class="form"
+        method="post"
+        action={action}
+        enctype={multipart ? "multipart/form-data" : undefined}
+        data-unsaved-warning
+      >
+        <CsrfField token={props.csrf} />
+        {row ? <input type="hidden" name="surum" value={props.version ?? String(row.updated_at ?? "")} /> : null}
+        <FormErrors errors={props.errors} resource={resource} />
+        <div class="form-section">
+          <div class="form-grid">
+            {resource.fields.map((field) => (
+              <FieldInput
+                config={props.config}
+                field={field}
+                values={props.values}
+                errors={props.errors}
+                options={props.options}
+                row={row}
+              />
+            ))}
+          </div>
+        </div>
+        {props.extra}
+        <div class="form-actions">
+          <button class="button" type="submit">
+            {row ? "Değişiklikleri kaydet" : `${resource.singular} ekle`}
+          </button>
+          <a class="button button--outline" href={resourcePath(resource)}>
+            Vazgeç
+          </a>
+          {publicPath ? (
+            <a class="preview-link" href={publicPath} target="_blank" rel="noopener">
+              Sitede gör <ExternalLabel />
+            </a>
+          ) : null}
+        </div>
+      </form>
+
+      {row ? (
+        <section class="danger-zone" aria-labelledby="silme-baslik">
+          <h2 class="form-section__title" id="silme-baslik">
+            {resource.singular} sil
+          </h2>
+          {props.usage && props.usage.length > 0 ? (
+            <p>
+              Bu {singular}: {props.usage.map((usage) => `${usage.count} ${usage.label}`).join(", ")}. Silinirse bu
+              bağlantılar kaldırılır.
+            </p>
+          ) : null}
+          {resource.deleteHint ? <p class="field__hint">{resource.deleteHint}</p> : null}
+          <form
+            method="post"
+            action={resourcePath(resource, `/${String(row.id)}/sil`)}
+            data-confirm={`Bu ${singular} kalıcı olarak silinecek. Emin misiniz?`}
+          >
+            <CsrfField token={props.csrf} />
+            <button class="button button--danger button--small" type="submit">
+              Kalıcı olarak sil
+            </button>
+          </form>
+        </section>
+      ) : null}
+    </>
+  );
+}

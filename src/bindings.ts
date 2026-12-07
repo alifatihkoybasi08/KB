@@ -1,0 +1,31 @@
+// Worker'a Cloudflare tarafından verilen bağlamalar (bindings), değişkenler ve gizli değerler.
+// Değişkenler bilerek "string | undefined" tiplidir: hepsi src/config.ts içinde doğrulanır ve eksik ya da
+// hatalı bir değer canlı ortamda sitenin ilgili bölümünü kapatır (fail-closed).
+export interface Bindings {
+  DB: D1Database;
+  UPLOADS: R2Bucket;
+  MEDIA: R2Bucket;
+  ASSETS: Fetcher;
+  MAILER?: SendEmail;
+
+  ENVIRONMENT?: string;
+  SITE_URL?: string;
+  ADMIN_AUTH_MODE?: string;
+  ADMIN_EMAILS?: string;
+  ACCESS_TEAM_DOMAIN?: string;
+  ACCESS_AUD?: string;
+  TURNSTILE_MODE?: string;
+  TURNSTILE_SITE_KEY?: string;
+  EMAIL_MODE?: string;
+  EMAIL_FROM?: string;
+  NOTIFY_EMAIL?: string;
+  STUDENT_EMAIL?: string;
+  MEDIA_BASE_URL?: string;
+  WEB_ANALYTICS_TOKEN?: string;
+  PUBLIC_CACHE_SECONDS?: string;
+
+  // Gizli değerler
+  HASH_SECRET?: string;
+  TURNSTILE_SECRET_KEY?: string;
+  YOUTUBE_API_KEY?: string;
+}

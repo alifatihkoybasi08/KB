@@ -1,0 +1,69 @@
+// Worker'ın ürettiği her yanıta eklenen güvenlik başlıkları. Statik dosyaların başlıkları
+// public/_headers dosyasındadır (scripts/build.mjs üretir).
+import type { AppConfig } from "../config.ts";
+import type { CspNeeds } from "../types.ts";
+
+export const TURNSTILE_ORIGIN = "https://challenges.cloudflare.com";
+export const YOUTUBE_EMBED_ORIGIN = "https://www.youtube-nocookie.com";
+const ANALYTICS_SCRIPT_ORIGIN = "https://static.cloudflareinsights.com";
+const ANALYTICS_CONNECT_ORIGIN = "https://cloudflareinsights.com";
+
+export function contentSecurityPolicy(config: AppConfig, needs: CspNeeds): string {
+  const scripts = ["'self'"];
+  const frames: string[] = [];
+  const connect = ["'self'"];
+  const images = ["'self'", "data:", "blob:"];
+
+  if (needs.turnstile && config.turnstile.mode !== "off") {
+    scripts.push(TURNSTILE_ORIGIN);
+    frames.push(TURNSTILE_ORIGIN);
+  }
+  if (needs.youtube) frames.push(YOUTUBE_EMBED_ORIGIN);
+  if (config.analyticsToken) {
+    scripts.push(ANALYTICS_SCRIPT_ORIGIN);
+    connect.push(ANALYTICS_CONNECT_ORIGIN);
+  }
+  if (/^https?:\/\//.test(config.mediaBaseUrl)) images.push(new URL(config.mediaBaseUrl).origin);
+
+  const directives = [
+    "default-src 'self'",
+    `script-src ${scripts.join(" ")}`,
+    "style-src 'self'",
+    `img-src ${images.join(" ")}`,
+    "font-src 'self'",
+    `connect-src ${connect.join(" ")}`,
+    `frame-src ${frames.length > 0 ? frames.join(" ") : "'none'"}`,
+    "object-src 'none'",
+    "base-uri 'none'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+    "manifest-src 'self'",
+    "worker-src 'none'",
+  ];
+  if (config.secureCookies) directives.push("upgrade-insecure-requests");
+  return directives.join("; ");
+}
+
+export function applySecurityHeaders(
+  headers: Headers,
+  config: AppConfig,
+  needs: CspNeeds,
+  options: { noindex: boolean },
+): void {
+  // Görsel yanıtları kendi daha sıkı politikasını taşır (src/lib/media.ts); üzerine yazılmaz.
+  if (!headers.has("Content-Security-Policy"))
+    headers.set("Content-Security-Policy", contentSecurityPolicy(config, needs));
+  headers.set("X-Content-Type-Options", "nosniff");
+  if (!headers.has("Referrer-Policy")) headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+  headers.set(
+    "Permissions-Policy",
+    "accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=(), browsing-topics=()",
+  );
+  headers.set("Cross-Origin-Opener-Policy", "same-origin");
+  if (!headers.has("Cross-Origin-Resource-Policy")) headers.set("Cross-Origin-Resource-Policy", "same-origin");
+  headers.set("X-Frame-Options", "DENY");
+  if (config.isProduction && config.secureCookies) {
+    headers.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+  }
+  if (options.noindex || !config.isProduction) headers.set("X-Robots-Tag", "noindex, nofollow");
+}

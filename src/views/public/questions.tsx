@@ -1,0 +1,295 @@
+import type { AppConfig } from "../../config.ts";
+import type { Exam, QuestionDetail, QuestionSummary, Topic } from "../../data/public.ts";
+import { formatClock, formatDate, formatNumber } from "../../lib/format.ts";
+import { excerpt } from "../../shared/text.ts";
+import { Icon } from "../icon.tsx";
+import {
+  Breadcrumb,
+  bookPath,
+  EmptyState,
+  FilterChips,
+  Markdown,
+  PageHead,
+  Pagination,
+  PlainText,
+  Player,
+  QuestionCard,
+  QuestionTags,
+  SectionHead,
+} from "./components.tsx";
+
+export interface ThreadImage {
+  src: string;
+  width: number;
+  height: number;
+}
+
+export interface ThreadData {
+  askerName: string;
+  askedAt: string | null;
+  body: string;
+  questionImages: ThreadImage[];
+  book: { slug: string | null; title: string | null; page: string } | null;
+  answer: {
+    markdown: string;
+    answeredAt: string | null;
+    images: ThreadImage[];
+    video: { youtubeId: string; title: string; thumbnailKey: string | null; start: number | null } | null;
+  } | null;
+}
+
+function initial(name: string): string {
+  return name.trim().charAt(0).toLocaleUpperCase("tr") || "?";
+}
+
+function ImageGrid(props: { images: ThreadImage[]; label: string }) {
+  if (props.images.length === 0) return null;
+  return (
+    <div class="qa-images">
+      {props.images.map((image, index) => (
+        <a href={image.src} target="_blank" rel="noopener">
+          <img
+            src={image.src}
+            alt={`${props.label} ${index + 1}`}
+            width={image.width}
+            height={image.height}
+            loading="lazy"
+            decoding="async"
+          />
+          <span class="visually-hidden"> (büyük hali yeni sekmede açılır)</span>
+        </a>
+      ))}
+    </div>
+  );
+}
+
+/** Soru ve cevabı konuşma balonları olarak gösterir (yayındaki soru sayfası ve takip sayfası ortak). */
+export function QaThread(props: { config: AppConfig; teacherName: string; thread: ThreadData }) {
+  const { thread } = props;
+  const answer = thread.answer;
+  return (
+    <div class="qa-thread">
+      <article class="qa-bubble" aria-label="Soru">
+        <div class="qa-bubble__who">
+          <span class="avatar avatar--student" aria-hidden="true">
+            {initial(thread.askerName)}
+          </span>
+          <div>
+            <strong>{thread.askerName}</strong>
+            {thread.askedAt ? <span>{formatDate(thread.askedAt)}</span> : null}
+          </div>
+        </div>
+        <PlainText text={thread.body} class="qa-bubble__text" />
+        {thread.book?.title ? (
+          <p>
+            Kitap: {thread.book.slug ? <a href={bookPath(thread.book.slug)}>{thread.book.title}</a> : thread.book.title}
+            {thread.book.page ? `, ${thread.book.page}` : ""}
+          </p>
+        ) : null}
+        <ImageGrid images={thread.questionImages} label="Sorunun fotoğrafı" />
+      </article>
+      {answer ? (
+        <article class="qa-bubble qa-bubble--answer" aria-label="Cevap">
+          <div class="qa-bubble__who">
+            <span class="avatar" aria-hidden="true">
+              {props.teacherName
+                .split(/\s+/)
+                .map((part) => part.charAt(0))
+                .join("")
+                .slice(0, 2)
+                .toLocaleUpperCase("tr")}
+            </span>
+            <div>
+              <strong>{props.teacherName}</strong>
+              {answer.answeredAt ? <span>{formatDate(answer.answeredAt)}</span> : null}
+            </div>
+          </div>
+          {answer.markdown ? <Markdown source={answer.markdown} class="qa-bubble__text" /> : null}
+          <ImageGrid images={answer.images} label="Çözüm fotoğrafı" />
+          {answer.video ? (
+            <div class="qa-video">
+              <p class="qa-video__label">
+                Videolu anlatım{answer.video.start ? ` (${formatClock(answer.video.start)} dakikasından itibaren)` : ""}
+              </p>
+              <Player
+                config={props.config}
+                youtubeId={answer.video.youtubeId}
+                title={answer.video.title}
+                thumbnailKey={answer.video.thumbnailKey}
+                start={answer.video.start}
+              />
+            </div>
+          ) : null}
+        </article>
+      ) : null}
+    </div>
+  );
+}
+
+export interface QuestionFilters {
+  exam: string | undefined;
+  topic: string | undefined;
+  search: string | undefined;
+}
+
+export function questionsHref(filters: QuestionFilters, page = 1): string {
+  const params = new URLSearchParams();
+  if (filters.exam) params.set("sinav", filters.exam);
+  if (filters.topic) params.set("konu", filters.topic);
+  if (filters.search) params.set("ara", filters.search);
+  if (page > 1) params.set("sayfa", String(page));
+  const query = params.toString();
+  return query ? `/sorular?${query}` : "/sorular";
+}
+
+export function QuestionsPage(props: {
+  intro: string;
+  questions: QuestionSummary[];
+  total: number;
+  page: number;
+  totalPages: number;
+  exams: Exam[];
+  topics: Topic[];
+  filters: QuestionFilters;
+}) {
+  const { filters } = props;
+  const filtered = Boolean(filters.exam || filters.topic || filters.search);
+  return (
+    <>
+      <PageHead title="Soru-Cevap" lead={props.intro}>
+        <div class="button-row hero__actions">
+          <a class="button" href="/soru-sor">
+            Soru sor
+          </a>
+          <a class="button button--outline" href="/sorularim">
+            Sorularım
+          </a>
+        </div>
+      </PageHead>
+      <section class="section section--tight">
+        <div class="container">
+          {/* biome-ignore lint/a11y/useSemanticElements: <search> öğesi eski tarayıcılarda yer işareti olarak tanınmıyor. */}
+          <form class="search" role="search" method="get" action="/sorular">
+            {filters.exam ? <input type="hidden" name="sinav" value={filters.exam} /> : null}
+            {filters.topic ? <input type="hidden" name="konu" value={filters.topic} /> : null}
+            <label class="visually-hidden" for="soru-arama">
+              Sorularda ara
+            </label>
+            <input
+              class="input"
+              id="soru-arama"
+              type="search"
+              name="ara"
+              value={filters.search ?? ""}
+              maxlength={100}
+              placeholder="Sorularda ara: paragraf, sözel mantık…"
+            />
+            <button class="button button--navy" type="submit">
+              <Icon name="search" /> Ara
+            </button>
+          </form>
+          {props.exams.length > 1 ? (
+            <FilterChips
+              label="Sınav"
+              items={[
+                { href: questionsHref({ ...filters, exam: undefined }), label: "Hepsi", current: !filters.exam },
+                ...props.exams.map((exam) => ({
+                  href: questionsHref({ ...filters, exam: exam.slug }),
+                  label: exam.name,
+                  current: exam.slug === filters.exam,
+                })),
+              ]}
+            />
+          ) : null}
+          {props.topics.length > 0 ? (
+            <FilterChips
+              label="Konu"
+              items={[
+                { href: questionsHref({ ...filters, topic: undefined }), label: "Hepsi", current: !filters.topic },
+                ...props.topics.map((topic) => ({
+                  href: questionsHref({ ...filters, topic: topic.slug }),
+                  label: topic.name,
+                  current: topic.slug === filters.topic,
+                })),
+              ]}
+            />
+          ) : null}
+          {filtered ? (
+            <p role="status">
+              {formatNumber(props.total)} soru bulundu. <a href="/sorular">Süzgeçleri temizle</a>
+            </p>
+          ) : null}
+          {props.questions.length > 0 ? (
+            <div class="qa-grid">
+              {props.questions.map((question) => (
+                <QuestionCard question={question} />
+              ))}
+            </div>
+          ) : (
+            <EmptyState>
+              <p>{filtered ? "Bu aramaya uyan bir soru bulamadım." : "Henüz yayınlanmış soru yok."}</p>
+              <p>
+                <a class="button" href="/soru-sor">
+                  İlk soruyu sen sor
+                </a>
+              </p>
+            </EmptyState>
+          )}
+          <Pagination page={props.page} totalPages={props.totalPages} href={(page) => questionsHref(filters, page)} />
+        </div>
+      </section>
+    </>
+  );
+}
+
+export function QuestionPage(props: {
+  config: AppConfig;
+  teacherName: string;
+  question: QuestionDetail;
+  thread: ThreadData;
+  related: QuestionSummary[];
+}) {
+  const { question } = props;
+  return (
+    <>
+      <section class="section section--tight">
+        <div class="container container--narrow">
+          <Breadcrumb
+            items={[
+              { href: "/", label: "Ana sayfa" },
+              { href: "/sorular", label: "Soru-Cevap" },
+              { label: excerpt(question.public_body, 40) },
+            ]}
+          />
+          <h1 class="visually-hidden">Soru: {excerpt(question.public_body, 120)}</h1>
+          <div class="question-head">
+            <QuestionTags question={question} linked />
+          </div>
+          <QaThread config={props.config} teacherName={props.teacherName} thread={props.thread} />
+          <div class="band__center question-cta">
+            <p>Senin de takıldığın bir soru mu var?</p>
+            <a class="button" href="/soru-sor">
+              Soru sor
+            </a>
+          </div>
+        </div>
+      </section>
+      {props.related.length > 0 ? (
+        <section class="section section--tight" aria-labelledby="benzer-sorular">
+          <div class="container">
+            <SectionHead id="benzer-sorular" title="Benzer sorular">
+              <a class="link-arrow" href="/sorular">
+                Bütün sorular <Icon name="arrow-right" />
+              </a>
+            </SectionHead>
+            <div class="qa-grid">
+              {props.related.map((item) => (
+                <QuestionCard question={item} />
+              ))}
+            </div>
+          </div>
+        </section>
+      ) : null}
+    </>
+  );
+}
