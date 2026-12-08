@@ -20,7 +20,7 @@ export function AboutPage(props: { config: AppConfig; settings: Settings }) {
   const image = mediaUrl(props.config, about.imageKey);
   return (
     <>
-      <PageHead title={about.title} narrow={!image} />
+      <PageHead title={about.title} narrow={!image} center />
       <section class="section section--tight">
         <div class={image ? "container about-layout" : "container container--narrow"}>
           {image ? (

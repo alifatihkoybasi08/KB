@@ -2155,6 +2155,15 @@ p {
   font-weight: 600;
 }
 
+/* Ortalanmış sayfa başı (Hakkımda): başlık ve varsa giriş yazısı sayfanın ortasında. */
+.page-head--center {
+  text-align: center;
+}
+
+.page-head--center .page-head__lead {
+  margin-inline: auto;
+}
+
 .breadcrumb {
   display: flex;
   flex-wrap: wrap;

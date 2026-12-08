@@ -1,5 +1,5 @@
-// Sayfa düzeni: üst menü, alt bilgi, kitap kartlarındaki satın alma seçenekleri ve sayfalardan kaldırılan
-// yazılar/düğmeler (geri gelmemeleri için).
+// Sayfa düzeni: üst menü, alt bilgi, kitap kartlarındaki satın alma seçenekleri, sayfa başlıkları ve sayfalardan
+// kaldırılan yazılar/düğmeler (geri gelmemeleri için).
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
 import { ASSETS } from "../../src/generated/assets.ts";
@@ -128,6 +128,15 @@ describe("üst menü ve alt bilgi", () => {
     expect(credit).toContain('<span lang="en">Website Designed By</span>');
     expect(credit).toContain(`<use href="${ASSETS.icons}#credit-mark">`);
     expect(credit).toContain("alifatihkoybasi.com (yeni sekmede açılır)");
+  });
+});
+
+describe("sayfa başlıkları", () => {
+  it("Hakkımda başlığı sayfanın ortasında durur", async () => {
+    const about = part(await page("/hakkimda"), '<main id="icerik">', "</main>");
+    expect(about).toContain(
+      `<div class="page-head page-head--center"><div class="container container--narrow"><h1>${DEFAULT_SETTINGS.about.title}</h1>`,
+    );
   });
 });
 

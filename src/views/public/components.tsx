@@ -47,12 +47,14 @@ export function PageHead(props: {
   title: string;
   lead?: Child;
   breadcrumb?: Crumb[];
-  /** Sayfanın içeriği dar sütundaysa başlık da o sütunla hizalanır (ortada). */
+  /** Sayfanın içeriği dar sütundaysa başlık da o sütunun içinde durur. */
   narrow?: boolean;
+  /** Başlık (ve varsa giriş yazısı) yatayda ortalanır. */
+  center?: boolean;
   children?: Child;
 }) {
   return (
-    <div class="page-head">
+    <div class={props.center ? "page-head page-head--center" : "page-head"}>
       <div class={props.narrow ? "container container--narrow" : "container"}>
         {props.breadcrumb ? <Breadcrumb items={props.breadcrumb} /> : null}
         <h1>{props.title}</h1>

@@ -36,6 +36,20 @@ test("ana sayfa açılır; menüden bütün bölümlere gidilir", async ({ page,
   expect(errors).toEqual([]);
 });
 
+test("Hakkımda başlığı sayfanın ortasında durur", async ({ page }) => {
+  await page.goto("/hakkimda");
+  const title = page.locator(".page-head h1");
+  await expect(title).toBeVisible();
+  // Başlığın kutusu değil yazının kendisi ölçülür: solunda ve sağında eşit boşluk kalır.
+  const { left, right, viewport } = await title.evaluate((element) => {
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    const box = range.getBoundingClientRect();
+    return { left: box.left, right: box.right, viewport: document.documentElement.clientWidth };
+  });
+  expect(Math.abs(left - (viewport - right))).toBeLessThanOrEqual(2);
+});
+
 test("kitap sayfasındaki satın alma bağlantıları yeni sekmede ve güvenli açılır", async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto("/yayinlar");
