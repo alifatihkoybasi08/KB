@@ -9,6 +9,7 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "kadirbasar",
+  "account_id": "af3154280dbda95531cd8c4e510ca4f0",
   "main": "src/index.ts",
   "compatibility_date": "2026-12-01",
   "upload_source_maps": true,
@@ -82,7 +83,7 @@
         {
           "binding": "DB",
           "database_name": "kadirbasar",
-          "database_id": "DOLDURULACAK",
+          "database_id": "d1b4ebf9-c6a8-4a3b-b015-812781c5f735",
           "migrations_dir": "migrations"
         }
       ],
@@ -96,16 +97,16 @@
         "ENVIRONMENT": "production",
         "SITE_URL": "https://kadirbasar.com",
         "ADMIN_AUTH_MODE": "access",
-        "ACCESS_TEAM_DOMAIN": "DOLDURULACAK",
+        "ACCESS_TEAM_DOMAIN": "kadirbasar.cloudflareaccess.com",
         "ACCESS_AUD": "DOLDURULACAK",
         "TURNSTILE_MODE": "on",
-        "TURNSTILE_SITE_KEY": "DOLDURULACAK",
+        "TURNSTILE_SITE_KEY": "0x4AAAAAAGmiFrAvNu-AkB3G",
         "EMAIL_MODE": "cloudflare",
         "EMAIL_FROM": "bildirim@kadirbasar.com",
         // "on" yalnız Workers Paid planıyla çalışır (ücretsiz plan yalnız doğrulanmış adreslere gönderir);
         // "off": soru formunda e-posta alanı görünmez, öğrenci cevabı takip bağlantısından izler.
         // Karar verilmeden yayına alınmasın diye yer tutucu bırakıldı (docs/YAYINA-ALMA.md).
-        "STUDENT_EMAIL": "DOLDURULACAK",
+        "STUDENT_EMAIL": "off",
         "MEDIA_BASE_URL": "",
         "WEB_ANALYTICS_TOKEN": "",
         "PUBLIC_CACHE_SECONDS": "120"

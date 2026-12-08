@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import devVarsExample from "../../.dev.vars.example?raw";
 import type { Bindings } from "../../src/bindings.ts";
-import { parseConfig } from "../../src/config.ts";
+import { PLACEHOLDER, parseConfig } from "../../src/config.ts";
 import { DAILY_CRON, LIVE_CRON, QUEUE_CRON } from "../../src/crons.ts";
 import wranglerSource from "../../wrangler.jsonc?raw";
 
@@ -80,7 +80,15 @@ describe("yapılandırma", () => {
   });
 
   it("canlı ortam doldurulmamış değerlerle çalışmayı reddeder", () => {
-    const result = parseConfig({ ...fakeBindings, ...wrangler.env.production.vars, HASH_SECRET: SECRET });
+    const result = parseConfig({
+      ...fakeBindings,
+      ...wrangler.env.production.vars,
+      ACCESS_TEAM_DOMAIN: PLACEHOLDER,
+      ACCESS_AUD: PLACEHOLDER,
+      TURNSTILE_SITE_KEY: PLACEHOLDER,
+      STUDENT_EMAIL: PLACEHOLDER,
+      HASH_SECRET: SECRET,
+    });
     expect(result.ok).toBe(false);
     if (!result.ok) {
       const errors = result.errors.join("\n");
@@ -89,6 +97,17 @@ describe("yapılandırma", () => {
       expect(errors).toContain("TURNSTILE_SITE_KEY");
       expect(errors).toContain("ADMIN_EMAILS");
       expect(errors).toContain("STUDENT_EMAIL");
+    }
+  });
+
+  it("wrangler.jsonc'deki canlı ayarlar gizli değerler girilmeden çalışmaz", () => {
+    const result = parseConfig({ ...fakeBindings, ...wrangler.env.production.vars, MAILER: {} as SendEmail });
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      const errors = result.errors.join("\n");
+      for (const name of ["HASH_SECRET", "ADMIN_EMAILS", "NOTIFY_EMAIL", "TURNSTILE_SECRET_KEY"]) {
+        expect(errors).toContain(name);
+      }
     }
   });
 
