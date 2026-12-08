@@ -1,5 +1,5 @@
 import type { AppConfig } from "../../config.ts";
-import type { Exam, Series, SocialLink, Topic, VideoDetail, VideoSummary } from "../../data/public.ts";
+import type { Exam, Series, Topic, VideoDetail, VideoSummary } from "../../data/public.ts";
 import { formatClock, formatDate, formatDuration } from "../../lib/format.ts";
 import { watchUrl } from "../../lib/youtube.ts";
 import { Icon } from "../icon.tsx";
@@ -32,7 +32,6 @@ export function VideosPage(props: {
   videos: VideoSummary[];
   topics: Topic[];
   topicSlug: string | undefined;
-  youtube: SocialLink | undefined;
 }) {
   const { config, series, videos, topics, topicSlug } = props;
   const activeTopic = topics.find((topic) => topic.slug === topicSlug);
@@ -43,16 +42,7 @@ export function VideosPage(props: {
 
   return (
     <>
-      <PageHead title="Videolar" lead={props.intro || undefined}>
-        {props.youtube ? (
-          <p>
-            <a class="link-arrow" href={props.youtube.url} target="_blank" rel="noopener noreferrer">
-              <Icon name="youtube" /> YouTube kanalına git
-              <ExternalLabel />
-            </a>
-          </p>
-        ) : null}
-      </PageHead>
+      <PageHead title="Videolar" lead={props.intro || undefined} />
       <section class="section section--tight">
         <div class="container">
           {topics.length > 0 ? (
@@ -102,17 +92,6 @@ export function VideosPage(props: {
                         {group.videos.length} ders · toplam {totalDuration(group.videos)}
                       </p>
                     </div>
-                    {group.series.youtube_playlist_id ? (
-                      <a
-                        class="link-arrow"
-                        href={`https://www.youtube.com/playlist?list=${encodeURIComponent(group.series.youtube_playlist_id)}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                      >
-                        YouTube'da oynatma listesi <Icon name="external" />
-                        <ExternalLabel />
-                      </a>
-                    ) : null}
                   </div>
                   {group.series.description_md ? <Markdown source={group.series.description_md} /> : null}
                   <div class="video-grid">
@@ -193,7 +172,7 @@ export function VideoPage(props: {
               ) : null}
             </p>
             {topics.length + exams.length > 0 ? (
-              <ul class="tags">
+              <ul class="tags video-tags">
                 {exams.map((exam) => (
                   <li>
                     <span class="tag">{exam.name}</span>
@@ -209,7 +188,7 @@ export function VideoPage(props: {
               </ul>
             ) : null}
             {video.description_md ? <Markdown source={video.description_md} /> : null}
-            <p>
+            <p class="video-watch">
               <a class="link-arrow" href={watchUrl(video.youtube_id)} target="_blank" rel="noopener noreferrer">
                 <Icon name="youtube" /> YouTube'da izle, yorum yap
                 <ExternalLabel />

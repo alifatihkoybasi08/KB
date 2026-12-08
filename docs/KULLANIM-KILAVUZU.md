@@ -128,7 +128,7 @@ Mesajlar, Ayarlar’daki saklama süresi (varsayılan 2 yıl) dolunca kendiliği
 2. **Yayınevi**, **baskı yılı**, **ISBN**, **sayfa sayısı**, **boyut** gibi bilgileri doldurun. Boş bıraktıklarınız sitede görünmez.
 3. **Sınavlar:** Kitap hangi sınavlar içinse işaretleyin (ALES, DGS…). Yayınlar sayfasındaki süzgeçler buna göre çalışır.
 4. **Tanıtım yazısı:** Kitabın sayfasında görünen açıklama.
-5. **Satın alma bağlantıları:** Her satıra mağaza adı (örnek: “Kitapyurdu”) ve kitabın o mağazadaki adresini yapıştırın. **İlk satır**, kartlardaki büyük **Satın al** düğmesi olur. Bağlantıyı almak için mağazada kitabın sayfasını açın ve tarayıcının adres çubuğundaki adresi kopyalayın.
+5. **Satın alma bağlantıları:** Her satıra mağaza adı (örnek: “Kitapyurdu”) ve kitabın o mağazadaki adresini yapıştırın. Bağlantıyı almak için mağazada kitabın sayfasını açın ve tarayıcının adres çubuğundaki adresi kopyalayın. Kitap kartlarındaki **Satın al** düğmesi tek bağlantı varsa doğrudan o mağazaya gider. Birden fazla bağlantı varsa ziyaretçiye mağazaları listeleyen küçük bir pencere açar. Mağazalar kitabın sayfasında ve bu pencerede sizin yazdığınız sırayla görünür; ilk satır öne çıkar.
 6. **Kapak görseli:** Kitabın ön kapak fotoğrafını yükleyin (JPEG, PNG ya da WebP; en çok 10 MB).
 7. **Durum:** “Yayında” sitede görünür; “Taslak” görünmez.
 8. **Sıra:** Küçük sayı önce gösterilir. En yeni kitabınızın başta görünmesi için ona daha küçük bir sayı verin.
@@ -185,22 +185,26 @@ Ziyaretçi duyuruyu kapatırsa, o duyuru o ziyaretçiye bir daha gösterilmez; y
 
 ## 9. Sosyal medya
 
-Sitenin alt bölümünde ve İletişim sayfasında görünen hesaplarınız. Her hesap için platformu, görünen adı ve adresi (örnek: `https://www.youtube.com/@benimhocam`) yazın. Bir hesabı geçici olarak gizlemek için **Sitede göster** kutusunu kaldırın.
+Sitenin alt bölümünde ve telefondaki menüde görünen hesaplarınız. Her hesap için platformu, görünen adı ve adresi (örnek: `https://www.instagram.com/kadirbasar`) yazın. Simge, seçtiğiniz **Platform**a göre kendiliğinden gelir: YouTube, Instagram, X (Twitter), TikTok, Facebook, LinkedIn ve Telegram’ın kendi simgesi vardır; **Web sitesi** seçilirse dünya simgesi görünür. Bir hesabı geçici olarak gizlemek için **Sitede göster** kutusunu kaldırın.
 
 ## 10. Sayfa metinleri
 
 **Sayfa metinleri** bölümünden sitedeki yazıları değiştirirsiniz:
 
-| Sayfa                     | Neler var?                                                  |
-| ------------------------- | ----------------------------------------------------------- |
-| **Ana sayfa**             | Karşılama başlığı ve yazısı, fotoğrafınız, bölüm başlıkları |
-| **Hakkımda**              | Biyografiniz ve fotoğrafınız                                |
-| **Soru sor**              | Soru formunun üstündeki açıklama, gönderimden sonraki mesaj |
-| **İletişim**              | Açıklama ve sayfada görünen e-posta adresi                  |
-| **KVKK aydınlatma metni** | Formların altında bağlantısı verilen yasal metin            |
-| **Genel bilgiler**        | Site adı, Google’da görünen açıklama, alt bilgi notu        |
+| Sayfa                     | Neler var?                                                              |
+| ------------------------- | ----------------------------------------------------------------------- |
+| **Ana sayfa**             | Karşılama başlığı ve yazısı, fotoğrafınız, bölüm başlıkları ve yazıları |
+| **Hakkımda**              | Biyografiniz ve fotoğrafınız                                            |
+| **Soru sor**              | Soru formunun üstündeki açıklama, gönderimden sonraki mesaj             |
+| **İletişim**              | Formun üstündeki açıklama                                               |
+| **KVKK aydınlatma metni** | Formların altında bağlantısı verilen yasal metin                        |
+| **Genel bilgiler**        | Site adı, Google’da görünen açıklama, alt bilgi notu                    |
 
 Her sayfada **Kaydet**ten sonra **Sitede gör** bağlantısıyla sonucu kontrol edin.
+
+**Yayınlar ve Videolar sayfalarının giriş yazısı:** Bu iki sayfanın başlığının altındaki yazı, **Ana sayfa** metinlerindeki **Kitaplar bölümü açıklaması** ve **Videolar bölümü yazısı**dır; ana sayfadaki bölümlerle aynı yazıyı paylaşır. Birini değiştirdiğinizde iki yerde birden değişir.
+
+**E-posta adresinizi göstermek:** İletişim sayfasında yalnız form vardır. Ziyaretçilerin görmesini istediğiniz bir e-posta adresi varsa **İletişim** metnindeki açıklamaya yazabilirsiniz.
 
 **Fotoğrafınız:** Ana sayfaya fotoğraf yüklemezseniz karşılama bölümünde kitap kapaklarınız gösterilir. Dikey ya da kare, yüzünüzün net göründüğü bir portre en iyi sonucu verir.
 

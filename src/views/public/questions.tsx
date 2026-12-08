@@ -143,7 +143,6 @@ export function questionsHref(filters: QuestionFilters, page = 1): string {
 }
 
 export function QuestionsPage(props: {
-  intro: string;
   questions: QuestionSummary[];
   total: number;
   page: number;
@@ -156,7 +155,7 @@ export function QuestionsPage(props: {
   const filtered = Boolean(filters.exam || filters.topic || filters.search);
   return (
     <>
-      <PageHead title="Soru-Cevap" lead={props.intro}>
+      <PageHead title="Soru-Cevap">
         <div class="button-row hero__actions">
           <a class="button" href="/soru-sor">
             Soru sor

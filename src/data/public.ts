@@ -38,8 +38,8 @@ export interface BookSummary {
   edition_year: number | null;
   is_featured: number;
   publisher_name: string | null;
-  buy_url: string | null;
-  buy_label: string | null;
+  /** Satın alma bağlantıları, panelde verilen sırayla. */
+  buy_links: BookLink[];
   exam_names: string | null;
 }
 
@@ -54,7 +54,6 @@ export interface BookDetail extends BookSummary {
 }
 
 export interface BookLink {
-  id: number;
   label: string;
   url: string;
 }
@@ -127,11 +126,40 @@ export interface PublicImage {
 const BOOK_SUMMARY_COLUMNS = `
   b.id, b.slug, b.title, b.subtitle, b.cover_key, b.cover_width, b.cover_height, b.edition_year, b.is_featured,
   p.name AS publisher_name,
-  (SELECT l.url FROM book_links l WHERE l.book_id = b.id ORDER BY l.sort_order, l.id LIMIT 1) AS buy_url,
-  (SELECT l.label FROM book_links l WHERE l.book_id = b.id ORDER BY l.sort_order, l.id LIMIT 1) AS buy_label,
+  (SELECT json_group_array(json_object('label', label, 'url', url)) FROM (
+     SELECT l.label, l.url FROM book_links l WHERE l.book_id = b.id ORDER BY l.sort_order, l.id)) AS buy_links_json,
   (SELECT group_concat(name, ' · ') FROM (
      SELECT e.name FROM book_exams be JOIN exams e ON e.id = be.exam_id
       WHERE be.book_id = b.id AND e.is_active = 1 ORDER BY e.sort_order, e.id)) AS exam_names`;
+
+/** Veritabanından gelen satır: satın alma bağlantıları tek bir JSON dizisi olarak gelir. */
+type BookRow<T extends BookSummary> = Omit<T, "buy_links"> & { buy_links_json: string | null };
+
+/** Bağlantı listesini çözer; beklenmedik bir değer sayfayı bozmaz, yalnız o bağlantı gösterilmez. */
+export function parseBuyLinks(json: string | null): BookLink[] {
+  if (!json) return [];
+  try {
+    const parsed: unknown = JSON.parse(json);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter(
+        (item): item is BookLink =>
+          typeof item === "object" &&
+          item !== null &&
+          typeof item.label === "string" &&
+          typeof item.url === "string" &&
+          item.url !== "",
+      )
+      .map((item) => ({ label: item.label, url: item.url }));
+  } catch {
+    return [];
+  }
+}
+
+function withBuyLinks<T extends BookSummary>(row: BookRow<T>): T {
+  const { buy_links_json, ...rest } = row;
+  return { ...rest, buy_links: parseBuyLinks(buy_links_json) } as unknown as T;
+}
 
 export function announcementQuery(db: D1Database, nowIso: string): D1PreparedStatement {
   return db
@@ -185,15 +213,12 @@ export async function listBooks(
         WHERE ${where.join(" AND ")} ORDER BY b.sort_order, b.edition_year DESC, b.id LIMIT ?`,
     )
     .bind(...params)
-    .all<BookSummary>();
-  return result.results;
+    .all<BookRow<BookSummary>>();
+  return result.results.map(withBuyLinks);
 }
 
-export async function getBook(
-  db: D1Database,
-  slug: string,
-): Promise<{ book: BookDetail; links: BookLink[]; exams: Exam[] } | null> {
-  const book = await db
+export async function getBook(db: D1Database, slug: string): Promise<{ book: BookDetail; exams: Exam[] } | null> {
+  const row = await db
     .prepare(
       `SELECT ${BOOK_SUMMARY_COLUMNS}, b.co_authors, b.isbn, b.page_count, b.format, b.description_md, b.updated_at,
               p.website_url AS publisher_url
@@ -201,22 +226,17 @@ export async function getBook(
         WHERE b.slug = ? AND b.status = 'published'`,
     )
     .bind(slug)
-    .first<BookDetail>();
-  if (!book) return null;
-  const [links, exams] = await db.batch<BookLink | Exam>([
-    db.prepare("SELECT id, label, url FROM book_links WHERE book_id = ? ORDER BY sort_order, id").bind(book.id),
-    db
-      .prepare(
-        `SELECT e.id, e.slug, e.name FROM book_exams be JOIN exams e ON e.id = be.exam_id
-          WHERE be.book_id = ? AND e.is_active = 1 ORDER BY e.sort_order, e.id`,
-      )
-      .bind(book.id),
-  ]);
-  return {
-    book,
-    links: (links?.results ?? []) as BookLink[],
-    exams: (exams?.results ?? []) as Exam[],
-  };
+    .first<BookRow<BookDetail>>();
+  if (!row) return null;
+  const book = withBuyLinks(row);
+  const exams = await db
+    .prepare(
+      `SELECT e.id, e.slug, e.name FROM book_exams be JOIN exams e ON e.id = be.exam_id
+        WHERE be.book_id = ? AND e.is_active = 1 ORDER BY e.sort_order, e.id`,
+    )
+    .bind(book.id)
+    .all<Exam>();
+  return { book, exams: exams.results };
 }
 
 export async function listSeries(db: D1Database): Promise<Series[]> {

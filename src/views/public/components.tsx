@@ -4,7 +4,7 @@
 import { raw } from "hono/html";
 import type { Child } from "hono/jsx";
 import type { AppConfig } from "../../config.ts";
-import type { BookSummary, QuestionSummary, VideoSummary } from "../../data/public.ts";
+import type { BookLink, BookSummary, QuestionSummary, VideoSummary } from "../../data/public.ts";
 import { formatClock, formatDate } from "../../lib/format.ts";
 import { markdownToText, renderMarkdown, renderPlainText } from "../../lib/markdown.ts";
 import { mediaUrl } from "../../lib/media.ts";
@@ -43,10 +43,17 @@ export function Breadcrumb(props: { items: Crumb[] }) {
   );
 }
 
-export function PageHead(props: { title: string; lead?: Child; breadcrumb?: Crumb[]; children?: Child }) {
+export function PageHead(props: {
+  title: string;
+  lead?: Child;
+  breadcrumb?: Crumb[];
+  /** Sayfanın içeriği dar sütundaysa başlık da o sütunla hizalanır (ortada). */
+  narrow?: boolean;
+  children?: Child;
+}) {
   return (
     <div class="page-head">
-      <div class="container">
+      <div class={props.narrow ? "container container--narrow" : "container"}>
         {props.breadcrumb ? <Breadcrumb items={props.breadcrumb} /> : null}
         <h1>{props.title}</h1>
         {props.lead ? <p class="page-head__lead">{props.lead}</p> : null}
@@ -104,10 +111,63 @@ export function BookCover(props: {
   );
 }
 
+/** Kitabın satın alma bağlantıları: ilki öne çıkar. Kitap sayfasında ve seçim penceresinde aynı görünür. */
+export function BuyLinks(props: { links: BookLink[] }) {
+  return (
+    <ul class="buy-links">
+      {props.links.map((link, index) => (
+        <li>
+          <a
+            class={index === 0 ? "button" : "button button--ink"}
+            href={link.url}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {link.label}
+            <Icon name="external" />
+            <ExternalLabel />
+          </a>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/**
+ * Birden fazla mağazada satılan kitabın "Satın al" düğmesi: ziyaretçiye mağaza seçtiren bir pencere açar
+ * (src/client/site.ts, initBuyDialogs). Betik çalışmazsa bağlantı, kitap sayfasındaki satın alma bölümüne
+ * gider; aynı seçenekler orada da vardır. Bir sayfada her kitabın en çok bir kartı olduğundan kimlikler tekildir.
+ */
+function BuyChooser(props: { book: BookSummary; href: string }) {
+  const { book } = props;
+  const id = `satin-al-${book.id}`;
+  return (
+    <>
+      <a class="button button--small" href={`${props.href}#satin-al`} data-buy-open={id} aria-haspopup="dialog">
+        Satın al<span class="visually-hidden">: {book.title}</span>
+      </a>
+      <dialog class="buy-dialog" id={id} aria-labelledby={`${id}-baslik`}>
+        <div class="buy-dialog__box">
+          <button type="button" class="buy-dialog__close" data-buy-close>
+            <Icon name="close" />
+            <span class="visually-hidden">Kapat</span>
+          </button>
+          <p class="buy-dialog__eyebrow">Satın al</p>
+          <h2 class="buy-dialog__title" id={`${id}-baslik`}>
+            {book.title}
+          </h2>
+          <BuyLinks links={book.buy_links} />
+        </div>
+      </dialog>
+    </>
+  );
+}
+
 export function BookCard(props: { config: AppConfig; book: BookSummary }) {
   const { book } = props;
   const href = bookPath(book.slug);
   const subtitle = book.subtitle || book.exam_names || "";
+  const [only] = book.buy_links;
   return (
     <article class="book-card">
       <div class="book-card__cover">
@@ -118,10 +178,14 @@ export function BookCard(props: { config: AppConfig; book: BookSummary }) {
       </h3>
       {subtitle ? <p class="book-card__subtitle">{subtitle}</p> : null}
       <div class="book-card__actions">
-        {book.buy_url ? (
-          <a class="button button--small" href={book.buy_url} target="_blank" rel="noopener noreferrer">
+        {book.buy_links.length > 1 ? (
+          <BuyChooser book={book} href={href} />
+        ) : only ? (
+          <a class="button button--small" href={only.url} target="_blank" rel="noopener noreferrer">
             Satın al
-            <span class="visually-hidden">: {book.title}</span>
+            <span class="visually-hidden">
+              : {book.title}, {only.label}
+            </span>
             <ExternalLabel />
           </a>
         ) : (
@@ -244,28 +308,19 @@ export function Player(props: {
 }) {
   const href = watchUrl(props.youtubeId, props.start);
   return (
-    <div>
-      <div
-        class="player"
-        data-player={props.youtubeId}
-        data-start={props.start ? String(props.start) : undefined}
-        data-title={props.title}
-      >
-        <span class="player__poster">
-          <VideoThumb config={props.config} thumbnailKey={props.thumbnailKey} eager={props.eager} />
-        </span>
-        <a class="player__button" href={href} target="_blank" rel="noopener noreferrer" data-player-button>
-          <Icon name="play" />
-          <span class="visually-hidden">Videoyu oynat: {props.title}</span>
-        </a>
-      </div>
-      <p class="player__note">
-        Video, oynat düğmesine bastığınızda YouTube'dan yüklenir.{" "}
-        <a href={href} target="_blank" rel="noopener noreferrer">
-          YouTube'da izle
-          <ExternalLabel />
-        </a>
-      </p>
+    <div
+      class="player"
+      data-player={props.youtubeId}
+      data-start={props.start ? String(props.start) : undefined}
+      data-title={props.title}
+    >
+      <span class="player__poster">
+        <VideoThumb config={props.config} thumbnailKey={props.thumbnailKey} eager={props.eager} />
+      </span>
+      <a class="player__button" href={href} target="_blank" rel="noopener noreferrer" data-player-button>
+        <Icon name="play" />
+        <span class="visually-hidden">Videoyu oynat: {props.title}</span>
+      </a>
     </div>
   );
 }

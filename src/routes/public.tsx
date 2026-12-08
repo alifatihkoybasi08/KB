@@ -231,7 +231,7 @@ publicRoutes.get("/yayinlar/:slug{[a-z0-9-]+}", async (c) => {
   const db = c.env.DB;
   const [chrome, found] = await Promise.all([loadChrome(c), getBook(db, slug)]);
   if (!found) throw new HttpError(404);
-  const { book, links, exams } = found;
+  const { book, exams } = found;
   const [questions, allBooks] = await Promise.all([
     listPublishedQuestions(db, { bookId: book.id, limit: 3 }),
     listBooks(db, { limit: 12 }),
@@ -263,7 +263,9 @@ publicRoutes.get("/yayinlar/:slug{[a-z0-9-]+}", async (c) => {
           ...(cover ? { image: absoluteUrl(config, cover) } : {}),
           inLanguage: "tr",
           url: absoluteUrl(config, bookPath(book.slug)),
-          ...(links.length > 0 ? { offers: links.map((link) => ({ "@type": "Offer", url: link.url })) } : {}),
+          ...(book.buy_links.length > 0
+            ? { offers: book.buy_links.map((link) => ({ "@type": "Offer", url: link.url })) }
+            : {}),
         },
         breadcrumbJsonLd(chrome, [
           { name: "Ana sayfa", path: "/" },
@@ -275,7 +277,6 @@ publicRoutes.get("/yayinlar/:slug{[a-z0-9-]+}", async (c) => {
     <BookPage
       config={config}
       book={book}
-      links={links}
       exams={exams}
       questions={questions.items}
       others={others}
@@ -315,7 +316,6 @@ publicRoutes.get("/videolar", async (c) => {
       videos={videos}
       topics={topics}
       topicSlug={topic?.slug}
-      youtube={chrome.social.find((link) => link.platform === "youtube")}
     />,
     { cacheable: true },
   );
@@ -403,7 +403,6 @@ publicRoutes.get("/sorular", async (c) => {
       noindex: Boolean(search || exam || topic),
     },
     <QuestionsPage
-      intro={chrome.settings.home.askBandText}
       questions={result.items}
       total={result.total}
       page={page}
@@ -783,7 +782,7 @@ async function renderContact(
       nav: "contact",
       turnstile: !sent,
     },
-    <ContactPage config={chrome.config} settings={chrome.settings} social={chrome.social} sent={sent} state={state} />,
+    <ContactPage config={chrome.config} settings={chrome.settings} sent={sent} state={state} />,
     { status, headers: { "Cache-Control": "no-store" } },
   );
 }

@@ -1,0 +1,179 @@
+// Sayfa düzeni: üst menü, alt bilgi, kitap kartlarındaki satın alma seçenekleri ve sayfalardan kaldırılan
+// yazılar/düğmeler (geri gelmemeleri için).
+import { env } from "cloudflare:workers";
+import { beforeEach, describe, expect, it } from "vitest";
+import { ASSETS } from "../../src/generated/assets.ts";
+import { DEFAULT_SETTINGS } from "../../src/lib/settings.ts";
+import { Browser, freshDatabase } from "./helpers.ts";
+
+beforeEach(freshDatabase);
+
+async function insertBook(slug: string, title: string, links: [label: string, url: string, sort: number][]) {
+  const book = await env.DB.prepare("INSERT INTO books (slug, title, status) VALUES (?, ?, 'published') RETURNING id")
+    .bind(slug, title)
+    .first<{ id: number }>();
+  const id = book?.id ?? 0;
+  for (const [label, url, sort] of links) {
+    await env.DB.prepare("INSERT INTO book_links (book_id, label, url, sort_order) VALUES (?, ?, ?, ?)")
+      .bind(id, label, url, sort)
+      .run();
+  }
+  return id;
+}
+
+async function insertSocial(platform: string, label: string, url: string): Promise<void> {
+  await env.DB.prepare("INSERT INTO social_links (platform, label, url) VALUES (?, ?, ?)")
+    .bind(platform, label, url)
+    .run();
+}
+
+/** HTML'nin start ile başlayıp ilk end ile biten parçası. */
+function part(html: string, start: string, end: string): string {
+  const from = html.indexOf(start);
+  const to = from < 0 ? -1 : html.indexOf(end, from);
+  if (from < 0 || to < 0) throw new Error(`Sayfada "${start}" … "${end}" bulunamadı.`);
+  return html.slice(from, to + end.length);
+}
+
+async function page(path: string): Promise<string> {
+  const response = await new Browser().get(path);
+  expect(response.status, path).toBe(200);
+  return response.text();
+}
+
+describe("kitap kartındaki Satın al", () => {
+  it("birden fazla mağaza seçim penceresi açar; tek mağaza doğrudan gider; mağaza yoksa kitap sayfası açılır", async () => {
+    const many = await insertBook("cok-magazali", "Çok Mağazalı Kitap", [
+      ['D&R "Kitap"', "https://www.dr.com.tr/kitap?id=1&ref=kb", 2],
+      ["Benim Hocam", "https://benimhocam.com/kitap", 1],
+    ]);
+    await insertBook("tek-magazali", "Tek Mağazalı Kitap", [["Trendyol", "https://www.trendyol.com/kitap", 0]]);
+    await insertBook("magazasiz", "Mağazasız Kitap", []);
+
+    for (const path of ["/", "/yayinlar"]) {
+      const html = await page(path);
+      // Betik çalışmazsa düğme kitap sayfasındaki satın alma bölümüne gider.
+      expect(html, path).toContain(
+        `<a class="button button--small" href="/yayinlar/cok-magazali#satin-al" data-buy-open="satin-al-${many}" aria-haspopup="dialog">Satın al`,
+      );
+      const dialog = part(html, `<dialog class="buy-dialog" id="satin-al-${many}"`, "</dialog>");
+      expect(dialog).toContain(`aria-labelledby="satin-al-${many}-baslik"`);
+      expect(dialog).toContain(`id="satin-al-${many}-baslik">Çok Mağazalı Kitap</h2>`);
+      expect(dialog).toContain('<button type="button" class="buy-dialog__close" data-buy-close="true">');
+      // Panelde verilen sırayla; ilki öne çıkar. Yazı ve adres kaçırılarak basılır.
+      const first = dialog.indexOf(
+        '<a class="button" href="https://benimhocam.com/kitap" target="_blank" rel="noopener noreferrer">Benim Hocam',
+      );
+      const second = dialog.indexOf(
+        '<a class="button button--ink" href="https://www.dr.com.tr/kitap?id=1&amp;ref=kb" target="_blank" rel="noopener noreferrer">D&amp;R &quot;Kitap&quot;',
+      );
+      expect(first, path).toBeGreaterThan(0);
+      expect(second, path).toBeGreaterThan(first);
+
+      // Tek mağaza: doğrudan mağazaya; mağaza yok: kitabın sayfası. İkisinde de pencere yok.
+      expect(html, path).toContain(
+        '<a class="button button--small" href="https://www.trendyol.com/kitap" target="_blank" rel="noopener noreferrer">Satın al',
+      );
+      expect(html, path).toContain('<a class="button button--small button--outline" href="/yayinlar/magazasiz">İncele');
+      expect(html.match(/<dialog /g), path).toHaveLength(1);
+    }
+  });
+
+  it("kitap sayfası bütün mağazaları sırayla gösterir; altında açıklama yazısı yoktur", async () => {
+    await insertBook("cok-magazali", "Çok Mağazalı Kitap", [
+      ["D&R", "https://www.dr.com.tr/kitap", 2],
+      ["Benim Hocam", "https://benimhocam.com/kitap", 1],
+    ]);
+    const html = await page("/yayinlar/cok-magazali");
+    const buy = part(html, '<div class="buy" id="satin-al">', "</div>");
+    expect(buy.indexOf("https://benimhocam.com/kitap")).toBeGreaterThan(0);
+    expect(buy.indexOf("https://www.dr.com.tr/kitap")).toBeGreaterThan(buy.indexOf("https://benimhocam.com/kitap"));
+    expect(html).not.toContain("buy__note");
+    expect(html).toContain(
+      '"offers":[{"@type":"Offer","url":"https://benimhocam.com/kitap"},{"@type":"Offer","url":"https://www.dr.com.tr/kitap"}]',
+    );
+  });
+});
+
+describe("üst menü ve alt bilgi", () => {
+  it("sosyal medya simgeleri üst menüde yok; alt bilgide ve telefondaki menüde platformun simgesiyle görünür", async () => {
+    await insertSocial("youtube", "YouTube kanalım", "https://www.youtube.com/@benimhocam");
+    await insertSocial("instagram", "Instagram", "https://www.instagram.com/kadirbasar");
+    const html = await page("/");
+    const nav = part(html, '<nav class="site-nav"', "</nav>");
+    expect(nav).not.toContain("social-link");
+    expect(nav).not.toContain("youtube.com");
+    const mobile = part(html, '<nav class="mobile-nav__panel"', "</nav>");
+    expect(mobile).toContain("https://www.youtube.com/@benimhocam");
+    expect(mobile).toContain("https://www.instagram.com/kadirbasar");
+    const footer = part(html, '<footer class="site-footer">', "</footer>");
+    expect(footer).toContain(`<use href="${ASSETS.icons}#youtube">`);
+    expect(footer).toContain(`<use href="${ASSETS.icons}#instagram">`);
+  });
+
+  it("alt bilgide menü adları tekrar edilmez; Sorularım, KVKK, telif ve tasarımcı satırı alt alta durur", async () => {
+    const footer = part(await page("/"), '<footer class="site-footer">', "</footer>");
+    for (const path of ["/hakkimda", "/yayinlar", "/videolar", "/sorular", "/soru-sor", "/iletisim"]) {
+      expect(footer, path).not.toContain(`href="${path}"`);
+    }
+    const order = [
+      '<a href="/sorularim">Sorularım</a>',
+      '<a href="/kvkk">KVKK Aydınlatma Metni</a>',
+      `© ${new Date().getUTCFullYear()} ${DEFAULT_SETTINGS.site.name}`,
+      '<a class="site-credit" href="https://alifatihkoybasi.com" target="_blank" rel="noopener">',
+    ].map((text) => footer.indexOf(text));
+    expect(order.every((index) => index > 0)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    const credit = part(footer, '<a class="site-credit"', "</a>");
+    expect(credit).toContain('<span lang="en">Website designed by</span>');
+    expect(credit).toContain(`<use href="${ASSETS.icons}#credit-mark">`);
+    expect(credit).toContain("alifatihkoybasi.com (yeni sekmede açılır)");
+  });
+});
+
+describe("sayfalardan kaldırılan yazılar ve düğmeler", () => {
+  it("ana sayfa, iletişim, videolar, video ve soru-cevap sayfaları sade kalır", async () => {
+    await insertSocial("youtube", "YouTube kanalım", "https://www.youtube.com/@benimhocam");
+    const series = await env.DB.prepare(
+      "INSERT INTO video_series (slug, name, youtube_playlist_id) VALUES ('ales-turkce', 'ALES Türkçe', 'PLabcdefghij') RETURNING id",
+    ).first<{ id: number }>();
+    await env.DB.prepare(
+      "INSERT INTO videos (youtube_id, slug, title, series_id, series_position, published_at) VALUES ('abcdefghijk', 'ornek-ders', 'Örnek ders', ?, 1, '2026-01-01T00:00:00Z')",
+    )
+      .bind(series?.id ?? null)
+      .run();
+    const main = async (path: string) => part(await page(path), '<main id="icerik">', "</main>");
+
+    // Ana sayfa: karşılama bölümünde düğme yok (Hakkımda ve Soru sor üst menüde).
+    const home = await main("/");
+    expect(home).not.toContain("hero__actions");
+    expect(home).not.toContain('href="/hakkimda"');
+
+    // İletişim: yalnız form, ortada; ayrı iletişim kartı ve e-posta adresi yok.
+    const contact = await main("/iletisim");
+    expect(contact).not.toContain("Bana ulaşın");
+    expect(contact).not.toContain("@kadirbasar.com");
+    expect(contact).not.toContain("youtube.com");
+    expect(contact).toContain('<div class="container container--narrow"><h1>İletişim</h1>');
+
+    // Videolar: giriş yazısı panelden (Ana sayfa > Videolar bölümü yazısı); kanal ve oynatma listesi bağlantısı yok.
+    const videos = await main("/videolar");
+    expect(videos).toContain(`<p class="page-head__lead">${DEFAULT_SETTINGS.home.videosBandText}</p>`);
+    expect(videos).not.toContain("youtube.com/@benimhocam");
+    expect(videos).not.toContain("youtube.com/playlist");
+    expect(videos).not.toContain("oynatma listesi");
+
+    // Video: oynatıcının altında açıklama yok; YouTube'da izleme bağlantısı etiketlerden ayrı satırda durur.
+    const video = await main("/videolar/ornek-ders");
+    expect(video).not.toContain("player__note");
+    expect(video).not.toContain("yüklenir");
+    expect(video).toContain(
+      '<p class="video-watch"><a class="link-arrow" href="https://www.youtube.com/watch?v=abcdefghijk"',
+    );
+
+    // Soru-Cevap: başlığın altında açıklama yazısı yok.
+    const questions = await main("/sorular");
+    expect(questions).not.toContain("page-head__lead");
+    expect(questions).not.toContain(DEFAULT_SETTINGS.home.askBandText);
+  });
+});

@@ -23,7 +23,8 @@ export type IconName =
   | "question"
   | "lock"
   | "menu"
-  | "trash";
+  | "trash"
+  | "credit-mark";
 
 export function Icon(props: { name: IconName; class?: string }) {
   return (

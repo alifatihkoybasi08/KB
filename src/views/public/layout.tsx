@@ -40,6 +40,9 @@ const NAV: { key: NavKey; href: string; label: string }[] = [
   { key: "contact", href: "/iletisim", label: "İletişim" },
 ];
 
+/** Alt bilgideki "Website designed by" bağlantısı: siteyi tasarlayanın sitesi. */
+const DESIGNER_URL = "https://alifatihkoybasi.com";
+
 const PLATFORM_ICONS: Record<string, IconName> = {
   youtube: "youtube",
   instagram: "instagram",
@@ -210,7 +213,6 @@ export function PublicLayout(props: { chrome: Chrome; meta: PageMeta; children?:
                   </li>
                 ))}
               </ul>
-              <SocialLinks links={social.filter((link) => link.platform === "youtube")} class="site-nav__social" />
               <a class="button button--small" href="/soru-sor">
                 Soru sor
               </a>
@@ -251,20 +253,25 @@ export function PublicLayout(props: { chrome: Chrome; meta: PageMeta; children?:
             <a class="monogram" href="/" aria-label={`${site.name}, ana sayfa`}>
               {initials(site.name)}
             </a>
-            <ul class="site-footer__nav">
-              {NAV.map((item) => (
-                <li>
-                  <a href={item.href}>{item.label}</a>
-                </li>
-              ))}
-              <li>
-                <a href="/soru-sor">Soru sor</a>
-              </li>
-            </ul>
             <SocialLinks links={social} class="site-footer__social" />
             {site.footerNote ? <p class="site-footer__note">{site.footerNote}</p> : null}
+            <ul class="site-footer__links">
+              <li>
+                <a href="/sorularim">Sorularım</a>
+              </li>
+              <li>
+                <a href="/kvkk">KVKK Aydınlatma Metni</a>
+              </li>
+            </ul>
             <p class="site-footer__legal">
-              © {year} {site.name} · <a href="/kvkk">KVKK Aydınlatma Metni</a> · <a href="/sorularim">Sorularım</a>
+              © {year} {site.name}
+            </p>
+            <p class="site-footer__credit">
+              <a class="site-credit" href={DESIGNER_URL} target="_blank" rel="noopener">
+                <span lang="en">Website designed by</span>
+                <Icon name="credit-mark" class="site-credit__mark" />
+                <span class="visually-hidden">alifatihkoybasi.com (yeni sekmede açılır)</span>
+              </a>
             </p>
           </div>
         </footer>

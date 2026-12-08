@@ -17,7 +17,6 @@ export const SETTINGS_SCHEMAS = {
   home: z.object({
     heroTitle: text(120).min(1),
     heroBodyMd: text(4000),
-    heroButtonLabel: text(40),
     heroImageKey: text(200),
     heroImageAlt: text(200),
     booksTitle: text(80),
@@ -40,7 +39,6 @@ export const SETTINGS_SCHEMAS = {
   }),
   contact: z.object({
     introMd: text(4000),
-    publicEmail: text(254),
   }),
   kvkk: z.object({
     bodyMd: text(40_000),
@@ -90,7 +88,6 @@ export const DEFAULT_SETTINGS: Settings = {
       "Benim Hocam Yayınları'ndan çıkan kitaplarımda ve YouTube'daki ücretsiz ders serilerimde anlattığım her konuyu, sınavda karşınıza çıkacak soru tipleriyle birlikte ele alıyorum.",
       "Takıldığınız bir soru olursa buradan sorabilirsiniz; cevabını sizinle ve sizin gibi hazırlanan herkesle paylaşırım.",
     ].join("\n\n"),
-    heroButtonLabel: "Hakkımda",
     heroImageKey: "",
     heroImageAlt: "Kadir Başar",
     booksTitle: "Kitaplarım",
@@ -124,7 +121,6 @@ export const DEFAULT_SETTINGS: Settings = {
   contact: {
     introMd:
       "Kitaplar, dersler, iş birlikleri ya da aklınıza takılan herhangi bir konu için bana bu formdan yazabilirsiniz. Ders konusundaki sorularınız için [Soru-Cevap](/soru-sor) bölümünü kullanmanız, cevabın herkese yararlı olmasını sağlar.",
-    publicEmail: "info@kadirbasar.com",
   },
   kvkk: {
     bodyMd: DEFAULT_KVKK_MD,

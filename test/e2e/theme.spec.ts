@@ -57,12 +57,12 @@ test("önizlemede site içinde gezilir; kapatınca kayıtlı temaya dönülür",
     if (path.startsWith("/yonetim") || /\.[a-z0-9]+$/i.test(path)) expect(href).not.toContain("tema=");
     else expect(href, href).toContain("tema=lavanta");
   }
-  await page.locator(".site-footer").getByRole("link", { name: "Hakkımda" }).click();
-  await expect(page).toHaveURL(/\/hakkimda\?tema=lavanta$/);
+  await page.locator(".site-footer").getByRole("link", { name: "KVKK Aydınlatma Metni" }).click();
+  await expect(page).toHaveURL(/\/kvkk\?tema=lavanta$/);
   expect((await pageColors(page)).theme).toBe("lavanta");
 
   await page.getByRole("link", { name: "Önizlemeyi kapat" }).click();
-  await expect(page).toHaveURL(/\/hakkimda$/);
+  await expect(page).toHaveURL(/\/kvkk$/);
   expect((await pageColors(page)).theme).toBe("lacivert");
   await expect(page.locator(".theme-preview-bar")).toHaveCount(0);
   expect(errors).toEqual([]);

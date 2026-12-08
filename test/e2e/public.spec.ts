@@ -52,6 +52,64 @@ test("kitap sayfasındaki satın alma bağlantıları yeni sekmede ve güvenli a
   expect(errors).toEqual([]);
 });
 
+test("kitap kartında Satın al: birden fazla mağaza varsa seçim penceresi açılır", async ({ page }) => {
+  const errors = watchErrors(page);
+  // Mağaza sayfaları dış ağa çıkmadan boş bir sayfayla taklit edilir.
+  await page
+    .context()
+    .route(/^https:\/\/(www\.)?(benimhocam|kitapyurdu)\.com\//, (route) =>
+      route.fulfill({ status: 200, contentType: "text/html", body: "<!doctype html><title>mağaza</title>" }),
+    );
+  await page.goto("/yayinlar");
+  const card = page
+    .locator(".book-card")
+    .filter({ has: page.locator("[data-buy-open]") })
+    .first();
+  const title = ((await card.locator(".book-card__title a").textContent()) ?? "").trim();
+  const opener = card.getByRole("link", { name: /^Satın al/ });
+  const dialog = page.locator("dialog.buy-dialog[open]");
+
+  await opener.click();
+  await expect(dialog).toHaveCount(1);
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await expect(page).toHaveURL(/\/yayinlar$/);
+  await expect(dialog.locator(".buy-dialog__title")).toHaveText(title);
+  const stores = dialog.getByRole("link");
+  expect(await stores.count()).toBeGreaterThan(1);
+  for (const store of await stores.all()) {
+    await expect(store).toBeVisible();
+    await expect(store).toHaveAttribute("href", /^https:\/\//);
+    await expect(store).toHaveAttribute("target", "_blank");
+    await expect(store).toHaveAttribute("rel", "noopener noreferrer");
+  }
+  await expectNoHorizontalOverflow(page);
+
+  // Esc ile kapanır; odak düğmeye döner.
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(opener).toBeFocused();
+
+  // Kapat düğmesiyle kapanır.
+  await opener.click();
+  await dialog.getByRole("button", { name: "Kapat" }).click();
+  await expect(dialog).toHaveCount(0);
+
+  // Pencerenin içine tıklamak kapatmaz; karartılmış arka plana tıklamak kapatır.
+  await opener.click();
+  await dialog.locator(".buy-dialog__title").click();
+  await expect(dialog).toHaveCount(1);
+  await page.mouse.click(4, 4);
+  await expect(dialog).toHaveCount(0);
+
+  // Mağaza yeni sekmede açılır; ziyaretçi döndüğünde pencere kapanmıştır.
+  await opener.click();
+  const [store] = await Promise.all([page.context().waitForEvent("page"), stores.first().click()]);
+  await store.close();
+  await expect(dialog).toHaveCount(0);
+  await expect(page).toHaveURL(/\/yayinlar$/);
+  expect(errors).toEqual([]);
+});
+
 test("video sitede oynatılır; YouTube'da izleme bağlantısı da vardır", async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto("/videolar");

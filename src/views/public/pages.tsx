@@ -1,14 +1,11 @@
 // Hakkımda, İletişim, KVKK ve hata sayfaları.
 import type { AppConfig } from "../../config.ts";
-import type { SocialLink } from "../../data/public.ts";
 import { mediaUrl } from "../../lib/media.ts";
 import type { Settings } from "../../lib/settings.ts";
 import { LIMITS } from "../../shared/limits.ts";
-import { Icon } from "../icon.tsx";
 import {
   CheckField,
   ErrorSummary,
-  ExternalLabel,
   Honeypot,
   Markdown,
   Notice,
@@ -17,7 +14,6 @@ import {
   TextField,
   TurnstileWidget,
 } from "./components.tsx";
-import { platformIcon } from "./layout.tsx";
 
 export function AboutPage(props: { config: AppConfig; settings: Settings }) {
   const about = props.settings.about;
@@ -38,7 +34,7 @@ export function AboutPage(props: { config: AppConfig; settings: Settings }) {
               <a class="button" href="/yayinlar">
                 Kitaplarım
               </a>
-              <a class="button button--outline" href="/videolar">
+              <a class="button" href="/videolar">
                 Videolarım
               </a>
             </div>
@@ -76,136 +72,106 @@ export interface ContactFormState {
   idempotencyKey: string;
 }
 
-export function ContactPage(props: {
-  config: AppConfig;
-  settings: Settings;
-  social: SocialLink[];
-  sent: boolean;
-  state: ContactFormState;
-}) {
+export function ContactPage(props: { config: AppConfig; settings: Settings; sent: boolean; state: ContactFormState }) {
   const { config, settings, state } = props;
   const { values, errors } = state;
   const contact = settings.contact;
   return (
     <>
-      <PageHead title="İletişim" />
+      <PageHead title="İletişim" narrow />
       <section class="section section--tight">
-        <div class="container contact-layout">
-          <div>
-            {contact.introMd ? <Markdown source={contact.introMd} class="ask-intro" /> : null}
-            {props.sent ? (
-              <Notice kind="success" title="Mesajın bana ulaştı" role="status">
-                <p>Teşekkür ederim. En kısa sürede e-posta adresine dönüş yapacağım.</p>
-              </Notice>
-            ) : settings.contactForm.open ? (
-              <form class="form" method="post" action="/iletisim" accept-charset="utf-8" data-contact-form>
-                {state.problem ? (
-                  <Notice kind="error" title={state.problem.title} role="alert">
-                    <p>{state.problem.message}</p>
-                  </Notice>
-                ) : null}
-                <ErrorSummary errors={errors} labels={CONTACT_FIELD_LABELS} />
-                <input type="hidden" name="damga" value={state.stamp} />
-                <input type="hidden" name="islem" value={state.idempotencyKey} />
-                <Honeypot />
-                <div class="form-grid">
-                  <TextField
-                    name="ad"
-                    label="Ad soyad"
-                    required
-                    minLength={LIMITS.contact.nameMin}
-                    maxLength={LIMITS.contact.nameMax}
-                    autocomplete="name"
-                    value={values.name}
-                    error={errors.ad}
-                  />
-                  <TextField
-                    name="eposta"
-                    type="email"
-                    label="E-posta"
-                    required
-                    maxLength={LIMITS.emailMax}
-                    autocomplete="email"
-                    inputmode="email"
-                    value={values.email}
-                    error={errors.eposta}
-                  />
-                  <TextField
-                    full
-                    name="telefon"
-                    type="tel"
-                    label="Telefon"
-                    optional
-                    maxLength={LIMITS.contact.phoneMax}
-                    autocomplete="tel"
-                    inputmode="tel"
-                    value={values.phone}
-                    error={errors.telefon}
-                  />
-                  <TextAreaField
-                    full
-                    name="mesaj"
-                    label="Mesajınız"
-                    required
-                    minLength={LIMITS.contact.messageMin}
-                    maxLength={LIMITS.contact.messageMax}
-                    rows={7}
-                    value={values.message}
-                    error={errors.mesaj}
-                  />
-                  <CheckField
-                    name="onay"
-                    required
-                    checked={values.consent}
-                    error={errors.onay}
-                    label={
-                      <>
-                        <a href="/kvkk" target="_blank" rel="noopener">
-                          KVKK Aydınlatma Metni
-                        </a>
-                        'ni okudum. Mesajıma dönüş yapılabilmesi için bilgilerimin işlenmesini kabul ediyorum.
-                      </>
-                    }
-                  />
-                  <TurnstileWidget config={config} action="iletisim" error={errors.dogrulama} />
-                </div>
-                <div class="form-actions">
-                  <button class="button button--wide-mobile" type="submit" data-submit-label="Gönderiliyor…">
-                    Mesajı gönder
-                  </button>
-                </div>
-              </form>
-            ) : (
-              <Notice kind="warning" title="İletişim formu şu an kapalı">
-                <p>Bana aşağıdaki e-posta adresinden ulaşabilirsin.</p>
-              </Notice>
-            )}
-          </div>
-          <aside class="panel panel--highlight">
-            <h2>Bana ulaşın</h2>
-            <ul class="contact-list">
-              {contact.publicEmail ? (
-                <li>
-                  <a href={`mailto:${contact.publicEmail}`}>
-                    <Icon name="mail" /> {contact.publicEmail}
-                  </a>
-                </li>
+        <div class="container container--narrow">
+          {contact.introMd ? <Markdown source={contact.introMd} class="ask-intro" /> : null}
+          {props.sent ? (
+            <Notice kind="success" title="Mesajın bana ulaştı" role="status">
+              <p>Teşekkür ederim. En kısa sürede e-posta adresine dönüş yapacağım.</p>
+            </Notice>
+          ) : settings.contactForm.open ? (
+            <form class="form" method="post" action="/iletisim" accept-charset="utf-8" data-contact-form>
+              {state.problem ? (
+                <Notice kind="error" title={state.problem.title} role="alert">
+                  <p>{state.problem.message}</p>
+                </Notice>
               ) : null}
-              {props.social.map((link) => (
-                <li>
-                  <a href={link.url} target="_blank" rel="noopener noreferrer me">
-                    <Icon name={platformIcon(link.platform)} /> {link.label}
-                    <ExternalLabel />
-                  </a>
-                </li>
-              ))}
-              <li>
-                <a href="/soru-sor">
-                  <Icon name="question" /> Ders sorusu sormak için: Soru-Cevap
-                </a>
-              </li>
-            </ul>
-          </aside>
+              <ErrorSummary errors={errors} labels={CONTACT_FIELD_LABELS} />
+              <input type="hidden" name="damga" value={state.stamp} />
+              <input type="hidden" name="islem" value={state.idempotencyKey} />
+              <Honeypot />
+              <div class="form-grid">
+                <TextField
+                  name="ad"
+                  label="Ad soyad"
+                  required
+                  minLength={LIMITS.contact.nameMin}
+                  maxLength={LIMITS.contact.nameMax}
+                  autocomplete="name"
+                  value={values.name}
+                  error={errors.ad}
+                />
+                <TextField
+                  name="eposta"
+                  type="email"
+                  label="E-posta"
+                  required
+                  maxLength={LIMITS.emailMax}
+                  autocomplete="email"
+                  inputmode="email"
+                  value={values.email}
+                  error={errors.eposta}
+                />
+                <TextField
+                  full
+                  name="telefon"
+                  type="tel"
+                  label="Telefon"
+                  optional
+                  maxLength={LIMITS.contact.phoneMax}
+                  autocomplete="tel"
+                  inputmode="tel"
+                  value={values.phone}
+                  error={errors.telefon}
+                />
+                <TextAreaField
+                  full
+                  name="mesaj"
+                  label="Mesajınız"
+                  required
+                  minLength={LIMITS.contact.messageMin}
+                  maxLength={LIMITS.contact.messageMax}
+                  rows={7}
+                  value={values.message}
+                  error={errors.mesaj}
+                />
+                <CheckField
+                  name="onay"
+                  required
+                  checked={values.consent}
+                  error={errors.onay}
+                  label={
+                    <>
+                      <a href="/kvkk" target="_blank" rel="noopener">
+                        KVKK Aydınlatma Metni
+                      </a>
+                      'ni okudum. Mesajıma dönüş yapılabilmesi için bilgilerimin işlenmesini kabul ediyorum.
+                    </>
+                  }
+                />
+                <TurnstileWidget config={config} action="iletisim" error={errors.dogrulama} />
+              </div>
+              <div class="form-actions">
+                <button class="button button--wide-mobile" type="submit" data-submit-label="Gönderiliyor…">
+                  Mesajı gönder
+                </button>
+              </div>
+            </form>
+          ) : (
+            <Notice kind="warning" title="İletişim formu şu an kapalı">
+              <p>
+                Lütfen daha sonra tekrar dene. Ders sorularını <a href="/soru-sor">Soru sor</a> sayfasından
+                gönderebilirsin.
+              </p>
+            </Notice>
+          )}
         </div>
       </section>
     </>

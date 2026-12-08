@@ -1,10 +1,11 @@
 import type { AppConfig } from "../../config.ts";
-import type { BookDetail, BookLink, BookSummary, Exam, QuestionSummary } from "../../data/public.ts";
+import type { BookDetail, BookSummary, Exam, QuestionSummary } from "../../data/public.ts";
 import { Icon } from "../icon.tsx";
 import {
   BookCard,
   BookCover,
   Breadcrumb,
+  BuyLinks,
   EmptyState,
   ExternalLabel,
   FilterChips,
@@ -61,24 +62,16 @@ export function BooksPage(props: {
   );
 }
 
-function hostLabel(url: string): string {
-  try {
-    return new URL(url).hostname.replace(/^www\./, "");
-  } catch {
-    return "";
-  }
-}
-
 export function BookPage(props: {
   config: AppConfig;
   book: BookDetail;
-  links: BookLink[];
   exams: Exam[];
   questions: QuestionSummary[];
   others: BookSummary[];
   authorName: string;
 }) {
-  const { config, book, links, exams } = props;
+  const { config, book, exams } = props;
+  const links = book.buy_links;
   const facts: [string, string][] = [];
   if (book.publisher_name) facts.push(["Yayınevi", book.publisher_name]);
   facts.push(["Yazar", book.co_authors ? `${props.authorName}, ${book.co_authors}` : props.authorName]);
@@ -107,26 +100,9 @@ export function BookPage(props: {
             {book.subtitle ? <p class="book-layout__subtitle">{book.subtitle}</p> : null}
 
             {links.length > 0 ? (
-              <div class="buy">
+              <div class="buy" id="satin-al">
                 <h2 class="buy__title">Satın al</h2>
-                <div class="button-row">
-                  {links.map((link, index) => (
-                    <a
-                      class={index === 0 ? "button" : "button button--ink"}
-                      href={link.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      {link.label}
-                      <Icon name="external" />
-                      <ExternalLabel />
-                    </a>
-                  ))}
-                </div>
-                <p class="buy__note">
-                  Bağlantılar satıcının sitesinde açılır ({links.map((link) => hostLabel(link.url)).join(", ")}). Fiyat
-                  ve stok bilgisi satıcıya aittir.
-                </p>
+                <BuyLinks links={links} />
               </div>
             ) : null}
 

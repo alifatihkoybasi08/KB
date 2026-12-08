@@ -442,6 +442,53 @@ function initTrackForm(): void {
 }
 
 // ---------------------------------------------------------------------------------------------------
+// Satın alma penceresi: birden fazla mağazada satılan kitabın kartındaki "Satın al", mağaza seçtiren bir
+// pencere açar. Betik çalışmazsa (ya da tarayıcı <dialog> bilmiyorsa) bağlantı, kitap sayfasındaki satın
+// alma bölümüne gider; aynı seçenekler orada da vardır.
+
+function initBuyDialogs(): void {
+  for (const opener of $all<HTMLAnchorElement>("a[data-buy-open]")) {
+    const dialog = document.getElementById(opener.dataset.buyOpen ?? "");
+    if (!(dialog instanceof HTMLDialogElement) || typeof dialog.showModal !== "function") continue;
+    const outside = (event: MouseEvent) => {
+      if (event.target !== dialog) return false;
+      const box = dialog.getBoundingClientRect();
+      return (
+        event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom
+      );
+    };
+    let pressedOutside = false;
+
+    opener.addEventListener("click", (event) => {
+      // Ctrl/⌘ ya da Shift ile tıklama (yeni sekme, yeni pencere) bağlantının kendi işine bırakılır.
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      if (!dialog.open) dialog.showModal();
+    });
+    // Karartılmış arka plana tıklayınca kapanır. Pencerede başlayıp dışarıda biten bir sürükleme
+    // (örneğin yazı seçme) pencereyi kapatmaz.
+    dialog.addEventListener("pointerdown", (event) => {
+      pressedOutside = outside(event);
+    });
+    dialog.addEventListener("click", (event) => {
+      if (event.target === dialog) {
+        if (pressedOutside && outside(event)) dialog.close();
+        return;
+      }
+      const target = event.target instanceof Element ? event.target : null;
+      if (target?.closest("[data-buy-close]")) dialog.close();
+      // Mağaza yeni sekmede açılır; ziyaretçi geri döndüğünde pencere kapanmış olur. Kapatma, bağlantı
+      // açıldıktan sonraya bırakılır.
+      else if (target?.closest("a[href]")) window.setTimeout(() => dialog.close(), 0);
+    });
+    dialog.addEventListener("close", () => {
+      pressedOutside = false;
+      opener.focus({ preventScroll: true });
+    });
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------
 // Tema önizlemesi: yönetim panelinden "Önizle" ile açılan sayfada (?tema=...) site içi bağlantılar ve
 // arama formları da aynı temayla açılır; böylece önizlenen renklerle sitede gezilebilir. Sunucu yalnız
 // tanıdığı temada <html data-theme-preview> yazar.
@@ -482,4 +529,5 @@ initSubmitLabels();
 initAskForm();
 initQuestionStore();
 initTrackForm();
+initBuyDialogs();
 void initMyQuestions();

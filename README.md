@@ -3,11 +3,12 @@
 Türkçe öğretmeni Kadir Başar'ın kişisel sitesi. ALES ve DGS'ye hazırlanan öğrenciler için:
 
 - **Ana sayfa ve Hakkımda:** biyografi, öne çıkan kitaplar ve videolar.
-- **Yayınlar:** kitapların tanıtımı ve yayınevi/mağaza satın alma bağlantıları.
+- **Yayınlar:** kitapların tanıtımı ve yayınevi/mağaza satın alma bağlantıları (birden fazla mağaza varsa
+  “Satın al” mağaza seçtiren bir pencere açar).
 - **Videolar:** YouTube videoları sitede izlenir (gizlilik dostu, tıklanınca yüklenen oynatıcı) ya da YouTube'da açılır.
 - **Soru-Cevap:** üye olmadan, fotoğraflı soru sorulur. Hoca cevaplayınca soru sitede yayınlanır ya da yalnız
   soran kişiye özel kalır. Öğrenci sorusunu kendisine verilen takip bağlantısından izler.
-- **İletişim:** form ve e-posta adresi.
+- **İletişim:** mesaj formu.
 - **Yönetim paneli:** hoca ve site yöneticisi Google hesabı + iki adımlı doğrulama ile girer. Sitenin yapısı
   dışında her şey panelden düzenlenir; sitenin renkleri de sekiz hazır pastel temadan biriyle değiştirilir.
   Panelin içinde [kullanım kılavuzu](docs/KULLANIM-KILAVUZU.md) vardır.

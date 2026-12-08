@@ -48,16 +48,6 @@ export function HomePage(props: { config: AppConfig; settings: Settings; social:
               {home.heroTitle}
             </h1>
             <Markdown source={home.heroBodyMd} class="hero__body" />
-            <div class="hero__actions button-row">
-              {home.heroButtonLabel ? (
-                <a class="button" href="/hakkimda">
-                  {home.heroButtonLabel}
-                </a>
-              ) : null}
-              <a class="button button--outline" href="/soru-sor">
-                Soru sor
-              </a>
-            </div>
           </div>
           {heroImage ? (
             <div class="hero__media">
