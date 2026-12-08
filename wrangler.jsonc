@@ -98,7 +98,7 @@
         "SITE_URL": "https://kadirbasar.com",
         "ADMIN_AUTH_MODE": "access",
         "ACCESS_TEAM_DOMAIN": "kadirbasar.cloudflareaccess.com",
-        "ACCESS_AUD": "DOLDURULACAK",
+        "ACCESS_AUD": "61a35e31d7508c410dba48bc001bb9e8c61e4d23a09f610b1d1b790023e7bd42",
         "TURNSTILE_MODE": "on",
         "TURNSTILE_SITE_KEY": "0x4AAAAAAGmiFrAvNu-AkB3G",
         "EMAIL_MODE": "cloudflare",

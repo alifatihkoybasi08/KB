@@ -96,6 +96,15 @@ Bu durumda ya `npm install -g npm@11` ile npm'i güncelleyin ya da araçları do
   karşılaştırılır), Access uygulaması ve `ACCESS_AUD` (zone etkin olmadan kurulamıyor), `bildirim.kadirbasar.com`'da
   Email Routing, `npm run deploy`, gizli değerler, DMARC (`p=none`, onaylandı). **Ana alan adında Email Routing
   açılmaz:** posta Google Workspace'tedir ([docs/YAYINA-ALMA.md](docs/YAYINA-ALMA.md) bölüm 4).
+- **Access uygulaması ve workers.dev.** "Yönetim paneli" Access uygulaması kuruldu (`ACCESS_AUD` `wrangler.jsonc`'de).
+  Şimdilik yalnız `kadirbasar-production.kadirbasar.workers.dev` adresinin tamamını korur (alan adı etkin olmadan
+  önce siteyi yöneticilere göstermek için). Alan adı etkin olunca aynı uygulamaya `kadirbasar.com/yonetim` ve
+  `kadirbasar.com/yonetim/*` eklenir (AUD değişmez), yayından sonra workers.dev hedefi çıkarılır ve `workers_dev`
+  kapalı kalır.
+- **Claude Code bulut oturumundan yayın.** Cloudflare token'ı ortamda ağ gizli değeri (network secret) olarak
+  durdukça `wrangler deploy` statik dosya yüklemesinde 401 alır: vekil, Cloudflare'in yükleme için verdiği geçici
+  anahtarın (`Authorization` başlığı) üzerine token'ı yazar. Bu oturumdan yayın için token ortam değişkeni
+  (`CLOUDFLARE_API_TOKEN`) olarak durmalı ve `api.cloudflare.com` izinli olmalı.
 - **KVKK metni** yayından önce bir hukukçuya okutulmalı. Canlı veritabanında kayıtlıdır: başvuru adresi `info@` yerine
   hocanın Workspace adresi (panelden kaydedilmiş gibi; İşlem kaydında "kurulum"). Bu yüzden `src/content/kvkk.ts`
   içindeki varsayılan metinde yapılan değişiklikler canlıya kendiliğinden geçmez; canlıda panelden yapılır
