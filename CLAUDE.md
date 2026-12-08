@@ -90,14 +90,16 @@ Bu durumda ya `npm install -g npm@11` ile npm'i güncelleyin ya da araçları do
 
 - **Canlıya alma sürüyor.** Hazır olanlar: Cloudflare hesabı, D1 (`database_id` `wrangler.jsonc`'de, göçler canlı
   veritabanına uygulandı), iki kapalı R2 kovası, Turnstile, Zero Trust ve Google girişi, doğrulanmış bildirim adresi,
-  alan adı ayarları (YAYINA-ALMA bölüm 10). `kadirbasar.com` zone'u Cloudflare'de
-  "pending" durumda, Workspace kayıtları birebir aktarıldı. `STUDENT_EMAIL` `"off"` (Workers Paid'e geçilmeyecek).
-  Sırada: ad sunucularının Cloudflare'e çevrilmesi (DNSSEC kalktıktan sonra), Access uygulaması ve `ACCESS_AUD` (zone
-  etkin olmadan kurulamıyor), `bildirim.kadirbasar.com`'da Email Routing, `npm run deploy`, gizli değerler, DMARC
-  (`p=none`, onaylandı). **Ana alan adında Email Routing açılmaz:** posta Google Workspace'tedir
-  ([docs/YAYINA-ALMA.md](docs/YAYINA-ALMA.md) bölüm 4).
-- **KVKK metni** yayından önce bir hukukçuya okutulmalı. Metin başvurular için `info@` adresini veriyor; bu adresin
-  Google Workspace'te tanımlı olduğu doğrulanmalı (yoksa takma ad eklenir ya da metin panelden düzeltilir).
+  alan adı ayarları (YAYINA-ALMA bölüm 10). `kadirbasar.com` zone'u Cloudflare'de "pending" durumda, Workspace
+  kayıtları birebir aktarıldı. `STUDENT_EMAIL` `"off"` (Workers Paid'e geçilmeyecek). Sırada: ad sunucularının
+  Cloudflare'e çevrilmesi (DNSSEC kalktıktan sonra; öncesinde Squarespace'teki DNS listesi Cloudflare'deki 9 kayıtla
+  karşılaştırılır), Access uygulaması ve `ACCESS_AUD` (zone etkin olmadan kurulamıyor), `bildirim.kadirbasar.com`'da
+  Email Routing, `npm run deploy`, gizli değerler, DMARC (`p=none`, onaylandı). **Ana alan adında Email Routing
+  açılmaz:** posta Google Workspace'tedir ([docs/YAYINA-ALMA.md](docs/YAYINA-ALMA.md) bölüm 4).
+- **KVKK metni** yayından önce bir hukukçuya okutulmalı. Canlı veritabanında kayıtlıdır: başvuru adresi `info@` yerine
+  hocanın Workspace adresi (panelden kaydedilmiş gibi; İşlem kaydında "kurulum"). Bu yüzden `src/content/kvkk.ts`
+  içindeki varsayılan metinde yapılan değişiklikler canlıya kendiliğinden geçmez; canlıda panelden yapılır
+  (**Sayfa metinleri → KVKK aydınlatma metni**).
 - **Cevap bekleyen soru.** Depo sahibi "YouTube ikonu olmasın ana barda" dedi ve simge masaüstü üst menüden
   kaldırıldı. Telefondaki açılır menünün altında sosyal medya simgeleri hâlâ duruyor. Oradan da kaldırılsın mı
   diye soruldu, cevap gelmedi.

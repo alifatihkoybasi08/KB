@@ -333,6 +333,8 @@ içerik (`seed/`) canlıya kendiliğinden aktarılmaz.
 3. **Yayınevleri**, ardından **Kitaplar** (kapak, satın alma bağlantıları).
 4. **Video serileri** (YouTube oynatma listesi kimliğiyle), sonra **Videolar → YouTube'dan eşitle**.
 5. **Sosyal medya**, **Sayfa metinleri** (biyografi), **KVKK metni** (yayından önce bir hukukçuya okutulmalı).
+   Hazır metin başvurular için `info@kadirbasar.com` adresini verir; posta bu adrese ulaşmıyorsa metindeki adres
+   düzeltilir. Panelden kaydedilen KVKK metni, koddaki varsayılan metin değişse de kendiliğinden güncellenmez.
 
 ## 12. Yayın sonrası kontrol listesi
 
