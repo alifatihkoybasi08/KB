@@ -44,22 +44,49 @@ const DEMO_ADMIN = "hoca@demo.test";
 
 class SeedError extends Error {}
 
+// Açıklamalar, Yayınlar (sınav) ve Videolar (konu) sayfasında süzgeç seçilince başlığın altında görünür.
 const EXAMS = [
-  { slug: "ales", name: "ALES", description: "Akademik Personel ve Lisansüstü Eğitimi Giriş Sınavı" },
-  { slug: "dgs", name: "DGS", description: "Dikey Geçiş Sınavı" },
+  {
+    slug: "ales",
+    name: "ALES",
+    description: "ALES'e hazırlananlar için Türkçe soru bankası ve video ders notları.",
+  },
+  {
+    slug: "dgs",
+    name: "DGS",
+    description: "DGS'ye hazırlananlar için Türkçe soru bankası, video ders notları ve 6'lı deneme.",
+  },
 ];
 
 const TOPICS = [
-  { slug: "sozcukte-anlam", name: "Sözcükte Anlam" },
-  { slug: "cumlede-anlam", name: "Cümlede Anlam" },
-  { slug: "paragraf", name: "Paragraf" },
-  { slug: "sozel-mantik", name: "Sözel Mantık" },
+  {
+    slug: "sozcukte-anlam",
+    name: "Sözcükte Anlam",
+    description: "Sözcükte anlam konusunun anlatımı ve ALES, DGS tarzı soru çözümleri.",
+  },
+  {
+    slug: "cumlede-anlam",
+    name: "Cümlede Anlam",
+    description: "Cümlede anlam: kesin yargı, anlam yorumu ve cümle oluşturma soruları çözümleriyle.",
+  },
+  {
+    slug: "paragraf",
+    name: "Paragraf",
+    description: "Ana düşünceden paragraf oluşturmaya kadar paragraf soru tipleri: konu anlatımı ve soru çözümü.",
+  },
+  {
+    slug: "sozel-mantik",
+    name: "Sözel Mantık",
+    description: "Sözel mantık konusunun anlatımı ve soru çözümleri: beş derslik seri.",
+  },
 ];
 
-// Örnek sorular. Metinler demo için yazıldı; gerçek öğrenci soruları değildir.
+// Örnek sorular. Metinler ve oy sayıları demo için yazıldı; gerçek öğrenci soruları değildir.
 const DEMO_QUESTIONS = [
   {
     status: "published",
+    likes: 24,
+    dislikes: 1,
     exam: "ales",
     topic: "paragraf",
     nickname: "Elif",
@@ -83,6 +110,8 @@ Videoda bu adımları ÖSYM tarzı sorular üzerinde uyguluyorum.`,
   },
   {
     status: "published",
+    likes: 17,
+    dislikes: 0,
     exam: "dgs",
     topic: "sozcukte-anlam",
     nickname: "",
@@ -103,6 +132,8 @@ Kısa bir kontrol yolu: Sözcüğün karşıladığı şey **somut bir varlık m
   },
   {
     status: "published",
+    likes: 11,
+    dislikes: 2,
     exam: "ales",
     topic: "sozel-mantik",
     nickname: "Mert",
@@ -121,6 +152,8 @@ Soru kökünü de atlama: “kesinlikle doğrudur” ile “doğru olabilir” a
   },
   {
     status: "published",
+    likes: 9,
+    dislikes: 1,
     exam: "dgs",
     topic: "cumlede-anlam",
     nickname: "",
@@ -232,8 +265,10 @@ async function seedTaxonomy(db, stamp) {
     ),
     ...TOPICS.map((topic, index) =>
       db
-        .prepare("INSERT INTO topics (slug, name, sort_order, created_at, updated_at) VALUES (?, ?, ?, ?, ?)")
-        .bind(topic.slug, topic.name, index + 1, stamp, stamp),
+        .prepare(
+          "INSERT INTO topics (slug, name, description, sort_order, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
+        )
+        .bind(topic.slug, topic.name, topic.description, index + 1, stamp, stamp),
     ),
   ]);
   return { exams: await idsBySlug(db, "exams"), topics: await idsBySlug(db, "topics") };
@@ -442,9 +477,9 @@ async function seedQuestions(env, ids, now) {
             `INSERT INTO questions (status, exam_id, topic_id, book_id, book_page, nickname, show_nickname, body,
                                     public_body, slug, answer_md, answer_video_id, tracking_hash, idempotency_key,
                                     notify_enc, consent_version, search_text, answered_by, created_at, updated_at,
-                                    answered_at, published_at)
+                                    answered_at, published_at, like_count, dislike_count)
              VALUES ('published', ?, ?, ?, '', ?, 1, ?, ?, ?, ?, (SELECT id FROM videos WHERE youtube_id = ?), ?, ?,
-                     NULL, ?, ?, ?, ?, ?, ?, ?)`,
+                     NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           )
           .bind(
             examId,
@@ -465,6 +500,8 @@ async function seedQuestions(env, ids, now) {
             answeredAt,
             answeredAt,
             answeredAt,
+            question.likes ?? 0,
+            question.dislikes ?? 0,
           ),
       );
     } else {

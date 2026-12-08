@@ -4,6 +4,7 @@
 //   * Reddedilen ve istenmeyen sorular: 90 gün sonra silinir.
 //   * İletişim mesajları: ayardaki süre (varsayılan 730 gün) sonunda silinir.
 //   * IP ve cihaz özetleri (yalnız günlük sınır için): 30 gün sonra boşaltılır.
+//   * Soru oyu kayıtları (cihaz ve IP özetleri): 30 gün sonra silinir; sorunun oy sayıları korunur.
 //   * Bildirim e-postası (şifreli): cevap verildiğinde silinir; unutulan kalırsa 365 gün sonra boşaltılır.
 //   * Giden e-posta kayıtları 30 gün, süresi dolan oturumlar hemen, işlem kaydı 2 yıl sonra silinir.
 //   * Silinen soruların fotoğrafları aynı işlemde "silinecek" diye işaretlenir; depodan kuyruk görevi siler.
@@ -56,6 +57,7 @@ export async function runRetention(env: Bindings, nowMs = Date.now()): Promise<R
     db
       .prepare("UPDATE contact_messages SET ip_hash = NULL WHERE created_at < ? AND ip_hash IS NOT NULL")
       .bind(addDays(nowMs, -30)),
+    db.prepare("DELETE FROM question_votes WHERE created_at < ?").bind(addDays(nowMs, -30)),
     db
       .prepare("UPDATE questions SET notify_enc = NULL WHERE created_at < ? AND notify_enc IS NOT NULL")
       .bind(addDays(nowMs, -365)),
@@ -65,7 +67,16 @@ export async function runRetention(env: Bindings, nowMs = Date.now()): Promise<R
     db.prepare("DELETE FROM admin_sessions WHERE expires_at <= ?").bind(now),
     db.prepare("DELETE FROM audit_log WHERE at < ?").bind(addDays(nowMs, -730)),
   ]);
-  const names = ["contactMessages", "ipHashes", "contactIpHashes", "notifyAddresses", "outbox", "sessions", "auditLog"];
+  const names = [
+    "contactMessages",
+    "ipHashes",
+    "contactIpHashes",
+    "voteRecords",
+    "notifyAddresses",
+    "outbox",
+    "sessions",
+    "auditLog",
+  ];
   results.forEach((result, index) => {
     summary[names[index] ?? `step${index}`] = result.meta.changes;
   });

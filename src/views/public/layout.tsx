@@ -40,7 +40,7 @@ const NAV: { key: NavKey; href: string; label: string }[] = [
   { key: "contact", href: "/iletisim", label: "İletişim" },
 ];
 
-/** Alt bilgideki "Website designed by" bağlantısı: siteyi tasarlayanın sitesi. */
+/** Alt bilgideki "Website Designed By" bağlantısı: siteyi tasarlayanın sitesi. */
 const DESIGNER_URL = "https://alifatihkoybasi.com";
 
 const PLATFORM_ICONS: Record<string, IconName> = {
@@ -268,7 +268,7 @@ export function PublicLayout(props: { chrome: Chrome; meta: PageMeta; children?:
             </p>
             <p class="site-footer__credit">
               <a class="site-credit" href={DESIGNER_URL} target="_blank" rel="noopener">
-                <span lang="en">Website designed by</span>
+                <span lang="en">Website Designed By</span>
                 <Icon name="credit-mark" class="site-credit__mark" />
                 <span class="visually-hidden">alifatihkoybasi.com (yeni sekmede açılır)</span>
               </a>

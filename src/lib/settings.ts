@@ -94,7 +94,7 @@ export const DEFAULT_SETTINGS: Settings = {
     booksIntro: "Konu anlatımı, soru bankası ve deneme: hepsi ÖSYM'nin soru tarzına göre hazırlandı.",
     askBandTitle: "Takıldığın bir soru mu var?",
     askBandText: "Üye olmadan sor, fotoğrafını ekle. Cevapladığımda burada yayınlarım.",
-    videosBandTitle: "YouTube derslerim",
+    videosBandTitle: "Derslerim",
     videosBandText:
       "ALES ve DGS Türkçe konularını baştan sona anlattığım ücretsiz ders serileri: sözcükte anlamdan sözel mantığa, her konu soru çözümüyle birlikte.",
     questionsTitle: "Son cevaplanan sorular",
@@ -124,7 +124,7 @@ export const DEFAULT_SETTINGS: Settings = {
   },
   kvkk: {
     bodyMd: DEFAULT_KVKK_MD,
-    updatedOn: "7 Aralık 2026",
+    updatedOn: "8 Aralık 2026",
   },
   questions: {
     open: true,

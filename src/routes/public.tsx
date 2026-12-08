@@ -20,6 +20,7 @@ import { isoDuration } from "../lib/format.ts";
 import {
   deviceHash,
   ensureDeviceCookie,
+  ensureDeviceHash,
   formChecked,
   formFiles,
   formText,
@@ -41,6 +42,7 @@ import {
   submitQuestion,
   type TrackedQuestion,
 } from "../services/questions.ts";
+import { castVote, parseVote } from "../services/votes.ts";
 import { LIMITS } from "../shared/limits.ts";
 import { excerpt, foldForSearch } from "../shared/text.ts";
 import type { AppEnv } from "../types.ts";
@@ -78,6 +80,7 @@ const QUESTIONS_PER_PAGE = 12;
 const ASK_BODY_LIMIT = LIMITS.question.imagesMax * LIMITS.question.imageMaxBytes + 256 * 1024;
 const CONTACT_BODY_LIMIT = 64 * 1024;
 const TRACK_BODY_LIMIT = 8 * 1024;
+const VOTE_BODY_LIMIT = 1024;
 
 export const publicRoutes = new Hono<AppEnv>();
 
@@ -204,24 +207,20 @@ publicRoutes.get("/yayinlar", async (c) => {
   const chrome = await loadChrome(c);
   const [books, exams] = await Promise.all([listBooks(c.env.DB, { examSlug }), listExams(c.env.DB)]);
   const exam = exams.find((item) => item.slug === examSlug);
+  const title = exam ? `${exam.name} kitapları` : "Yayınlar";
+  // Sınav seçiliyse sınavın kendi açıklaması (yönetim paneli > Sınavlar), yoksa genel kitap açıklaması.
+  const intro = exam?.description.trim() || chrome.settings.home.booksIntro;
   return renderPublic(
     c,
     chrome,
     {
-      title: exam ? `${exam.name} kitapları` : "Yayınlar",
-      description: chrome.settings.home.booksIntro || chrome.settings.site.description,
+      title,
+      description: intro || chrome.settings.site.description,
       path: exam ? `/yayinlar?sinav=${exam.slug}` : "/yayinlar",
       nav: "books",
       noindex: Boolean(examSlug && !exam),
     },
-    <BooksPage
-      config={chrome.config}
-      title={exam ? `${exam.name} kitapları` : "Yayınlar"}
-      intro={chrome.settings.home.booksIntro}
-      books={books}
-      exams={exams}
-      examSlug={exam?.slug}
-    />,
+    <BooksPage config={chrome.config} title={title} intro={intro} books={books} exams={exams} examSlug={exam?.slug} />,
     { cacheable: true },
   );
 });
@@ -299,19 +298,23 @@ publicRoutes.get("/videolar", async (c) => {
     listTopics(db),
   ]);
   const topic = topics.find((item) => item.slug === topicSlug);
+  const title = topic ? `${topic.name} videoları` : "Videolar";
+  // Konu seçiliyse konunun kendi açıklaması (yönetim paneli > Konular), yoksa genel video açıklaması.
+  const intro = topic?.description.trim() || chrome.settings.home.videosBandText;
   return renderPublic(
     c,
     chrome,
     {
-      title: topic ? `${topic.name} videoları` : "Videolar",
-      description: chrome.settings.home.videosBandText || chrome.settings.site.description,
+      title,
+      description: intro || chrome.settings.site.description,
       path: topic ? `/videolar?konu=${topic.slug}` : "/videolar",
       nav: "videos",
       noindex: Boolean(topicSlug && !topic),
     },
     <VideosPage
       config={chrome.config}
-      intro={chrome.settings.home.videosBandText}
+      title={title}
+      intro={intro}
       series={series}
       videos={videos}
       topics={topics}
@@ -507,6 +510,31 @@ publicRoutes.get("/sorular/:ref{[0-9]+(?:-[a-z0-9-]+)?}", async (c) => {
     />,
     { cacheable: true },
   );
+});
+
+// Soruyu beğenme / beğenmeme. Betik çalışıyorsa sayfa yenilenmeden (JSON yanıt), çalışmıyorsa form gönderilip
+// soru sayfasına dönülür. Ziyaretçi cihaz çereziyle tanınır; aynı cihaz bir soruya tek oy verir.
+publicRoutes.post("/sorular/:id{[0-9]{1,12}}/oy", async (c) => {
+  const id = Number(c.req.param("id"));
+  const form = await readForm(c, VOTE_BODY_LIMIT);
+  const value = parseVote(form.get("oy"));
+  if (value === null) throw new HttpError(422, "Oy anlaşılamadı. Lütfen sayfayı yenileyip tekrar dene.");
+  const result = await castVote(c.env.DB, {
+    questionId: id,
+    voterHash: await ensureDeviceHash(c),
+    ipHash: await ipHash(c),
+    value,
+  });
+  if (!result) throw new HttpError(404, "Bu soru yayından kaldırılmış olabilir.");
+  if (result.changed) {
+    // Sayılar soru sayfasında ve soru kartlarında görünür.
+    c.executionCtx.waitUntil(purgePages(c.var.config.origin, [result.path, "/sorular", "/"]).catch(() => undefined));
+  }
+  if ((c.req.header("Accept") ?? "").includes("application/json")) {
+    c.header("Cache-Control", "no-store");
+    return c.json({ mine: result.mine, likes: result.likes, dislikes: result.dislikes, at: Date.now() });
+  }
+  return c.redirect(`${result.path}#oylar`, 303);
 });
 
 // ---------------------------------------------------------------------------------------------------

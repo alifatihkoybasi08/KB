@@ -125,7 +125,7 @@ describe("üst menü ve alt bilgi", () => {
     expect(order.every((index) => index > 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     const credit = part(footer, '<a class="site-credit"', "</a>");
-    expect(credit).toContain('<span lang="en">Website designed by</span>');
+    expect(credit).toContain('<span lang="en">Website Designed By</span>');
     expect(credit).toContain(`<use href="${ASSETS.icons}#credit-mark">`);
     expect(credit).toContain("alifatihkoybasi.com (yeni sekmede açılır)");
   });
@@ -163,12 +163,17 @@ describe("sayfalardan kaldırılan yazılar ve düğmeler", () => {
     expect(videos).not.toContain("youtube.com/playlist");
     expect(videos).not.toContain("oynatma listesi");
 
-    // Video: oynatıcının altında açıklama yok; YouTube'da izleme bağlantısı etiketlerden ayrı satırda durur.
+    // Video: oynatıcının altında açıklama yok; "YouTube'da izle, yorum yap" yazısı yerine etiketlerin başında
+    // yalnız YouTube simgesi durur (adı ekran okuyucular için gizli yazıda).
     const video = await main("/videolar/ornek-ders");
     expect(video).not.toContain("player__note");
     expect(video).not.toContain("yüklenir");
+    expect(video).not.toContain("video-watch");
+    expect(video).not.toContain("link-arrow");
     expect(video).toContain(
-      '<p class="video-watch"><a class="link-arrow" href="https://www.youtube.com/watch?v=abcdefghijk"',
+      '<ul class="tags video-tags"><li><a class="video-tags__youtube" href="https://www.youtube.com/watch?v=abcdefghijk" target="_blank" rel="noopener noreferrer" title="YouTube&#39;da izle">' +
+        `<svg class="icon" aria-hidden="true" focusable="false"><use href="${ASSETS.icons}#youtube"></use></svg>` +
+        '<span class="visually-hidden">YouTube&#39;da izle, yorum yap (yeni sekmede açılır)</span></a></li></ul>',
     );
 
     // Soru-Cevap: başlığın altında açıklama yazısı yok.

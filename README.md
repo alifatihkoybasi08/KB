@@ -7,7 +7,8 @@ Türkçe öğretmeni Kadir Başar'ın kişisel sitesi. ALES ve DGS'ye hazırlana
   “Satın al” mağaza seçtiren bir pencere açar).
 - **Videolar:** YouTube videoları sitede izlenir (gizlilik dostu, tıklanınca yüklenen oynatıcı) ya da YouTube'da açılır.
 - **Soru-Cevap:** üye olmadan, fotoğraflı soru sorulur. Hoca cevaplayınca soru sitede yayınlanır ya da yalnız
-  soran kişiye özel kalır. Öğrenci sorusunu kendisine verilen takip bağlantısından izler.
+  soran kişiye özel kalır. Öğrenci sorusunu kendisine verilen takip bağlantısından izler. Ziyaretçiler yayındaki
+  soruları beğenir ya da beğenmez; sayılar ve beğenme oranı sorunun altında görünür.
 - **İletişim:** mesaj formu.
 - **Yönetim paneli:** hoca ve site yöneticisi Google hesabı + iki adımlı doğrulama ile girer. Sitenin yapısı
   dışında her şey panelden düzenlenir; sitenin renkleri de sekiz hazır pastel temadan biriyle değiştirilir.
@@ -53,19 +54,27 @@ Demo verisini baştan kurmak için (önce `npm run dev`'i Ctrl+C ile durdurun):
 npm run db:reset
 ```
 
+Kodun yeni bir sürümünü aldıktan sonra (`git pull`) veritabanı değişikliklerini (göçleri) yerel veritabanına
+uygulayın; demodaki içerik ve sizin girdikleriniz korunur:
+
+```bash
+npm run db:migrate
+```
+
 ## Komutlar
 
-| Komut               | Ne yapar                                                                              |
-| ------------------- | ------------------------------------------------------------------------------------- |
-| `npm run setup`     | İlk kurulum: `.dev.vars`, derleme, veritabanı, örnek içerik. Tekrar çalıştırılabilir. |
-| `npm run dev`       | Yerel sunucu (<http://localhost:8787>).                                               |
-| `npm run db:reset`  | Yerel veritabanını ve dosyaları silip örnek içerikle yeniden kurar.                   |
-| `npm test`          | Birim ve entegrasyon testleri (gerçek Workers çalışma ortamında, Miniflare).          |
-| `npm run test:e2e`  | Tarayıcı testleri (Playwright; masaüstü ve telefon boyutu).                           |
-| `npm run check`     | Derleme + biçim/kalite denetimi (Biome) + tip denetimi + testler.                     |
-| `npm run format`    | Biçimlendirme ve otomatik düzeltmeler.                                                |
-| `npm run blocklist` | Yasaklı kelime listesini koda işler (ayrıntı: `scripts/blocklist.mjs`).               |
-| `npm run deploy`    | Canlıya alma: denetimler, veritabanı göçleri, yayın (bkz. docs/YAYINA-ALMA.md).       |
+| Komut                | Ne yapar                                                                              |
+| -------------------- | ------------------------------------------------------------------------------------- |
+| `npm run setup`      | İlk kurulum: `.dev.vars`, derleme, veritabanı, örnek içerik. Tekrar çalıştırılabilir. |
+| `npm run dev`        | Yerel sunucu (<http://localhost:8787>).                                               |
+| `npm run db:migrate` | Yeni veritabanı göçlerini yerel veritabanına uygular (içerik korunur).                |
+| `npm run db:reset`   | Yerel veritabanını ve dosyaları silip örnek içerikle yeniden kurar.                   |
+| `npm test`           | Birim ve entegrasyon testleri (gerçek Workers çalışma ortamında, Miniflare).          |
+| `npm run test:e2e`   | Tarayıcı testleri (Playwright; masaüstü ve telefon boyutu).                           |
+| `npm run check`      | Derleme + biçim/kalite denetimi (Biome) + tip denetimi + testler.                     |
+| `npm run format`     | Biçimlendirme ve otomatik düzeltmeler.                                                |
+| `npm run blocklist`  | Yasaklı kelime listesini koda işler (ayrıntı: `scripts/blocklist.mjs`).               |
+| `npm run deploy`     | Canlıya alma: denetimler, veritabanı göçleri, yayın (bkz. docs/YAYINA-ALMA.md).       |
 
 Tarayıcı testleri ilk kez çalıştırılmadan önce tarayıcıyı bir kez indirin:
 

@@ -489,6 +489,194 @@ function initBuyDialogs(): void {
 }
 
 // ---------------------------------------------------------------------------------------------------
+// Soru oyları: beğen / beğenme düğmeleri sayfa yenilenmeden çalışır. Sayfalar önbellekten herkese aynı gelir;
+// ziyaretçinin kendi oyu bu yüzden tarayıcıda saklanır ve düğmenin basılı hâli buradan kurulur. Sunucu her
+// oyda kesin durumu (bu cihazın oyu), güncel sayıları ve sunucu saatini döner. Basılı düğmeye yeniden basmak
+// oyu geri alır.
+//
+// Sayfadaki sayıların ne zaman okunduğu formda yazar (data-votes-at, sunucu saati). Tarayıcıdaki kayıt sayfadan
+// yeniyse (ör. "geri" ile önceki sayfaya dönüldüğünde ya da önbellekteki kopya oydan önce çizildiyse) sayılar
+// kayıttan gösterilir; böylece basılı düğme ile sayı hiçbir zaman çelişmez. Başka sekmede verilen oy da
+// bu sekmeye yansır.
+
+const VOTES_KEY = "kb-oylarim";
+const MAX_VOTES = 500;
+const VOTE_ID_RE = /^[0-9]{1,12}$/;
+const numberFormat = new Intl.NumberFormat("tr-TR");
+
+type VoteValue = -1 | 0 | 1;
+
+/** Sunucunun oy yanıtı. at: oyun işlendiği an (sunucu saati, ms). */
+interface VoteState {
+  mine: VoteValue;
+  likes: number;
+  dislikes: number;
+  at: number;
+}
+
+/** Tarayıcıda saklanan kayıt (kısa adlarla): v oyum, l/d o andaki sayılar, at sunucu saati. */
+interface SavedVote {
+  v: VoteValue;
+  l: number;
+  d: number;
+  at: number;
+}
+
+const isCount = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) >= 0;
+const isVoteValue = (value: unknown): value is VoteValue => value === -1 || value === 0 || value === 1;
+
+function readVotes(store: Storage | null): Record<string, SavedVote> {
+  if (!store) return {};
+  try {
+    const parsed: unknown = JSON.parse(store.getItem(VOTES_KEY) ?? "{}");
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
+    const votes: Record<string, SavedVote> = {};
+    for (const [id, value] of Object.entries(parsed)) {
+      const entry = value as Partial<SavedVote> | null;
+      if (!VOTE_ID_RE.test(id) || !entry || typeof entry !== "object") continue;
+      if (isVoteValue(entry.v) && isCount(entry.l) && isCount(entry.d) && isCount(entry.at)) {
+        votes[id] = { v: entry.v, l: entry.l, d: entry.d, at: entry.at };
+      }
+    }
+    return votes;
+  } catch {
+    return {};
+  }
+}
+
+function writeVote(store: Storage | null, id: string, entry: SavedVote): void {
+  if (!store) return;
+  const votes = readVotes(store);
+  const existing = votes[id];
+  if (existing && existing.at > entry.at) return; // başka sekmeden daha yeni bir oy yazılmış
+  votes[id] = entry;
+  // En yeni MAX_VOTES kayıt kalır.
+  const kept = Object.entries(votes)
+    .sort(([, a], [, b]) => b.at - a.at)
+    .slice(0, MAX_VOTES);
+  try {
+    store.setItem(VOTES_KEY, JSON.stringify(Object.fromEntries(kept)));
+  } catch {
+    // Depo doluysa oy yine de kaydedilmiş olur; yalnız düğmenin basılı hâli bir sonraki ziyarette görünmez.
+  }
+}
+
+function isVoteState(value: unknown): value is VoteState {
+  const data = value as Partial<VoteState> | null;
+  return !!data && isVoteValue(data.mine) && isCount(data.likes) && isCount(data.dislikes) && isCount(data.at);
+}
+
+/** Sunucudaki voteSummary ile aynı biçim (src/views/public/components.tsx). */
+function voteSummaryText(likes: number, dislikes: number): string {
+  const total = likes + dislikes;
+  if (total <= 0) return "";
+  return `Beğenme oranı %${Math.round((likes / total) * 100)} · ${numberFormat.format(total)} oy`;
+}
+
+function initVotes(): void {
+  const forms = $all<HTMLFormElement>("form[data-votes]").filter((form) => VOTE_ID_RE.test(form.dataset.votes ?? ""));
+  if (forms.length === 0) return;
+  const store = storage();
+
+  // Sayfadaki sayıların okunduğu an (sunucu saati), soru başına.
+  const pageAt = new Map<string, number>();
+  for (const form of forms) {
+    const id = form.dataset.votes ?? "";
+    const at = Number(form.dataset.votesAt);
+    const value = Number.isFinite(at) ? at : 0;
+    pageAt.set(id, Math.min(pageAt.get(id) ?? value, value));
+  }
+  // Bu sekmede bilinen en yeni durum (oy yanıtı ya da tarayıcı kaydı). Tarayıcı deposu kapalıysa da
+  // "geri" ile dönülen sayfa doğru görünsün diye bellekte de tutulur.
+  const latest = new Map<string, SavedVote>();
+
+  // Aynı soru sayfada birden çok yerde olabilir: hepsi birlikte güncellenir.
+  const show = (id: string, mine: VoteValue, counts?: { likes: number; dislikes: number }) => {
+    for (const form of forms) {
+      if (form.dataset.votes !== id) continue;
+      for (const button of $all<HTMLButtonElement>('button[name="oy"]', form)) {
+        const value = Number(button.value);
+        button.setAttribute("aria-pressed", String(value === mine));
+        if (!counts) continue;
+        // Sunucudaki voteLabel ve voteCount ile aynı biçim: "Beğendim (17 oy)", sayı sıfırsa boş.
+        const n = value === 1 ? counts.likes : counts.dislikes;
+        const label = button.title || (value === 1 ? "Beğendim" : "Beğenmedim");
+        button.setAttribute("aria-label", n > 0 ? `${label} (${numberFormat.format(n)} oy)` : label);
+        const count = button.querySelector("[data-vote-count]");
+        if (count) count.textContent = n > 0 ? numberFormat.format(n) : "";
+      }
+      const summary = form.querySelector("[data-vote-summary]");
+      if (counts && summary) summary.textContent = voteSummaryText(counts.likes, counts.dislikes);
+    }
+  };
+
+  // Basılı düğme en yeni durumdaki oydur; o durum sayfadan yeniyse sayılar da ondan gelir.
+  const sync = () => {
+    const saved = readVotes(store);
+    for (const [id, at] of pageAt) {
+      const stored = saved[id];
+      const memory = latest.get(id);
+      const entry = stored && (!memory || stored.at > memory.at) ? stored : memory;
+      if (!entry) {
+        show(id, 0);
+        continue;
+      }
+      latest.set(id, entry);
+      if (entry.at > at) show(id, entry.v, { likes: entry.l, dislikes: entry.d });
+      else show(id, entry.v);
+    }
+  };
+  sync();
+  window.addEventListener("pageshow", (event) => {
+    if (event.persisted) sync();
+  });
+  window.addEventListener("storage", (event) => {
+    if (event.key === VOTES_KEY || event.key === null) sync();
+  });
+
+  for (const form of forms) {
+    const id = form.dataset.votes ?? "";
+    const status = form.querySelector<HTMLElement>("[data-vote-status]");
+    for (const button of $all<HTMLButtonElement>('button[name="oy"]', form)) {
+      button.addEventListener("click", async (event) => {
+        event.preventDefault();
+        if (form.getAttribute("aria-busy") === "true") return;
+        const wanted: VoteValue =
+          button.getAttribute("aria-pressed") === "true" ? 0 : Number(button.value) === 1 ? 1 : -1;
+        form.setAttribute("aria-busy", "true");
+        if (status) status.textContent = "";
+        try {
+          const response = await fetch(form.action, {
+            method: "POST",
+            headers: { Accept: "application/json" },
+            body: new URLSearchParams({ oy: String(wanted) }),
+            credentials: "same-origin",
+          });
+          const data: unknown = await response.json().catch(() => null);
+          if (!response.ok || !isVoteState(data)) {
+            const detail = (data as { detail?: unknown } | null)?.detail;
+            if (status) {
+              status.textContent =
+                typeof detail === "string" && detail ? detail : "Oyun kaydedilemedi. Lütfen biraz sonra tekrar dene.";
+            }
+            return;
+          }
+          const entry: SavedVote = { v: data.mine, l: data.likes, d: data.dislikes, at: data.at };
+          const memory = latest.get(id);
+          if (!memory || entry.at >= memory.at) latest.set(id, entry);
+          writeVote(store, id, entry);
+          sync();
+        } catch {
+          if (status) status.textContent = "Bağlantı kurulamadı. Lütfen tekrar dene.";
+        } finally {
+          form.removeAttribute("aria-busy");
+        }
+      });
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------
 // Tema önizlemesi: yönetim panelinden "Önizle" ile açılan sayfada (?tema=...) site içi bağlantılar ve
 // arama formları da aynı temayla açılır; böylece önizlenen renklerle sitede gezilebilir. Sunucu yalnız
 // tanıdığı temada <html data-theme-preview> yazar.
@@ -530,4 +718,5 @@ initAskForm();
 initQuestionStore();
 initTrackForm();
 initBuyDialogs();
+initVotes();
 void initMyQuestions();

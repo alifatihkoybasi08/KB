@@ -1,6 +1,6 @@
 // Yönetim: soru listesi ve cevaplama ekranı.
 
-import { formatClock, formatDateTime, formatShortDateTime } from "../../lib/format.ts";
+import { formatClock, formatDateTime, formatNumber, formatShortDateTime } from "../../lib/format.ts";
 import type { AdminImageRow, AdminQuestionRow } from "../../services/answers.ts";
 import { LIMITS } from "../../shared/limits.ts";
 import { type QuestionStatus, STATUS_ADMIN_LABELS } from "../../shared/status.ts";
@@ -212,6 +212,14 @@ export function QuestionEditView(props: {
                 <a href={props.publicPath} target="_blank" rel="noopener">
                   Sayfayı aç
                 </a>
+              </dd>
+            </>
+          ) : null}
+          {question.status === "published" || question.like_count + question.dislike_count > 0 ? (
+            <>
+              <dt>Ziyaretçi oyları</dt>
+              <dd>
+                {formatNumber(question.like_count)} beğendi · {formatNumber(question.dislike_count)} beğenmedi
               </dd>
             </>
           ) : null}

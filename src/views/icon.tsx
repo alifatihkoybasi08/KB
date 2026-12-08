@@ -24,6 +24,8 @@ export type IconName =
   | "lock"
   | "menu"
   | "trash"
+  | "thumb-up"
+  | "thumb-down"
   | "credit-mark";
 
 export function Icon(props: { name: IconName; class?: string }) {

@@ -6,7 +6,6 @@ import { Icon } from "../icon.tsx";
 import {
   Breadcrumb,
   EmptyState,
-  ExternalLabel,
   FilterChips,
   Markdown,
   PageHead,
@@ -27,6 +26,8 @@ function lessonMeta(video: VideoSummary): string {
 
 export function VideosPage(props: {
   config: AppConfig;
+  /** "Videolar" ya da konu seçiliyse "<konu> videoları". */
+  title: string;
   intro: string;
   series: Series[];
   videos: VideoSummary[];
@@ -42,7 +43,7 @@ export function VideosPage(props: {
 
   return (
     <>
-      <PageHead title="Videolar" lead={props.intro || undefined} />
+      <PageHead title={props.title} lead={props.intro || undefined} />
       <section class="section section--tight">
         <div class="container">
           {topics.length > 0 ? (
@@ -67,20 +68,17 @@ export function VideosPage(props: {
               </p>
             </EmptyState>
           ) : activeTopic ? (
-            <>
-              <h2 class="visually-hidden">{activeTopic.name} videoları</h2>
-              <div class="video-grid">
-                {videos.map((video) => (
-                  <VideoCard
-                    config={config}
-                    video={video}
-                    meta={[series.find((s) => s.id === video.series_id)?.name, formatDuration(video.duration_seconds)]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  />
-                ))}
-              </div>
-            </>
+            <div class="video-grid">
+              {videos.map((video) => (
+                <VideoCard
+                  config={config}
+                  video={video}
+                  meta={[series.find((s) => s.id === video.series_id)?.name, formatDuration(video.duration_seconds)]
+                    .filter(Boolean)
+                    .join(" · ")}
+                />
+              ))}
+            </div>
           ) : (
             <>
               {grouped.map((group) => (
@@ -171,29 +169,33 @@ export function VideoPage(props: {
                 </span>
               ) : null}
             </p>
-            {topics.length + exams.length > 0 ? (
-              <ul class="tags video-tags">
-                {exams.map((exam) => (
-                  <li>
-                    <span class="tag">{exam.name}</span>
-                  </li>
-                ))}
-                {topics.map((topic) => (
-                  <li>
-                    <a class="tag tag--soft" href={`/videolar?konu=${topic.slug}`}>
-                      {topic.name}
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            ) : null}
+            <ul class="tags video-tags">
+              <li>
+                <a
+                  class="video-tags__youtube"
+                  href={watchUrl(video.youtube_id)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title="YouTube'da izle"
+                >
+                  <Icon name="youtube" />
+                  <span class="visually-hidden">YouTube'da izle, yorum yap (yeni sekmede açılır)</span>
+                </a>
+              </li>
+              {exams.map((exam) => (
+                <li>
+                  <span class="tag">{exam.name}</span>
+                </li>
+              ))}
+              {topics.map((topic) => (
+                <li>
+                  <a class="tag tag--soft" href={`/videolar?konu=${topic.slug}`}>
+                    {topic.name}
+                  </a>
+                </li>
+              ))}
+            </ul>
             {video.description_md ? <Markdown source={video.description_md} /> : null}
-            <p class="video-watch">
-              <a class="link-arrow" href={watchUrl(video.youtube_id)} target="_blank" rel="noopener noreferrer">
-                <Icon name="youtube" /> YouTube'da izle, yorum yap
-                <ExternalLabel />
-              </a>
-            </p>
             {previous || next ? (
               <nav class="pager" aria-label="Serideki diğer dersler">
                 {previous ? (

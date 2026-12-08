@@ -74,6 +74,8 @@ export interface AdminQuestionRow {
   updated_at: string;
   answered_at: string | null;
   published_at: string | null;
+  like_count: number;
+  dislike_count: number;
 }
 
 export interface AdminImageRow {

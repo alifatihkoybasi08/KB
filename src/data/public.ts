@@ -27,6 +27,9 @@ export interface Topic {
   name: string;
 }
 
+/** Süzgeçteki sınav ya da konu: açıklaması, süzgeç seçilince sayfanın girişinde genel yazının yerine görünür. */
+export type Described<T extends Exam | Topic> = T & { description: string };
+
 export interface BookSummary {
   id: number;
   slug: string;
@@ -100,6 +103,8 @@ export interface QuestionSummary {
   topic_name: string | null;
   topic_slug: string | null;
   image_count: number;
+  like_count: number;
+  dislike_count: number;
 }
 
 export interface QuestionDetail extends QuestionSummary {
@@ -179,17 +184,17 @@ export function settingsQuery(db: D1Database): D1PreparedStatement {
   return db.prepare("SELECT key, value FROM settings");
 }
 
-export async function listExams(db: D1Database): Promise<Exam[]> {
+export async function listExams(db: D1Database): Promise<Described<Exam>[]> {
   const result = await db
-    .prepare("SELECT id, slug, name FROM exams WHERE is_active = 1 ORDER BY sort_order, id")
-    .all<Exam>();
+    .prepare("SELECT id, slug, name, description FROM exams WHERE is_active = 1 ORDER BY sort_order, id")
+    .all<Described<Exam>>();
   return result.results;
 }
 
-export async function listTopics(db: D1Database): Promise<Topic[]> {
+export async function listTopics(db: D1Database): Promise<Described<Topic>[]> {
   const result = await db
-    .prepare("SELECT id, slug, name FROM topics WHERE is_active = 1 ORDER BY sort_order, id")
-    .all<Topic>();
+    .prepare("SELECT id, slug, name, description FROM topics WHERE is_active = 1 ORDER BY sort_order, id")
+    .all<Described<Topic>>();
   return result.results;
 }
 
@@ -336,7 +341,7 @@ export async function getVideo(
 }
 
 const QUESTION_SUMMARY_COLUMNS = `
-  q.id, q.slug, q.public_body, q.answer_md, q.nickname, q.show_nickname, q.published_at,
+  q.id, q.slug, q.public_body, q.answer_md, q.nickname, q.show_nickname, q.published_at, q.like_count, q.dislike_count,
   e.name AS exam_name, e.slug AS exam_slug, t.name AS topic_name, t.slug AS topic_slug,
   (SELECT COUNT(*) FROM question_images qi WHERE qi.question_id = q.id AND qi.is_public = 1) AS image_count`;
 

@@ -19,7 +19,9 @@ Kişisel verileriniz, veri sorumlusu sıfatıyla Kadir Başar ("Veri Sorumlusu")
 
 **İletişim formunda:** adınız ve soyadınız, e-posta adresiniz, paylaşmanız hâlinde telefon numaranız, mesajınızın içeriği ve açık rızanıza ilişkin kayıt.
 
-**İşlem güvenliği bilgisi:** formları gönderdiğinizde, kötüye kullanımı önlemek için IP adresiniz ve tarayıcınıza verilen rastgele bir cihaz kimliği. Bu bilgiler açık hâliyle saklanmaz; yalnız geri çevrilemeyen bir özetleri (HMAC) tutulur.
+**Soruları oylarken:** verdiğiniz oy (beğendim ya da beğenmedim).
+
+**İşlem güvenliği bilgisi:** formları gönderdiğinizde veya bir soruyu oyladığınızda, kötüye kullanımı önlemek için IP adresiniz ve tarayıcınıza verilen rastgele bir cihaz kimliği. Bu bilgiler açık hâliyle saklanmaz; yalnız geri çevrilemeyen bir özetleri (HMAC) tutulur.
 
 Mesajınızda veya sorunuzda sağlık, din, siyasi düşünce gibi özel nitelikli kişisel verilerinize ve başkalarına ait kişisel verilere yer vermemeniz rica olunur.
 
@@ -30,18 +32,19 @@ Mesajınızda veya sorunuzda sağlık, din, siyasi düşünce gibi özel nitelik
 - **Sorunuz cevaplandığında size e-posta ile haber verilmesi.** Hukuki sebep: açık rızanız (KVKK m.5/1).
 - **İletişim formundaki mesajınızı almak ve size yanıt vermek.** Hukuki sebep: Veri Sorumlusunun meşru menfaati (KVKK m.5/2-f); mesajınız bir iş veya hizmet talebine ilişkinse bir sözleşmenin kurulması veya ifasıyla doğrudan ilgili olması (KVKK m.5/2-c).
 - **Formların otomatik (bot) ve istenmeyen gönderimlere karşı korunması, kişi başına soru sınırının uygulanması.** Hukuki sebep: Veri Sorumlusunun meşru menfaati (KVKK m.5/2-f).
+- **Soru-cevapların ziyaretçi oylarıyla değerlendirilmesi; bir soruya aynı cihazdan birden çok oy verilmesinin ve toplu sahte oyların önlenmesi.** Hukuki sebep: Veri Sorumlusunun meşru menfaati (KVKK m.5/2-f).
 - **Olası uyuşmazlıklarda bir hakkın tesisi, kullanılması veya korunması.** Hukuki sebep: KVKK m.5/2-e.
 - **Yetkili kamu kurum ve kuruluşlarının hukuka uygun taleplerinin karşılanması.** Hukuki sebep: Veri Sorumlusunun hukuki yükümlülüğünü yerine getirebilmesi için zorunlu olması (KVKK m.5/2-ç).
 
 ## 4. Toplama yöntemi
 
-Kişisel verileriniz, sitedeki soru ve iletişim formlarını doldurup göndermeniz yoluyla elektronik ortamda toplanır. İşlem güvenliği bilgileri, formu gönderdiğinizde otomatik yollarla toplanır.
+Kişisel verileriniz, sitedeki soru ve iletişim formlarını doldurup göndermeniz ve soruları oylamanız yoluyla elektronik ortamda toplanır. İşlem güvenliği bilgileri, formu gönderdiğinizde veya oy verdiğinizde otomatik yollarla toplanır.
 
 ## 5. Aktarım ve yurt dışına aktarım
 
 Site ve verileri, Cloudflare, Inc. (ABD) altyapısında barındırılır: sitenin sunulması, veritabanı ve dosya depolama, e-posta yönlendirme ve gönderimi, ziyaretçi istatistikleri ile formları otomatik gönderimlere karşı koruyan Cloudflare Turnstile hizmeti bu altyapı üzerinden çalışır. Size ve Veri Sorumlusuna gönderilen bildirim e-postaları, alıcının kullandığı e-posta hizmet sağlayıcısına (ör. Google) ulaşır. Bu hizmet sağlayıcıların sunucuları yurt dışındadır.
 
-Bu aktarım, formları gönderirken vereceğiniz açık rızaya dayanır (KVKK m.9/6-a). Açık rıza vermediğiniz sürece formlar gönderilmez.
+Bu aktarım, formları gönderirken vereceğiniz açık rızaya dayanır (KVKK m.9/6-a). Açık rıza vermediğiniz sürece formlar gönderilmez. Soruları oylarken oluşan bilgiler (oy ve yalnız geri çevrilemeyen özetlerden ibaret işlem güvenliği bilgileri) de bu altyapıda saklanır.
 
 Muhtemel riskler: Verilerinizin aktarıldığı ülkelerde Türkiye'dekiyle aynı düzeyde bir kişisel veri koruması bulunmayabilir; bu ülkelerin yetkili makamları kendi mevzuatları uyarınca verilere erişebilir ve haklarınızı bu ülkelerde kullanmanız güçleşebilir.
 
@@ -53,13 +56,13 @@ Kişisel verileriniz ayrıca, hukuki bir yükümlülük bulunması hâlinde ve t
 - Yayınlanan sorular yayında kaldıkları sürece saklanır. Sorunuzu, size verilen takip bağlantısından istediğiniz an kendiniz silebilirsiniz.
 - Bildirim için verdiğiniz e-posta adresi şifreli olarak saklanır ve bildirim gönderildiği anda silinir.
 - İletişim formu mesajları en geç 2 yıl sonra silinir.
-- IP adresi ve cihaz kimliği özetleri 30 gün sonra silinir.
+- IP adresi ve cihaz kimliği özetleri, oy kayıtları dahil, 30 gün sonra silinir. Soruların toplam oy sayıları kimseyle ilişkilendirilmeden saklanır.
 
 Süresi dolan veriler, her gün çalışan otomatik bir görevle silinir.
 
 ## 7. Çerezler, istatistik ve dış içerikler
 
-Site, yalnız işleyiş için zorunlu çerezler kullanır: soru gönderdiğinizde, kişi başına soru sınırını uygulamak için tarayıcınıza rastgele bir cihaz kimliği yazılır. Reklam veya izleme çerezi kullanılmaz.
+Site, yalnız işleyiş için zorunlu çerezler kullanır: soru gönderdiğinizde veya bir soruyu oyladığınızda, kişi başına soru sınırını uygulamak ve bir soruya aynı cihazdan tek oy verilmesini sağlamak için tarayıcınıza rastgele bir cihaz kimliği yazılır. Verdiğiniz oylar, düğmelerde gösterilebilmesi için ayrıca yalnız tarayıcınızda saklanır. Reklam veya izleme çerezi kullanılmaz.
 
 Ziyaretçi istatistikleri, çerez kullanmayan ve ziyaretçileri tek tek izlemeyen Cloudflare Web Analytics ile toplu olarak tutulur.
 

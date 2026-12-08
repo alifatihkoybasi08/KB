@@ -55,22 +55,32 @@ export async function ipHash(c: Ctx): Promise<string | null> {
   return ip ? hmacHex(c.var.config.hashSecret, "ip", ip) : null;
 }
 
-/** Cihaz çerezi (rastgele kimlik): yalnız günlük soru sınırı için kullanılır, kişiyi tanımlamaz. */
-export function ensureDeviceCookie(c: Ctx): void {
+/**
+ * Cihaz çerezi (rastgele kimlik): günlük soru sınırı ve bir soruya cihaz başına tek oy için kullanılır, kişiyi
+ * tanımlamaz. Çerez yoksa yenisi yazılır; çerezin değeri döner.
+ */
+export function ensureDeviceCookie(c: Ctx): string {
   const current = getCookie(c, DEVICE_COOKIE);
-  if (current && DEVICE_RE.test(current)) return;
-  setCookie(c, DEVICE_COOKIE, randomToken(32), {
+  if (current && DEVICE_RE.test(current)) return current;
+  const value = randomToken(32);
+  setCookie(c, DEVICE_COOKIE, value, {
     path: "/",
     httpOnly: true,
     secure: c.var.config.secureCookies,
     sameSite: "Lax",
     maxAge: 400 * 24 * 60 * 60,
   });
+  return value;
 }
 
 export async function deviceHash(c: Ctx): Promise<string | null> {
   const value = getCookie(c, DEVICE_COOKIE);
   return value && DEVICE_RE.test(value) ? hmacHex(c.var.config.hashSecret, "device", value) : null;
+}
+
+/** Cihaz çerezinin özeti; çerez yoksa (ilk oy) aynı yanıtta yenisi yazılır ve onun özeti döner. */
+export async function ensureDeviceHash(c: Ctx): Promise<string> {
+  return hmacHex(c.var.config.hashSecret, "device", ensureDeviceCookie(c));
 }
 
 export interface FreshForm {

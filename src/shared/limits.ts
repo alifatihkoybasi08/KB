@@ -24,6 +24,11 @@ export const LIMITS = {
     messageMin: 10,
     messageMax: 5000,
   },
+  /** Soru oyları: aynı ağdan (IP) 24 saatte verilebilecek en çok oy. Okul ve yurt gibi ortak ağlar düşünülerek geniş tutuldu. */
+  votes: {
+    perIpPerQuestionPerDay: 20,
+    perIpPerDay: 300,
+  },
   emailMax: 254,
   /** Bir formun doldurulması için tanınan en kısa ve en uzun süre (saniye). */
   formMinSeconds: 3,
@@ -31,4 +36,4 @@ export const LIMITS = {
 } as const;
 
 /** KVKK aydınlatma metni sürümü: metin değiştiğinde artırılır ve her kayıtta saklanır. */
-export const CONSENT_VERSION = "2026-12-07";
+export const CONSENT_VERSION = "2026-12-08";

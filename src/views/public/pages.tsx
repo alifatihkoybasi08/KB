@@ -20,7 +20,7 @@ export function AboutPage(props: { config: AppConfig; settings: Settings }) {
   const image = mediaUrl(props.config, about.imageKey);
   return (
     <>
-      <PageHead title={about.title} />
+      <PageHead title={about.title} narrow={!image} />
       <section class="section section--tight">
         <div class={image ? "container about-layout" : "container container--narrow"}>
           {image ? (
@@ -182,7 +182,11 @@ export function KvkkPage(props: { settings: Settings }) {
   const kvkk = props.settings.kvkk;
   return (
     <>
-      <PageHead title="KVKK Aydınlatma Metni" lead={kvkk.updatedOn ? `Son güncelleme: ${kvkk.updatedOn}` : undefined} />
+      <PageHead
+        title="KVKK Aydınlatma Metni"
+        lead={kvkk.updatedOn ? `Son güncelleme: ${kvkk.updatedOn}` : undefined}
+        narrow
+      />
       <section class="section section--tight">
         <div class="container container--narrow">
           <Markdown source={kvkk.bodyMd} />

@@ -54,6 +54,7 @@ Bu belge sitenin nasıl çalıştığını ve hangi kurallara göre yazıldığ�
 | `publishers`, `books`, `book_exams`, `book_links`       | Yayınevleri, kitaplar, satın alma bağlantıları                               |
 | `video_series`, `videos`, `video_exams`, `video_topics` | YouTube oynatma listeleri ve videolar                                        |
 | `questions`, `question_images`                          | Öğrenci soruları, cevaplar, soru/çözüm fotoğrafları                          |
+| `question_votes`                                        | Ziyaretçi oyları: cihaz özeti başına tek oy (30 gün; sayılar sorudadır)      |
 | `announcements`, `social_links`                         | Duyuru şeridi, sosyal medya bağlantıları                                     |
 | `contact_messages`                                      | İletişim formu mesajları                                                     |
 | `email_outbox`                                          | Giden e-posta kuyruğu (alıcı ve içerik şifreli)                              |
@@ -91,6 +92,16 @@ Bu belge sitenin nasıl çalıştığını ve hangi kurallara göre yazıldığ�
 - **Bildirim:** Öğrenci e-posta bıraktıysa ilk cevapta (ya da reddedilince) bir e-posta kuyruğa girer ve adres
   hemen silinir. Öğrencilere e-posta göndermek Cloudflare'in ücretli planını gerektirdiği için
   `STUDENT_EMAIL=off` ile kapatılabilir; o zaman formda e-posta alanı hiç görünmez.
+- **Oylar** (`src/services/votes.ts`): Ziyaretçi yayındaki soruyu beğenir, beğenmez ya da oyunu geri alır. Üyelik
+  yoktur; ziyaretçi rastgele cihaz çerezinin HMAC özetiyle tanınır ve bir soruya tek oy verir. Sayılar
+  (`like_count`, `dislike_count`) sorunun satırındadır ve oy kaydıyla aynı toplu işlemde güncellenir: eski oyun
+  payı düşülür, yenisi eklenir; aynı anda gelen istekler sayıları bozamaz. Aynı bağlantıdan bir soruya günde en
+  çok 20, bütün sorulara günde en çok 300 yeni oy verilir (`src/shared/limits.ts`); oyu değiştirmek ve geri almak
+  her zaman serbesttir. Oy kayıtları 30 gün sonra silinir, sayılar kalır (bu süreden sonra aynı cihaz o soruya
+  yeniden oy verebilir; kişisel veriyi az tutmanın bilinen bedeli). Sayfalar önbellekten herkese aynı
+  geldiği için düğmenin basılı hâlini tarayıcı betiği kurar: oy, sunucunun döndüğü sayılar ve sunucu saatiyle
+  tarayıcıda saklanır; sayfadaki sayılar daha eskiyse (önbellekteki kopya, "geri" ile dönülen sayfa, başka sekme)
+  kayıttaki sayılar gösterilir. Betik çalışmazsa form gönderilir ve soru sayfasına dönülür.
 
 ## Tutarlılık kuralları
 
@@ -122,7 +133,9 @@ gönderilince içerik silinir. Yerelde (`EMAIL_MODE=outbox`) e-posta gönderilme
 
 Herkese açık sayfalar Cloudflare Cache API ile `PUBLIC_CACHE_SECONDS` (canlıda 120 sn) boyunca kenarda tutulur
 (`src/lib/page-cache.ts`). Panelde bir değişiklik yapılınca ilgili sayfalar o veri merkezinin önbelleğinden hemen
-silinir (Cache API veri merkezine özeldir); diğer veri merkezlerinde en geç bu süre dolunca yenilenir. Formlar,
+silinir (Cache API veri merkezine özeldir); diğer veri merkezlerinde en geç bu süre dolunca yenilenir. Bir soruya
+oy verilince de o sorunun sayfası, Soru-Cevap ve ana sayfa silinir; süzülmüş ve sayfalanmış listeler (ör.
+`/sorular?konu=paragraf`) en geç bu süre dolunca yenilenir. Formlar,
 takip sayfası ve panel hiç önbelleğe alınmaz. Sayfa yeniden üretilirken veritabanı hata verirse son başarılı
 kopya (en çok 7 gün eski) sunulur: D1'deki geçici bir aksaklıkta site açık kalır. Statik dosyaların adlarında
 içerik özeti vardır ve bir yıl önbellekte kalırlar.
@@ -162,7 +175,7 @@ stillerde sabit renk yoktur.
 - **Başlıklar:** Sıkı CSP (satır içi betik yok; YouTube yalnız `youtube-nocookie.com` çerçevesi, Turnstile ve
   Web Analytics dışında dış kaynak yok), HSTS, çerçeveleme yasağı.
 - **Kişisel veri en aza indirilir (KVKK):** öğrenci e-postası yalnız şifreli ve bildirim gidene kadar, IP/cihaz
-  yalnız özet olarak ve 30 gün tutulur. Cevapsız sorular (varsayılan 365 gün), reddedilenler (90 gün), iletişim
+  yalnız özet olarak ve 30 gün tutulur (soru oyları dahil; oy sayıları kimseyle ilişkilendirilmeden kalır). Cevapsız sorular (varsayılan 365 gün), reddedilenler (90 gün), iletişim
   mesajları (varsayılan 730 gün), giden e-posta kayıtları (30 gün) ve işlem kaydı (2 yıl) her gece silinir
   (`src/services/maintenance.ts`). Öğrenci sorusunu takip bağlantısından kendisi de kalıcı olarak silebilir.
 

@@ -5,7 +5,7 @@ import { raw } from "hono/html";
 import type { Child } from "hono/jsx";
 import type { AppConfig } from "../../config.ts";
 import type { BookLink, BookSummary, QuestionSummary, VideoSummary } from "../../data/public.ts";
-import { formatClock, formatDate } from "../../lib/format.ts";
+import { formatClock, formatDate, formatNumber } from "../../lib/format.ts";
 import { markdownToText, renderMarkdown, renderPlainText } from "../../lib/markdown.ts";
 import { mediaUrl } from "../../lib/media.ts";
 import { watchUrl } from "../../lib/youtube.ts";
@@ -289,7 +289,90 @@ export function QuestionCard(props: { question: QuestionSummary }) {
           <Icon name="arrow-right" />
         </a>
       </div>
+      <QuestionVotes question={question} compact />
     </article>
+  );
+}
+
+/** Oy sayısı: sıfırsa boş (düğmede yalnız simge görünür). */
+export function voteCount(count: number): string {
+  return count > 0 ? formatNumber(count) : "";
+}
+
+/**
+ * Oy düğmesinin ekran okuyucudaki adı: "Beğendim (17 oy)"; oy yoksa yalnız "Beğendim". Simge ile sayı yan
+ * yana durduğu için ad, içerikten değil buradan gelir. Tarayıcı betiği sayı değişince aynısını kurar.
+ */
+export function voteLabel(label: string, count: number): string {
+  return count > 0 ? `${label} (${formatNumber(count)} oy)` : label;
+}
+
+/** "Beğenme oranı %92 · 13 oy"; henüz oy yoksa boş. Tarayıcı betiği aynı biçimi üretir (src/client/site.ts). */
+export function voteSummary(likes: number, dislikes: number): string {
+  const total = likes + dislikes;
+  if (total <= 0) return "";
+  return `Beğenme oranı %${Math.round((likes / total) * 100)} · ${formatNumber(total)} oy`;
+}
+
+/**
+ * Soruyu beğenme / beğenmeme düğmeleri ve sayıları. Betik çalışmıyorsa form gönderilir ve soru sayfasına
+ * dönülür; betik çalışıyorsa oy sayfa yenilenmeden verilir, düğmenin basılı hâli ve sayılar güncellenir.
+ * Ziyaretçinin kendi oyu önbellekteki sayfaya yazılamaz: basılı hâli betik, tarayıcıda saklanan oydan kurar.
+ * data-votes-at, sayıların okunduğu an (sunucu saati): tarayıcıdaki kayıt bundan yeniyse sayılar kayıttan gelir.
+ */
+export function QuestionVotes(props: {
+  question: { id: number; like_count: number; dislike_count: number };
+  /** Soru kartındaki küçük hâli: soru cümlesi ve oran yazısı yok. */
+  compact?: boolean;
+}) {
+  const { question, compact } = props;
+  const summary = voteSummary(question.like_count, question.dislike_count);
+  return (
+    <form
+      class={compact ? "votes votes--compact" : "votes"}
+      method="post"
+      action={`/sorular/${question.id}/oy`}
+      data-votes={String(question.id)}
+      data-votes-at={String(Date.now())}
+      id={compact ? undefined : "oylar"}
+    >
+      {compact ? null : <p class="votes__prompt">Bu soru-cevap işine yaradı mı?</p>}
+      {/* Düğmeler ve oran birlikte kayar: dar ekranda soru cümlesinin altına bütün olarak iner. */}
+      <div class="votes__row">
+        <button
+          class="vote"
+          type="submit"
+          name="oy"
+          value="1"
+          title="Beğendim"
+          aria-label={voteLabel("Beğendim", question.like_count)}
+        >
+          <Icon name="thumb-up" />
+          <span class="vote__count" data-vote-count>
+            {voteCount(question.like_count)}
+          </span>
+        </button>
+        <button
+          class="vote"
+          type="submit"
+          name="oy"
+          value="-1"
+          title="Beğenmedim"
+          aria-label={voteLabel("Beğenmedim", question.dislike_count)}
+        >
+          <Icon name="thumb-down" />
+          <span class="vote__count" data-vote-count>
+            {voteCount(question.dislike_count)}
+          </span>
+        </button>
+        {compact ? null : (
+          <span class="votes__summary" data-vote-summary>
+            {summary}
+          </span>
+        )}
+      </div>
+      <span class="votes__status" role="status" data-vote-status />
+    </form>
   );
 }
 

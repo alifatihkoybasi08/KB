@@ -15,6 +15,7 @@ import {
   Player,
   QuestionCard,
   QuestionTags,
+  QuestionVotes,
   SectionHead,
 } from "./components.tsx";
 
@@ -265,6 +266,7 @@ export function QuestionPage(props: {
             <QuestionTags question={question} linked />
           </div>
           <QaThread config={props.config} teacherName={props.teacherName} thread={props.thread} />
+          <QuestionVotes question={question} />
           <div class="band__center question-cta">
             <p>Senin de takıldığın bir soru mu var?</p>
             <a class="button" href="/soru-sor">

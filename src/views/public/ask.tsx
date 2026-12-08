@@ -281,7 +281,7 @@ export function AskDonePage(props: {
   const url = trackingUrl(props.config, props.token);
   return (
     <>
-      <PageHead title="Sorun bana ulaştı" />
+      <PageHead title="Sorun bana ulaştı" narrow />
       <section class="section section--tight">
         <div class="container container--narrow">
           {props.repeated ? (
@@ -339,6 +339,7 @@ export function TrackFormPage(props: { error?: string | undefined; value?: strin
       <PageHead
         title="Soru takibi"
         lead="Soru gönderince verilen takip bağlantısını ya da bağlantının sonundaki kodu yapıştır."
+        narrow
       />
       <section class="section section--tight">
         <div class="container container--narrow">
@@ -386,7 +387,7 @@ export function TrackResultPage(props: {
   const { status } = props;
   return (
     <>
-      <PageHead title="Sorunun durumu">
+      <PageHead title="Sorunun durumu" narrow>
         <p class="track-status">
           <span class={`status status--${status}`}>{STATUS_LABELS[status]}</span>
           <span class="track-status__date">Gönderildi: {formatDateTime(props.createdAt)}</span>
@@ -440,7 +441,7 @@ export function TrackResultPage(props: {
 export function TrackDeletedPage(props: { token: string }) {
   return (
     <>
-      <PageHead title="Sorun silindi" />
+      <PageHead title="Sorun silindi" narrow />
       <section class="section section--tight">
         <div class="container container--narrow">
           <div data-forget-question data-token={props.token} hidden />
@@ -467,6 +468,7 @@ export function MyQuestionsPage() {
       <PageHead
         title="Sorularım"
         lead="Bu cihazdan gönderdiğin sorular. Liste yalnız bu tarayıcıda saklanır; başka bir cihazdan göremezsin."
+        narrow
       />
       <section class="section section--tight">
         <div class="container container--narrow">

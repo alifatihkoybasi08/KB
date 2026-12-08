@@ -99,6 +99,16 @@ Formun altındaki kırmızı çizgili bölümde:
 - **İstenmeyen olarak işaretle:** Reklam, hakaret gibi kötüye kullanım için. Fotoğraflar hemen silinir.
 - **Kalıcı olarak sil:** Soru, fotoğrafları ve cevabı geri dönüşsüz silinir.
 
+### Ziyaretçi oyları
+
+Yayındaki her sorunun altında **“Bu soru-cevap işine yaradı mı?”** yazısı ve **beğendim / beğenmedim** düğmeleri (yukarı ve aşağı başparmak simgeleri) vardır; Soru-Cevap sayfasındaki soru kartlarında da aynı düğmeler sayılarıyla görünür. Soru sayfasında ayrıca beğenme oranı ve toplam oy yazar (örnek: “Beğenme oranı %94 · 18 oy”).
+
+- Ziyaretçi üye olmadan oy verir. Her tarayıcı bir soruya **bir** oy verir; oyunu değiştirebilir ya da basılı düğmeye yeniden basarak geri alabilir.
+- Sorunun oylarını panelde, sorunun sayfasındaki bilgilerde **Ziyaretçi oyları** satırında görürsünüz (örnek: “17 beğendi · 1 beğenmedi”). Oylar elle değiştirilemez.
+- Aynı internet bağlantısından bir soruya günde en çok 20 yeni oy verilebilir; böylece tek bir kişi sayıları kolayca şişiremez.
+- Soru yayından kaldırılırsa oy verilemez; sayılar saklanır ve soru yeniden yayınlanınca görünür. Soru silinirse oyları da silinir.
+- Kimin oy verdiği bilinmez: oy kayıtlarında yalnız cihazın ve bağlantının özeti durur ve 30 gün sonra silinir; sayılar kalır.
+
 ### Günlük soru sınırı
 
 Bir öğrenci günde en çok **3** soru sorabilir (Ayarlar’dan değiştirilebilir). Bu sınır, birkaç kişinin siteyi soruyla doldurmasını engeller.
@@ -170,6 +180,8 @@ Oynatma listesi kimliği, YouTube’da oynatma listesinin bağlantısındaki `li
 
 Sitedeki süzgeçlerde görünen sınav (ALES, DGS…) ve konu (Paragraf, Sözcükte Anlam…) listeleridir. Yeni bir sınava hazırlık vermeye başlarsanız buradan ekleyin; kitap, video ve soru formlarında seçenek olarak çıkar.
 
+**Açıklama:** Yayınlar sayfasında bir sınav seçildiğinde başlık “ALES kitapları” gibi değişir ve altında o sınavın **Açıklama**sı görünür. Videolar sayfasında bir konu seçildiğinde de başlık “Paragraf videoları” olur ve altında konunun açıklaması görünür. Açıklamayı boş bırakırsanız genel yazı görünür (bkz. 10. bölüm, “Yayınlar ve Videolar sayfalarının giriş yazısı”).
+
 Bir sınavı ya da konuyu silmek yerine **Sitede göster** kutusunu kaldırmanız önerilir: böylece eski soruların ve videoların bağlantıları bozulmaz.
 
 ## 8. Duyurular
@@ -202,13 +214,15 @@ Sitenin alt bölümünde ve telefondaki menüde görünen hesaplarınız. Her he
 
 Her sayfada **Kaydet**ten sonra **Sitede gör** bağlantısıyla sonucu kontrol edin.
 
-**Yayınlar ve Videolar sayfalarının giriş yazısı:** Bu iki sayfanın başlığının altındaki yazı, **Ana sayfa** metinlerindeki **Kitaplar bölümü açıklaması** ve **Videolar bölümü yazısı**dır; ana sayfadaki bölümlerle aynı yazıyı paylaşır. Birini değiştirdiğinizde iki yerde birden değişir.
+**Yayınlar ve Videolar sayfalarının giriş yazısı:** Bu iki sayfanın başlığının altındaki yazı, **Ana sayfa** metinlerindeki **Kitaplar bölümü açıklaması** ve **Videolar bölümü yazısı**dır; ana sayfadaki bölümlerle aynı yazıyı paylaşır. Birini değiştirdiğinizde iki yerde birden değişir. Ziyaretçi bir sınav (Yayınlar) ya da konu (Videolar) seçtiğinde bu yazının yerine o sınavın ya da konunun kendi açıklaması görünür (bkz. 7. bölüm).
+
+**Ana sayfadaki video bölümünün başlığı** da buradadır: **Ana sayfa** metinlerindeki **Videolar bölümü başlığı** (ilk hâli “Derslerim”). Başlıklar sitede büyük harfle yazılır.
 
 **E-posta adresinizi göstermek:** İletişim sayfasında yalnız form vardır. Ziyaretçilerin görmesini istediğiniz bir e-posta adresi varsa **İletişim** metnindeki açıklamaya yazabilirsiniz.
 
 **Fotoğrafınız:** Ana sayfaya fotoğraf yüklemezseniz karşılama bölümünde kitap kapaklarınız gösterilir. Dikey ya da kare, yüzünüzün net göründüğü bir portre en iyi sonucu verir.
 
-**KVKK metni** yasal bir metindir; değiştirirseniz bir hukukçuya kontrol ettirmeniz önerilir.
+**KVKK metni** yasal bir metindir; değiştirirseniz bir hukukçuya kontrol ettirmeniz önerilir. Hazır metin, soru oylamasını da anlatır (oy kayıtlarında cihaz ve bağlantı özeti, 30 gün). KVKK metnini panelden daha önce değiştirip kaydettiyseniz bu paragraflar sizin metninize kendiliğinden eklenmez; metninizde oylamanın anlatıldığından emin olun.
 
 ## 11. Ayarlar
 

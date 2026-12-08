@@ -1,6 +1,7 @@
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
 import { createFormStamp } from "../../src/lib/csrf.ts";
+import { DEFAULT_SETTINGS } from "../../src/lib/settings.ts";
 import { Browser, freshDatabase, hiddenValue, insertExam, publicForm, signedInAdmin } from "./helpers.ts";
 
 beforeEach(freshDatabase);
@@ -244,6 +245,83 @@ describe("içerik düzenleme", () => {
     const duplicate = await admin.post("/yonetim/icerik/kitaplar/yeni", make());
     expect(duplicate.status).toBe(422);
     expect(await duplicate.text()).toContain("başka bir");
+  });
+
+  it("sınav ve konu açıklaması panelden yazılır, süzülen sayfada başlığın altında görünür; değişince önbellek yenilenir", async () => {
+    const CACHED = { PUBLIC_CACHE_SECONDS: "120" };
+    const admin = await signedInAdmin();
+    admin.envOverride = CACHED;
+    const visitor = new Browser();
+    visitor.envOverride = CACHED;
+    const asHtml = (text: string) =>
+      text
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#39;");
+    const head = async (path: string) => {
+      const response = await visitor.get(path);
+      const html = await response.text();
+      return {
+        cache: response.headers.get("X-Cache"),
+        title: /<h1>([^<]*)<\/h1>/.exec(html)?.[1],
+        lead: /<p class="page-head__lead">([^<]*)<\/p>/.exec(html)?.[1],
+        meta: /<meta name="description" content="([^"]*)"/.exec(html)?.[1],
+      };
+    };
+    const save = async (path: string, fields: Record<string, string>) => {
+      const page = await (await admin.get(path)).text();
+      const form = new FormData();
+      form.set("_csrf", hiddenValue(page, "_csrf"));
+      form.set("surum", path.endsWith("/yeni") ? "" : hiddenValue(page, "surum"));
+      for (const [name, value] of Object.entries({ sort_order: "0", is_active: "1", ...fields })) form.set(name, value);
+      const response = await admin.post(path, form);
+      expect(response.status, await response.clone().text()).toBe(303);
+      return response.headers.get("Location") ?? "";
+    };
+
+    const exam = { name: "ALES", slug: "ales", description: "ALES'e hazırlananlar için soru bankası ve denemeler." };
+    const examPath = await save("/yonetim/icerik/sinavlar/yeni", exam);
+    expect(await head("/yayinlar?sinav=ales")).toEqual({
+      cache: "MISS",
+      title: "ALES kitapları",
+      lead: asHtml(exam.description),
+      meta: asHtml(exam.description),
+    });
+    expect((await head("/yayinlar?sinav=ales")).cache).toBe("HIT");
+    // Sınav seçilmemişken genel kitap açıklaması görünür.
+    expect((await head("/yayinlar")).lead).toBe(asHtml(DEFAULT_SETTINGS.home.booksIntro));
+    // Açıklama silinince süzülen sayfanın önbellekteki kopyası silinir ve genel açıklama görünür.
+    await save(examPath, { ...exam, description: "" });
+    expect(await head("/yayinlar?sinav=ales")).toMatchObject({
+      cache: "MISS",
+      title: "ALES kitapları",
+      lead: asHtml(DEFAULT_SETTINGS.home.booksIntro),
+    });
+
+    const topic = {
+      name: "Paragraf",
+      slug: "paragraf",
+      description: "Ana düşünce, yardımcı düşünce ve paragraf oluşturma.",
+    };
+    const topicPath = await save("/yonetim/icerik/konular/yeni", topic);
+    expect(await head("/videolar?konu=paragraf")).toEqual({
+      cache: "MISS",
+      title: "Paragraf videoları",
+      lead: asHtml(topic.description),
+      meta: asHtml(topic.description),
+    });
+    expect((await head("/videolar?konu=paragraf")).cache).toBe("HIT");
+    expect(await head("/videolar")).toMatchObject({
+      title: "Videolar",
+      lead: asHtml(DEFAULT_SETTINGS.home.videosBandText),
+    });
+    await save(topicPath, { ...topic, description: "Paragrafın bütün soru tipleri." });
+    expect(await head("/videolar?konu=paragraf")).toMatchObject({
+      cache: "MISS",
+      lead: "Paragrafın bütün soru tipleri.",
+    });
   });
 });
 
