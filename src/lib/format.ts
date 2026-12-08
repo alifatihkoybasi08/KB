@@ -23,6 +23,14 @@ const shortDateTimeFormat = new Intl.DateTimeFormat("tr-TR", {
   hour: "2-digit",
   minute: "2-digit",
 });
+const longDateFormat = new Intl.DateTimeFormat("tr-TR", {
+  timeZone: TIME_ZONE,
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+});
+const timeFormat = new Intl.DateTimeFormat("tr-TR", { timeZone: TIME_ZONE, hour: "2-digit", minute: "2-digit" });
 const numberFormat = new Intl.NumberFormat("tr-TR");
 
 function parse(value: string | null | undefined): Date | null {
@@ -44,6 +52,12 @@ export function formatDateTime(value: string | null | undefined): string {
 export function formatShortDateTime(value: string | null | undefined): string {
   const date = parse(value);
   return date ? shortDateTimeFormat.format(date) : "";
+}
+
+/** Haftanın günüyle tarih ve saat: "12 Aralık 2026 Cumartesi, 20:00" (canlı yayın saati). */
+export function formatLongDateTime(value: string | null | undefined): string {
+  const date = parse(value);
+  return date ? `${longDateFormat.format(date)}, ${timeFormat.format(date)}` : "";
 }
 
 export function formatNumber(value: number): string {

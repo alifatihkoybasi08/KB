@@ -97,5 +97,8 @@ Bu durumda ya `npm install -g npm@11` ile npm'i güncelleyin ya da araçları do
 - **Cevap bekleyen soru.** Depo sahibi "YouTube ikonu olmasın ana barda" dedi ve simge masaüstü üst menüden
   kaldırıldı. Telefondaki açılır menünün altında sosyal medya simgeleri hâlâ duruyor. Oradan da kaldırılsın mı
   diye soruldu, cevap gelmedi.
+- **Canlı yayında yerleştirme denenmeli.** Kadir Hoca'nın kanalında canlı yayınların başka sitelerde oynatılmasına
+  (yerleştirme) izin verildiği, liste dışı bir deneme yayınıyla doğrulanmalı (YAYINA-ALMA, yayın sonrası kontrol
+  listesi). Örnek verideki yayın (`seed/canli-yayin.json`) yalnız yerel demo için bir yer tutucudur.
 - **Önizleme geçicidir.** Site canlıya alınınca site deposundan kaldırılması önerilir. Depo sahibinin onayı
   olmadan silinmez.

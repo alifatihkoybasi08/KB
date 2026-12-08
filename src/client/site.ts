@@ -2,6 +2,8 @@
 // videoyu sayfada oynatmak, fotoğrafları göndermeden önce küçültmek, takip bağlantısını açmak gibi.
 // Satır içi betik ya da stil kullanılmaz (sıkı İçerik Güvenliği Politikası).
 
+import { initLive } from "./live.ts";
+
 const YOUTUBE_EMBED = "https://www.youtube-nocookie.com/embed/";
 const STORE_KEY = "kb-sorularim";
 const ANNOUNCEMENT_KEY = "kb-kapali-duyuru";
@@ -31,14 +33,24 @@ function initPlayers(): void {
   for (const button of $all<HTMLAnchorElement>("[data-player-button]")) {
     button.addEventListener("click", (event) => {
       const player = button.closest<HTMLElement>("[data-player]");
-      const id = player?.dataset.player ?? "";
-      if (!player || !/^[A-Za-z0-9_-]{11}$/.test(id)) return;
+      if (!player) return;
+      // Canlı yayın oynatıcısının adresini sunucu verir (yayın kaynağı tek yerde: src/lib/live-source.ts).
+      const embed = player.dataset.embed ?? "";
+      const id = player.dataset.player ?? "";
+      let src: string;
+      if (embed) {
+        if (!embed.startsWith("https://")) return;
+        src = embed;
+      } else {
+        if (!/^[A-Za-z0-9_-]{11}$/.test(id)) return;
+        const params = new URLSearchParams({ autoplay: "1", rel: "0", modestbranding: "1", playsinline: "1" });
+        const start = Number(player.dataset.start ?? "0");
+        if (Number.isInteger(start) && start > 0) params.set("start", String(start));
+        src = `${YOUTUBE_EMBED}${id}?${params.toString()}`;
+      }
       event.preventDefault();
-      const params = new URLSearchParams({ autoplay: "1", rel: "0", modestbranding: "1", playsinline: "1" });
-      const start = Number(player.dataset.start ?? "0");
-      if (Number.isInteger(start) && start > 0) params.set("start", String(start));
       const frame = document.createElement("iframe");
-      frame.src = `${YOUTUBE_EMBED}${id}?${params.toString()}`;
+      frame.src = src;
       frame.title = player.dataset.title ?? "YouTube videosu";
       frame.allow =
         "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share";
@@ -719,4 +731,5 @@ initQuestionStore();
 initTrackForm();
 initBuyDialogs();
 initVotes();
+initLive(storage());
 void initMyQuestions();

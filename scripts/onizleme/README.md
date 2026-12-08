@@ -7,16 +7,19 @@ içindir:
 - Arama motorlarına kapalıdır (her sayfada `noindex`).
 - Formlar gönderilmez. Gönder düğmesine basılınca bunun bir önizleme olduğunu anlatan bir pencere açılır.
 - Soru oyları ve renk teması yalnızca ziyaretçinin tarayıcısında canlandırılır; sunucuya bir şey gitmez.
+- Canlı yayın sayacı sunucunun saati yerine cihazın saatiyle işler. Demo yayının saati geçtiyse yayın her hafta
+  aynı saatte yapılıyormuş gibi bir sonraki haftaya alınır; böylece ana sayfadaki geri sayım penceresi kopya her
+  açıldığında görünür.
 - Herkese açık sayfaların yanında yönetim paneli de vardır. Panel, deneme hesabıyla (`hoca@demo.test`) girilmiş
   hâliyle taranır. Giriş, doğrulama, çıkış ve API adresleri kopyaya alınmaz.
 
 Bu klasördeki betikler:
 
-| Betik          | Ne yapar                                                                                                    |
-| -------------- | ----------------------------------------------------------------------------------------------------------- |
-| `generate.mjs` | Her şeyi baştan yapar: temiz demo verisi, yerel sunucu, tarama, denetim. Normalde yalnız bu çalıştırılır.   |
-| `crawl.mjs`    | Çalışan yerel sunucuyu tarar ve kopyayı yazar (bağlantıları `/<önek>/...` biçimine çevirir).                |
-| `verify.mjs`   | Kopyayı GitHub Pages gibi sunar ve denetler (bağlantılar, konsol hataları, formlar, oynatıcı, tema, oylar). |
+| Betik          | Ne yapar                                                                                                                 |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `generate.mjs` | Her şeyi baştan yapar: temiz demo verisi, yerel sunucu, tarama, denetim. Normalde yalnız bu çalıştırılır.                |
+| `crawl.mjs`    | Çalışan yerel sunucuyu tarar ve kopyayı yazar (bağlantıları `/<önek>/...` biçimine çevirir).                             |
+| `verify.mjs`   | Kopyayı GitHub Pages gibi sunar ve denetler (bağlantılar, konsol hataları, formlar, oynatıcı, tema, oylar, canlı yayın). |
 
 ## Gerekenler
 

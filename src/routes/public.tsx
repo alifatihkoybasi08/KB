@@ -2,6 +2,7 @@
 
 import type { Context } from "hono";
 import { Hono } from "hono";
+import { getCurrentStream } from "../data/live.ts";
 import {
   getBook,
   getPublishedQuestion,
@@ -61,6 +62,7 @@ import { BookPage, BooksPage } from "../views/public/books.tsx";
 import { askerName, bookPath, questionPath, videoPath } from "../views/public/components.tsx";
 import { HomePage } from "../views/public/home.tsx";
 import { absoluteUrl, type Chrome } from "../views/public/layout.tsx";
+import { LiveNote, LivePopup } from "../views/public/live.tsx";
 import {
   AboutPage,
   type ContactFormState,
@@ -122,11 +124,13 @@ function breadcrumbJsonLd(chrome: Chrome, items: { name: string; path: string }[
 publicRoutes.get("/", async (c) => {
   const chrome = await loadChrome(c);
   const db = c.env.DB;
-  const [books, videos, questions, series] = await Promise.all([
+  const nowMs = Date.now();
+  const [books, videos, questions, series, live] = await Promise.all([
     listBooks(db, { limit: 8 }),
     listLatestVideos(db, 4),
     listPublishedQuestions(db, { limit: 3 }),
     listSeries(db),
+    getCurrentStream(db, nowMs, { homeOnly: true }),
   ]);
   c.set("csp", { youtube: true });
   const { config, settings } = chrome;
@@ -154,13 +158,20 @@ publicRoutes.get("/", async (c) => {
         },
       ],
     },
-    <HomePage
-      config={config}
-      settings={settings}
-      social={chrome.social}
-      data={{ books, videos, questions: questions.items, series }}
-    />,
-    { cacheable: true },
+    <>
+      {live ? <LiveNote stream={live} texts={settings.live} nowMs={nowMs} /> : null}
+      <HomePage
+        config={config}
+        settings={settings}
+        social={chrome.social}
+        data={{ books, videos, questions: questions.items, series }}
+      />
+    </>,
+    {
+      cacheable: true,
+      // Canlı ya da en yakın planlanmış yayının geri sayım penceresi yalnız ana sayfada çıkar.
+      overlay: live ? <LivePopup stream={live} texts={settings.live} nowMs={nowMs} /> : null,
+    },
   );
 });
 

@@ -50,6 +50,8 @@ export interface PublicPageOptions {
   /** Herkese aynı olan sayfalar kenar önbelleğine alınabilir. Form içeren sayfalar asla alınmaz. */
   cacheable?: boolean;
   headers?: Record<string, string>;
+  /** Alt bilginin ardından gelen, sayfanın akışı dışındaki öğe (PublicLayout). */
+  overlay?: Child;
 }
 
 export function renderPublic(c: Ctx, chrome: Chrome, meta: PageMeta, content: Child, options: PublicPageOptions = {}) {
@@ -61,7 +63,7 @@ export function renderPublic(c: Ctx, chrome: Chrome, meta: PageMeta, content: Ch
   if (options.cacheable && !preview) c.set("cacheable", true);
   return sendHtml(
     c,
-    <PublicLayout chrome={chrome} meta={pageMeta}>
+    <PublicLayout chrome={chrome} meta={pageMeta} overlay={options.overlay}>
       {content}
     </PublicLayout>,
     options.status ?? 200,

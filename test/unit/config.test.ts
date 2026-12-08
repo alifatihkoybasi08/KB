@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import devVarsExample from "../../.dev.vars.example?raw";
 import type { Bindings } from "../../src/bindings.ts";
 import { parseConfig } from "../../src/config.ts";
-import { DAILY_CRON, QUEUE_CRON } from "../../src/crons.ts";
+import { DAILY_CRON, LIVE_CRON, QUEUE_CRON } from "../../src/crons.ts";
 import wranglerSource from "../../wrangler.jsonc?raw";
 
 /** JSONC (yorumlu JSON): metin içindeki "//" dokunulmadan yorumlar ve sondaki virgüller atılır. */
@@ -54,8 +54,11 @@ const localSecrets = parseDevVars(devVarsExample);
 
 describe("yapılandırma", () => {
   it("zamanlanmış görevler wrangler.jsonc ile koddaki sabitlerle aynı", () => {
-    expect([...wrangler.triggers.crons].sort()).toEqual([DAILY_CRON, QUEUE_CRON].sort());
-    expect([...wrangler.env.production.triggers.crons].sort()).toEqual([DAILY_CRON, QUEUE_CRON].sort());
+    const crons = [DAILY_CRON, QUEUE_CRON, LIVE_CRON].sort();
+    expect([...wrangler.triggers.crons].sort()).toEqual(crons);
+    expect([...wrangler.env.production.triggers.crons].sort()).toEqual(crons);
+    // Ücretsiz planda hesap başına en çok 5 zamanlanmış tetikleyici olabilir.
+    expect(crons.length).toBeLessThanOrEqual(5);
   });
 
   it("yerel geliştirme ayarları geçerli (wrangler.jsonc ve .dev.vars örneği)", () => {

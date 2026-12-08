@@ -2,10 +2,11 @@
 import { createApp } from "./app.tsx";
 import type { Bindings } from "./bindings.ts";
 import { loadConfig } from "./config.ts";
-import { DAILY_CRON, QUEUE_CRON } from "./crons.ts";
+import { DAILY_CRON, LIVE_CRON, QUEUE_CRON } from "./crons.ts";
 import { deliverPendingEmails } from "./lib/email.ts";
 import { purgeDue } from "./lib/storage.ts";
 import { syncYouTube } from "./lib/youtube.ts";
+import { pollLiveStreams } from "./services/live.ts";
 import { runRetention } from "./services/maintenance.ts";
 
 const app = createApp();
@@ -22,6 +23,12 @@ export default {
       return;
     }
     const config = result.config;
+    if (controller.cron === LIVE_CRON) {
+      // Canlı yayın durumu: pencere dışında yalnız bir okuma sorgusu; YouTube'a en çok bir istek.
+      const live = await pollLiveStreams(env, config);
+      if (live.changed > 0 || live.error) console.log(JSON.stringify({ msg: "live_poll", ...live }));
+      return;
+    }
     if (controller.cron === QUEUE_CRON) {
       // İki kuyruk birbirinden bağımsızdır: biri hata verse de diğeri çalışır.
       // Ücretsiz planda bir çağrı en çok 50 veritabanı sorgusu yapabilir: e-posta başına iki sorgu (sahiplenme ve

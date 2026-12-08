@@ -119,7 +119,13 @@ function initials(name: string): string {
     .join("");
 }
 
-export function PublicLayout(props: { chrome: Chrome; meta: PageMeta; children?: Child }) {
+export function PublicLayout(props: {
+  chrome: Chrome;
+  meta: PageMeta;
+  children?: Child;
+  /** Sayfanın akışı dışında, alt bilginin ardından gelen öğe (ör. ana sayfadaki canlı yayın penceresi). */
+  overlay?: Child;
+}) {
   const { config, settings, announcement, social, previewTheme } = props.chrome;
   const { meta } = props;
   const site = settings.site;
@@ -275,6 +281,7 @@ export function PublicLayout(props: { chrome: Chrome; meta: PageMeta; children?:
             </p>
           </div>
         </footer>
+        {props.overlay}
       </body>
     </html>
   );

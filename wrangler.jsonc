@@ -44,7 +44,9 @@
   "triggers": {
     // 03:15 UTC (06:15 TSİ): YouTube eşitlemesi ve saklama süresi dolan kayıtların temizliği.
     // Her 15 dakikada bir: bekleyen e-postaların gönderimi ve silinecek fotoğrafların depodan silinmesi.
-    "crons": ["15 3 * * *", "*/15 * * * *"]
+    // Her dakika: canlı yayının YouTube'daki durumu (yalnız yayın penceresinde YouTube'a sorulur).
+    // Ücretsiz planda hesap başına en çok 5 zamanlanmış tetikleyici olabilir; bu site 3 tane kullanır.
+    "crons": ["15 3 * * *", "*/15 * * * *", "* * * * *"]
   },
   "observability": { "enabled": true },
   "vars": {
@@ -89,7 +91,7 @@
         { "binding": "MEDIA", "bucket_name": "kadirbasar-media" }
       ],
       "send_email": [{ "name": "MAILER" }],
-      "triggers": { "crons": ["15 3 * * *", "*/15 * * * *"] },
+      "triggers": { "crons": ["15 3 * * *", "*/15 * * * *", "* * * * *"] },
       "vars": {
         "ENVIRONMENT": "production",
         "SITE_URL": "https://kadirbasar.com",

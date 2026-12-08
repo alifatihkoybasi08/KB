@@ -390,12 +390,15 @@ export function Player(props: {
   thumbnailKey: string | null;
   start?: number | null;
   eager?: boolean;
+  /** Hazır oynatıcı adresi ve izleme bağlantısı (canlı yayın; adresleri src/lib/live-source.ts üretir). */
+  embed?: { src: string; watch: string };
 }) {
-  const href = watchUrl(props.youtubeId, props.start);
+  const href = props.embed?.watch ?? watchUrl(props.youtubeId, props.start);
   return (
     <div
       class="player"
       data-player={props.youtubeId}
+      data-embed={props.embed?.src}
       data-start={props.start ? String(props.start) : undefined}
       data-title={props.title}
     >

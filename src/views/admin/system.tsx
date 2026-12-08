@@ -1,13 +1,20 @@
 // Yönetim panelinin genel ekranları: pano, mesajlar, sayfa metinleri ve ayarlar, giden posta,
 // işlem kaydı, hesap güvenliği ve kullanım kılavuzu.
-import { MARKDOWN_HINT, type SettingField, type SettingsForm, type SettingValues } from "../../admin/settings-forms.ts";
+import {
+  MARKDOWN_HINT,
+  type SettingField,
+  type SettingOption,
+  type SettingOptions,
+  type SettingsForm,
+  type SettingValues,
+} from "../../admin/settings-forms.ts";
 import type { AppConfig } from "../../config.ts";
 import { AUDIT_ENTITY_LABELS, AUDIT_LABELS } from "../../lib/audit.ts";
 import { formatDateTime, formatShortDateTime } from "../../lib/format.ts";
 import { mediaUrl } from "../../lib/media.ts";
 import { excerpt } from "../../shared/text.ts";
 import { DEFAULT_THEME_ID, THEME_PREVIEW_PARAM, THEMES, type ThemeColors } from "../../shared/themes.ts";
-import { CheckField, ExternalLabel, Markdown, TextAreaField, TextField } from "../public/components.tsx";
+import { CheckField, ExternalLabel, Markdown, SelectField, TextAreaField, TextField } from "../public/components.tsx";
 import { AdminPagination, CsrfField, EmptyRow, StatusBadge } from "./layout.tsx";
 
 // ---------------------------------------------------------------------------------------------------
@@ -134,6 +141,9 @@ export function DashboardView(props: { config: AppConfig; data: DashboardData })
             </li>
             <li>
               <a href="/yonetim/icerik/videolar/yeni">Yeni video ekle</a>
+            </li>
+            <li>
+              <a href="/yonetim/icerik/canli-yayinlar/yeni">Canlı yayın planla</a>
             </li>
             <li>
               <a href="/yonetim/icerik/duyurular/yeni">Sitenin üstüne duyuru koy</a>
@@ -409,7 +419,13 @@ function ThemePicker(props: { field: SettingField; value: string; error?: string
   );
 }
 
-function SettingInput(props: { config: AppConfig; field: SettingField; value: string; error?: string | undefined }) {
+function SettingInput(props: {
+  config: AppConfig;
+  field: SettingField;
+  value: string;
+  error?: string | undefined;
+  options?: SettingOption[];
+}) {
   const { field } = props;
   const common = { name: field.name, label: field.label, hint: field.hint, error: props.error, full: field.full };
   switch (field.kind) {
@@ -455,6 +471,14 @@ function SettingInput(props: { config: AppConfig; field: SettingField; value: st
       return <CheckField name={field.name} label={field.label} checked={props.value === "1"} error={props.error} />;
     case "theme":
       return <ThemePicker field={field} value={props.value} error={props.error} />;
+    case "select":
+      return (
+        <SelectField
+          {...common}
+          options={[{ value: "0", label: field.emptyOption ?? "— Seçilmedi —" }, ...(props.options ?? [])]}
+          value={props.value || "0"}
+        />
+      );
     case "image": {
       const src = props.value ? mediaUrl(props.config, props.value) : null;
       const id = `alan-${field.name}`;
@@ -509,6 +533,8 @@ export function SettingsFormView(props: {
   updatedAt: string;
   /** Birden çok formun aynı sayfada olduğu ayarlar ekranında başlık gösterilir. */
   showTitle?: boolean;
+  /** Seçim alanlarının seçenekleri (alan adı -> seçenekler). */
+  options?: SettingOptions;
 }) {
   const { form } = props;
   const multipart = form.fields.some((field) => field.kind === "image");
@@ -549,6 +575,7 @@ export function SettingsFormView(props: {
               field={field}
               value={props.values[field.name] ?? ""}
               error={props.errors[field.name]}
+              options={props.options?.[field.name]}
             />
           ))}
         </div>

@@ -17,6 +17,7 @@ export const AUDIT_ENTITY_LABELS = {
   settings: "Ayar",
   admins: "Yönetici",
   email_outbox: "E-posta",
+  live_streams: "Canlı yayın",
 } as const;
 
 export type AuditEntity = keyof typeof AUDIT_ENTITY_LABELS;
@@ -69,4 +70,8 @@ export const AUDIT_LABELS: Record<string, string> = {
   "resource.update": "Kayıt güncellendi",
   "resource.delete": "Kayıt silindi",
   "youtube.sync": "YouTube eşitlemesi",
+  "live.end": "Canlı yayın panelden bitirildi",
+  "live.started": "Canlı yayın başladı (YouTube bildirdi)",
+  "live.ended": "Canlı yayın bitti (YouTube bildirdi)",
+  "live.auto_end": "Canlı yayın 12 saat dolduğu için bitti",
 };

@@ -1,0 +1,16 @@
+{
+  "_kaynak": "YER TUTUCU. Kadir Hoca'nın henüz gerçek bir canlı yayını yok. Bağlantı herkese açık ve 7/24 süren bir YouTube canlı yayınıdır (Lofi Girl, lofi hip hop radio); yalnız yerel demoda oynatıcıyı ve geri sayımı denemek içindir, canlıya taşınmaz. Gerçek yayınlar panelden (Canlı yayınlar) eklenir.",
+  "streams": [
+    {
+      "title": "Cümlede Anlam",
+      "description": "ALES ve DGS'de her yıl çıkan **cümlede anlam** sorularını birlikte çözüyoruz: anlam ilişkileri, cümle yorumu ve sık yapılan hatalar. Yayın sırasında sorularınızı sohbetten yazabilirsiniz.",
+      "url": "https://www.youtube.com/live/jfKfPfyJRdk",
+      "startsInDays": 3,
+      "startsAt": "20:00",
+      "showOnHome": true,
+      "chatMode": "approval",
+      "slowModeSeconds": 10
+    }
+  ],
+  "pastSeries": "2026-ales-dgs-turkce"
+}

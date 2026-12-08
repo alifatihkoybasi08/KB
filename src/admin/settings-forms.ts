@@ -8,6 +8,7 @@ import { nowIso } from "../lib/db.ts";
 import { ImageError, type SanitizedImage, sanitizeImage } from "../lib/images.ts";
 import { putPublicImage } from "../lib/media.ts";
 import { SETTINGS_SCHEMAS, type Settings, type SettingsKey, saveSettingStatement } from "../lib/settings.ts";
+import { LIVE_PATH } from "../shared/live.ts";
 import { cleanInput } from "../shared/text.ts";
 import { isThemeId } from "../shared/themes.ts";
 
@@ -20,7 +21,8 @@ export type SettingFieldKind =
   | "email"
   | "lines"
   | "image"
-  | "theme";
+  | "theme"
+  | "select";
 
 export interface SettingField {
   name: string;
@@ -32,7 +34,19 @@ export interface SettingField {
   hint?: string;
   full?: boolean;
   rows?: number;
+  /** "select": seçenekleri getiren sabit sorgu ("SELECT id AS value, name AS label ..."); değer sayıdır. */
+  optionsSql?: string;
+  /** "select": 0 değerli ilk seçeneğin yazısı (seçim yapılmadığında). */
+  emptyOption?: string;
 }
+
+export interface SettingOption {
+  value: string;
+  label: string;
+}
+
+/** Formdaki seçim alanlarının seçenekleri (alan adı -> seçenekler). */
+export type SettingOptions = Record<string, SettingOption[]>;
 
 export interface SettingsForm {
   key: SettingsKey;
@@ -46,7 +60,17 @@ export interface SettingsForm {
   publicPath?: string;
 }
 
-const ALL_PAGES = ["/", "/hakkimda", "/yayinlar", "/videolar", "/sorular", "/soru-sor", "/iletisim", "/kvkk"];
+const ALL_PAGES = [
+  "/",
+  "/hakkimda",
+  "/yayinlar",
+  "/videolar",
+  "/sorular",
+  "/soru-sor",
+  "/iletisim",
+  "/kvkk",
+  LIVE_PATH,
+];
 export const MARKDOWN_HINT =
   "Biçim için: **kalın**, *italik*, ## ara başlık, satır başında - ile madde, [yazı](adres) ile bağlantı. Boş satır yeni paragraf başlatır.";
 
@@ -161,6 +185,91 @@ export const PAGE_FORMS: SettingsForm[] = [
         kind: "text",
         max: 40,
         hint: "Sayfada gösterilir; örnek: 7 Aralık 2026",
+      },
+    ],
+  },
+  {
+    key: "live",
+    slug: "canli-yayin",
+    title: "Canlı yayın",
+    lead: "Ana sayfadaki geri sayım penceresinin ve yayın sayfasının yazıları. Yayınları sol menüdeki Canlı yayınlar bölümünden eklersiniz.",
+    publicPath: LIVE_PATH,
+    purge: ["/", LIVE_PATH],
+    fields: [
+      {
+        name: "title",
+        label: "Yayın sayfasının üst başlığı",
+        kind: "text",
+        max: 60,
+        required: true,
+        hint: "Yayın sayfasında yayının adının üstünde, yayın yokken sayfanın başlığı olarak görünür.",
+      },
+      {
+        name: "countdownLabel",
+        label: "Geri sayımın başlığı",
+        kind: "text",
+        max: 60,
+        required: true,
+        hint: "Ana sayfadaki pencerede ve yayın sayfasında sayacın üstünde görünür.",
+      },
+      {
+        name: "joinLabel",
+        label: "Yayın başlayınca çıkan düğme",
+        kind: "text",
+        max: 40,
+        required: true,
+        hint: "Sayaç sıfıra inince ana sayfadaki pencerede sayacın yerini alır ve yayın sayfasına götürür.",
+      },
+      {
+        name: "liveLabel",
+        label: "Yayın sürerken gösterilen etiket",
+        kind: "text",
+        max: 40,
+        required: true,
+        hint: "Yayın sayfasında, yayın saati gelince sayacın yerinde görünür.",
+      },
+      {
+        name: "endedLabel",
+        label: "Yayın bitince gösterilen yazı",
+        kind: "text",
+        max: 80,
+        required: true,
+        hint: "Yayın sayfasında, yayın bittikten sonra sayacın yerinde görünür. Ana sayfadaki pencere yayın bitince kendiliğinden kalkar.",
+      },
+      {
+        name: "pageLinkLabel",
+        label: "Yayın sayfası bağlantısının yazısı",
+        kind: "text",
+        max: 60,
+        required: true,
+        hint: "Tarayıcısında JavaScript kapalı olan ziyaretçiler, ana sayfada sayaç yerine yayının tarihini ve bu bağlantıyı görür.",
+      },
+      {
+        name: "introMd",
+        label: "Yayın sayfasındaki genel açıklama",
+        kind: "markdown",
+        max: 2000,
+        full: true,
+        rows: 4,
+        hint: "Her yayında, yayının kendi açıklamasının altında görünür. Boş bırakılabilir.",
+      },
+      {
+        name: "emptyMd",
+        label: "Planlanmış yayın yokken gösterilen yazı",
+        kind: "markdown",
+        max: 2000,
+        full: true,
+        rows: 3,
+      },
+      { name: "pastLabel", label: "Geçmiş yayınlar bağlantısının yazısı", kind: "text", max: 80, required: true },
+      {
+        name: "pastSeriesId",
+        label: "Geçmiş yayınların kayıtlarının bulunduğu seri",
+        kind: "select",
+        optionsSql: "SELECT id AS value, name AS label FROM video_series WHERE is_active = 1 ORDER BY sort_order, id",
+        emptyOption: "Seri seçilmedi (Videolar sayfası açılır)",
+        full: true,
+        hint: "Yayın bitince kaydı YouTube'da herkese açık yapıp bu serinin oynatma listesine ekleyin; video her gece kendiliğinden siteye eklenir. Bağlantı, Videolar sayfasında bu serinin bölümünü açar.",
       },
     ],
   },
@@ -296,6 +405,23 @@ export const SETTING_FORMS: SettingsForm[] = [
   },
 ];
 
+/** Formdaki seçim alanlarının seçeneklerini tek toplu sorguda okur. */
+export async function loadSettingOptions(db: D1Database, form: SettingsForm): Promise<SettingOptions> {
+  const fields = form.fields.filter((field) => field.kind === "select" && field.optionsSql);
+  if (fields.length === 0) return {};
+  const results = await db.batch<{ value: number | string; label: string }>(
+    fields.map((field) => db.prepare(field.optionsSql ?? "")),
+  );
+  const options: SettingOptions = {};
+  fields.forEach((field, index) => {
+    options[field.name] = (results[index]?.results ?? []).map((row) => ({
+      value: String(row.value),
+      label: row.label,
+    }));
+  });
+  return options;
+}
+
 export function findPageForm(slug: string): SettingsForm | undefined {
   return PAGE_FORMS.find((form) => form.slug === slug);
 }
@@ -333,6 +459,7 @@ export function parseSettingsForm(
   form: SettingsForm,
   data: FormData,
   current: Settings,
+  options: SettingOptions = {},
 ): { value: Record<string, unknown>; values: SettingValues; errors: Record<string, string>; images: ImageChange[] } {
   const errors: Record<string, string> = {};
   const values: SettingValues = {};
@@ -396,6 +523,14 @@ export function parseSettingsForm(
         values[field.name] = raw;
         if (!isThemeId(raw)) fail("Listeden bir tema seçin.");
         value[field.name] = raw;
+        break;
+      }
+      case "select": {
+        const choice = raw || "0";
+        values[field.name] = choice;
+        const known = choice === "0" || (options[field.name] ?? []).some((option) => option.value === choice);
+        if (!/^\d{1,9}$/.test(choice) || !known) fail("Listeden bir seçim yapın.");
+        value[field.name] = /^\d{1,9}$/.test(choice) ? Number(choice) : 0;
         break;
       }
       case "image": {

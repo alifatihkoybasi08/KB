@@ -28,6 +28,10 @@ const NAV: { group?: string; items: { href: string; label: string; count?: keyof
     ],
   },
   {
+    group: "Canlı yayın",
+    items: [{ href: "/yonetim/icerik/canli-yayinlar", label: "Canlı yayınlar" }],
+  },
+  {
     group: "İçerik",
     items: [
       { href: "/yonetim/icerik/kitaplar", label: "Yayınlar" },

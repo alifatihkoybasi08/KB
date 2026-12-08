@@ -6,6 +6,7 @@
 //   * video serileri ve videolar (seed/videos.json; kapak görselleri YouTube'dan indirilir, indirilemeyen
 //     videolar için sitede yedek kapak görünür)
 //   * sosyal medya bağlantıları ve bir duyuru
+//   * bir canlı yayın (seed/canli-yayin.json): YER TUTUCU, herkese açık ve 7/24 süren bir YouTube yayını
 //   * ÖRNEK soru-cevaplar ve bir ÖRNEK iletişim mesajı: yalnız demo içindir, canlıya taşınmaz
 //
 // Veritabanında zaten içerik varsa hiçbir şey yapmaz. Baştan kurmak için: npm run db:reset
@@ -22,9 +23,12 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { getPlatformProxy } from "wrangler";
 import { encryptJson, randomBytes, randomToken, sha256Hex, toHex } from "../src/lib/crypto.ts";
+import { fromIstanbulInput, toIstanbulDate } from "../src/lib/format.ts";
 import { sanitizeImage } from "../src/lib/images.ts";
+import { LIVE_SOURCE } from "../src/lib/live-source.ts";
 import { markdownToText } from "../src/lib/markdown.ts";
 import { putPublicImage } from "../src/lib/media.ts";
+import { DEFAULT_SETTINGS, saveSettingStatement } from "../src/lib/settings.ts";
 import { storeThumbnail } from "../src/lib/youtube.ts";
 import { notifyAad, trackingToken } from "../src/services/tracking.ts";
 import { CONSENT_VERSION } from "../src/shared/limits.ts";
@@ -450,6 +454,42 @@ async function seedChrome(db, channelUrl, publisher, stamp) {
   ]);
 }
 
+// Canlı yayın: başlangıcı bugünden birkaç gün sonra, Türkiye saatiyle verilen saatte. Geçmiş yayınlar
+// bağlantısı (Sayfa metinleri > Canlı yayın) dosyada adı geçen seriye gider.
+async function seedLive(db, now, stamp) {
+  const data = await readJson("seed/canli-yayin.json");
+  const statements = data.streams.map((stream) => {
+    const sourceId = LIVE_SOURCE.parse(stream.url);
+    if (!sourceId) throw new SeedError(`Canlı yayın bağlantısı tanınmadı: ${stream.url}`);
+    const startsAt = fromIstanbulInput(`${toIstanbulDate(iso(now + stream.startsInDays * DAY))}T${stream.startsAt}`);
+    if (!startsAt) throw new SeedError(`Canlı yayının saati geçersiz: ${stream.startsAt}`);
+    return db
+      .prepare(
+        `INSERT INTO live_streams (title, description_md, source_id, starts_at, show_on_home, chat_mode,
+           slow_mode_seconds, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .bind(
+        stream.title,
+        stream.description,
+        sourceId,
+        startsAt,
+        stream.showOnHome ? 1 : 0,
+        stream.chatMode,
+        stream.slowModeSeconds,
+        stamp,
+        stamp,
+      );
+  });
+  const seriesIds = await idsBySlug(db, "video_series");
+  const pastSeriesId = required(seriesIds, data.pastSeries, "Geçmiş yayınlar serisi");
+  statements.push(
+    saveSettingStatement(db, "live", { ...DEFAULT_SETTINGS.live, pastSeriesId }, DEMO_ADMIN, undefined, stamp),
+  );
+  await db.batch(statements);
+  return { count: data.streams.length };
+}
+
 async function seedQuestions(env, ids, now) {
   const db = env.DB;
   const hashSecret = env.HASH_SECRET;
@@ -574,6 +614,7 @@ async function main(env) {
   const books = await seedBooks(env, ids.exams, stamp);
   const videos = await seedVideos(env, ids.topics, stamp);
   await seedChrome(env.DB, videos.channelUrl, books.publisher, stamp);
+  const live = await seedLive(env.DB, now, stamp);
   const questions = await seedQuestions(env, ids, now);
 
   console.log("✔ Örnek veriler yüklendi:");
@@ -582,6 +623,7 @@ async function main(env) {
   if (videos.thumbnails < videos.videos && !options.offline) {
     console.log("  İndirilemeyen kapakların yerinde sitede yedek kapak görünür; internet bağlantısını denetleyin.");
   }
+  console.log(`  ${live.count} planlanmış canlı yayın (yer tutucu: herkese açık, 7/24 süren bir YouTube yayını)`);
   console.log(`  ${questions.published} yayında ve ${questions.pending} bekleyen örnek soru, 1 örnek iletişim mesajı`);
   console.log("  Bekleyen örnek soruların takip bağlantıları (öğrencinin göreceği sayfa):");
   for (const link of questions.pendingLinks) console.log(`    ${link}`);

@@ -17,6 +17,7 @@ import { pageCache } from "./lib/page-cache.ts";
 import { applySecurityHeaders } from "./lib/security-headers.ts";
 import { DEFAULT_SETTINGS } from "./lib/settings.ts";
 import { adminRoutes } from "./routes/admin.tsx";
+import { liveRoutes } from "./routes/live.tsx";
 import { publicRoutes } from "./routes/public.tsx";
 import { siteRoutes } from "./routes/site.ts";
 import type { AppEnv } from "./types.ts";
@@ -148,6 +149,7 @@ export function createApp() {
   app.use("*", pageCache());
 
   app.route("/", siteRoutes);
+  app.route("/", liveRoutes);
   app.route("/yonetim", adminRoutes);
   app.route("/", publicRoutes);
 

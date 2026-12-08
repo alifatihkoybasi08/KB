@@ -4,9 +4,11 @@ import { Hono } from "hono";
 import {
   findPageForm,
   findSettingForm,
+  loadSettingOptions,
   PAGE_FORMS,
   parseSettingsForm,
   SETTING_FORMS,
+  type SettingOptions,
   type SettingsForm,
   type SettingValues,
   saveSettingsForm,
@@ -220,16 +222,19 @@ interface FormState {
   version: string;
   updatedAt: string;
   updatedBy: string;
+  /** Seçim alanlarının seçenekleri (ör. geçmiş yayınların serisi). */
+  options: SettingOptions;
 }
 
 async function formState(db: D1Database, form: SettingsForm, settings: Settings): Promise<FormState> {
-  const version = await settingVersion(db, form.key);
+  const [version, options] = await Promise.all([settingVersion(db, form.key), loadSettingOptions(db, form)]);
   return {
     values: settingToValues(form, settings),
     errors: {},
     version: version.updatedAt,
     updatedAt: version.updatedAt,
     updatedBy: version.updatedBy,
+    options,
   };
 }
 
@@ -264,6 +269,7 @@ function renderPageForm(c: AdminCtx, form: SettingsForm, state: FormState, statu
       version={state.version}
       updatedAt={state.updatedAt}
       updatedBy={state.updatedBy}
+      options={state.options}
     />,
   );
 }
@@ -300,6 +306,7 @@ async function renderSettingsPage(c: AdminCtx, override?: { form: SettingsForm; 
           version={state.version}
           updatedAt={state.updatedAt}
           updatedBy={state.updatedBy}
+          options={state.options}
           showTitle
         />
       );
@@ -313,9 +320,9 @@ async function saveForm(c: AdminCtx, form: SettingsForm, kind: "page" | "setting
   const admin = requireAdmin(c);
   const db = c.env.DB;
   const data = await adminForm(c);
-  const settings = await loadSettings(db);
+  const [settings, options] = await Promise.all([loadSettings(db), loadSettingOptions(db, form)]);
   const version = text(data, "surum");
-  const { value, values, errors, images } = parseSettingsForm(form, data, settings);
+  const { value, values, errors, images } = parseSettingsForm(form, data, settings, options);
   const fail = async (failErrors: Record<string, string>, status: 409 | 422) => {
     for (const image of images) {
       if (image.file && !failErrors[image.field]) {
@@ -330,6 +337,7 @@ async function saveForm(c: AdminCtx, form: SettingsForm, kind: "page" | "setting
       version,
       updatedAt: current.updatedAt,
       updatedBy: current.updatedBy,
+      options,
     };
     return kind === "page" ? renderPageForm(c, form, state, status) : renderSettingsPage(c, { form, state, status });
   };

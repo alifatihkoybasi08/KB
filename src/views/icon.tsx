@@ -14,6 +14,7 @@ export type IconName =
   | "arrow-left"
   | "external"
   | "close"
+  | "live"
   | "camera"
   | "copy"
   | "check"

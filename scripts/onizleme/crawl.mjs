@@ -17,6 +17,8 @@
 //   * her sayfaya noindex, önizleme şeridi ve form durdurucu eklenir;
 //   * renk teması: şeritteki seçiciyle (ya da panelde Görünüm kaydedilince) bu tarayıcıda değişir; tema
 //     adresleri (?tema=...) taranmaz, temayı sayfa çizilmeden önce _onizleme/tema.js uygular;
+//   * canlı yayın sayacının sunucudan okuduğu saat yanıtı tarayıcıda üretilir (_onizleme/onizleme.js); yayın
+//     saati geçtiyse yayın bir sonraki haftaya alınır ki geri sayım penceresi görünsün;
 //   * giriş, doğrulama, çıkış ve API adresleri taranmaz.
 import { createHash } from "node:crypto";
 import { mkdir, readdir, rm, stat, writeFile } from "node:fs/promises";
@@ -56,6 +58,7 @@ const SEEDS = [
   "/yayinlar",
   "/videolar",
   "/sorular",
+  "/canli-yayin",
   "/soru-sor",
   "/sorularim",
   "/soru-takip",
@@ -376,9 +379,10 @@ function rewriteHtml(html, pageUrl) {
 }
 
 const ROBOTS = '<meta name="robots" content="noindex, nofollow"/>';
-const HEAD_EXTRA =
-  `<link rel="stylesheet" href="${ROOT}/_onizleme/onizleme.css"/>` +
-  `<script src="${ROOT}/_onizleme/onizleme.js" defer></script>`;
+const PREVIEW_STYLE = `<link rel="stylesheet" href="${ROOT}/_onizleme/onizleme.css"/>`;
+// Önizleme betiği sitenin betiğinden önce çalışmalı: canlı yayın sayacı açılır açılmaz saat yanıtını ister ve
+// o isteği önizleme betiği karşılar. Ertelenen betikler ve modüller belgedeki sırayla çalışır.
+const PREVIEW_SCRIPT = `<script src="${ROOT}/_onizleme/onizleme.js" defer></script>`;
 // Herkese açık sayfalarda tema, sayfa çizilmeden önce uygulanır (engelleyen küçük betik).
 const THEME_SCRIPT = `<script src="${ROOT}/_onizleme/tema.js"></script>`;
 const THEME_OPTIONS = THEMES.map((t) => `<option value="${t.id}">${escapeAttribute(t.name)}</option>`).join("");
@@ -396,7 +400,13 @@ const ADMIN_BANNER =
 function decorateHtml(html, isAdmin) {
   let output = html.replace(/<meta name="robots"[^>]*>/g, "");
   if (!output.includes("</head>")) throw new Error("</head> bulunamadı");
-  output = output.replace("</head>", `${ROBOTS}${isAdmin ? "" : THEME_SCRIPT}${HEAD_EXTRA}</head>`);
+  output = output.replace("</head>", `${ROBOTS}${isAdmin ? "" : THEME_SCRIPT}${PREVIEW_STYLE}</head>`);
+  const module = output.search(/<script type="module"/);
+  if (module !== -1 && module < output.indexOf("</head>")) {
+    output = `${output.slice(0, module)}${PREVIEW_SCRIPT}${output.slice(module)}`;
+  } else {
+    output = output.replace("</head>", `${PREVIEW_SCRIPT}</head>`);
+  }
   if (isAdmin) {
     const before = output;
     output = output.replace(/<div class="dev-banner dev-banner--inline">[^<]*<\/div>/, ADMIN_BANNER);
@@ -418,6 +428,8 @@ function rewriteCss(css, cssUrl) {
 
 const JS_REPLACEMENTS = [
   ['"/api/sorular/durum"', `"${ROOT}/api/sorular/durum"`],
+  // Canlı yayının saat yanıtı: önizleme kopyasında bu isteği _onizleme/onizleme.js karşılar.
+  ['"/api/canli-yayin/durum"', `"${ROOT}/api/canli-yayin/durum"`],
   ["`/soru-takip#", `\`${ROOT}/soru-takip/#`],
   // Tema önizlemesinde panel bağlantıları ayırt edilir (önizleme kopyasında bu kod çalışmaz; tutarlılık için).
   ['.startsWith("/yonetim")', `.startsWith("${ROOT}/yonetim")`],
@@ -556,6 +568,7 @@ await writeFile(
   join(OUT, "_onizleme", "onizleme.js"),
   `// Önizleme kopyası: formlar gönderilmez, yerine ne olacağını anlatan bir pencere açılır.
 // Renk teması şeritteki seçiciyle ya da panelde Ayarlar > Görünüm kaydedilince bu tarayıcıda değişir.
+// Soru oyları ve canlı yayın sayacının saat yanıtı sunucu yerine bu tarayıcıda canlandırılır.
 (() => {
   const ROOT = ${JSON.stringify(ROOT)};
   const THEMES = ${JSON.stringify(THEME_DATA)};
@@ -655,12 +668,48 @@ await writeFile(
     const type = status === 200 ? "application/json" : "application/problem+json";
     return Promise.resolve(new Response(JSON.stringify(body), { status, headers: { "Content-Type": type } }));
   }
+  // Canlı yayın: sayaç saati ve yayının durumunu sunucudan okur (api/canli-yayin/durum). Burada sunucu olmadığı
+  // için yanıt bu tarayıcıda, cihazın saatiyle üretilir; yayının saati ve durumu sayfadaki bilgiden alınır.
+  // Önizleme hazırlandıktan sonra yayın saati geçtiyse (yayının üzerinden 12 saat geçince yayın bitmiş sayılır)
+  // yayın her hafta aynı saatte yapılıyormuş gibi bir sonraki haftaya alınır; sayfadaki tarih de güncellenir.
+  // Bu betik sitenin betiğinden önce çalışır; sayaç sayfadaki bilgiyi bu düzeltmeden sonra okur.
+  const LIVE_API = "/api/canli-yayin/durum";
+  const LIVE_WEEK = 7 * 24 * 60 * 60 * 1000;
+  const LIVE_MAX = 12 * 60 * 60 * 1000;
+  const liveDate = new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  const liveTime = new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", hour: "2-digit", minute: "2-digit" });
+  for (const element of document.querySelectorAll("[data-live][data-live-starts]")) {
+    if (element.getAttribute("data-live-status") !== "planned") continue;
+    const original = element.getAttribute("data-live-starts");
+    let start = Date.parse(original);
+    if (!Number.isFinite(start) || Date.now() < start + LIVE_MAX) continue;
+    while (Date.now() >= start + LIVE_MAX) start += LIVE_WEEK;
+    const iso = new Date(start).toISOString();
+    const text = liveDate.format(start) + ", " + liveTime.format(start);
+    element.setAttribute("data-live-starts", iso);
+    for (const time of element.querySelectorAll("time[datetime]")) {
+      if (time.getAttribute("datetime") !== original) continue;
+      time.setAttribute("datetime", iso);
+      time.textContent = text;
+    }
+    for (const when of element.querySelectorAll(".live-clock__when")) when.textContent = text;
+  }
+  function liveStatus(url) {
+    const id = url.searchParams.get("yayin") || "";
+    const element = /^[1-9][0-9]{0,11}$/.test(id) ? document.querySelector('[data-live="' + id + '"]') : null;
+    const stream = element
+      ? { id: Number(id), status: element.getAttribute("data-live-status"), startsAt: element.getAttribute("data-live-starts") }
+      : null;
+    return jsonResponse({ now: Date.now(), stream }, 200);
+  }
+
   const realFetch = window.fetch.bind(window);
   window.fetch = (input, init) => {
     const method = String((init && init.method) || (input && input.method) || "GET").toUpperCase();
     const href = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
     const url = new URL(href, window.location.href);
     const path = url.pathname.startsWith(ROOT) ? url.pathname.slice(ROOT.length) : url.pathname;
+    if (method === "GET" && url.origin === window.location.origin && path === LIVE_API) return liveStatus(url);
     const match = VOTE_RE.exec(path);
     if (method !== "POST" || url.origin !== window.location.origin || !match) return realFetch(input, init);
     const id = match[1];

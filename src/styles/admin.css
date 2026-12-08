@@ -904,6 +904,28 @@ p {
   background: rgba(255, 255, 255, 0.1);
 }
 
+/* Canlı yayın kaydının durumu ve "Yayını bitir" (formun ardından). */
+.live-actions {
+  margin-top: 28px;
+}
+
+.live-actions .meta-list {
+  margin-top: 0;
+}
+
+.badge--planned {
+  background: var(--lime);
+}
+
+.badge--live {
+  background: var(--terracotta);
+  color: #fff;
+}
+
+.badge--ended {
+  background: var(--navy-soft);
+}
+
 .danger-zone {
   margin-top: 28px;
   padding: 18px 20px;

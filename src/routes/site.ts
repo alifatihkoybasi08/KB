@@ -4,6 +4,7 @@ import { sitemapEntries } from "../data/public.ts";
 import { HttpError } from "../lib/http.ts";
 import { serveMedia, serveUpload, verifyImageSignature } from "../lib/media.ts";
 import { statusesForTokens } from "../services/questions.ts";
+import { LIVE_PATH } from "../shared/live.ts";
 import { STATUS_LABELS } from "../shared/status.ts";
 import type { AppEnv } from "../types.ts";
 
@@ -81,12 +82,20 @@ function xmlEscape(value: string): string {
 
 siteRoutes.get("/sitemap.xml", async (c) => {
   const origin = c.var.config.origin;
-  const fixed = ["/", "/hakkimda", "/yayinlar", "/videolar", "/sorular", "/soru-sor", "/iletisim", "/kvkk"].map(
-    (path) => ({
-      path,
-      lastmod: null as string | null,
-    }),
-  );
+  const fixed = [
+    "/",
+    "/hakkimda",
+    "/yayinlar",
+    "/videolar",
+    "/sorular",
+    "/soru-sor",
+    "/iletisim",
+    LIVE_PATH,
+    "/kvkk",
+  ].map((path) => ({
+    path,
+    lastmod: null as string | null,
+  }));
   const entries = [...fixed, ...(await sitemapEntries(c.env.DB))];
   const body = [
     '<?xml version="1.0" encoding="UTF-8"?>',

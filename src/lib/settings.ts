@@ -68,6 +68,20 @@ export const SETTINGS_SCHEMAS = {
     /** Sitenin renk teması (src/shared/themes.ts). Tanınmayan bir değer varsayılan temaya döner. */
     theme: z.enum(THEME_IDS),
   }),
+  live: z.object({
+    /** Yayın sayfasının üst başlığı; yayın yokken sayfanın başlığı. */
+    title: text(60).min(1),
+    countdownLabel: text(60).min(1),
+    joinLabel: text(40).min(1),
+    liveLabel: text(40).min(1),
+    endedLabel: text(80).min(1),
+    pageLinkLabel: text(60).min(1),
+    introMd: text(2000),
+    emptyMd: text(2000),
+    pastLabel: text(80).min(1),
+    /** Geçmiş yayınların kayıtlarının bulunduğu video serisi; 0: seri seçilmedi (Videolar sayfası). */
+    pastSeriesId: z.number().int().min(0),
+  }),
 } as const;
 
 export type SettingsKey = keyof typeof SETTINGS_SCHEMAS;
@@ -147,6 +161,19 @@ export const DEFAULT_SETTINGS: Settings = {
   },
   appearance: {
     theme: DEFAULT_THEME_ID,
+  },
+  live: {
+    title: "Canlı yayın",
+    countdownLabel: "Yayına Kalan Süre",
+    joinLabel: "Canlı Yayına Gir",
+    liveLabel: "Şu an canlı",
+    endedLabel: "Yayın sona erdi.",
+    pageLinkLabel: "Yayın sayfasına git",
+    introMd: "",
+    emptyMd:
+      "Şu an planlanmış bir canlı yayın yok. Yeni bir yayın planlandığında burada ve ana sayfada geri sayımla duyurulur.",
+    pastLabel: "Geçmiş yayınların kayıtları",
+    pastSeriesId: 0,
   },
 };
 

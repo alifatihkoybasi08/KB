@@ -9,6 +9,8 @@ Türkçe öğretmeni Kadir Başar'ın kişisel sitesi. ALES ve DGS'ye hazırlana
 - **Soru-Cevap:** üye olmadan, fotoğraflı soru sorulur. Hoca cevaplayınca soru sitede yayınlanır ya da yalnız
   soran kişiye özel kalır. Öğrenci sorusunu kendisine verilen takip bağlantısından izler. Ziyaretçiler yayındaki
   soruları beğenir ya da beğenmez; sayılar ve beğenme oranı sorunun altında görünür.
+- **Canlı yayın:** hoca YouTube'da "Liste dışı" açtığı yayını panelden planlar; ana sayfada geri sayım penceresi
+  açılır, öğrenciler yayını sitede izler. Yayının başladığı ve bittiği YouTube'dan kendiliğinden öğrenilir.
 - **İletişim:** mesaj formu.
 - **Yönetim paneli:** hoca ve site yöneticisi Google hesabı + iki adımlı doğrulama ile girer. Sitenin yapısı
   dışında her şey panelden düzenlenir; sitenin renkleri de sekiz hazır pastel temadan biriyle değiştirilir.
@@ -90,11 +92,11 @@ src/
   app.tsx           Ara katmanlar, rotalar, hata yönetimi
   config.ts         Ortam değişkenlerinin doğrulanması (eksik/hatalıysa site çalışmayı reddeder)
   routes/           Herkese açık sayfalar ve yönetim paneli rotaları
-  services/         İş kuralları: soru gönderme, cevaplama, bakım
+  services/         İş kuralları: soru gönderme, cevaplama, canlı yayının durumu, bakım
   lib/              Altyapı: veritabanı, depo, e-posta, şifreleme, CSRF, Turnstile, Access, TOTP, görseller
   views/            Sunucuda üretilen sayfalar (JSX)
   admin/            Panelde düzenlenen içerik türlerinin ve ayar formlarının tanımları
-  client/           Tarayıcıda çalışan küçük betikler (fotoğraf küçültme, video oynatıcı, menü)
+  client/           Tarayıcıda çalışan küçük betikler (fotoğraf küçültme, video oynatıcı, menü, geri sayım)
   styles/           Site ve panel stilleri
   shared/           Sunucu ve tarayıcının ortak kodu (metin işleme, sınırlar, içerik filtresi, renk temaları)
   generated/        Derlemenin ürettikleri (tema stilleri, derlenen dosyaların adları, kılavuz); depoya girmez

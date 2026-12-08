@@ -1,7 +1,8 @@
 // Önizleme kopyasını GitHub Pages gibi davranan küçük bir sunucuyla açar ve denetler:
 //   1) dosyalar: kırık, öneksiz ya da yerel adrese giden bağlantı, noindex, gizli kod, tema betiğinin yeri;
 //   2) tarayıcı: her sayfa açılır; konsol hatası/uyarısı, sayfa hatası ve 4xx/5xx yanıtı sorun sayılır;
-//   3) etkileşimler: formların durdurulması, video oynatıcı, renk teması, soru oyları (masaüstü ve telefon).
+//   3) etkileşimler: formların durdurulması, video oynatıcı, renk teması, soru oyları ve canlı yayın sayacı
+//      (masaüstü ve telefon).
 // Sorun yoksa çıkış kodu 0, varsa 1. scripts/onizleme/generate.mjs üretimden sonra bunu kendisi çalıştırır.
 //
 // Kullanım: node scripts/onizleme/verify.mjs <çıktı klasörü> <önek> [ekran görüntüsü klasörü]
@@ -418,6 +419,89 @@ async function checkVotes(label, options) {
 current = "oylar";
 await checkVotes("masaüstü", { viewport: { width: 1280, height: 900 } });
 await checkVotes("telefon", devices["iPhone 13"]);
+
+// ---------------------------------------------------------------------------------------------------
+// 3d) Canlı yayın: sayacın saat yanıtını önizleme betiği üretir. Ana sayfadaki pencere görünür ve sayar,
+// küçültülünce simgeye döner ve bu tarayıcıda öyle kalır; yayın sayfasındaki sayaç da işler. Cihaz saati yayın
+// saatinin 10 gün sonrasına alınınca yayın iki hafta sonraya kayar (her hafta aynı saatte yapılıyormuş gibi).
+
+const DAY = 86_400_000;
+const liveFormat = (ms) =>
+  `${new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(ms)}, ${new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", hour: "2-digit", minute: "2-digit" }).format(ms)}`;
+
+async function checkLive(label, options, shiftDays) {
+  const fail = (message) => problems.push(`canlı yayın, ${label}: ${message}`);
+  const liveContext = await browser.newContext({ ...options, locale: "tr-TR", timezoneId: "Europe/Istanbul" });
+  await liveContext.route("**/*", (route) =>
+    new URL(route.request().url()).origin === ORIGIN ? route.continue() : route.abort(),
+  );
+  const livePage = await liveContext.newPage();
+  livePage.on("pageerror", (error) => fail(`sayfa hatası: ${error.message}`));
+  livePage.on("response", (response) => {
+    if (response.status() >= 400) fail(`HTTP ${response.status()}: ${response.url()}`);
+  });
+  const html = await readFile(join(base, "index.html"), "utf8");
+  const original = Date.parse(/data-live-starts="([^"]+)"/.exec(html)?.[1] ?? "");
+  if (!Number.isFinite(original)) {
+    fail("ana sayfada canlı yayın penceresi yok (demo verisinde planlı yayın olmalı)");
+    await liveContext.close();
+    return;
+  }
+  const expectedStart = original + (shiftDays > 0 ? 14 * DAY : 0);
+  if (shiftDays > 0) await livePage.clock.install({ time: original + shiftDays * DAY });
+
+  await livePage.goto(`${ORIGIN}${ROOT}/`, { waitUntil: "load" });
+  const popup = livePage.locator("[data-live-pop]");
+  await popup.waitFor({ state: "visible", timeout: 5000 }).catch(() => fail("pencere görünmedi"));
+  const state = await popup.locator("[data-live-state]").getAttribute("data-live-state");
+  if (state !== "planned") fail(`pencerenin durumu ${state}, beklenen planned`);
+  const starts = Date.parse((await popup.getAttribute("data-live-starts")) ?? "");
+  if (starts !== expectedStart)
+    fail(`yayın saati ${new Date(starts).toISOString()}, beklenen ${new Date(expectedStart).toISOString()}`);
+  const shown = await popup.locator("time").first().textContent();
+  if (shown !== liveFormat(expectedStart))
+    fail(`penceredeki tarih "${shown}", beklenen "${liveFormat(expectedStart)}"`);
+  if (!(await popup.locator(".countdown").isVisible())) fail("sayaç görünmüyor");
+  const days = Number(await popup.locator('[data-unit="days"] .countdown__value').textContent());
+  const expectedDays = Math.floor((expectedStart - (await livePage.evaluate(() => Date.now()))) / DAY);
+  if (Math.abs(days - expectedDays) > 1) fail(`kalan gün ${days}, beklenen yaklaşık ${expectedDays}`);
+  if (shotDir) await livePage.screenshot({ path: join(shotDir, `canli-${label}-pencere.png`) });
+
+  // Küçült, yenile (küçük kalır), yeniden aç.
+  await popup.locator("[data-live-collapse]").click();
+  if (!(await popup.locator("[data-live-expand]").isVisible())) fail("küçültünce simge görünmedi");
+  await livePage.reload({ waitUntil: "load" });
+  await popup
+    .locator("[data-live-expand]")
+    .waitFor({ state: "visible", timeout: 5000 })
+    .catch(() => fail("yenileyince pencere küçük kalmadı"));
+  await popup.locator("[data-live-expand]").click();
+  if (!(await popup.locator("[data-live-card]").isVisible())) fail("simgeye basınca pencere açılmadı");
+
+  // Yayın sayfası
+  await livePage.goto(`${ORIGIN}${ROOT}/canli-yayin/`, { waitUntil: "load" });
+  const box = livePage.locator("[data-live-page] [data-live-state]");
+  await livePage
+    .waitForFunction(
+      () => document.querySelector("[data-live-page] [data-live-state]")?.dataset.liveState === "planned",
+      null,
+      { timeout: 5000 },
+    )
+    .catch(async () => fail(`yayın sayfasının durumu ${await box.getAttribute("data-live-state")}`));
+  const meta = await livePage.locator(".video-meta time").textContent();
+  if (meta !== liveFormat(expectedStart)) fail(`yayın sayfasındaki tarih "${meta}"`);
+  if (!(await livePage.locator("[data-live-page] [data-player-button]").count())) fail("yayın sayfasında oynatıcı yok");
+  if (shotDir) await livePage.screenshot({ path: join(shotDir, `canli-${label}-sayfa.png`), fullPage: true });
+  await liveContext.close();
+  console.log(
+    `  canlı yayın (${label}): pencere, küçültme, yayın sayfası denendi${shiftDays ? `; saat ${shiftDays} gün ileride` : ""}`,
+  );
+}
+
+current = "canlı yayın";
+await checkLive("masaüstü", { viewport: { width: 1280, height: 900 } }, 0);
+await checkLive("telefon", devices["iPhone 13"], 0);
+await checkLive("masaüstü-sonraki-hafta", { viewport: { width: 1280, height: 900 } }, 10);
 
 // ---------------------------------------------------------------------------------------------------
 // 4) Görünüm (yalnız kontrol için)

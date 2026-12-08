@@ -15,7 +15,8 @@ Bu belge sitenin nasıl çalıştığını ve hangi kurallara göre yazıldığ�
                        │                                ├─ Cache API: sayfa önbelleği    │
                        │                                ├─ Turnstile: bot koruması       │
                        │                                └─ send_email: bildirimler       │
-                       │  Zamanlanmış görevler: 15 dakikada bir (e-posta, depo temizliği) │
+                       │  Zamanlanmış görevler: dakikada bir (canlı yayının durumu)       │
+                       │                        15 dakikada bir (e-posta, depo temizliği) │
                        │                        her gece (YouTube eşitlemesi, saklama)    │
                        └──────────────────────────────────────────────────────────────────┘
 ```
@@ -56,6 +57,7 @@ Bu belge sitenin nasıl çalıştığını ve hangi kurallara göre yazıldığ�
 | `questions`, `question_images`                          | Öğrenci soruları, cevaplar, soru/çözüm fotoğrafları                          |
 | `question_votes`                                        | Ziyaretçi oyları: cihaz özeti başına tek oy (30 gün; sayılar sorudadır)      |
 | `announcements`, `social_links`                         | Duyuru şeridi, sosyal medya bağlantıları                                     |
+| `live_streams`                                          | Canlı yayınlar: başlık, YouTube kimliği, saat (UTC), durum, sohbet kuralları |
 | `contact_messages`                                      | İletişim formu mesajları                                                     |
 | `email_outbox`                                          | Giden e-posta kuyruğu (alıcı ve içerik şifreli)                              |
 | `storage_trash`                                         | Depodan silinecek dosyalar (aşağıda: "Depo ile veritabanının tutarlılığı")   |
@@ -102,6 +104,51 @@ Bu belge sitenin nasıl çalıştığını ve hangi kurallara göre yazıldığ�
   geldiği için düğmenin basılı hâlini tarayıcı betiği kurar: oy, sunucunun döndüğü sayılar ve sunucu saatiyle
   tarayıcıda saklanır; sayfadaki sayılar daha eskiyse (önbellekteki kopya, "geri" ile dönülen sayfa, başka sekme)
   kayıttaki sayılar gösterilir. Betik çalışmazsa form gönderilir ve soru sayfasına dönülür.
+
+## Canlı yayın
+
+Hoca yayını YouTube'da "Liste dışı" olarak açar; ziyaretçi yayını sitede, `/canli-yayin` sayfasında izler.
+
+- **Kaynak tek yerde** (`src/lib/live-source.ts`): panelde bağlantı alanının adı ve açıklaması, bağlantıdan
+  kimlik çıkarma (`/live/`, `watch?v=`, `youtu.be` biçimleri), oynatıcı ve izleme adresleri, sayfanın çerçeve
+  izni (CSP `frame-src`) ve yayın durumunun sorulması buradadır. Veritabanında yalnız kaynaktaki kimlik durur.
+  Başka bir yayın hizmetine geçilirse değişecek tek dosya budur.
+- **Kayıt** (`live_streams`): başlık, açıklama, kimlik, başlangıç (panelde Türkiye saatiyle girilir, UTC
+  saklanır), "ana sayfada göster", sohbet kipi, yavaş mod ve durum (`planned`, `live`, `ended`). Yayının
+  gerçek başlangıç ve bitiş anı (`live_at`, `ended_at`) YouTube bildirince ya da durum panelden değişince yazılır.
+  Kaydetme diğer içerikler gibi sürüm koşuluna bağlıdır (409) ve ana sayfa ile yayın sayfasını önbellekten siler.
+- **Sitede görünen yayın** (`src/data/live.ts`): canlı olan, yoksa en yakın planlı yayın. Başlangıcından 12 saat
+  geçen yayın, durumu güncellenmemiş olsa da gösterilmez. Ana sayfadaki pencere yalnız "ana sayfada göster"
+  işaretli yayını gösterir; yayın sayfası her yayını gösterir.
+- **Durum** (`src/services/live.ts`): dakikalık görev, bitmemiş ve penceresi açık yayınlara bakar. Pencere
+  yayın saatinden 15 dakika önce açılır, başlangıçtan 12 saat sonra kapanır; pencere dışında YouTube'a hiç istek
+  gitmez. Pencerede tek istekte (en çok 50 yayın) `videos.list` (`snippet,liveStreamingDetails`) sorulur; yayın
+  başladıysa durum `live`, bittiyse `ended` olur, işlem kaydı yazılır ve iki sayfa önbellekten silinir. Her
+  güncelleme sürüm koşuluna bağlıdır: yanıt beklenirken panelden değiştirilen yayına dokunulmaz. Anahtar
+  (`YOUTUBE_API_KEY`) yoksa hiç sorulmaz: yayın panelden "Yayını bitir" ile biter, bitirilmezse başlangıçtan
+  12 saat sonra görev onu kendiliğinden bitirir. Bir tur en çok bir okuma, bir toplu yazma ve bir dış istek yapar.
+- **Geri sayım cihaz saatine güvenmez** (`src/client/live.ts`). Sayfa kenarda 2 dakikaya kadar önbellekte
+  kalabilir, cihazın saati de yanlış olabilir. Tarayıcı önbelleğe alınmayan küçük bir yanıttan
+  (`GET /api/canli-yayin/durum?yayin=N`, `no-store`) sunucunun saatini ve yayının güncel durumunu okur; saate
+  gidiş-dönüş süresinin yarısını ekler ve sonra sayfanın tekdüze saatiyle (`performance.now`) ilerler. İstekler:
+  açılışta bir, sayfa görünür kaldıkça planlı yayında 15, canlı yayında 5 dakikada bir, sayaç sıfıra inince
+  (ertelendi mi diye, 20 saniyeye yayılarak) bir, sayfa uzun süre arka planda kaldıysa öne gelince bir. Cihaz
+  uyuyup saat 5 saniyeden fazla kayarsa yeniden sorulur. Saat öğrenilemezse sayaç çalışmaz, yayının tarihi
+  görünür.
+- **Pencere ve düzen:** Ana sayfadaki pencere sabit konumludur (telefonda ekranın altında bir şerit), sayfa
+  akışında yer kaplamaz; saat öğrenilene kadar gizlidir. Durumların (tarih, sayaç, "Canlı Yayına Gir" düğmesi,
+  "Yayın sona erdi") içeriği aynı ızgara hücresinde üst üste durur, yalnız görünürlüğü değişir: durum değişince
+  kutunun boyu değişmez, sayfa kaymaz (CLS). Pencere açıkken sayfanın sonuna onun kadar boşluk eklenir ki alt
+  bilgi kapanmasın. Küçültülen pencere, yayın numarasıyla tarayıcıda hatırlanır; yeni bir yayında yeniden açık
+  gelir. Betik kapalıyken pencere yerine sayfanın üstünde yayının adı, tarihi ve bağlantısı görünür.
+- **Erişilebilirlik:** Saniyelik rakamlar ekran okuyucuya kapalıdır (`aria-hidden`); okunan, sayacın başlığı
+  ve yayının tarihidir. Yayın saati gelince çıkan düğme kibar (`polite`) bir canlı bölgede bir kez okunur. Esc
+  pencereyi küçültür (açık bir iletişim penceresi ya da telefon menüsü yoksa).
+- **Oynatıcı:** Diğer videolar gibi tıklayınca yüklenir (`youtube-nocookie.com`). Sayfanın çerçeve izni yalnız
+  yayın varken açılır.
+- **Geçmiş kayıtlar:** Yeni kod gerekmez. Hoca yayın bitince kaydı YouTube'da herkese açık yapar ve bir oynatma
+  listesine ekler; gecelik eşitleme videoyu siteye getirir. Yayın sayfasındaki "Geçmiş yayınların kayıtları"
+  bağlantısı panelde seçilen serinin Videolar sayfasındaki yerine gider.
 
 ## Tutarlılık kuralları
 
@@ -183,6 +230,7 @@ stillerde sabit renk yoktur.
 
 | Zaman                | Görev                                                                              |
 | -------------------- | ---------------------------------------------------------------------------------- |
+| Dakikada bir         | Canlı yayının durumu (yalnız yayın penceresinde YouTube'a tek istek; yukarıda)     |
 | 15 dakikada bir      | Bekleyen e-postaların gönderimi (tur başına 15), silinecek dosyaların silinmesi    |
 | Her gece 06:15 (TSİ) | YouTube oynatma listelerinin eşitlenmesi, saklama süresi dolan verilerin silinmesi |
 
@@ -193,10 +241,11 @@ kalır. YouTube eşitlemesi 50 videoluk her sayfa için iki sorgu yapar ve bir t
 ## Testler
 
 - `test/unit`: saf işlevler (yapılandırma, şifreleme, CSRF, TOTP, görsel temizleme, Markdown, içerik filtresi,
-  tema renklerinin kontrastı…).
+  tema renklerinin kontrastı, canlı yayının durumu ve geri sayımı…).
 - `test/integration`: gerçek Workers çalışma ortamında (Miniflare) uçtan uca istekler: soru gönderme, cevaplama,
   çakışma (409), depo tutarlılığı, saklama süreleri, YouTube eşitlemesinin sorgu ve istek sayıları, tema seçimi,
-  önizleme ve önbellek.
+  önizleme ve önbellek, canlı yayın kayıtları ve dakikalık YouTube denetimi.
 - `test/e2e`: Playwright ile gerçek tarayıcıda masaüstü ve telefon boyutunda: menüler, kitap bağlantıları,
   video oynatıcı, fotoğraflı soru, takip ve silme, yönetici girişi (TOTP kurulumu dahil), cevaplama ve yayınlama,
-  tema önizlemesi ve seçimi.
+  tema önizlemesi ve seçimi, canlı yayın penceresi (cihaz saati yanlışken geri sayım, küçültme, düzen kayması,
+  betik kapalıyken görünüm).

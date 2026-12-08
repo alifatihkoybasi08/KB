@@ -14,6 +14,7 @@ import {
 import { MARKDOWN_HINT } from "../../admin/settings-forms.ts";
 import type { AppConfig } from "../../config.ts";
 import { formatClock, formatDate, formatShortDateTime } from "../../lib/format.ts";
+import { LIVE_SOURCE } from "../../lib/live-source.ts";
 import { mediaUrl } from "../../lib/media.ts";
 import { excerpt } from "../../shared/text.ts";
 import { CheckField, ExternalLabel, SelectField, TextAreaField, TextField } from "../public/components.tsx";
@@ -26,12 +27,22 @@ export function resourcePath(resource: ResourceDef, suffix = ""): string {
 // ---------------------------------------------------------------------------------------------------
 // Liste
 
+/** Listedeki durum rozetlerinin kısa adları (kitap, video: Yayında/Taslak; canlı yayın: Planlandı/Canlı/Bitti). */
+const STATUS_BADGES: Record<string, string> = {
+  published: "Yayında",
+  draft: "Taslak",
+  planned: "Planlandı",
+  live: "Canlı",
+  ended: "Bitti",
+};
+
 function displayValue(field: FieldDef, value: unknown, options: LoadedOptions): Child {
   if (value === null || value === undefined || value === "") return <span class="table__muted">—</span>;
   switch (field.kind) {
     case "select": {
       if (field.name === "status") {
-        return <StatusBadge status={String(value)} label={value === "published" ? "Yayında" : "Taslak"} />;
+        const label = STATUS_BADGES[String(value)] ?? String(value);
+        return <StatusBadge status={String(value)} label={label} />;
       }
       return options[field.name]?.find((option) => option.value === String(value))?.label ?? String(value);
     }
@@ -431,6 +442,8 @@ function FieldInput(props: {
       return (
         <TextField {...common} type="url" value={value} required placeholder="https://www.youtube.com/watch?v=..." />
       );
+    case "stream":
+      return <TextField {...common} type="url" value={value} required placeholder={LIVE_SOURCE.inputPlaceholder} />;
     case "date":
       return <TextField {...common} type="date" value={value} />;
     case "datetime":
@@ -488,6 +501,8 @@ export function ResourceFormView(props: {
   version?: string;
   usage?: Usage[];
   extra?: Child;
+  /** Formun ardından, silme bölümünden önce gelen bölüm (ör. canlı yayında "Yayını bitir"). */
+  after?: Child;
 }) {
   const { resource, row } = props;
   const action = row ? resourcePath(resource, `/${String(row.id)}`) : resourcePath(resource, "/yeni");
@@ -535,6 +550,8 @@ export function ResourceFormView(props: {
           ) : null}
         </div>
       </form>
+
+      {props.after}
 
       {row ? (
         <section class="danger-zone" aria-labelledby="silme-baslik">

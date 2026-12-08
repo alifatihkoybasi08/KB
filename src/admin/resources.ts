@@ -23,8 +23,10 @@ import {
   toIstanbulInput,
 } from "../lib/format.ts";
 import { ImageError, type SanitizedImage, sanitizeImage } from "../lib/images.ts";
+import { LIVE_SOURCE } from "../lib/live-source.ts";
 import { putPublicImage } from "../lib/media.ts";
 import { parseYouTubeId, storeThumbnail } from "../lib/youtube.ts";
+import { LIVE_MAX_MS, LIVE_PATH } from "../shared/live.ts";
 import { cleanInput, slugify } from "../shared/text.ts";
 
 export type FieldKind =
@@ -39,6 +41,7 @@ export type FieldKind =
   | "url"
   | "link"
   | "youtube"
+  | "stream"
   | "date"
   | "datetime"
   | "image"
@@ -117,7 +120,17 @@ const STATUS_OPTIONS: Option[] = [
 
 const EXAM_OPTIONS_SQL = "SELECT id AS value, name AS label FROM exams ORDER BY sort_order, id";
 const TOPIC_OPTIONS_SQL = "SELECT id AS value, name AS label FROM topics ORDER BY sort_order, id";
-const ALL_PAGES = ["/", "/hakkimda", "/yayinlar", "/videolar", "/sorular", "/soru-sor", "/iletisim", "/kvkk"];
+const ALL_PAGES = [
+  "/",
+  "/hakkimda",
+  "/yayinlar",
+  "/videolar",
+  "/sorular",
+  "/soru-sor",
+  "/iletisim",
+  "/kvkk",
+  LIVE_PATH,
+];
 
 export const RESOURCES: ResourceDef[] = [
   {
@@ -517,6 +530,93 @@ export const RESOURCES: ResourceDef[] = [
       { name: "is_active", label: "Sitede göster", kind: "bool", initial: "1" },
     ],
   },
+  {
+    key: "canli-yayinlar",
+    table: "live_streams",
+    title: "Canlı yayınlar",
+    singular: "Canlı yayın",
+    lead: "Planladığınız canlı yayınlar. Ana sayfada en yakın yayının geri sayımı çıkar; yayın sitedeki yayın sayfasından izlenir. Yayının durumu (canlı, bitti) YouTube'dan kendiliğinden öğrenilir.",
+    orderBy: "status = 'ended', CASE WHEN status = 'ended' THEN '' ELSE starts_at END, starts_at DESC, id DESC",
+    perPage: 50,
+    searchColumns: ["title"],
+    listFields: ["title", "starts_at", "status", "show_on_home", "chat_mode"],
+    deleteHint:
+      "Silinen yayın siteden hemen kalkar. Biten bir yayını silmeniz gerekmez: bitmiş yayınlar sitede görünmez, burada kayıt olarak kalır.",
+    publicPath: (row) => (row.status === "ended" ? null : LIVE_PATH),
+    purgePaths: () => ["/", LIVE_PATH],
+    fields: [
+      {
+        name: "title",
+        label: "Yayının başlığı",
+        kind: "text",
+        required: true,
+        max: 120,
+        full: true,
+        hint: "Örnek: Cümlede Anlam. Sitede büyük harfle görünür.",
+      },
+      {
+        name: "source_id",
+        label: LIVE_SOURCE.inputLabel,
+        kind: "stream",
+        required: true,
+        full: true,
+        hint: LIVE_SOURCE.inputHint,
+      },
+      {
+        name: "starts_at",
+        label: "Başlangıç (Türkiye saati)",
+        listLabel: "Başlangıç",
+        kind: "datetime",
+        required: true,
+        hint: "Geri sayım bu saate göre işler; saat gelince ana sayfada “Canlı Yayına Gir” düğmesi çıkar.",
+      },
+      {
+        name: "status",
+        label: "Durum",
+        kind: "select",
+        required: true,
+        initial: "planned",
+        options: [
+          { value: "planned", label: "Planlandı" },
+          { value: "live", label: "Canlı" },
+          { value: "ended", label: "Bitti" },
+        ],
+        hint: "Kendiliğinden değişir: YouTube yayının başladığını ya da bittiğini bildirince güncellenir. YouTube anahtarı tanımlı değilse yayını aşağıdaki “Yayını bitir” düğmesiyle bitirin; bitirilmezse başlangıçtan 12 saat sonra biter.",
+      },
+      { name: "description_md", label: "Açıklama", kind: "markdown", max: 2000, full: true },
+      {
+        name: "chat_mode",
+        label: "Sohbet",
+        kind: "select",
+        required: true,
+        initial: "approval",
+        options: [
+          { value: "closed", label: "Yorum kapalı" },
+          { value: "admins", label: "Sadece yönetici" },
+          { value: "approval", label: "Yönetici Onaylı Paylaşım" },
+          { value: "open", label: "Herkese Açık" },
+        ],
+        hint: "Yayın sayfasındaki sohbetin kimlere açık olduğu. Yayın öncesinde de sırasında da değiştirilebilir.",
+      },
+      {
+        name: "slow_mode_seconds",
+        label: "Yavaş mod (saniye)",
+        listLabel: "Yavaş mod",
+        kind: "int",
+        min: 0,
+        max: 600,
+        initial: "0",
+        hint: "Bir izleyicinin iki mesajı arasında geçmesi gereken en kısa süre. 0: kapalı.",
+      },
+      {
+        name: "show_on_home",
+        label: "Ana sayfada geri sayımla göster",
+        listLabel: "Ana sayfada",
+        kind: "bool",
+        initial: "1",
+      },
+    ],
+  },
 ];
 
 export function findResource(key: string): ResourceDef | undefined {
@@ -655,6 +755,9 @@ export async function rowToValues(
       case "youtube":
         values[field.name] = typeof raw === "string" ? `https://www.youtube.com/watch?v=${raw}` : "";
         break;
+      case "stream":
+        values[field.name] = typeof raw === "string" ? LIVE_SOURCE.inputValue(raw) : "";
+        break;
       case "bool":
         values[field.name] = raw === 1 ? "1" : "";
         break;
@@ -722,6 +825,7 @@ export function parseForm(
   resource: ResourceDef,
   form: FormData,
   options: LoadedOptions,
+  nowMs: number = Date.now(),
 ): { parsed: Parsed; values: FormValues; errors: Record<string, string> } {
   const errors: Record<string, string> = {};
   const values: FormValues = {};
@@ -822,6 +926,14 @@ export function parseForm(
         parsed.columns[field.name] = id;
         break;
       }
+      case "stream": {
+        values[field.name] = raw;
+        const id = raw ? LIVE_SOURCE.parse(raw) : null;
+        if (!raw) fail("Bu alan zorunlu.");
+        else if (!id) fail(`Geçerli bir ${LIVE_SOURCE.name} bağlantısı yapıştırın.`);
+        parsed.columns[field.name] = id;
+        break;
+      }
       case "date": {
         values[field.name] = raw;
         const iso = raw ? fromIstanbulDate(raw) : null;
@@ -879,6 +991,15 @@ export function parseForm(
       errors.ends_at ??= "Bitiş, başlangıçtan sonra olmalı.";
     if (parsed.columns.link_url && !parsed.columns.link_label)
       errors.link_label ??= "Bağlantı için kısa bir yazı girin.";
+  }
+  if (resource.table === "live_streams") {
+    // Başlangıcından 12 saat geçen yayın bitmiş sayılır ve sitede hiç görünmez: yanlış girilmiş bir tarih
+    // sessizce kaybolmasın.
+    const starts = parsed.columns.starts_at;
+    if (parsed.columns.status !== "ended" && typeof starts === "string" && Date.parse(starts) + LIVE_MAX_MS <= nowMs) {
+      errors.starts_at ??=
+        "Bu saatin üzerinden 12 saatten fazla geçmiş; yayın sitede görünmez. Saati düzeltin ya da durumu “Bitti” yapın.";
+    }
   }
   if (resource.table === "videos" && parsed.columns.series_position !== null && parsed.columns.series_id === null) {
     errors.series_position ??= "Sıra yalnız bir seri seçildiğinde kullanılır.";
@@ -970,6 +1091,13 @@ export async function saveResource(
   }
 
   const now = nowIso();
+  if (resource.table === "live_streams" && typeof columns.status === "string") {
+    // Durum elle değiştirildiğinde de yayının başladığı ve bittiği an tutulur (YouTube bildirdiğinde de yazılır).
+    const liveAt = (previousRow?.live_at as string | null | undefined) ?? null;
+    const endedAt = (previousRow?.ended_at as string | null | undefined) ?? null;
+    columns.live_at = columns.status === "live" ? (liveAt ?? now) : columns.status === "ended" ? liveAt : null;
+    columns.ended_at = columns.status === "ended" ? (endedAt ?? now) : null;
+  }
   const names = Object.keys(columns);
   const values = names.map((name) => columns[name] ?? null);
   const detail = JSON.stringify({ label: rowLabel(resource, { ...previousRow, ...columns }), type: resource.key });

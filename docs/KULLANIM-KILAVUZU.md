@@ -2,7 +2,7 @@
 
 Bu kılavuz, kadirbasar.com yönetim panelinde yapabileceğiniz her şeyi adım adım anlatır. Panelde kaybolursanız sol menünün en altındaki **Kullanım kılavuzu** bağlantısıyla bu sayfaya dönebilirsiniz.
 
-Kısaca: sitenin **yapısı** (menüler, sayfa düzeni) sabittir; **içindeki her şey** (yazılar, fotoğraflar, kitaplar, videolar, soru-cevaplar, duyurular, sosyal medya hesapları) bu panelden değiştirilebilir. Sitenin renklerini de hazır temalardan biriyle değiştirebilirsiniz (11. bölüm).
+Kısaca: sitenin **yapısı** (menüler, sayfa düzeni) sabittir; **içindeki her şey** (yazılar, fotoğraflar, kitaplar, videolar, canlı yayınlar, soru-cevaplar, duyurular, sosyal medya hesapları) bu panelden değiştirilebilir. Sitenin renklerini de hazır temalardan biriyle değiştirebilirsiniz (12. bölüm).
 
 ## 1. Panele giriş
 
@@ -71,7 +71,7 @@ Sorunun üzerine tıklayın. Ekranın solunda (telefonda üstte) öğrencinin **
 1. **Soru metni:** Sitede görünecek soru metni. Öğrencinin yazdığını düzeltebilirsiniz: yazım hatası, gereksiz selamlaşma, öğrencinin yanlışlıkla yazdığı telefon numarası gibi kişisel bilgiler. Özgün metin değişmez; solda durur.
 2. **Takma ad:** Öğrenci bir takma ad yazdıysa burada görünür. “Takma ad sitede görünsün” işaretli değilse sitede “Bir öğrenci” yazar.
 3. **Sınav, konu, kitap, sayfa:** Sorunun sitede doğru süzgeçlerde görünmesi için seçin. Özellikle **konu** seçmek, öğrencilerin benzer soruları bulmasını kolaylaştırır.
-4. **Cevap:** Çözümünüzü yazın. Kalın, italik, madde işareti kullanabilirsiniz (bkz. 15. bölüm, “Yazı biçimlendirme”).
+4. **Cevap:** Çözümünüzü yazın. Kalın, italik, madde işareti kullanabilirsiniz (bkz. 16. bölüm, “Yazı biçimlendirme”).
 5. **Çözüm fotoğrafları:** Kâğıda yazdığınız çözümün fotoğrafını ekleyebilirsiniz (en çok 3).
 6. **Videolu anlatım:** Bu soruyu bir videonuzda çözdüyseniz videoyu listeden seçin ve isterseniz başlangıç dakikasını yazın (örnek: 12:30). Video öğrenciye o dakikadan başlar.
 7. **Öğrenci fotoğrafları:** Öğrencinin sorusunun yanındaki her fotoğrafın altında **Yayında göster** kutusu vardır. Sorunun anlaşılması için gerekli fotoğrafları işaretleyin. İşaretlemediğiniz fotoğraflar sitede görünmez; yalnız siz ve soran öğrenci görür.
@@ -128,7 +128,54 @@ Biriniz kaydettikten sonra diğeriniz kaydetmeye çalışırsa site “Bu soru s
 
 Mesajlar, Ayarlar’daki saklama süresi (varsayılan 2 yıl) dolunca kendiliğinden silinir.
 
-## 5. Yayınlar (kitaplar) ve yayınevleri
+## 5. Canlı yayın
+
+Canlı derslerinizi YouTube’da yaparsınız; öğrenciler yayını sitede, **Canlı yayın** sayfasında (`kadirbasar.com/canli-yayin`) izler. Bir yayın planladığınızda ana sayfanın sağ alt köşesinde (telefonda ekranın altında) bir geri sayım penceresi açılır. Pencerede yayının adı ve **Yayına Kalan Süre** (gün, saat, dakika, saniye) görünür; yayın saati gelince sayacın yerine **Canlı Yayına Gir** düğmesi çıkar ve öğrenciyi yayın sayfasına götürür. Ziyaretçi pencereyi kapatırsa pencere küçük bir simgeye dönüşür; simgeye basınca yeniden açılır.
+
+### Yayın planlamak
+
+1. YouTube’da yayını planlayın ve görünürlüğünü **Liste dışı** seçin. Liste dışı yayın YouTube’da aramalarda ve kanalınızda görünmez; öğrenciler onu sitede izler.
+2. Yayının bağlantısını kopyalayın (YouTube’daki **Paylaş** düğmesi). Bağlantı `https://www.youtube.com/live/…` ya da `https://youtu.be/…` gibi görünür.
+3. Panelde **Canlı yayınlar → Yeni canlı yayın**:
+   - **Başlık:** Pencerede ve yayın sayfasında görünen ad (örnek: Cümlede Anlam).
+   - **YouTube bağlantısı:** 2. adımda kopyaladığınız bağlantı.
+   - **Başlangıç (Türkiye saati):** Yayının başlayacağı gün ve saat. Sayaç bu saate göre sayar.
+   - **Durum:** Yeni yayında **Planlandı** kalsın; site durumu kendisi günceller (aşağıda).
+   - **Açıklama:** İsterseniz yayın sayfasında başlığın altında görünür.
+   - **Sohbet** ve **Yavaş mod:** Yayın sayfasındaki sohbetin kurallarıdır. Sohbet bu sürümde henüz sitede yoktur; bu iki ayar sohbet eklendiğinde kullanılır.
+   - **Ana sayfada geri sayımla göster:** İşaretliyse ana sayfada pencere açılır. İşareti kaldırırsanız yayın yalnız Canlı yayın sayfasında görünür.
+4. **Kaydet**e basın. Pencere ana sayfada hemen görünür.
+
+Birden fazla yayını önceden planlayabilirsiniz. Sitede şu an canlı olan yayın, yoksa en yakın tarihli yayın görünür.
+
+### Yayın günü
+
+- Yayını YouTube’dan başlatın. Sitenin YouTube anahtarı tanımlıysa (kurulumda bir kez yapılır) site, yayının başladığını ve bittiğini YouTube’dan dakikada bir kendisi öğrenir: listede durum önce **Canlı**, sonra **Bitti** olur.
+- Sayaç yayın saatinde sıfıra iner ve **Canlı Yayına Gir** düğmesi çıkar. YouTube’da yayın birkaç dakika geç başlasa da düğme görünür; öğrenci yayın sayfasında oynatıcıyı açıp bekler.
+- Yayını ertelediyseniz **Başlangıç**ı değiştirip kaydedin. Sayaç yeni saate göre sayar (açık sayfalarda birkaç dakika içinde).
+
+### Yayını bitirmek
+
+Yayın bitince ana sayfadaki pencere ve yayın sayfasındaki sayaç kalkar. Sitenin YouTube anahtarı tanımlı değilse site yayının bittiğini öğrenemez: yayını açın ve **Yayının durumu** bölümündeki **Yayını bitir** düğmesine basın. Basmazsanız yayın, başlangıcından 12 saat sonra kendiliğinden biter.
+
+Başlangıcının üzerinden 12 saatten fazla geçmiş bir yayın **Planlandı** ya da **Canlı** olarak kaydedilemez, çünkü sitede görünmezdi. Saati düzeltin ya da durumu **Bitti** yapın.
+
+### Geçmiş yayınların kayıtları
+
+Yayın bittikten sonra kaydının sitede görünmesi için yeni bir şey eklemeniz gerekmez:
+
+1. YouTube’da yayının kaydını **Herkese açık** yapın.
+2. Kaydı, sitede bir **Video serisi**ne bağlı oynatma listesine ekleyin. Örneğin YouTube’da “Canlı yayın kayıtları” adlı bir oynatma listesi açın ve sitede aynı adla, o listenin kimliğiyle bir seri ekleyin (bkz. 7. bölüm, “Seriler ve otomatik ekleme”).
+3. Video o gece kendiliğinden **Videolar**a eklenir. Hemen eklenmesini isterseniz **Videolar** sayfasındaki **YouTube’dan eşitle** düğmesine basın.
+4. **Sayfa metinleri → Canlı yayın** bölümünde **Geçmiş yayınların kayıtlarının bulunduğu seri** olarak bu seriyi seçin. Yayın sayfasındaki “Geçmiş yayınların kayıtları” bağlantısı Videolar sayfasında bu serinin bölümünü açar. Seri seçmezseniz bağlantı Videolar sayfasını açar.
+
+### Yazılar
+
+Penceredeki ve yayın sayfasındaki yazılar (“Yayına Kalan Süre”, “Canlı Yayına Gir”, “Şu an canlı”, “Yayın sona erdi.”, yayın yokken görünen yazı…) **Sayfa metinleri → Canlı yayın** bölümündedir.
+
+> **Kanalınızda yerleştirme açık olmalı.** YouTube’da yayının yerleştirme (başka sitelerde oynatma) izni kapalıysa oynatıcı sitede açılmaz; öğrenci “YouTube’da izle” bağlantısıyla YouTube’a gider. İlk gerçek yayından önce liste dışı bir deneme yayını planlayıp sitede oynatıcının açıldığını kontrol edin.
+
+## 6. Yayınlar (kitaplar) ve yayınevleri
 
 ### Yeni kitap eklemek
 
@@ -154,7 +201,7 @@ Kitabı geçici olarak gizlemek için durumunu **Taslak** yapın. Tamamen silmek
 
 Kitap formundaki yayınevi listesi buradan gelir. Yeni bir yayınevinden kitabınız çıktıysa önce **Yayınevleri → Yeni yayınevi** ile ekleyin.
 
-## 6. Videolar ve seriler
+## 7. Videolar ve seriler
 
 ### Yeni video eklemek
 
@@ -176,15 +223,15 @@ Oynatma listesi kimliği, YouTube’da oynatma listesinin bağlantısındaki `li
 
 > Otomatik ekleme için sitenin YouTube anahtarının tanımlı olması gerekir (bir kez, kurulumda yapılır). Tanımlı değilse düğme bunu söyler; videoları elle eklemeye devam edebilirsiniz.
 
-## 7. Sınavlar ve konular
+## 8. Sınavlar ve konular
 
 Sitedeki süzgeçlerde görünen sınav (ALES, DGS…) ve konu (Paragraf, Sözcükte Anlam…) listeleridir. Yeni bir sınava hazırlık vermeye başlarsanız buradan ekleyin; kitap, video ve soru formlarında seçenek olarak çıkar.
 
-**Açıklama:** Yayınlar sayfasında bir sınav seçildiğinde başlık “ALES kitapları” gibi değişir ve altında o sınavın **Açıklama**sı görünür. Videolar sayfasında bir konu seçildiğinde de başlık “Paragraf videoları” olur ve altında konunun açıklaması görünür. Açıklamayı boş bırakırsanız genel yazı görünür (bkz. 10. bölüm, “Yayınlar ve Videolar sayfalarının giriş yazısı”).
+**Açıklama:** Yayınlar sayfasında bir sınav seçildiğinde başlık “ALES kitapları” gibi değişir ve altında o sınavın **Açıklama**sı görünür. Videolar sayfasında bir konu seçildiğinde de başlık “Paragraf videoları” olur ve altında konunun açıklaması görünür. Açıklamayı boş bırakırsanız genel yazı görünür (bkz. 11. bölüm, “Yayınlar ve Videolar sayfalarının giriş yazısı”).
 
 Bir sınavı ya da konuyu silmek yerine **Sitede göster** kutusunu kaldırmanız önerilir: böylece eski soruların ve videoların bağlantıları bozulmaz.
 
-## 8. Duyurular
+## 9. Duyurular
 
 Sitenin en üstünde, bütün sayfalarda görünen ince şerittir. Yeni kitap, kampanya, canlı yayın gibi haberler için kullanın.
 
@@ -195,26 +242,27 @@ Sitenin en üstünde, bütün sayfalarda görünen ince şerittir. Yeni kitap, k
 
 Ziyaretçi duyuruyu kapatırsa, o duyuru o ziyaretçiye bir daha gösterilmez; yeni bir duyuru eklediğinizde yeniden görünür.
 
-## 9. Sosyal medya
+## 10. Sosyal medya
 
 Sitenin alt bölümünde ve telefondaki menüde görünen hesaplarınız. Her hesap için platformu, görünen adı ve adresi (örnek: `https://www.instagram.com/kadirbasar`) yazın. Simge, seçtiğiniz **Platform**a göre kendiliğinden gelir: YouTube, Instagram, X (Twitter), TikTok, Facebook, LinkedIn ve Telegram’ın kendi simgesi vardır; **Web sitesi** seçilirse dünya simgesi görünür. Bir hesabı geçici olarak gizlemek için **Sitede göster** kutusunu kaldırın.
 
-## 10. Sayfa metinleri
+## 11. Sayfa metinleri
 
 **Sayfa metinleri** bölümünden sitedeki yazıları değiştirirsiniz:
 
-| Sayfa                     | Neler var?                                                              |
-| ------------------------- | ----------------------------------------------------------------------- |
-| **Ana sayfa**             | Karşılama başlığı ve yazısı, fotoğrafınız, bölüm başlıkları ve yazıları |
-| **Hakkımda**              | Biyografiniz ve fotoğrafınız                                            |
-| **Soru sor**              | Soru formunun üstündeki açıklama, gönderimden sonraki mesaj             |
-| **İletişim**              | Formun üstündeki açıklama                                               |
-| **KVKK aydınlatma metni** | Formların altında bağlantısı verilen yasal metin                        |
-| **Genel bilgiler**        | Site adı, Google’da görünen açıklama, alt bilgi notu                    |
+| Sayfa                     | Neler var?                                                                     |
+| ------------------------- | ------------------------------------------------------------------------------ |
+| **Ana sayfa**             | Karşılama başlığı ve yazısı, fotoğrafınız, bölüm başlıkları ve yazıları        |
+| **Hakkımda**              | Biyografiniz ve fotoğrafınız                                                   |
+| **Soru sor**              | Soru formunun üstündeki açıklama, gönderimden sonraki mesaj                    |
+| **İletişim**              | Formun üstündeki açıklama                                                      |
+| **KVKK aydınlatma metni** | Formların altında bağlantısı verilen yasal metin                               |
+| **Genel bilgiler**        | Site adı, Google’da görünen açıklama, alt bilgi notu                           |
+| **Canlı yayın**           | Geri sayım penceresinin ve yayın sayfasının yazıları, geçmiş kayıtların serisi |
 
 Her sayfada **Kaydet**ten sonra **Sitede gör** bağlantısıyla sonucu kontrol edin.
 
-**Yayınlar ve Videolar sayfalarının giriş yazısı:** Bu iki sayfanın başlığının altındaki yazı, **Ana sayfa** metinlerindeki **Kitaplar bölümü açıklaması** ve **Videolar bölümü yazısı**dır; ana sayfadaki bölümlerle aynı yazıyı paylaşır. Birini değiştirdiğinizde iki yerde birden değişir. Ziyaretçi bir sınav (Yayınlar) ya da konu (Videolar) seçtiğinde bu yazının yerine o sınavın ya da konunun kendi açıklaması görünür (bkz. 7. bölüm).
+**Yayınlar ve Videolar sayfalarının giriş yazısı:** Bu iki sayfanın başlığının altındaki yazı, **Ana sayfa** metinlerindeki **Kitaplar bölümü açıklaması** ve **Videolar bölümü yazısı**dır; ana sayfadaki bölümlerle aynı yazıyı paylaşır. Birini değiştirdiğinizde iki yerde birden değişir. Ziyaretçi bir sınav (Yayınlar) ya da konu (Videolar) seçtiğinde bu yazının yerine o sınavın ya da konunun kendi açıklaması görünür (bkz. 8. bölüm).
 
 **Ana sayfadaki video bölümünün başlığı** da buradadır: **Ana sayfa** metinlerindeki **Videolar bölümü başlığı** (ilk hâli “Derslerim”). Başlıklar sitede büyük harfle yazılır.
 
@@ -224,14 +272,14 @@ Her sayfada **Kaydet**ten sonra **Sitede gör** bağlantısıyla sonucu kontrol 
 
 **KVKK metni** yasal bir metindir; değiştirirseniz bir hukukçuya kontrol ettirmeniz önerilir. Hazır metin, soru oylamasını da anlatır (oy kayıtlarında cihaz ve bağlantı özeti, 30 gün). KVKK metnini panelden daha önce değiştirip kaydettiyseniz bu paragraflar sizin metninize kendiliğinden eklenmez; metninizde oylamanın anlatıldığından emin olun.
 
-## 11. Ayarlar
+## 12. Ayarlar
 
 **Ayarlar** sayfasında beş bölüm vardır; her biri kendi **Kaydet** düğmesiyle kaydedilir:
 
 - **Görünüm:** Sitenin renk teması. Sekiz hazır tema vardır; hepsinde yazıların rahat okunduğu denetlenmiştir. Listede “ilk renkler” etiketiyle gösterilen **Lacivert**, sitenin ilk tasarımındaki renklerdir.
   1. Bir temanın altındaki **Önizle** bağlantısına basın. Site o renklerle yeni sekmede açılır; sayfalar arasında gezebilirsiniz. Üstteki şerit önizlemede olduğunuzu hatırlatır. Ziyaretçiler bu sırada hiçbir değişiklik görmez.
   2. Beğendiğiniz temayı seçip **Kaydet**e basın. Site artık bütün ziyaretçilere bu renklerle görünür. Yönetim paneli kendi renklerini korur; sitenin gönderdiği e-postalar da değişmez.
-  3. Değişiklik genellikle hemen görünür; bazı sayfalar en çok 2 dakika eski renklerle görünebilir (16. bölüm).
+  3. Değişiklik genellikle hemen görünür; bazı sayfalar en çok 2 dakika eski renklerle görünebilir (17. bölüm).
 - **Soru alma:** Soru formunu geçici olarak kapatabilir (örnek: tatildeyken), kapalıyken gösterilecek mesajı yazabilir, öğrenci başına günlük soru sınırını değiştirebilir ve yeni soru gelince e-posta alıp almayacağınızı seçebilirsiniz.
 - **İletişim formu:** Aynı seçenekler iletişim formu için.
 - **Yasaklı kelimeler:** Site yaygın küfür ve hakaretleri zaten tanır ve bu sözcükleri içeren soruları kabul etmez. Buraya yalnız ek kelimeler yazın; her satıra bir kelime:
@@ -240,7 +288,7 @@ Her sayfada **Kaydet**ten sonra **Sitede gör** bağlantısıyla sonucu kontrol 
   - `!kelime`: yanlışlıkla engellenen masum bir kelimeye izin verir.
 - **Saklama süreleri:** Kişisel verilerin gereğinden uzun tutulmaması için (KVKK) eski kayıtlar her gece kendiliğinden silinir. Cevaplanmamış sorular ve iletişim mesajlarının kaç gün saklanacağını buradan ayarlayın.
 
-## 12. Giden posta
+## 13. Giden posta
 
 Sitenin gönderdiği bütün e-postaların listesidir: öğrencilere “sorunuz cevaplandı” bildirimleri ve size gelen “yeni soru”, “yeni mesaj” bildirimleri.
 
@@ -250,11 +298,11 @@ Sitenin gönderdiği bütün e-postaların listesidir: öğrencilere “sorunuz 
 
 > Demo sürümünde hiçbir e-posta gönderilmez; gönderilecek e-postaları burada okuyabilirsiniz (“Demo: gönderilmedi”).
 
-## 13. İşlem kaydı
+## 14. İşlem kaydı
 
 Panelde kimin, ne zaman, ne yaptığının listesidir: soru cevaplama, kitap ekleme, ayar değiştirme, giriş gibi. Bir şeyin neden değiştiğini merak ederseniz buraya bakın. Kayıtlar iki yıl saklanır.
 
-## 14. Hesap ve güvenlik
+## 15. Hesap ve güvenlik
 
 - **Hesabım:** Giriş hesabınız, iki adımlı doğrulamanın durumu ve kalan kurtarma kodu sayısı. Kodlarınız azaldıysa **Yeni kurtarma kodları oluştur**a basın; yeni kodları yazdırın. Eski kodlar artık çalışmaz.
 - **Açık oturumlarım:** Panelin açık olduğu cihazlar. Tanımadığınız bir cihaz görürseniz **Diğer oturumları kapat**a basın ve Google şifrenizi değiştirin.
@@ -262,7 +310,7 @@ Panelde kimin, ne zaman, ne yaptığının listesidir: soru cevaplama, kitap ekl
 
 Yönetici e-posta adresleri güvenlik gereği panelden değiştirilemez; sitenin kurulum ayarlarındadır (yayına alma belgesine bakın).
 
-## 15. Yazı biçimlendirme (Markdown)
+## 16. Yazı biçimlendirme (Markdown)
 
 Uzun metin alanlarında (cevaplar, tanıtım yazıları, biyografi) şu basit işaretlerle biçim verebilirsiniz:
 
@@ -291,7 +339,7 @@ Bu konuyu [Paragraf serisinin 3. videosunda](/videolar) ayrıntılı anlattım.
 
 Güvenlik gereği metinlere HTML kodu ya da betik eklenemez; eklenirse düz yazı olarak görünür.
 
-## 16. Sık karşılaşılan durumlar
+## 17. Sık karşılaşılan durumlar
 
 **Yaptığım değişiklik sitede görünmüyor.**
 Site hızlı açılsın diye sayfalar kısa süre (en çok 2 dakika) önbellekte tutulur. Değişiklikler genellikle hemen görünür; görünmezse 2 dakika bekleyip sayfayı yenileyin.

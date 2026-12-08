@@ -1,4 +1,4 @@
-// /yonetim/icerik/*: kitap, yayınevi, video, seri, sınav, konu, duyuru ve sosyal medya kayıtları.
+// /yonetim/icerik/*: kitap, yayınevi, video, seri, sınav, konu, duyuru, sosyal medya ve canlı yayın kayıtları.
 import { Hono } from "hono";
 import {
   deleteResource,
@@ -18,10 +18,13 @@ import {
 import { announcementQuery } from "../../data/public.ts";
 import { nowIso, pagination } from "../../lib/db.ts";
 import { HttpError } from "../../lib/http.ts";
+import { LIVE_SOURCE } from "../../lib/live-source.ts";
 import { purgePages } from "../../lib/page-cache.ts";
 import { syncYouTube } from "../../lib/youtube.ts";
+import { endLiveStream, LIVE_PAGES } from "../../services/live.ts";
 import type { AppEnv } from "../../types.ts";
 import { CsrfField } from "../../views/admin/layout.tsx";
+import { LiveStreamActions } from "../../views/admin/live.tsx";
 import { ResourceFormView, ResourceListView, resourcePath } from "../../views/admin/resource.tsx";
 import { type AdminCtx, adminForm, idParam, redirectWith, renderAdmin, requireAdmin } from "./support.tsx";
 
@@ -64,6 +67,32 @@ contentRoutes.post("/videolar/esitle", async (c) => {
       message: "YouTube'a ulaşılamadı; eşitleme yapılamadı. Biraz sonra tekrar deneyin.",
     });
   }
+});
+
+// Canlı yayını panelden bitirir (YouTube anahtarı yoksa yayının bittiğini site kendiliğinden öğrenemez).
+contentRoutes.post("/canli-yayinlar/:id{[0-9]+}/bitir", async (c) => {
+  const admin = requireAdmin(c);
+  const id = idParam(c);
+  const location = `/yonetim/icerik/canli-yayinlar/${id}`;
+  const result = await endLiveStream(c.env.DB, id, admin.email);
+  if (result === "missing") {
+    return redirectWith(c, "/yonetim/icerik/canli-yayinlar", {
+      kind: "error",
+      message: "Kayıt bulunamadı; başka bir oturumda silinmiş olabilir.",
+    });
+  }
+  if (result === "already") return redirectWith(c, location, { kind: "warning", message: "Bu yayın zaten bitmiş." });
+  if (result === "conflict") {
+    return redirectWith(c, location, {
+      kind: "error",
+      message: "Yayın bu sırada başka bir yerden değiştirildi; bitirilemedi. Birkaç saniye sonra tekrar deneyin.",
+    });
+  }
+  purge(c, LIVE_PAGES);
+  return redirectWith(c, location, {
+    kind: "success",
+    message: "Yayın bitirildi. Ana sayfadaki geri sayım penceresi ve yayın sayfasındaki sayaç kalktı.",
+  });
 });
 
 contentRoutes.get("/:resource", async (c) => {
@@ -145,6 +174,11 @@ function renderForm(
       row={state.row}
       version={state.version}
       usage={state.usage}
+      after={
+        resource.table === "live_streams" && state.row ? (
+          <LiveStreamActions csrf={admin.csrf} row={state.row} canCheck={LIVE_SOURCE.canCheck(c.var.config)} />
+        ) : null
+      }
     />,
   );
 }

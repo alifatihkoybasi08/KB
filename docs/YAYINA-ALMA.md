@@ -219,7 +219,7 @@ Komut değeri sorar; yapıştırıp Enter'a basın (ekranda görünmez). Kayıt 
 | `ADMIN_EMAILS`         | Panele girebilecek Google adresleri, virgülle: `<hocanın adresi>,<yöneticinin adresi>` |
 | `NOTIFY_EMAIL`         | Bildirimlerin gideceği, 4.1'de doğrulanmış adres                                       |
 | `TURNSTILE_SECRET_KEY` | Turnstile secret key (bölüm 5)                                                         |
-| `YOUTUBE_API_KEY`      | İsteğe bağlı: YouTube oynatma listelerinin her gece eşitlenmesi için (aşağıda)         |
+| `YOUTUBE_API_KEY`      | İsteğe bağlı: oynatma listelerinin eşitlenmesi ve canlı yayının durumu için (aşağıda)  |
 
 `HASH_SECRET` üretmek için:
 
@@ -232,13 +232,19 @@ node -e "console.log(require('node:crypto').randomBytes(48).toString('base64url'
 > kodları geçersiz olur (sıfırlama gerekir: "Sorun giderme" bölümü), öğrencilerin takip bağlantıları
 > açılmaz ve kuyruktaki e-postalar gönderilemez.
 
-**YouTube anahtarı** (isteğe bağlı; yoksa videolar panelden elle eklenir):
+**YouTube anahtarı** (isteğe bağlı; yoksa videolar panelden elle eklenir, canlı yayın panelden bitirilir):
 
 1. Google Cloud'da (6.2'deki proje) **APIs & Services → Library → YouTube Data API v3 → Enable**.
 2. **Credentials → Create credentials → API key.** Anahtarın ayarlarında **API restrictions → Restrict key →
    YouTube Data API v3** seçin.
-3. `YOUTUBE_API_KEY` olarak kaydedin. Google'ın ücretsiz günlük kotası (10.000 birim) gece eşitlemesine
-   fazlasıyla yeter.
+3. `YOUTUBE_API_KEY` olarak kaydedin. Google'ın ücretsiz günlük kotası (10.000 birim) yeter: gece eşitlemesi
+   birkaç birim harcar; canlı yayının durumu yalnız yayın penceresinde (yayın saatinden 15 dakika önce başlar,
+   yayın bitince ya da en geç 12 saat sonra kapanır) dakikada bir sorulur ve her soru 1 birimdir (3 saatlik bir
+   yayın için yaklaşık 200 birim). Pencere dışında YouTube'a hiç istek gitmez.
+
+Anahtar yoksa site, yayının başladığını YouTube'dan öğrenemez; sayaç yine yayın saatinde sıfıra iner ve
+"Canlı Yayına Gir" düğmesi çıkar. Yayın panelden **Canlı yayınlar → yayın → Yayını bitir** ile bitirilir;
+bitirilmezse başlangıcından 12 saat sonra kendiliğinden biter.
 
 ## 8. İlk yayın
 
@@ -297,6 +303,10 @@ içerik (`seed/`) canlıya kendiliğinden aktarılmaz.
 - [ ] İletişim formundan gelen mesaj panelde görünüyor ve hocaya e-postası geldi.
 - [ ] Dışarıdan `info@kadirbasar.com` adresine gönderilen e-posta hocanın Gmail'ine düştü.
 - [ ] YouTube anahtarı girildiyse **YouTube'dan eşitle** çalışıyor.
+- [ ] Canlı yayın: Kadir Hoca'nın kanalında "Liste dışı" bir deneme yayını planlandı ve panelde **Canlı
+      yayınlar**'a eklendi. Ana sayfada geri sayım penceresi görünüyor; yayın sayfasında oynatıcı açılıyor ve
+      "Bu video başka web sitelerinde oynatılamaz" gibi bir uyarı vermiyor (kanalda yerleştirmeye izin
+      verilmeli). Yayın bitince pencere kalkıyor (anahtar yoksa **Yayını bitir** ile).
 - [ ] Ertesi gün: **Workers & Pages → kadirbasar-production → Observability** kayıtlarında gece görevi
       (`daily_maintenance`) hatasız.
 - [ ] `HASH_SECRET` ve kurtarma kodları parola yöneticisinde.
@@ -331,15 +341,19 @@ npx wrangler tail --env production
 
 Ücretsiz plan sınırları ve aşıldığında ne olduğu:
 
-| Kaynak           | Ücretsiz sınır                                                            | Aşılırsa                                            |
-| ---------------- | ------------------------------------------------------------------------- | --------------------------------------------------- |
-| Worker istekleri | Günde 100.000 (stil, betik, yazı tipi gibi statik dosyalar sayılmaz)      | O gün (UTC gece yarısına kadar) hata sayfası (1027) |
-| Worker işlemci   | İstek başına 10 ms (veritabanını ve ağı beklemek sayılmaz)                | O istek hata verir (1102)                           |
-| D1               | Günde 5 milyon satır okuma, 100.000 satır yazma; veritabanı başına 500 MB | Sorgular UTC gece yarısına kadar hata verir         |
-| R2               | 10 GB; ayda 1 milyon yazma ve 10 milyon okuma işlemi                      | Aşan kısım ücretlendirilir (çok düşük)              |
+| Kaynak            | Ücretsiz sınır                                                            | Aşılırsa                                            |
+| ----------------- | ------------------------------------------------------------------------- | --------------------------------------------------- |
+| Worker istekleri  | Günde 100.000 (stil, betik, yazı tipi gibi statik dosyalar sayılmaz)      | O gün (UTC gece yarısına kadar) hata sayfası (1027) |
+| Worker işlemci    | İstek başına 10 ms (veritabanını ve ağı beklemek sayılmaz)                | O istek hata verir (1102)                           |
+| D1                | Günde 5 milyon satır okuma, 100.000 satır yazma; veritabanı başına 500 MB | Sorgular UTC gece yarısına kadar hata verir         |
+| R2                | 10 GB; ayda 1 milyon yazma ve 10 milyon okuma işlemi                      | Aşan kısım ücretlendirilir (çok düşük)              |
+| Zamanlanmış görev | Hesap başına 5 tetikleyici; bu site 3 tanesini kullanır                   | Yayın komutu hata verir                             |
 
 Bu sitenin beklenen trafiği bu sınırların çok altındadır. Herkese açık sayfalar önbellekten sunulduğu için
-veritabanı okuması ziyaretçi sayısıyla doğru orantılı artmaz. Zamanlanmış görevler de parça parça çalışarak tek
+veritabanı okuması ziyaretçi sayısıyla doğru orantılı artmaz. Planlı bir canlı yayın varken ana sayfayı ya da
+yayın sayfasını açan her ziyaretçi, saati öğrenmek için önbelleğe alınmayan küçük bir istek yapar (açılışta bir,
+sayfa açık ve görünür kaldıkça planlı yayında 15, canlı yayında 5 dakikada bir); 1.000 kişinin bir saat açık
+tuttuğu bir yayın sayfası yaklaşık 13.000 istek eder. Dakikalık canlı yayın görevi günde 1.440 istek sayılır. Zamanlanmış görevler de parça parça çalışarak tek
 çağrıdaki sorgu ve dış istek sınırlarının (50) altında kalır. Grafiklerde 1102 hataları ya da günlük sınıra
 yaklaşma görülürse Workers Paid planına geçmek (aylık 5 ABD doları) bu sınırları büyütür.
 
