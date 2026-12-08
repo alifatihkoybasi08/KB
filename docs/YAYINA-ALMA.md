@@ -13,13 +13,13 @@ parantez içindedir.
 
 ## Maliyet
 
-| Kalem                                                    | Ücret                 | Not                                                                                               |
-| -------------------------------------------------------- | --------------------- | ------------------------------------------------------------------------------------------------- |
-| Alan adı `kadirbasar.com` (Cloudflare Registrar)         | yıllık ~11 ABD doları | Tek sabit gider. Cloudflare alan adını maliyet fiyatına satar; kesin fiyat satın alırken görünür. |
-| Workers, D1, R2, Turnstile, Email Routing, Web Analytics | ücretsiz              | Sınırlar: aşağıda, "İzleme ve sınırlar" bölümünde.                                                |
-| Zero Trust (Access, yönetim paneli girişi)               | ücretsiz              | 50 kullanıcıya kadar. Kurulumda ödeme bilgisi istenir, ücret alınmaz.                             |
-| Google Cloud (Google ile giriş, YouTube anahtarı)        | ücretsiz              |                                                                                                   |
-| İsteğe bağlı: Workers Paid                               | aylık 5 ABD doları    | Yalnız öğrencilere "sorun cevaplandı" e-postası göndermek için gerekir (bölüm 4.3).               |
+| Kalem                                                    | Ücret              | Not                                                                                 |
+| -------------------------------------------------------- | ------------------ | ----------------------------------------------------------------------------------- |
+| Alan adı `kadirbasar.com` (Squarespace'te kayıtlı)       | yıllık yenileme    | Tek sabit gider; kayıt Squarespace'te kalır, yalnız DNS Cloudflare'e taşınır.       |
+| Workers, D1, R2, Turnstile, Email Routing, Web Analytics | ücretsiz           | Sınırlar: aşağıda, "İzleme ve sınırlar" bölümünde.                                  |
+| Zero Trust (Access, yönetim paneli girişi)               | ücretsiz           | 50 kullanıcıya kadar. Kurulumda ödeme bilgisi istenir, ücret alınmaz.               |
+| Google Cloud (Google ile giriş, YouTube anahtarı)        | ücretsiz           |                                                                                     |
+| İsteğe bağlı: Workers Paid                               | aylık 5 ABD doları | Yalnız öğrencilere "sorun cevaplandı" e-postası göndermek için gerekir (bölüm 4.3). |
 
 R2'yi ilk kez açarken de ödeme bilgisi istenebilir; ücretsiz kota aşılmadıkça ücret alınmaz.
 
@@ -27,9 +27,20 @@ R2'yi ilk kez açarken de ödeme bilgisi istenebilir; ücretsiz kota aşılmadı
 
 1. Hesap hocanın adına ve kendi e-posta adresiyle açılır: <https://dash.cloudflare.com/sign-up>. Profil
    ayarlarından (**Profile → Authentication**) hesaba iki adımlı doğrulama eklenir.
-2. **Alan adı:** **Domain Registration → Register Domains** → `kadirbasar.com`. Kayıt bilgileri hocanın bilgileridir;
-   Cloudflare bunları herkese açık kayıtta (WHOIS) gizler. Otomatik yenileme açık kalsın. Cloudflare'den alınan
-   alan adı doğrudan Cloudflare DNS'te çalışır, ad sunucusu ayarı gerekmez.
+2. **Alan adı:** `kadirbasar.com` Squarespace'te kayıtlıdır ve orada kalır; yalnız DNS'i Cloudflare'e taşınır.
+   Alan adının postası Google Workspace'tedir: taşırken Workspace kayıtları (MX, SPF, `google._domainkey` DKIM)
+   birebir korunmalıdır. Sıra önemlidir:
+   1. Squarespace'te alan adının **DNSSEC** ayarı kapatılır. Kapatınca `.com` kaydındaki DS kaydı silinir, ama
+      ağdaki DNS sunucuları onu 24 saate kadar hatırlar. Bu süre dolmadan ad sunucuları değişirse DNSSEC
+      denetleyen sunucular (Google DNS gibi) alan adını açamaz; posta da gelmez. En az iki gün beklenir ve
+      `dig DS kadirbasar.com +short` boş dönmelidir.
+   2. Cloudflare'de **Add a domain** → `kadirbasar.com`, **Free** plan. Alan adı "pending" durumda bekler; ad
+      sunucuları değişmeden hiçbir şeyi etkilemez. İçe aktarılan kayıtlar Squarespace'in **DNS Settings**
+      sayfasındaki listeyle tek tek karşılaştırılır; posta kayıtları **DNS only** (gri bulut) kalır.
+   3. Squarespace'te ad sunucuları Cloudflare'in verdiği iki adla değiştirilir. Cloudflare değişikliği görünce alan
+      adı "active" olur (birkaç saat, en çok 48 saat). Geçişte iki tarafın kayıtları aynı olduğundan kesinti olmaz.
+   4. Alan adı etkin olunca Cloudflare'de **DNS → Settings → DNSSEC** açılır ve verilen DS kaydı Squarespace'e
+      girilir.
 3. **Site yöneticisi:** **Manage Account → Members → Invite**: yöneticinin e-posta adresi, rol
    **Super Administrator - All Privileges**. Yönetici daveti kabul eder ve sonraki adımları kendi hesabıyla yapar;
    hocanın parolası kimseyle paylaşılmaz, hesabın sahibi hoca kalır.
@@ -46,7 +57,8 @@ npm install
 npx wrangler login
 ```
 
-Açılan tarayıcı penceresinde yöneticinin Cloudflare hesabıyla izin verin. Yönetici birden fazla Cloudflare hesabına
+Açılan tarayıcı penceresinde yöneticinin Cloudflare hesabıyla izin verin. (Tarayıcı açılamayan bir ortamda bunun
+yerine süreli bir API token'ı `CLOUDFLARE_API_TOKEN` ortam değişkeniyle verilir; kurulum bitince token silinir.) Yönetici birden fazla Cloudflare hesabına
 üyeyse Wrangler her komutta hangi hesabın kullanılacağını sorar. Sormaması için hesap kimliğini öğrenin:
 
 ```bash
@@ -88,7 +100,7 @@ kendi adresinden (`/medya/…`) sunulur.
 
 ## 4. E-posta
 
-Alan adının postası Google Workspace'tedir (`iletisim@kadirbasar.com`). Workspace'in DNS kayıtlarına (MX, SPF,
+Alan adının postası Google Workspace'tedir (hocanın Workspace adresi). Workspace'in DNS kayıtlarına (MX, SPF,
 `google._domainkey` DKIM) dokunulmaz.
 
 > **Ana alan adında (`kadirbasar.com`) Email Routing'i açmayın.** Email Routing alan adının MX kayıtlarını
@@ -104,19 +116,20 @@ ister. Gönderen adres bu yüzden `site@bildirim.kadirbasar.com`'dur (`EMAIL_FRO
    `bildirim.kadirbasar.com` adına üç MX ve bir SPF kaydı ekler.
 2. Açmadan önce ve sonra DNS kayıtlarını karşılaştırın: ana alan adındaki MX, SPF ve DKIM kayıtları aynı kalmalı.
    Biri değiştiyse Email Routing'i kapatın, kayıtları geri getirin; site bildirimsiz de çalışır, hoca panele bakar.
-3. **Routing rules:** `site@bildirim.kadirbasar.com` → `iletisim@kadirbasar.com`. Bildirimi yanıtlayan olursa yanıt
+3. **Routing rules:** `site@bildirim.kadirbasar.com` → hocanın Workspace adresi. Bildirimi yanıtlayan olursa yanıt
    kaybolmaz.
 
 ### 4.2 Hocaya bildirimler (ücretsiz)
 
 Site, yeni soru ve iletişim mesajı geldiğinde hocaya e-posta gönderir. Cloudflare'in ücretsiz planında bir Worker
 yalnız hesapta doğrulanmış adreslere e-posta gönderebilir: **Email Routing → Destination addresses** →
-`iletisim@kadirbasar.com` eklenir ve gelen doğrulama e-postasındaki **Verify email address** bağlantısına tıklanır.
+hocanın Workspace adresi eklenir ve gelen doğrulama e-postasındaki **Verify email address** bağlantısına tıklanır.
 Aynı adres `NOTIFY_EMAIL` gizli değerine yazılır (bölüm 7.2).
 
-### 4.3 Öğrencilere "sorun cevaplandı" e-postası (karar gerekiyor)
+### 4.3 Öğrencilere "sorun cevaplandı" e-postası (kapalı)
 
-`wrangler.jsonc` → `env.production` → `vars` → `STUDENT_EMAIL`:
+`wrangler.jsonc` → `env.production` → `vars` → `STUDENT_EMAIL`. **Karar: `"off"`.** Workers Paid'e geçilmez:
+ücretsiz plandaki günlük istek sınırı, bir saldırıda fatura çıkmasını da engeller.
 
 - **`"off"`** (ücretsiz; başlangıç için önerilen): soru formunda e-posta alanı hiç görünmez. Öğrenci cevabı,
   soruyu gönderince aldığı takip bağlantısından izler.
@@ -158,9 +171,10 @@ Google Cloud tarafı (hocanın ya da yöneticinin Google hesabıyla, bir kez):
 
 1. <https://console.cloud.google.com> → yeni proje: `kadirbasar`.
 2. **APIs & Services → OAuth consent screen** (yeni arayüzde **Google Auth Platform**): uygulama adı
-   `kadirbasar.com yönetim`, destek e-postası, kullanıcı türü **External**. **Audience** bölümünde **Publish app**
-   ile uygulamayı yayına alın. Yalnız temel bilgiler (ad, e-posta) istendiği için Google incelemesi gerekmez.
-   Yayına almak herkesin panele girebileceği anlamına gelmez: kimin gireceğine Access kuralı (6.3) karar verir.
+   `kadirbasar.com yönetim`, destek e-postası, kullanıcı türü **External**. Uygulama **Testing** durumunda
+   bırakılır ve **Audience → Test users** listesine iki yöneticinin Google adresi eklenir: listede olmayan bir
+   hesap Google'dan geçemez. Bu, Access kuralına (6.3) ek bir kilittir. **Yeni bir yönetici eklenirken adresi üç
+   yere yazılır:** bu liste, Access kuralı ve `ADMIN_EMAILS` (7.2).
 3. **Credentials → Create credentials → OAuth client ID** (yeni arayüzde **Clients → Create client**): tür
    **Web application**.
    - **Authorized JavaScript origins:** `https://<takım>.cloudflareaccess.com`
@@ -175,6 +189,9 @@ Cloudflare tarafı:
    ve **Test** ile deneyin.
 
 ### 6.3 Access uygulaması
+
+Access uygulaması ancak alan adı Cloudflare'de etkin (active) olunca eklenebilir; "pending" durumda Cloudflare
+"domain does not belong to zone" hatası verir.
 
 1. **Zero Trust → Access controls → Applications** (eski arayüzde **Access → Applications**) →
    **Add an application → Self-hosted**.
@@ -216,7 +233,9 @@ Gizli değerler depoya yazılmaz; her biri şu biçimde Cloudflare'in şifreli d
 npx wrangler secret put HASH_SECRET --env production
 ```
 
-Komut değeri sorar; yapıştırıp Enter'a basın (ekranda görünmez). Kayıt hemen geçerli olur.
+Komut değeri sorar; yapıştırıp Enter'a basın (ekranda görünmez). Kayıt hemen geçerli olur. Aynı değerler panelden
+de girilebilir: **Workers & Pages → kadirbasar-production → Settings → Variables and Secrets → Add**, tür
+**Secret**. Tür **Text** seçilirse değer açıkta görünür ve bir sonraki `npm run deploy` onu siler.
 
 | Ad                     | Değer                                                                                  |
 | ---------------------- | -------------------------------------------------------------------------------------- |
@@ -261,6 +280,10 @@ Komut sırasıyla: derler; biçim, tip ve testleri denetler (biri başarısızsa
 (onay ister); Worker'ı yayınlar. İlk yayında `kadirbasar.com` adresi ve sertifikası Worker'a kendiliğinden bağlanır
 (birkaç dakika sürebilir). Worker panelde **Workers & Pages** altında `kadirbasar-production` adıyla görünür.
 
+Ana alan adında Squarespace'ten kalan A kayıtları varsa Wrangler onları Worker'ın kaydıyla değiştirir (komut
+terminal dışında, örneğin bir betikten çalışıyorsa sormadan). Yalnız `kadirbasar.com` adındaki A/AAAA/CNAME
+kayıtları değişir; MX ve TXT kayıtlarına dokunulmaz. Yine de yayından önce ve sonra DNS kayıtları karşılaştırılır.
+
 Gizli değerler 7.2'de girildiyse site hemen açılır. Önce yayınlayıp gizli değerleri sonra girmek de güvenlidir:
 eksik değer kalan her an site "kısa bir bakımda" sayfası gösterir, son değer girilince açılır.
 
@@ -277,11 +300,25 @@ Cloudflare Web Analytics çerez kullanmaz.
 
 **www → kök adres:**
 
-1. **DNS → Records → Add record:** tür `AAAA`, ad `www`, IPv6 adresi `100::`, **Proxied** (turuncu bulut açık).
+1. Squarespace'ten kalan `www` CNAME kaydı silinir. **DNS → Records → Add record:** tür `AAAA`, ad `www`, IPv6
+   adresi `100::`, **Proxied** (turuncu bulut açık).
 2. **Rules → Redirect Rules → Create rule:** **Redirect from WWW to root** şablonu; hedef
    `https://kadirbasar.com`, durum kodu **301**, **Preserve query string** işaretli.
 
 **`MEDIA_BASE_URL`:** boş bırakın. Görseller sitenin kendi adresinden (`/medya/…`) sunulur ve önbelleğe alınır.
+
+**Alan adı ayarları** (yeni eklenen bir alan adında varsayılanlar farklıdır):
+
+| Ayar                                                  | Değer                    | Neden                                                                                                             |
+| ----------------------------------------------------- | ------------------------ | ----------------------------------------------------------------------------------------------------------------- |
+| **SSL/TLS → Edge Certificates → Always Use HTTPS**    | açık                     | `http://` istekleri `https://` adresine yönlenir; site düz HTTP'den açılmaz.                                      |
+| **SSL/TLS → Edge Certificates → Minimum TLS Version** | TLS 1.2                  | Eski, güvensiz sürümler kapanır.                                                                                  |
+| **Security → Settings → Email Address Obfuscation**   | kapalı                   | Açıkken Cloudflare sayfadaki adresleri değiştirir ve sayfaya kendi betiğini ekler; site sayfaları kendisi üretir. |
+| **Caching → Configuration → Browser Cache TTL**       | Respect Existing Headers | Sayfaların tarayıcıda ne kadar kalacağına site karar verir; aksi halde değişiklikler saatlerce görünmeyebilir.    |
+| **Speed → Speed Brain**, **Rocket Loader**            | kapalı                   | Sayfaya betik ya da başlık ekler.                                                                                 |
+
+**DMARC:** alan adı etkin olunca **Email → DMARC Management** ile `p=none` (yalnız izleme) bir `_dmarc` kaydı
+eklenir; raporlar Cloudflare panelinde görünür, hiçbir posta engellenmez.
 
 ## 11. İlk içerik
 
@@ -300,14 +337,18 @@ içerik (`seed/`) canlıya kendiliğinden aktarılmaz.
 ## 12. Yayın sonrası kontrol listesi
 
 - [ ] `https://kadirbasar.com` açılıyor; `http://` ve `www.` adresleri kök adrese yönleniyor.
+- [ ] Sayfa kaynağında Cloudflare'in eklediği bir betik yok (`/cdn-cgi/` ya da `cloudflareinsights`) ve tarayıcı
+      konsolunda CSP hatası yok.
 - [ ] `/yonetim`: Google girişi ve iki adımlı doğrulama her iki yönetici için çalışıyor; listede olmayan bir Google
       hesabı giremiyor.
 - [ ] Fotoğraflı bir deneme sorusu gönderildi; takip bağlantısı açılıyor; panelde cevaplanıp yayınlandı, sitede
       görünüyor; sonra silindi.
 - [ ] Hocaya "yeni soru" e-postası geldi (panelde **Giden posta**'da "Gönderildi").
 - [ ] İletişim formundan gelen mesaj panelde görünüyor ve hocaya e-postası geldi.
-- [ ] Ana alan adının MX, SPF ve DKIM kayıtları Google Workspace'inkilerle aynı; `iletisim@kadirbasar.com`
-      dışarıdan e-posta alıyor.
+- [ ] Ana alan adının MX, SPF ve DKIM kayıtları Google Workspace'inkilerle aynı; hocanın Workspace adresi
+      dışarıdan e-posta alıyor. KVKK metnindeki başvuru adresine gönderilen e-posta da ulaşıyor.
+- [ ] DNSSEC Cloudflare'de açık, DS kaydı Squarespace'te girili; `dig DS kadirbasar.com +short` Cloudflare'in
+      verdiği değeri döndürüyor.
 - [ ] YouTube anahtarı girildiyse **YouTube'dan eşitle** çalışıyor.
 - [ ] Canlı yayın: Kadir Hoca'nın kanalında "Liste dışı" bir deneme yayını planlandı ve panelde **Canlı
       yayınlar**'a eklendi. Ana sayfada geri sayım penceresi görünüyor; yayın sayfasında oynatıcı açılıyor ve

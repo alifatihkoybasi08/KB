@@ -88,14 +88,16 @@ Bu durumda ya `npm install -g npm@11` ile npm'i güncelleyin ya da araçları do
 
 ## Açık işler
 
-- **Canlıya alma sürüyor.** Hazır olanlar: Cloudflare hesabı, D1 (`database_id` `wrangler.jsonc`'de), iki kapalı R2
-  kovası, Turnstile, Zero Trust ve Google girişi, doğrulanmış bildirim adresi. `kadirbasar.com` zone'u Cloudflare'de
+- **Canlıya alma sürüyor.** Hazır olanlar: Cloudflare hesabı, D1 (`database_id` `wrangler.jsonc`'de, göçler canlı
+  veritabanına uygulandı), iki kapalı R2 kovası, Turnstile, Zero Trust ve Google girişi, doğrulanmış bildirim adresi,
+  alan adı ayarları (YAYINA-ALMA bölüm 10). `kadirbasar.com` zone'u Cloudflare'de
   "pending" durumda, Workspace kayıtları birebir aktarıldı. `STUDENT_EMAIL` `"off"` (Workers Paid'e geçilmeyecek).
   Sırada: ad sunucularının Cloudflare'e çevrilmesi (DNSSEC kalktıktan sonra), Access uygulaması ve `ACCESS_AUD` (zone
   etkin olmadan kurulamıyor), `bildirim.kadirbasar.com`'da Email Routing, `npm run deploy`, gizli değerler, DMARC
   (`p=none`, onaylandı). **Ana alan adında Email Routing açılmaz:** posta Google Workspace'tedir
   ([docs/YAYINA-ALMA.md](docs/YAYINA-ALMA.md) bölüm 4).
-- **KVKK metni** yayından önce bir hukukçuya okutulmalı.
+- **KVKK metni** yayından önce bir hukukçuya okutulmalı. Metin başvurular için `info@` adresini veriyor; bu adresin
+  Google Workspace'te tanımlı olduğu doğrulanmalı (yoksa takma ad eklenir ya da metin panelden düzeltilir).
 - **Cevap bekleyen soru.** Depo sahibi "YouTube ikonu olmasın ana barda" dedi ve simge masaüstü üst menüden
   kaldırıldı. Telefondaki açılır menünün altında sosyal medya simgeleri hâlâ duruyor. Oradan da kaldırılsın mı
   diye soruldu, cevap gelmedi.
