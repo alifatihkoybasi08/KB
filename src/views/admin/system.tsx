@@ -6,6 +6,7 @@ import { AUDIT_ENTITY_LABELS, AUDIT_LABELS } from "../../lib/audit.ts";
 import { formatDateTime, formatShortDateTime } from "../../lib/format.ts";
 import { mediaUrl } from "../../lib/media.ts";
 import { excerpt } from "../../shared/text.ts";
+import { DEFAULT_THEME_ID, THEME_PREVIEW_PARAM, THEMES, type ThemeColors } from "../../shared/themes.ts";
 import { CheckField, ExternalLabel, Markdown, TextAreaField, TextField } from "../public/components.tsx";
 import { AdminPagination, CsrfField, EmptyRow, StatusBadge } from "./layout.tsx";
 
@@ -330,6 +331,84 @@ export function MessageView(props: { csrf: string; message: MessageRow; replySub
 // ---------------------------------------------------------------------------------------------------
 // Sayfa metinleri ve ayarlar
 
+/** Temanın küçük bir site taslağı: zemin, yazı, düğme, pastel bant ve koyu bant. */
+function ThemeSketch(props: { colors: ThemeColors }) {
+  const { bg, ink, accent, highlight, muted } = props.colors;
+  return (
+    <svg class="theme-option__sketch" viewBox="0 0 160 100" aria-hidden="true" focusable="false">
+      <rect x="0.5" y="0.5" width="159" height="99" rx="10" fill={bg} stroke={ink} stroke-opacity="0.18" />
+      <circle cx="17" cy="16" r="6" fill={ink} />
+      <rect x="29" y="13" width="44" height="6" rx="3" fill={ink} />
+      <rect x="116" y="10" width="32" height="12" rx="6" fill={accent} />
+      <rect x="12" y="32" width="76" height="8" rx="4" fill={ink} />
+      <rect x="12" y="44" width="96" height="4" rx="2" fill={muted} />
+      <rect x="12" y="51" width="80" height="4" rx="2" fill={muted} />
+      <rect x="6" y="62" width="72" height="32" rx="6" fill={highlight} />
+      <rect x="13" y="70" width="44" height="5" rx="2.5" fill={ink} />
+      <rect x="13" y="80" width="26" height="8" rx="4" fill={ink} />
+      <rect x="82" y="62" width="72" height="32" rx="6" fill={ink} />
+      <rect x="89" y="70" width="44" height="5" rx="2.5" fill={bg} />
+      <rect x="89" y="80" width="32" height="5" rx="2.5" fill={highlight} />
+    </svg>
+  );
+}
+
+function ThemePicker(props: { field: SettingField; value: string; error?: string | undefined }) {
+  const { field } = props;
+  const hintId = `alan-${field.name}-aciklama`;
+  return (
+    <fieldset
+      class="field-group field--full theme-picker"
+      id={`alan-${field.name}`}
+      aria-describedby={field.hint ? hintId : undefined}
+      aria-invalid={props.error ? "true" : undefined}
+    >
+      <legend>{field.label}</legend>
+      {field.hint ? (
+        <p class="field__hint" id={hintId}>
+          {field.hint}
+        </p>
+      ) : null}
+      <div class="theme-options">
+        {THEMES.map((theme) => {
+          const id = `tema-${theme.id}`;
+          return (
+            <div class="theme-option">
+              <input
+                class="theme-option__input"
+                type="radio"
+                id={id}
+                name={field.name}
+                value={theme.id}
+                checked={props.value === theme.id}
+                required
+              />
+              <label class="theme-option__label" for={id}>
+                <span class="theme-option__name">
+                  {theme.name}
+                  {theme.id === DEFAULT_THEME_ID ? <span class="theme-option__tag">ilk renkler</span> : null}
+                </span>
+                <ThemeSketch colors={theme.colors} />
+                <span class="theme-option__desc">{theme.description}</span>
+              </label>
+              <a
+                class="preview-link theme-option__preview"
+                href={`/?${THEME_PREVIEW_PARAM}=${theme.id}`}
+                target="_blank"
+                rel="noopener"
+                aria-label={`Önizle: ${theme.name} teması (yeni sekmede açılır)`}
+              >
+                Önizle
+              </a>
+            </div>
+          );
+        })}
+      </div>
+      {props.error ? <p class="field__error">{props.error}</p> : null}
+    </fieldset>
+  );
+}
+
 function SettingInput(props: { config: AppConfig; field: SettingField; value: string; error?: string | undefined }) {
   const { field } = props;
   const common = { name: field.name, label: field.label, hint: field.hint, error: props.error, full: field.full };
@@ -374,6 +453,8 @@ function SettingInput(props: { config: AppConfig; field: SettingField; value: st
       );
     case "bool":
       return <CheckField name={field.name} label={field.label} checked={props.value === "1"} error={props.error} />;
+    case "theme":
+      return <ThemePicker field={field} value={props.value} error={props.error} />;
     case "image": {
       const src = props.value ? mediaUrl(props.config, props.value) : null;
       const id = `alan-${field.name}`;
@@ -486,7 +567,9 @@ export function SettingsFormView(props: {
               {props.updatedBy ? ` · ${props.updatedBy}` : ""}
             </span>
           ) : (
-            <span class="table__muted">Henüz değiştirilmedi (varsayılan metin).</span>
+            <span class="table__muted">
+              Henüz değiştirilmedi ({props.showTitle ? "varsayılan ayar" : "varsayılan metin"}).
+            </span>
           )}
         </div>
       </div>

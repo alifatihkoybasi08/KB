@@ -9,8 +9,18 @@ import { ImageError, type SanitizedImage, sanitizeImage } from "../lib/images.ts
 import { putPublicImage } from "../lib/media.ts";
 import { SETTINGS_SCHEMAS, type Settings, type SettingsKey, saveSettingStatement } from "../lib/settings.ts";
 import { cleanInput } from "../shared/text.ts";
+import { isThemeId } from "../shared/themes.ts";
 
-export type SettingFieldKind = "text" | "textarea" | "markdown" | "int" | "bool" | "email" | "lines" | "image";
+export type SettingFieldKind =
+  | "text"
+  | "textarea"
+  | "markdown"
+  | "int"
+  | "bool"
+  | "email"
+  | "lines"
+  | "image"
+  | "theme";
 
 export interface SettingField {
   name: string;
@@ -170,6 +180,22 @@ export const PAGE_FORMS: SettingsForm[] = [
 
 /** Ayarlar: /yonetim/ayarlar sayfasında ayrı ayrı formlar. */
 export const SETTING_FORMS: SettingsForm[] = [
+  {
+    key: "appearance",
+    slug: "gorunum",
+    title: "Görünüm",
+    lead: "Sitenin renk teması. Kaydettiğinizde bütün sayfalara uygulanır; yönetim paneli kendi renklerini korur.",
+    purge: ALL_PAGES,
+    fields: [
+      {
+        name: "theme",
+        label: "Renk teması",
+        kind: "theme",
+        full: true,
+        hint: "“Önizle” siteyi o renklerle yeni sekmede açar; ziyaretçiler siz kaydedene kadar şu anki temayı görür.",
+      },
+    ],
+  },
   {
     key: "questions",
     slug: "sorular",
@@ -348,6 +374,12 @@ export function parseSettingsForm(
           fail(`“${tooLong.slice(0, 20)}…” çok uzun; her satır en çok ${field.max ?? 60} karakter olabilir.`);
         else if (lines.length > 500) fail("En çok 500 satır yazılabilir.");
         value[field.name] = lines;
+        break;
+      }
+      case "theme": {
+        values[field.name] = raw;
+        if (!isThemeId(raw)) fail("Listeden bir tema seçin.");
+        value[field.name] = raw;
         break;
       }
       case "image": {

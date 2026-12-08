@@ -284,7 +284,7 @@ async function renderSettingsPage(c: AdminCtx, override?: { form: SettingsForm; 
     c,
     {
       title: "Ayarlar",
-      lead: "Soru ve iletişim formlarının çalışması, yasaklı kelimeler ve kişisel verilerin saklama süreleri.",
+      lead: "Sitenin renk teması, soru ve iletişim formlarının çalışması, yasaklı kelimeler ve kişisel verilerin saklama süreleri.",
       ...(override ? { status: override.status, flash: null } : {}),
     },
     SETTING_FORMS.map((form, index) => {

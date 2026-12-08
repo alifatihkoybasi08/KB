@@ -9,7 +9,8 @@ Türkçe öğretmeni Kadir Başar'ın kişisel sitesi. ALES ve DGS'ye hazırlana
   soran kişiye özel kalır. Öğrenci sorusunu kendisine verilen takip bağlantısından izler.
 - **İletişim:** form ve e-posta adresi.
 - **Yönetim paneli:** hoca ve site yöneticisi Google hesabı + iki adımlı doğrulama ile girer. Sitenin yapısı
-  dışında her şey panelden düzenlenir. Panelin içinde [kullanım kılavuzu](docs/KULLANIM-KILAVUZU.md) vardır.
+  dışında her şey panelden düzenlenir; sitenin renkleri de sekiz hazır pastel temadan biriyle değiştirilir.
+  Panelin içinde [kullanım kılavuzu](docs/KULLANIM-KILAVUZU.md) vardır.
 
 Site tamamen Cloudflare'in ücretsiz katmanında çalışır: sunucu kiralanmaz. Sabit gider yalnız alan adıdır.
 Ayrıntılar ve isteğe bağlı ücretli kalemler için [docs/YAYINA-ALMA.md](docs/YAYINA-ALMA.md).
@@ -85,7 +86,8 @@ src/
   admin/            Panelde düzenlenen içerik türlerinin ve ayar formlarının tanımları
   client/           Tarayıcıda çalışan küçük betikler (fotoğraf küçültme, video oynatıcı, menü)
   styles/           Site ve panel stilleri
-  shared/           Sunucu ve tarayıcının ortak kodu (metin işleme, sınırlar, içerik filtresi)
+  shared/           Sunucu ve tarayıcının ortak kodu (metin işleme, sınırlar, içerik filtresi, renk temaları)
+  generated/        Derlemenin ürettikleri (tema stilleri, derlenen dosyaların adları, kılavuz); depoya girmez
 migrations/         Veritabanı şeması (D1)
 seed/               Örnek içerik (yalnız yerel demo için)
 scripts/            Kurulum, derleme, örnek içerik, test sunucusu

@@ -181,7 +181,7 @@ export function ContactPage(props: {
               </Notice>
             )}
           </div>
-          <aside class="panel panel--lime">
+          <aside class="panel panel--highlight">
             <h2>Bana ulaşın</h2>
             <ul class="contact-list">
               {contact.publicEmail ? (

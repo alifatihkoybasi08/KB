@@ -127,6 +127,30 @@ takip sayfası ve panel hiç önbelleğe alınmaz. Sayfa yeniden üretilirken ve
 kopya (en çok 7 gün eski) sunulur: D1'deki geçici bir aksaklıkta site açık kalır. Statik dosyaların adlarında
 içerik özeti vardır ve bir yıl önbellekte kalırlar.
 
+## Renk temaları
+
+Sitenin renkleri tek bir yerde tanımlıdır: `src/shared/themes.ts`. Her tema aynı renk rollerini doldurur (zemin,
+yazı, düğme, bant, soluk yazı…). Derleme bu listeden `src/generated/themes.css` dosyasını üretir: varsayılan tema
+`:root`'a, diğerleri `:root[data-theme="…"]` seçicisine yazılır. Stiller renkleri yalnız bu değişkenlerden alır
+(`var(--ink)`; saydam tonlar `rgb(var(--ink-rgb) / 0.16)` biçiminde); beyaz ve hata/başarı renkleri dışında
+stillerde sabit renk yoktur.
+
+- **Seçim:** Panelde **Ayarlar → Görünüm**, `appearance` ayarını yazar. İzinli değerler tema kimlikleridir;
+  veritabanındaki bozuk ya da artık olmayan bir değer varsayılan temaya düşer. Sayfa sunucuda
+  `<html data-theme="…">` ile üretilir: betik gerekmez, sayfa ilk boyamada doğru renkle gelir. Kaydedince ana
+  sayfalar önbellekten silinir; kitap, video ve soru sayfaları önbellek süresi dolunca yenilenir. Yönetim paneli
+  ve e-postalar sabit renklerindedir.
+- **Önizleme:** Herkese açık bir sayfa `?tema=<kimlik>` ile açılınca o temayla çizilir; hiçbir şey kaydedilmez.
+  Böyle bir yanıt önbellekten okunmaz, önbelleğe yazılmaz (`no-store`), arama motorlarına kapalıdır (`noindex`)
+  ve sayfanın üstünde önizleme şeridi görünür. Tarayıcı betiği site içi bağlantılara ve arama formlarına `tema`
+  değerini ekler; önizlemede site içinde gezilir. Tanınmayan değer yok sayılır.
+- **Simgeler:** Derleme her tema için ayrı bir SVG site simgesi üretir. PNG simgeler (eski tarayıcılar, telefon
+  ana ekranı) varsayılan renklerde kalır.
+- **Okunabilirlik:** `test/unit/themes.test.ts`, her temada sitede birlikte kullanılan yazı/zemin çiftlerinin
+  WCAG AA kontrastını (yazı 4,5:1, arayüz öğeleri 3:1) denetler.
+- **Yeni tema:** `THEMES` listesine bir kayıt eklemek yeter; panel listesi, ayarın izinli değerleri, stiller ve
+  simge kendiliğinden çıkar. Kontrastı yetersiz bir renk varsa test hangi çiftin kaç oranda kaldığını söyler.
+
 ## Güvenlik ve kişisel veriler
 
 - **Gizli değerler:** Tek bir ana gizli değerden (`HASH_SECRET`) amaç başına ayrı anahtarlar türetilir
@@ -155,8 +179,11 @@ kalır. YouTube eşitlemesi 50 videoluk her sayfa için iki sorgu yapar ve bir t
 
 ## Testler
 
-- `test/unit`: saf işlevler (yapılandırma, şifreleme, CSRF, TOTP, görsel temizleme, Markdown, içerik filtresi…).
+- `test/unit`: saf işlevler (yapılandırma, şifreleme, CSRF, TOTP, görsel temizleme, Markdown, içerik filtresi,
+  tema renklerinin kontrastı…).
 - `test/integration`: gerçek Workers çalışma ortamında (Miniflare) uçtan uca istekler: soru gönderme, cevaplama,
-  çakışma (409), depo tutarlılığı, saklama süreleri, YouTube eşitlemesinin sorgu ve istek sayıları.
+  çakışma (409), depo tutarlılığı, saklama süreleri, YouTube eşitlemesinin sorgu ve istek sayıları, tema seçimi,
+  önizleme ve önbellek.
 - `test/e2e`: Playwright ile gerçek tarayıcıda masaüstü ve telefon boyutunda: menüler, kitap bağlantıları,
-  video oynatıcı, fotoğraflı soru, takip ve silme, yönetici girişi (TOTP kurulumu dahil), cevaplama ve yayınlama.
+  video oynatıcı, fotoğraflı soru, takip ve silme, yönetici girişi (TOTP kurulumu dahil), cevaplama ve yayınlama,
+  tema önizlemesi ve seçimi.

@@ -4,6 +4,7 @@ import type { AppConfig } from "../../config.ts";
 import type { Announcement, SocialLink } from "../../data/public.ts";
 import { ASSETS } from "../../generated/assets.ts";
 import type { Settings } from "../../lib/settings.ts";
+import { type ThemeId, themeOrDefault } from "../../shared/themes.ts";
 import { Icon, type IconName } from "../icon.tsx";
 
 export interface Chrome {
@@ -11,6 +12,8 @@ export interface Chrome {
   settings: Settings;
   announcement: Announcement | null;
   social: SocialLink[];
+  /** Sayfa ?tema=<tema> ile açıldıysa önizlenen tema (kayıtlı temanın yerine çizilir). */
+  previewTheme?: ThemeId | null;
 }
 
 export type NavKey = "home" | "about" | "books" | "videos" | "questions" | "ask" | "contact" | "none";
@@ -114,9 +117,10 @@ function initials(name: string): string {
 }
 
 export function PublicLayout(props: { chrome: Chrome; meta: PageMeta; children?: Child }) {
-  const { config, settings, announcement, social } = props.chrome;
+  const { config, settings, announcement, social, previewTheme } = props.chrome;
   const { meta } = props;
   const site = settings.site;
+  const theme = themeOrDefault(previewTheme ?? settings.appearance.theme);
   const fullTitle = meta.path === "/" ? `${site.name} | ${site.tagline}` : `${meta.title} | ${site.name}`;
   const description = meta.description || site.description;
   const canonical = absoluteUrl(config, meta.path);
@@ -125,7 +129,7 @@ export function PublicLayout(props: { chrome: Chrome; meta: PageMeta; children?:
   const year = new Date().getUTCFullYear();
 
   return (
-    <html lang="tr">
+    <html lang="tr" data-theme={theme.id} data-theme-preview={previewTheme ? theme.id : undefined}>
       <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -141,8 +145,8 @@ export function PublicLayout(props: { chrome: Chrome; meta: PageMeta; children?:
         <meta property="og:url" content={canonical} />
         {image ? <meta property="og:image" content={image} /> : null}
         <meta name="twitter:card" content={image ? "summary_large_image" : "summary"} />
-        <meta name="theme-color" content="#f7f5ef" />
-        <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+        <meta name="theme-color" content={theme.colors.bg} />
+        <link rel="icon" href={ASSETS.favicons[theme.id]} type="image/svg+xml" />
         <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png" />
         <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
         <link rel="stylesheet" href={ASSETS.siteCss} />
@@ -165,6 +169,21 @@ export function PublicLayout(props: { chrome: Chrome; meta: PageMeta; children?:
         <a class="skip-link" href="#icerik">
           İçeriğe geç
         </a>
+        {previewTheme ? (
+          <div class="theme-preview-bar" role="status">
+            <p class="container theme-preview-bar__inner">
+              <span>
+                <strong>Önizleme:</strong> “{theme.name}” teması.{" "}
+                {previewTheme === settings.appearance.theme
+                  ? "Sitenin şu anki teması budur."
+                  : "Ziyaretçiler siteyi kayıtlı temayla görüyor; uygulamak için Ayarlar > Görünüm bölümünden seçip kaydedin."}
+              </span>
+              <a href={meta.path} data-theme-preview-exit>
+                Önizlemeyi kapat
+              </a>
+            </p>
+          </div>
+        ) : null}
         {announcement ? (
           <div class="announcement" data-announcement={String(announcement.id)}>
             <div class="announcement__inner">

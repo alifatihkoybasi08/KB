@@ -1121,6 +1121,111 @@ p {
   font-weight: 700;
 }
 
+/* ---------- Ayarlar > Görünüm: tema seçimi ---------- */
+
+.theme-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 16px;
+}
+
+/* Aynı sıradaki kartlar eşit yükseklikte; "Önizle" bağlantıları aynı hizada durur. */
+.theme-option {
+  position: relative;
+  display: grid;
+  grid-template-rows: 1fr auto;
+  gap: 8px;
+}
+
+.theme-option__input {
+  position: absolute;
+  top: 15px;
+  left: 15px;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--navy);
+}
+
+.theme-option__label {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  padding: 12px 12px 14px;
+  border: 2px solid var(--line);
+  border-radius: 16px;
+  background: var(--paper);
+  cursor: pointer;
+}
+
+.theme-option__label:hover {
+  border-color: rgba(0, 63, 114, 0.45);
+}
+
+.theme-option__input:checked + .theme-option__label {
+  border-color: var(--navy);
+  box-shadow: 0 0 0 3px var(--lime);
+}
+
+.theme-option__input:focus-visible + .theme-option__label {
+  outline: 3px solid var(--navy);
+  outline-offset: 3px;
+}
+
+.theme-option__name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-height: 24px;
+  padding-left: 30px;
+  font-weight: 800;
+}
+
+.theme-option__tag {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--navy-soft);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.theme-option__sketch {
+  width: 100%;
+  height: auto;
+}
+
+.theme-option__desc {
+  color: var(--muted);
+  font-size: 0.86rem;
+  line-height: 1.4;
+}
+
+.theme-option__preview {
+  justify-self: start;
+  margin-left: 4px;
+}
+
+@media (max-width: 560px) {
+  .theme-options {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .theme-option__label {
+    padding: 10px 10px 12px;
+  }
+
+  .theme-option__input {
+    top: 13px;
+    left: 13px;
+  }
+
+  .theme-option__name {
+    padding-left: 28px;
+  }
+}
+
 .field-group {
   display: grid;
   gap: 8px;

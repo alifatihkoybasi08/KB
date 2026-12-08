@@ -3,6 +3,7 @@
 // ayar yüzünden açılmaz hale gelmez). Ayarların yapısı (hangi alanların olduğu) koddadır.
 import { z } from "zod";
 import { DEFAULT_KVKK_MD } from "../content/kvkk.ts";
+import { DEFAULT_THEME_ID, THEME_IDS } from "../shared/themes.ts";
 
 const text = (max: number) => z.string().max(max);
 
@@ -64,6 +65,10 @@ export const SETTINGS_SCHEMAS = {
   retention: z.object({
     unansweredQuestionDays: z.number().int().min(30).max(3650),
     contactMessageDays: z.number().int().min(30).max(3650),
+  }),
+  appearance: z.object({
+    /** Sitenin renk teması (src/shared/themes.ts). Tanınmayan bir değer varsayılan temaya döner. */
+    theme: z.enum(THEME_IDS),
   }),
 } as const;
 
@@ -143,6 +148,9 @@ export const DEFAULT_SETTINGS: Settings = {
   retention: {
     unansweredQuestionDays: 365,
     contactMessageDays: 730,
+  },
+  appearance: {
+    theme: DEFAULT_THEME_ID,
   },
 };
 

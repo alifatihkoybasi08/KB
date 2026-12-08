@@ -2,7 +2,7 @@
 
 Bu kılavuz, kadirbasar.com yönetim panelinde yapabileceğiniz her şeyi adım adım anlatır. Panelde kaybolursanız sol menünün en altındaki **Kullanım kılavuzu** bağlantısıyla bu sayfaya dönebilirsiniz.
 
-Kısaca: sitenin **yapısı** (menüler, sayfa düzeni, renkler) sabittir; **içindeki her şey** (yazılar, fotoğraflar, kitaplar, videolar, soru-cevaplar, duyurular, sosyal medya hesapları) bu panelden değiştirilebilir.
+Kısaca: sitenin **yapısı** (menüler, sayfa düzeni) sabittir; **içindeki her şey** (yazılar, fotoğraflar, kitaplar, videolar, soru-cevaplar, duyurular, sosyal medya hesapları) bu panelden değiştirilebilir. Sitenin renklerini de hazır temalardan biriyle değiştirebilirsiniz (11. bölüm).
 
 ## 1. Panele giriş
 
@@ -208,8 +208,12 @@ Her sayfada **Kaydet**ten sonra **Sitede gör** bağlantısıyla sonucu kontrol 
 
 ## 11. Ayarlar
 
-**Ayarlar** sayfasında dört bölüm vardır; her biri kendi **Kaydet** düğmesiyle kaydedilir:
+**Ayarlar** sayfasında beş bölüm vardır; her biri kendi **Kaydet** düğmesiyle kaydedilir:
 
+- **Görünüm:** Sitenin renk teması. Sekiz hazır tema vardır; hepsinde yazıların rahat okunduğu denetlenmiştir. Listede “ilk renkler” etiketiyle gösterilen **Lacivert**, sitenin ilk tasarımındaki renklerdir.
+  1. Bir temanın altındaki **Önizle** bağlantısına basın. Site o renklerle yeni sekmede açılır; sayfalar arasında gezebilirsiniz. Üstteki şerit önizlemede olduğunuzu hatırlatır. Ziyaretçiler bu sırada hiçbir değişiklik görmez.
+  2. Beğendiğiniz temayı seçip **Kaydet**e basın. Site artık bütün ziyaretçilere bu renklerle görünür. Yönetim paneli kendi renklerini korur; sitenin gönderdiği e-postalar da değişmez.
+  3. Değişiklik genellikle hemen görünür; bazı sayfalar en çok 2 dakika eski renklerle görünebilir (16. bölüm).
 - **Soru alma:** Soru formunu geçici olarak kapatabilir (örnek: tatildeyken), kapalıyken gösterilecek mesajı yazabilir, öğrenci başına günlük soru sınırını değiştirebilir ve yeni soru gelince e-posta alıp almayacağınızı seçebilirsiniz.
 - **İletişim formu:** Aynı seçenekler iletişim formu için.
 - **Yasaklı kelimeler:** Site yaygın küfür ve hakaretleri zaten tanır ve bu sözcükleri içeren soruları kabul etmez. Buraya yalnız ek kelimeler yazın; her satıra bir kelime:

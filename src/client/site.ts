@@ -442,7 +442,37 @@ function initTrackForm(): void {
 }
 
 // ---------------------------------------------------------------------------------------------------
+// Tema önizlemesi: yönetim panelinden "Önizle" ile açılan sayfada (?tema=...) site içi bağlantılar ve
+// arama formları da aynı temayla açılır; böylece önizlenen renklerle sitede gezilebilir. Sunucu yalnız
+// tanıdığı temada <html data-theme-preview> yazar.
 
+function initThemePreview(): void {
+  const theme = document.documentElement.dataset.themePreview ?? "";
+  if (!/^[a-z]+$/.test(theme)) return;
+  const here = window.location;
+  const sitePage = (url: URL) =>
+    url.origin === here.origin && !url.pathname.startsWith("/yonetim") && !/\.[a-z0-9]+$/i.test(url.pathname);
+  for (const link of $all<HTMLAnchorElement>("a[href]")) {
+    if (link.hasAttribute("data-theme-preview-exit") || (link.getAttribute("href") ?? "").startsWith("#")) continue;
+    const url = new URL(link.href, here.href);
+    if (!sitePage(url)) continue;
+    url.searchParams.set("tema", theme);
+    link.href = url.pathname + url.search + url.hash;
+  }
+  for (const form of $all<HTMLFormElement>("form")) {
+    if (form.method.toLowerCase() !== "get" || !sitePage(new URL(form.action, here.href))) continue;
+    if (form.querySelector('input[name="tema"]')) continue;
+    const input = document.createElement("input");
+    input.type = "hidden";
+    input.name = "tema";
+    input.value = theme;
+    form.append(input);
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------
+
+initThemePreview();
 initAnnouncement();
 initPlayers();
 initCopy();

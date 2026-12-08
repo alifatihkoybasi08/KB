@@ -184,7 +184,7 @@ export function QuestionsPage(props: {
               maxlength={100}
               placeholder="Sorularda ara: paragraf, sözel mantık…"
             />
-            <button class="button button--navy" type="submit">
+            <button class="button button--ink" type="submit">
               <Icon name="search" /> Ara
             </button>
           </form>

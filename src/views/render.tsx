@@ -13,6 +13,7 @@ import {
 } from "../data/public.ts";
 import { nowIso } from "../lib/db.ts";
 import { settingsFromRows } from "../lib/settings.ts";
+import { previewThemeFromUrl } from "../shared/themes.ts";
 import type { AppEnv } from "../types.ts";
 import { type Chrome, type PageMeta, PublicLayout } from "./public/layout.tsx";
 
@@ -40,6 +41,7 @@ export async function loadChrome(c: Ctx): Promise<Chrome> {
     settings: settingsFromRows((settingsRows?.results ?? []) as { key: string; value: string }[]),
     announcement: ((announcementRows?.results ?? [])[0] as Announcement | undefined) ?? null,
     social: (socialRows?.results ?? []) as SocialLink[],
+    previewTheme: previewThemeFromUrl(c.req.url),
   };
 }
 
@@ -51,15 +53,18 @@ export interface PublicPageOptions {
 }
 
 export function renderPublic(c: Ctx, chrome: Chrome, meta: PageMeta, content: Child, options: PublicPageOptions = {}) {
-  if (meta.turnstile) c.set("csp", { ...c.var.csp, turnstile: true });
-  if (meta.noindex) c.set("noindex", true);
-  if (options.cacheable) c.set("cacheable", true);
+  // Tema önizlemesi (?tema=...) hiçbir zaman saklanmaz ve arama motorlarına kapalıdır.
+  const preview = Boolean(chrome.previewTheme);
+  const pageMeta = preview ? { ...meta, noindex: true } : meta;
+  if (pageMeta.turnstile) c.set("csp", { ...c.var.csp, turnstile: true });
+  if (pageMeta.noindex) c.set("noindex", true);
+  if (options.cacheable && !preview) c.set("cacheable", true);
   return sendHtml(
     c,
-    <PublicLayout chrome={chrome} meta={meta}>
+    <PublicLayout chrome={chrome} meta={pageMeta}>
       {content}
     </PublicLayout>,
     options.status ?? 200,
-    options.headers,
+    preview ? { ...options.headers, "Cache-Control": "no-store" } : options.headers,
   );
 }

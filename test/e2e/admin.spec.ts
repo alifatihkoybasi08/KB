@@ -1,4 +1,5 @@
-// Yönetim paneli: giriş, iki adımlı doğrulama kurulumu, kılavuz ve bir sorunun cevaplanıp yayınlanması.
+// Yönetim paneli: giriş, iki adımlı doğrulama kurulumu, kılavuz, bir sorunun cevaplanıp yayınlanması ve
+// sitenin renk temasının değiştirilmesi.
 import { expect, test } from "@playwright/test";
 import { base32Decode, currentStep, totpCode } from "../../src/lib/totp.ts";
 import { askQuestion, watchErrors } from "./support.ts";
@@ -50,6 +51,33 @@ test("öğretmen giriş yapar, doğrulamayı kurar ve gelen soruyu cevaplayıp y
   await publicPage.goto("/sorular");
   await publicPage.locator('main a[href^="/sorular/"]', { hasText: testInfo.project.name }).first().click();
   await expect(publicPage.locator("main")).toContainText("mecaz anlamda");
+
+  // Görünüm: tema önizlenir, seçilip kaydedilir ve site yeni renklerle açılır.
+  await page.goto("/yonetim/ayarlar");
+  const appearance = page.locator("#form-gorunum");
+  await expect(appearance.locator('input[name="theme"]')).toHaveCount(8);
+  await expect(appearance.locator('input[value="lacivert"]')).toBeChecked();
+  const [preview] = await Promise.all([
+    page.context().waitForEvent("page"),
+    appearance.getByRole("link", { name: "Önizle: Gül teması" }).click(),
+  ]);
+  await expect(preview).toHaveURL(/\/\?tema=gul$/);
+  await expect(preview.locator(".theme-preview-bar")).toContainText("“Gül” teması");
+  await preview.close();
+  await appearance.locator('label[for="tema-gul"]').click();
+  await expect(appearance.locator('input[value="gul"]')).toBeChecked();
+  await appearance.getByRole("button", { name: "Kaydet" }).click();
+  await expect(page.locator(".flash")).toContainText("“Görünüm” kaydedildi.");
+  await publicPage.goto("/");
+  await expect(publicPage.locator("html")).toHaveAttribute("data-theme", "gul");
+  await expect(publicPage.locator(".theme-preview-bar")).toHaveCount(0);
+
+  // Sonraki testler ilk renklerle çalışsın diye varsayılan temaya dönülür.
+  await page.locator('#form-gorunum label[for="tema-lacivert"]').click();
+  await page.locator("#form-gorunum").getByRole("button", { name: "Kaydet" }).click();
+  await expect(page.locator(".flash")).toContainText("“Görünüm” kaydedildi.");
+  await publicPage.goto("/");
+  await expect(publicPage.locator("html")).toHaveAttribute("data-theme", "lacivert");
   await visitor.close();
   expect(errors).toEqual([]);
 });

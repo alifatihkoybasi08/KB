@@ -112,7 +112,7 @@ export function BookPage(props: {
                 <div class="button-row">
                   {links.map((link, index) => (
                     <a
-                      class={index === 0 ? "button" : "button button--navy"}
+                      class={index === 0 ? "button" : "button button--ink"}
                       href={link.url}
                       target="_blank"
                       rel="noopener noreferrer"

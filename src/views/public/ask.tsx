@@ -63,7 +63,7 @@ export interface AskFormState {
 function AskSteps(props: { perDay: number; studentEmails: boolean }) {
   return (
     <aside class="ask-aside">
-      <div class="panel panel--navy">
+      <div class="panel panel--ink">
         <h2>Nasıl işliyor?</h2>
         <ol class="steps">
           <li>Sorunu yaz, istersen fotoğrafını ekle. Üye olman gerekmez.</li>
@@ -302,7 +302,7 @@ export function AskDonePage(props: {
               {url}
             </code>
             <div class="button-row">
-              <button class="button button--navy button--small" type="button" data-copy="takip-baglantisi" hidden>
+              <button class="button button--ink button--small" type="button" data-copy="takip-baglantisi" hidden>
                 <Icon name="copy" /> Bağlantıyı kopyala
               </button>
               <a class="button button--small" href={url}>
@@ -425,7 +425,7 @@ export function TrackResultPage(props: {
               </p>
               <CheckField name="silme_onayi" required label="Evet, sorumun kalıcı olarak silinmesini istiyorum." />
               <div class="form-actions">
-                <button class="button button--navy" type="submit">
+                <button class="button button--ink" type="submit">
                   Sorumu sil
                 </button>
               </div>

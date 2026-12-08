@@ -5,11 +5,14 @@
 //   4. src/generated/assets.ts: dosya adlarının listesi (sunucu sayfalara doğru adresleri yazar)
 //   5. src/generated/guide.ts: docs/KULLANIM-KILAVUZU.md (yönetim panelinde gösterilir)
 //   6. public/_headers: statik dosyaların önbellek ve güvenlik başlıkları
+//   7. src/generated/themes.css: renk temalarının CSS değişkenleri (src/shared/themes.ts'ten; site.css
+//      içe aktarır) ve her tema için sekme simgesi -> public/assets/img/favicon-<tema>-<özet>.svg
 import { createHash } from "node:crypto";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import * as esbuild from "esbuild";
+import { THEMES, themedFavicon, themesCss } from "../src/shared/themes.ts";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 process.chdir(root);
@@ -26,6 +29,9 @@ async function writeIfChanged(path, content) {
 await Promise.all(["js", "css", "fonts", "img"].map((dir) => rm(`${outdir}/${dir}`, { recursive: true, force: true })));
 await mkdir("src/generated", { recursive: true });
 await mkdir(`${outdir}/img`, { recursive: true });
+
+// Tema değişkenleri CSS derlemesinden önce yazılmalı: site.css bu dosyayı içe aktarır.
+await writeIfChanged("src/generated/themes.css", themesCss());
 
 const common = { bundle: true, minify: true, metafile: true, logLevel: "warning", legalComments: "none" };
 
@@ -57,9 +63,20 @@ function outputFor(result, entry) {
   throw new Error(`Derleme çıktısı bulunamadı: ${entry}`);
 }
 
+const hash = (content) => createHash("sha256").update(content).digest("hex").slice(0, 10);
+
 const icons = await readFile("src/assets/icons.svg");
-const iconsName = `icons-${createHash("sha256").update(icons).digest("hex").slice(0, 10)}.svg`;
+const iconsName = `icons-${hash(icons)}.svg`;
 await writeFile(`${outdir}/img/${iconsName}`, icons);
+
+const faviconSvg = await readFile("public/favicon.svg", "utf8");
+const favicons = {};
+for (const theme of THEMES) {
+  const svg = themedFavicon(faviconSvg, theme.colors);
+  const name = `favicon-${theme.id}-${hash(svg)}.svg`;
+  await writeFile(`${outdir}/img/${name}`, svg);
+  favicons[theme.id] = `/assets/img/${name}`;
+}
 
 const manifest = {
   siteJs: outputFor(js, "src/client/site.ts"),
@@ -67,6 +84,7 @@ const manifest = {
   siteCss: outputFor(css, "src/styles/site.css"),
   adminCss: outputFor(css, "src/styles/admin.css"),
   icons: `/assets/img/${iconsName}`,
+  favicons,
 };
 
 await writeIfChanged(
@@ -95,4 +113,8 @@ await writeIfChanged(
   ].join("\n"),
 );
 
-console.log(`build: ${Object.values(manifest).join(", ")}`);
+console.log(
+  `build: ${Object.values(manifest)
+    .filter((value) => typeof value === "string")
+    .join(", ")}, ${THEMES.length} tema`,
+);

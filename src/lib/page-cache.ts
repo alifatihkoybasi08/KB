@@ -7,7 +7,10 @@
 //     D1'deki geçici bir aksaklıkta site açık kalır.
 //   * Önbellek anahtarında yalnız sayfanın kullandığı sorgu parametreleri tutulur; rastgele parametrelerle
 //     önbelleğin şişirilmesi engellenir.
+//   * Tema önizlemesi (?tema=<geçerli tema>) önbellekten okunmaz ve önbelleğe yazılmaz: önizlenen renkler
+//     hiçbir zaman ziyaretçilere sunulan kopyaya karışmaz.
 import type { MiddlewareHandler } from "hono";
+import { previewThemeFromUrl } from "../shared/themes.ts";
 import type { AppEnv } from "../types.ts";
 import { applySecurityHeaders } from "./security-headers.ts";
 
@@ -28,7 +31,7 @@ export function cacheKey(url: string): Request {
 export function pageCache(): MiddlewareHandler<AppEnv> {
   return async (c, next) => {
     const seconds = c.var.config.publicCacheSeconds;
-    if (c.req.method !== "GET" || seconds === 0) return next();
+    if (c.req.method !== "GET" || seconds === 0 || previewThemeFromUrl(c.req.url)) return next();
 
     const cache = caches.default;
     const key = cacheKey(c.req.url);

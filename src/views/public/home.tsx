@@ -86,18 +86,18 @@ export function HomePage(props: { config: AppConfig; settings: Settings; social:
         </section>
       ) : null}
 
-      <section class="band band--lime" aria-labelledby="soru-bandi-baslik">
+      <section class="band band--highlight" aria-labelledby="soru-bandi-baslik">
         <div class="container band__center">
           <h2 id="soru-bandi-baslik">{home.askBandTitle}</h2>
           {home.askBandText ? <p>{home.askBandText}</p> : null}
-          <a class="button button--navy" href="/soru-sor">
+          <a class="button button--ink" href="/soru-sor">
             Soru sor
           </a>
         </div>
       </section>
 
       {featured ? (
-        <section class="band band--navy" aria-labelledby="videolar-baslik">
+        <section class="band band--ink" aria-labelledby="videolar-baslik">
           <div class="container">
             <div class="youtube-band">
               <div class="youtube-band__text">
