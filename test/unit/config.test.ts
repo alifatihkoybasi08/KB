@@ -4,31 +4,7 @@ import type { Bindings } from "../../src/bindings.ts";
 import { PLACEHOLDER, parseConfig } from "../../src/config.ts";
 import { DAILY_CRON, LIVE_CRON, QUEUE_CRON } from "../../src/crons.ts";
 import wranglerSource from "../../wrangler.jsonc?raw";
-
-/** JSONC (yorumlu JSON): metin içindeki "//" dokunulmadan yorumlar ve sondaki virgüller atılır. */
-function parseJsonc(source: string): unknown {
-  let out = "";
-  let inString = false;
-  for (let i = 0; i < source.length; i++) {
-    const ch = source[i];
-    if (inString) {
-      out += ch;
-      if (ch === "\\") out += source[++i] ?? "";
-      else if (ch === '"') inString = false;
-    } else if (ch === '"') {
-      inString = true;
-      out += ch;
-    } else if (ch === "/" && source[i + 1] === "/") {
-      while (i < source.length && source[i] !== "\n") i++;
-      out += "\n";
-    } else if (ch === "/" && source[i + 1] === "*") {
-      i = source.indexOf("*/", i + 2) + 1;
-    } else {
-      out += ch;
-    }
-  }
-  return JSON.parse(out.replace(/,(\s*[}\]])/g, "$1"));
-}
+import { parseJsonc } from "../jsonc.ts";
 
 /** .dev.vars biçimi: "AD=değer" satırları; "#" ile başlayan satırlar yorumdur. */
 function parseDevVars(source: string): Record<string, string> {
