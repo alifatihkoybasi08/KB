@@ -62,7 +62,7 @@
     "TURNSTILE_SITE_KEY": "",
     // outbox: e-postalar gönderilmez, yönetim panelindeki "Giden posta" ekranında görünür.
     "EMAIL_MODE": "outbox",
-    "EMAIL_FROM": "bildirim@kadirbasar.com",
+    "EMAIL_FROM": "site@bildirim.kadirbasar.com",
     // on: öğrenci isterse sorusu cevaplanınca e-postayla haber alır (canlıda Workers Paid planı gerekir).
     "STUDENT_EMAIL": "on",
     "MEDIA_BASE_URL": "",
@@ -102,7 +102,7 @@
         "TURNSTILE_MODE": "on",
         "TURNSTILE_SITE_KEY": "0x4AAAAAAGmiFrAvNu-AkB3G",
         "EMAIL_MODE": "cloudflare",
-        "EMAIL_FROM": "bildirim@kadirbasar.com",
+        "EMAIL_FROM": "site@bildirim.kadirbasar.com",
         // "on" yalnız Workers Paid planıyla çalışır (ücretsiz plan yalnız doğrulanmış adreslere gönderir);
         // "off": soru formunda e-posta alanı görünmez, öğrenci cevabı takip bağlantısından izler.
         // Karar verilmeden yayına alınmasın diye yer tutucu bırakıldı (docs/YAYINA-ALMA.md).

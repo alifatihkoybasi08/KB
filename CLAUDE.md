@@ -88,11 +88,13 @@ Bu durumda ya `npm install -g npm@11` ile npm'i güncelleyin ya da araçları do
 
 ## Açık işler
 
-- **Canlıya alma yapılmadı.** [docs/YAYINA-ALMA.md](docs/YAYINA-ALMA.md) adımları Cloudflare hesabı ve alan adı
-  sahibinin girişini gerektirir: `wrangler login`, Zero Trust ve Google girişi, gizli değerler. Bu adımlar depo
-  sahibiyle birlikte, adım adım yapılır.
-- **`STUDENT_EMAIL` kararı bekliyor.** Öğrencilere "sorun cevaplandı" e-postası gönderilip gönderilmeyeceği
-  henüz kararlaştırılmadı (YAYINA-ALMA 4.3).
+- **Canlıya alma sürüyor.** Hazır olanlar: Cloudflare hesabı, D1 (`database_id` `wrangler.jsonc`'de), iki kapalı R2
+  kovası, Turnstile, Zero Trust ve Google girişi, doğrulanmış bildirim adresi. `kadirbasar.com` zone'u Cloudflare'de
+  "pending" durumda, Workspace kayıtları birebir aktarıldı. `STUDENT_EMAIL` `"off"` (Workers Paid'e geçilmeyecek).
+  Sırada: ad sunucularının Cloudflare'e çevrilmesi (DNSSEC kalktıktan sonra), Access uygulaması ve `ACCESS_AUD` (zone
+  etkin olmadan kurulamıyor), `bildirim.kadirbasar.com`'da Email Routing, `npm run deploy`, gizli değerler, DMARC
+  (`p=none`, onaylandı). **Ana alan adında Email Routing açılmaz:** posta Google Workspace'tedir
+  ([docs/YAYINA-ALMA.md](docs/YAYINA-ALMA.md) bölüm 4).
 - **KVKK metni** yayından önce bir hukukçuya okutulmalı.
 - **Cevap bekleyen soru.** Depo sahibi "YouTube ikonu olmasın ana barda" dedi ve simge masaüstü üst menüden
   kaldırıldı. Telefondaki açılır menünün altında sosyal medya simgeleri hâlâ duruyor. Oradan da kaldırılsın mı

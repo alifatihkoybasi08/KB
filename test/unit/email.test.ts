@@ -23,7 +23,7 @@ describe("e-posta", () => {
 
   it("geçersiz adresle ileti oluşturmaz", () => {
     const base = {
-      from: "bildirim@kadirbasar.com",
+      from: "site@bildirim.kadirbasar.com",
       fromName: "Kadir Başar",
       subject: "x",
       text: "x",
@@ -36,7 +36,7 @@ describe("e-posta", () => {
 
   it("çok parçalı ileti metin ve HTML bölümlerini taşır", () => {
     const mime = buildMime({
-      from: "bildirim@kadirbasar.com",
+      from: "site@bildirim.kadirbasar.com",
       fromName: "Kadir Başar",
       to: "ogrenci@ornek.com",
       subject: "Sorunuz cevaplandı",

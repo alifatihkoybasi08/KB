@@ -88,26 +88,31 @@ kendi adresinden (`/medya/…`) sunulur.
 
 ## 4. E-posta
 
-### 4.1 Gelen posta: info@kadirbasar.com (ücretsiz)
+Alan adının postası Google Workspace'tedir (`iletisim@kadirbasar.com`). Workspace'in DNS kayıtlarına (MX, SPF,
+`google._domainkey` DKIM) dokunulmaz.
 
-Alan adına gelen postayı hocanın Gmail adresine yönlendirir.
+> **Ana alan adında (`kadirbasar.com`) Email Routing'i açmayın.** Email Routing alan adının MX kayıtlarını
+> kendisine çevirir; Workspace'e gelen posta durur. Site e-postaları bu yüzden ayrı bir alt alan adından gönderilir.
 
-1. **Compute → Email Service → Email Routing** (eski arayüzde alan adının altında **Email → Email Routing**) →
-   **Enable Email Routing**. Cloudflare'in önerdiği DNS kayıtlarını ekleyin.
-2. **Destination addresses** → hocanın Gmail adresini ekleyin. Gmail'e gelen doğrulama e-postasındaki
-   **Verify email address** bağlantısına tıklayın.
-3. **Routing rules → Create address:** `info` → **Send to an email** → hocanın Gmail adresi.
-4. Aynı yönlendirmeyi `bildirim` için de ekleyin. Site e-postaları `bildirim@kadirbasar.com` adresinden gönderir;
-   bir öğrenci bu e-postayı yanıtlarsa yanıtı kaybolmaz, hocaya ulaşır.
+### 4.1 Gönderen alt alan adı: bildirim.kadirbasar.com (ücretsiz)
 
-Email Routing yalnız gelen postayı yönlendirir. Hoca, gelen e-postalara Gmail'den kendi adresiyle yanıt verir.
+Cloudflare bir Worker'ın e-posta gönderebilmesi için gönderen adresin alan adında Email Routing'in açık olmasını
+ister. Gönderen adres bu yüzden `site@bildirim.kadirbasar.com`'dur (`EMAIL_FROM`). Alan adının Cloudflare'de etkin
+(active) olması gerekir; ad sunucuları değişmeden açılamaz.
+
+1. **Compute → Email Service → Email Routing → Settings → Subdomains → Add subdomain:** `bildirim`. Cloudflare yalnız
+   `bildirim.kadirbasar.com` adına üç MX ve bir SPF kaydı ekler.
+2. Açmadan önce ve sonra DNS kayıtlarını karşılaştırın: ana alan adındaki MX, SPF ve DKIM kayıtları aynı kalmalı.
+   Biri değiştiyse Email Routing'i kapatın, kayıtları geri getirin; site bildirimsiz de çalışır, hoca panele bakar.
+3. **Routing rules:** `site@bildirim.kadirbasar.com` → `iletisim@kadirbasar.com`. Bildirimi yanıtlayan olursa yanıt
+   kaybolmaz.
 
 ### 4.2 Hocaya bildirimler (ücretsiz)
 
 Site, yeni soru ve iletişim mesajı geldiğinde hocaya e-posta gönderir. Cloudflare'in ücretsiz planında bir Worker
-yalnız hesapta doğrulanmış adreslere e-posta gönderebilir. Bu yüzden bildirim adresi (`NOTIFY_EMAIL`, bölüm 7.2)
-4.1'de doğruladığınız adres olmalıdır. Gönderen adres `bildirim@kadirbasar.com`'dur (`EMAIL_FROM`); Email Routing
-açıkken ayrıca bir ayar gerekmez.
+yalnız hesapta doğrulanmış adreslere e-posta gönderebilir: **Email Routing → Destination addresses** →
+`iletisim@kadirbasar.com` eklenir ve gelen doğrulama e-postasındaki **Verify email address** bağlantısına tıklanır.
+Aynı adres `NOTIFY_EMAIL` gizli değerine yazılır (bölüm 7.2).
 
 ### 4.3 Öğrencilere "sorun cevaplandı" e-postası (karar gerekiyor)
 
@@ -217,7 +222,7 @@ Komut değeri sorar; yapıştırıp Enter'a basın (ekranda görünmez). Kayıt 
 | ---------------------- | -------------------------------------------------------------------------------------- |
 | `HASH_SECRET`          | Rastgele, en az 32 karakter. Aşağıdaki komutla üretin.                                 |
 | `ADMIN_EMAILS`         | Panele girebilecek Google adresleri, virgülle: `<hocanın adresi>,<yöneticinin adresi>` |
-| `NOTIFY_EMAIL`         | Bildirimlerin gideceği, 4.1'de doğrulanmış adres                                       |
+| `NOTIFY_EMAIL`         | Bildirimlerin gideceği, 4.2'de doğrulanmış adres                                       |
 | `TURNSTILE_SECRET_KEY` | Turnstile secret key (bölüm 5)                                                         |
 | `YOUTUBE_API_KEY`      | İsteğe bağlı: oynatma listelerinin eşitlenmesi ve canlı yayının durumu için (aşağıda)  |
 
@@ -301,7 +306,8 @@ içerik (`seed/`) canlıya kendiliğinden aktarılmaz.
       görünüyor; sonra silindi.
 - [ ] Hocaya "yeni soru" e-postası geldi (panelde **Giden posta**'da "Gönderildi").
 - [ ] İletişim formundan gelen mesaj panelde görünüyor ve hocaya e-postası geldi.
-- [ ] Dışarıdan `info@kadirbasar.com` adresine gönderilen e-posta hocanın Gmail'ine düştü.
+- [ ] Ana alan adının MX, SPF ve DKIM kayıtları Google Workspace'inkilerle aynı; `iletisim@kadirbasar.com`
+      dışarıdan e-posta alıyor.
 - [ ] YouTube anahtarı girildiyse **YouTube'dan eşitle** çalışıyor.
 - [ ] Canlı yayın: Kadir Hoca'nın kanalında "Liste dışı" bir deneme yayını planlandı ve panelde **Canlı
       yayınlar**'a eklendi. Ana sayfada geri sayım penceresi görünüyor; yayın sayfasında oynatıcı açılıyor ve
