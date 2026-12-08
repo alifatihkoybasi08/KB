@@ -19,7 +19,15 @@ function parseDevVars(source: string): Record<string, string> {
 interface WranglerConfig {
   vars: Record<string, string>;
   triggers: { crons: string[] };
-  env: { production: { vars: Record<string, string>; triggers: { crons: string[] } } };
+  env: {
+    production: {
+      vars: Record<string, string>;
+      triggers: { crons: string[] };
+      routes?: { pattern: string; custom_domain?: boolean }[];
+      workers_dev?: boolean;
+      preview_urls?: boolean;
+    };
+  };
 }
 
 const wrangler = parseJsonc(wranglerSource) as WranglerConfig;
@@ -58,6 +66,24 @@ describe("yapılandırma", () => {
   it("canlıda gönderen adres alt alan adında: ana alan adının postası Google Workspace'te kalır", () => {
     // Email Routing gönderen adresin alan adında açılmalı; ana alan adında açılırsa MX değişir, Workspace postası durur.
     expect(wrangler.env.production.vars.EMAIL_FROM).toMatch(/^[a-z0-9.-]+@bildirim\.kadirbasar\.com$/);
+  });
+
+  it("canlı adresler tutarlı: site ya alan adından ya da (yayın öncesi) workers.dev'den açılır, ikisinden birden değil", () => {
+    const production = wrangler.env.production;
+    // Sürüm önizleme adresleri Cloudflare Access korumasının dışında kalır: her zaman kapalı.
+    expect(production.preview_urls).toBe(false);
+    const site = new URL(production.vars.SITE_URL ?? "");
+    const routes = production.routes ?? [];
+    if (routes.length > 0) {
+      // Alan adı bağlıyken workers.dev kapalı: panel Access'i atlayan ikinci bir adresten açılmaz.
+      expect(production.workers_dev).toBe(false);
+      expect(routes.every((route) => route.custom_domain === true)).toBe(true);
+      expect(routes.map((route) => route.pattern)).toContain(site.hostname);
+    } else {
+      // Yayın öncesi: alan adı bağlı değil; site yalnız Worker'ın workers.dev adresinden açılır.
+      expect(production.workers_dev).toBe(true);
+      expect(site.hostname).toMatch(/^kadirbasar-production\.[a-z0-9-]+\.workers\.dev$/);
+    }
   });
 
   it("canlı ortam doldurulmamış değerlerle çalışmayı reddeder", () => {

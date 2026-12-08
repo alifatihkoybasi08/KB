@@ -76,7 +76,7 @@ npm run db:migrate
 | `npm run check`      | Derleme + biçim/kalite denetimi (Biome) + tip denetimi + testler.                     |
 | `npm run format`     | Biçimlendirme ve otomatik düzeltmeler.                                                |
 | `npm run blocklist`  | Yasaklı kelime listesini koda işler (ayrıntı: `scripts/blocklist.mjs`).               |
-| `npm run deploy`     | Canlıya alma: denetimler, veritabanı göçleri, yayın (bkz. docs/YAYINA-ALMA.md).       |
+| `npm run deploy`     | Elle yayın (yedek yol). Normalde `main` dalı Workers Builds ile yayınlanır.           |
 
 Tarayıcı testleri ilk kez çalıştırılmadan önce tarayıcıyı bir kez indirin:
 

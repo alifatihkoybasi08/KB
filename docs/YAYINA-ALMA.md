@@ -1,8 +1,8 @@
 # Yayına alma
 
 Bu belge siteyi `kadirbasar.com` adresinde yayına almak için gereken hesapları ve adımları sırasıyla anlatır.
-Kurulum bir kez yapılır; sonraki güncellemeler tek komutla yayınlanır (`npm run deploy`). Sistemin nasıl
-çalıştığı [MIMARI.md](MIMARI.md), panelin kullanımı [KULLANIM-KILAVUZU.md](KULLANIM-KILAVUZU.md) belgesindedir.
+Kurulum bir kez yapılır; sonra GitHub'da `main` dalına gönderilen kod kendiliğinden yayınlanır (bölüm 8). Sistemin
+nasıl çalıştığı [MIMARI.md](MIMARI.md), panelin kullanımı [KULLANIM-KILAVUZU.md](KULLANIM-KILAVUZU.md) belgesindedir.
 
 `wrangler.jsonc` içinde `DOLDURULACAK` yazan her alan bu belgedeki bir adımda doldurulur. Biri boş kalırsa ya da
 bir gizli değer eksikse site canlıda çalışmayı reddeder ve "kısa bir bakımda" sayfası gösterir: eksik ya da
@@ -143,7 +143,7 @@ Aynı adres `NOTIFY_EMAIL` gizli değerine yazılır (bölüm 7.2).
 
 Bu iki koşul olmadan `"on"` seçilirse öğrenci e-postaları gönderilemez (Cloudflare `E_RECIPIENT_PLAN_RESTRICTED`
 hatası verir). Site çalışmaya devam eder; e-postalar panelde **Giden posta** ekranında hata olarak görünür. Karar
-sonradan değiştirilebilir: değeri değiştirip `npm run deploy` çalıştırmak yeter.
+sonradan değiştirilebilir: değeri değiştirip `main` dalına göndermek yeter (bölüm 8).
 
 ## 5. Bot koruması (Turnstile)
 
@@ -190,8 +190,9 @@ Cloudflare tarafı:
 
 ### 6.3 Access uygulaması
 
-Access uygulaması ancak alan adı Cloudflare'de etkin (active) olunca eklenebilir; "pending" durumda Cloudflare
-"domain does not belong to zone" hatası verir.
+`kadirbasar.com` adresleri Access uygulamasına ancak alan adı Cloudflare'de etkin (active) olunca eklenebilir;
+"pending" durumda Cloudflare "domain does not belong to zone" hatası verir. O zamana kadar uygulama Worker'ın
+workers.dev adresini korur (8.1).
 
 1. **Zero Trust → Access controls → Applications** (eski arayüzde **Access → Applications**) →
    **Add an application → Self-hosted**.
@@ -199,6 +200,8 @@ Access uygulaması ancak alan adı Cloudflare'de etkin (active) olunca eklenebil
    yapılmazsa daha önce kapatır.
 3. Korunacak adresler (**Public hostname**): alan adı `kadirbasar.com` olan iki satır ekleyin; yolları `yonetim` ve
    `yonetim/*`. Joker karakterli yol (`yonetim/*`) üst yolu (`/yonetim`) kapsamadığı için ikisi birlikte gerekir.
+   Yayın öncesi düzende (8.1) bunların yerine tek satır vardır: `kadirbasar-production.kadirbasar.workers.dev`, yol
+   boş (adresin tamamı korunur).
 4. Giriş yöntemi olarak yalnız **Google**'ı seçin. Tek yöntem olduğunda **Instant Auth** açılabilir: Access yöntem
    seçme ekranını atlayıp doğrudan Google'a gönderir.
 5. Kural (**Policy**): ad `Yöneticiler`, **Action: Allow**, **Include → Emails:** hocanın ve yöneticinin Google
@@ -235,7 +238,7 @@ npx wrangler secret put HASH_SECRET --env production
 
 Komut değeri sorar; yapıştırıp Enter'a basın (ekranda görünmez). Kayıt hemen geçerli olur. Aynı değerler panelden
 de girilebilir: **Workers & Pages → kadirbasar-production → Settings → Variables and Secrets → Add**, tür
-**Secret**. Tür **Text** seçilirse değer açıkta görünür ve bir sonraki `npm run deploy` onu siler.
+**Secret**. Tür **Text** seçilirse değer açıkta görünür ve bir sonraki yayın onu siler.
 
 | Ad                     | Değer                                                                                  |
 | ---------------------- | -------------------------------------------------------------------------------------- |
@@ -270,22 +273,69 @@ Anahtar yoksa site, yayının başladığını YouTube'dan öğrenemez; sayaç y
 "Canlı Yayına Gir" düğmesi çıkar. Yayın panelden **Canlı yayınlar → yayın → Yayını bitir** ile bitirilir;
 bitirilmezse başlangıcından 12 saat sonra kendiliğinden biter.
 
-## 8. İlk yayın
+## 8. Yayın: GitHub'dan Workers Builds
 
-```bash
-npm run deploy
-```
+Kod GitHub'daki `main` dalına gönderilince Cloudflare (Workers Builds) depoyu çeker, derler ve `kadirbasar-production`
+Worker'ına yayınlar. Bağlantı bir kez kurulur: **Workers & Pages → kadirbasar-production → Settings → Build** →
+Git deposunu bağla.
 
-Komut sırasıyla: derler; biçim, tip ve testleri denetler (biri başarısızsa durur); veritabanı tablolarını kurar
-(onay ister); Worker'ı yayınlar. İlk yayında `kadirbasar.com` adresi ve sertifikası Worker'a kendiliğinden bağlanır
-(birkaç dakika sürebilir). Worker panelde **Workers & Pages** altında `kadirbasar-production` adıyla görünür.
+| Ayar                                   | Değer                                  |
+| -------------------------------------- | -------------------------------------- |
+| Git deposu                             | `alifatihkoybasi08/KB`                 |
+| **Production branch**                  | `main`                                 |
+| **Build command**                      | boş                                    |
+| **Deploy command**                     | `npx wrangler deploy --env production` |
+| **Root directory**                     | boş (deponun kökü)                     |
+| **Builds for non-production branches** | kapalı                                 |
+| **Build variables**                    | `NODE_VERSION` = `24`                  |
+| **API token**                          | Cloudflare'in oluşturduğu              |
 
-Ana alan adında Squarespace'ten kalan A kayıtları varsa Wrangler onları Worker'ın kaydıyla değiştirir (komut
-terminal dışında, örneğin bir betikten çalışıyorsa sormadan). Yalnız `kadirbasar.com` adındaki A/AAAA/CNAME
-kayıtları değişir; MX ve TXT kayıtlarına dokunulmaz. Yine de yayından önce ve sonra DNS kayıtları karşılaştırılır.
+- **Build command boş kalır.** Bağımlılıkları Cloudflare `package-lock.json` dosyasından kendisi kurar; stil ve
+  betikleri derleyen `node scripts/build.mjs` komutunu `wrangler deploy` kendisi çalıştırır.
+- **Node.js 24 gerekir** (npm 11 onunla gelir). Depodaki `.nvmrc` ve `NODE_VERSION` değişkeni bunu seçer. Derleme
+  kaydının başında Node 24 ve npm 11 görünmeli; daha eski bir sürümle kurulum `EBADDEVENGINES` hatasıyla durur.
+- **Denetimler Cloudflare'de çalışmaz:** `main` dalına gönderilen kod olduğu gibi yayına çıkar. Derleme, biçim, tip
+  denetimleri ve testler göndermeden önce çalıştırılır (`npm run check`, `npm run test:e2e`).
+- **Veritabanı göçleri yayına dahil değildir** (Cloudflare'in oluşturduğu token'ın veritabanı yetkisine
+  güvenilmez). Yeni bir göç, onu kullanan kod `main` dalına gönderilmeden önce ayrıca uygulanır:
 
-Gizli değerler 7.2'de girildiyse site hemen açılır. Önce yayınlayıp gizli değerleri sonra girmek de güvenlidir:
-eksik değer kalan her an site "kısa bir bakımda" sayfası gösterir, son değer girilince açılır.
+  ```bash
+  npx wrangler d1 migrations apply DB --remote --env production
+  ```
+
+  Göç koddan önce yayına çıktığı için arada eski kod yeni şemayla çalışır. Göçler eski kodu bozmayacak biçimde
+  yazılır (yeni tablo ya da sütun eklemek gibi).
+- Derleme ya da yayın başarısız olursa önceki sürüm yayında kalır. Derleme kayıtları Worker'ın **Deployments**
+  sekmesindedir.
+- Gizli değerler (7.2) yayından bağımsızdır: bir kez girilir, sonraki yayınlarda korunur. İlk yayından sonra
+  gizli değerler girilene kadar her istek "kısa bir bakımda" sayfası alır ve zamanlanmış görevler hiçbir şey
+  yapmadan döner; son değer girilince site açılır.
+
+Yedek yol: Workers Builds kullanılamazsa yönetici kendi bilgisayarından `npm run deploy` ile yayınlar (denetimler,
+göçler ve yayın sırasıyla).
+
+### 8.1 Yayın öncesi düzen (workers.dev) ve alan adına geçiş
+
+Alan adı Cloudflare'de etkin olana kadar site yalnız `https://kadirbasar-production.kadirbasar.workers.dev`
+adresinden açılır. `wrangler.jsonc` → `env.production` bu sırada şöyledir: `routes` yok, `"workers_dev": true`,
+`"preview_urls": false`, `SITE_URL` workers.dev adresi. Adresin tamamı "Yönetim paneli" Access uygulamasıyla
+korunur (6.3): yalnız Access kuralındaki Google hesapları girer, ziyaretçiler siteyi göremez. Panelde girilen içerik
+canlı veritabanına yazılır ve alan adına geçince olduğu gibi kalır. Bu adreste formlar çalışmaz (Turnstile yalnız
+alan adı için tanımlıdır); gerçek öğrenci verisi girilmez. Sürüm önizleme adresleri (`preview_urls`) her zaman
+kapalıdır: Access korumasının dışında kalırlardı.
+
+Alan adı etkin olunca (bölüm 1.2) sırasıyla:
+
+1. Access uygulamasına `kadirbasar.com` alan adında `yonetim` ve `yonetim/*` yolları eklenir (6.3, adım 3). AUD
+   değişmez.
+2. `wrangler.jsonc` → `env.production`: `"routes": [{ "pattern": "kadirbasar.com", "custom_domain": true }]`
+   eklenir, `"workers_dev": false` ve `SITE_URL` `"https://kadirbasar.com"` yapılır; `main` dalına gönderilir.
+   Yayınla birlikte alan adı ve sertifikası Worker'a bağlanır (birkaç dakika sürebilir).
+3. Site `https://kadirbasar.com` adresinde açılınca Access uygulamasından workers.dev hedefi çıkarılır.
+
+Ana alan adında Squarespace'ten kalan A kayıtları varsa Wrangler onları Worker'ın kaydıyla değiştirir (Workers
+Builds'te sormadan). Yalnız `kadirbasar.com` adındaki A/AAAA/CNAME kayıtları değişir; MX ve TXT kayıtlarına
+dokunulmaz. Yine de yayından önce ve sonra DNS kayıtları karşılaştırılır.
 
 ## 9. Ziyaretçi istatistikleri (isteğe bağlı)
 
@@ -294,7 +344,7 @@ Cloudflare Web Analytics çerez kullanmaz.
 1. **Analytics & Logs → Web Analytics → Add a site:** `kadirbasar.com`. Otomatik kurulumu açmayın: istatistik
    betiğini site kendisi ekler. İkisi birden açık olursa ziyaretler iki kez sayılır.
 2. Gösterilen JavaScript parçasındaki `"token": "…"` değerini (32 karakter) `wrangler.jsonc` →
-   `WEB_ANALYTICS_TOKEN` alanına yazın ve `npm run deploy` çalıştırın.
+   `WEB_ANALYTICS_TOKEN` alanına yazın ve `main` dalına gönderin.
 
 ## 10. www yönlendirmesi ve diğer ayarlar
 
@@ -339,6 +389,8 @@ içerik (`seed/`) canlıya kendiliğinden aktarılmaz.
 ## 12. Yayın sonrası kontrol listesi
 
 - [ ] `https://kadirbasar.com` açılıyor; `http://` ve `www.` adresleri kök adrese yönleniyor.
+- [ ] `kadirbasar-production.kadirbasar.workers.dev` artık açılmıyor (workers.dev kapalı) ve Access uygulamasında
+      yalnız `kadirbasar.com` yolları kaldı.
 - [ ] Sayfa kaynağında Cloudflare'in eklediği bir betik yok (`/cdn-cgi/` ya da `cloudflareinsights`) ve tarayıcı
       konsolunda CSP hatası yok.
 - [ ] `/yonetim`: Google girişi ve iki adımlı doğrulama her iki yönetici için çalışıyor; listede olmayan bir Google
@@ -362,10 +414,11 @@ içerik (`seed/`) canlıya kendiliğinden aktarılmaz.
 
 ## Güncellemeler ve yedek
 
-- **Kod güncellemesi:** `npm run deploy`. Denetimlerden biri başarısız olursa yayın yapılmaz.
-- **Önceki sürüme dönme:** `npx wrangler rollback --env production` (yalnız kodu geri alır, veritabanını değil).
-- **Şema değişikliği:** `migrations/` altına yeni bir göç dosyası eklenir; `npm run deploy` önce göçleri uygular.
-  Var olan göç dosyaları değiştirilmez.
+- **Kod güncellemesi:** denetimler geçtikten sonra `main` dalına gönderilir; Workers Builds yayınlar (bölüm 8).
+- **Önceki sürüme dönme:** Worker'ın **Deployments** sekmesinden ya da `npx wrangler rollback --env production`
+  (yalnız kodu geri alır, veritabanını değil). `main` dalına yapılan bir sonraki gönderim yeniden yayınlar.
+- **Şema değişikliği:** `migrations/` altına yeni bir göç dosyası eklenir ve kod gönderilmeden önce uygulanır
+  (bölüm 8). Var olan göç dosyaları değiştirilmez.
 - **Veritabanı yedeği:** D1 her değişikliği kaydeder ve son 7 günün (Workers Paid ile 30 günün) herhangi bir anına
   dönülebilir (Time Travel). Elde ayrıca bir kopya tutmak için:
 
@@ -426,8 +479,9 @@ npx wrangler d1 execute kadirbasar --remote --env production --command "DELETE F
 ## Kod deposu
 
 Kod herkese açık bir GitHub deposunda durabilir: depoda parola, anahtar ya da kişisel veri yoktur (`.dev.vars`,
-`.wrangler/` ve derleme çıktıları `.gitignore` ile dışarıdadır). Yayın, yöneticinin bilgisayarından
-`npm run deploy` ile yapılır; GitHub'a gönderilen kod kendiliğinden yayına çıkmaz.
+`.wrangler/` ve derleme çıktıları `.gitignore` ile dışarıdadır). `main` dalına gönderilen kod Workers Builds ile
+kendiliğinden yayına çıkar (bölüm 8). Depo gizliye alınırsa Cloudflare'in GitHub uygulamasının depoya erişimi
+sürmelidir; aksi halde yayınlar durur.
 
 ## Kaynaklar
 

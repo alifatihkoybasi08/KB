@@ -4,7 +4,9 @@
 //
 // Gizli değerler (ve kişisel e-posta adresleri) bu dosyaya yazılmaz:
 //   yerelde  .dev.vars dosyasından (npm run setup oluşturur),
-//   canlıda  "npx wrangler secret put <AD> --env production" ile Cloudflare'in şifreli deposundan gelir.
+//   canlıda  Cloudflare'in şifreli deposundan gelir: panelde kadirbasar-production → Settings →
+//            Variables and Secrets altında "Secret" türünde girilir (ya da "npx wrangler secret put <AD>
+//            --env production"). "Text" türünde girilen değeri bir sonraki yayın siler.
 //   HASH_SECRET, ADMIN_EMAILS, NOTIFY_EMAIL, TURNSTILE_SECRET_KEY, YOUTUBE_API_KEY (isteğe bağlı)
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
@@ -72,12 +74,16 @@
   },
   "env": {
     "production": {
-      // Hesaplar açılınca doldurulacak alanlar "DOLDURULACAK" ile işaretlidir; Worker bu değerler
-      // eksikken canlı ortamda çalışmayı reddeder (src/config.ts).
-      "routes": [{ "pattern": "kadirbasar.com", "custom_domain": true }],
-      // workers.dev ve önizleme adresleri kapalı: site yalnız kendi alan adından açılır; yönetim paneli
-      // Cloudflare Access'i atlayan ikinci bir adresten erişilebilir olmaz.
-      "workers_dev": false,
+      // Worker adı "kadirbasar-production" olur. main dalına her gönderim Cloudflare Workers Builds ile
+      // bu Worker'a yayınlanır (docs/YAYINA-ALMA.md bölüm 8).
+      //
+      // YAYIN ÖNCESİ DÜZEN: kadirbasar.com henüz Cloudflare'de etkin değil. Site yalnız
+      // kadirbasar-production.kadirbasar.workers.dev adresinden açılır ve bu adresin tamamı Cloudflare
+      // Access ile korunur (yalnız yöneticiler girer). Alan adı etkin olunca (YAYINA-ALMA bölüm 8.1):
+      //   "routes": [{ "pattern": "kadirbasar.com", "custom_domain": true }] geri eklenir,
+      //   "workers_dev": false yapılır, SITE_URL "https://kadirbasar.com" olur.
+      // Önizleme adresleri her zaman kapalı: sürüm adresleri Access korumasının dışında kalırdı.
+      "workers_dev": true,
       "preview_urls": false,
       "d1_databases": [
         {
@@ -95,7 +101,9 @@
       "triggers": { "crons": ["15 3 * * *", "*/15 * * * *", "* * * * *"] },
       "vars": {
         "ENVIRONMENT": "production",
-        "SITE_URL": "https://kadirbasar.com",
+        // Sitenin sunulduğu adres: mutlak bağlantılar, e-postalar, önbellek silme ve Turnstile denetimi
+        // bunu kullanır. Yayın öncesi workers.dev adresidir; alan adı etkin olunca kadirbasar.com olur.
+        "SITE_URL": "https://kadirbasar-production.kadirbasar.workers.dev",
         "ADMIN_AUTH_MODE": "access",
         "ACCESS_TEAM_DOMAIN": "kadirbasar.cloudflareaccess.com",
         "ACCESS_AUD": "61a35e31d7508c410dba48bc001bb9e8c61e4d23a09f610b1d1b790023e7bd42",
@@ -105,7 +113,7 @@
         "EMAIL_FROM": "site@bildirim.kadirbasar.com",
         // "on" yalnız Workers Paid planıyla çalışır (ücretsiz plan yalnız doğrulanmış adreslere gönderir);
         // "off": soru formunda e-posta alanı görünmez, öğrenci cevabı takip bağlantısından izler.
-        // Karar verilmeden yayına alınmasın diye yer tutucu bırakıldı (docs/YAYINA-ALMA.md).
+        // Karar: "off" (Workers Paid'e geçilmeyecek; docs/YAYINA-ALMA.md bölüm 4.3).
         "STUDENT_EMAIL": "off",
         "MEDIA_BASE_URL": "",
         "WEB_ANALYTICS_TOKEN": "",
