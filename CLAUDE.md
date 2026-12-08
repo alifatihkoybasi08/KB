@@ -1,0 +1,101 @@
+# CLAUDE.md
+
+Bu dosya, bu depoda çalışacak Claude Code oturumları içindir.
+
+## Proje
+
+Türkçe öğretmeni Kadir Başar'ın (ALES, DGS) kişisel sitesi. Cloudflare Workers üzerinde çalışır. Sayfaları
+Hono JSX sunucuda üretir, veriler D1'de, dosyalar R2'de durur. Arayüz, belgeler ve commit mesajları Türkçedir.
+
+- Depo sahibi siteyi Kadir Hoca için yapan kişidir ve istekler ondan gelir. alifatihkoybasi.com da ona aittir.
+- Site henüz canlıda değil. Göstermek için alifatihkoybasi.com'da gizli bir klasörde statik bir önizleme kopyası
+  yayında. Ayrıntısı [scripts/onizleme/README.md](scripts/onizleme/README.md) dosyasında.
+- Belgeler:
+  - [README.md](README.md): tanıtım, yerel demo, komutlar, klasörler.
+  - [docs/MIMARI.md](docs/MIMARI.md): istek akışı, veri modeli, tutarlılık, önbellek, temalar, güvenlik.
+  - [docs/YAYINA-ALMA.md](docs/YAYINA-ALMA.md): Cloudflare kurulumu ve canlıya alma.
+  - [docs/KULLANIM-KILAVUZU.md](docs/KULLANIM-KILAVUZU.md): hocanın panel kılavuzu. Derlemede panele gömülür.
+
+## Çalışma kuralları (depo sahibinin istekleri)
+
+1. **Hataya tolerans yok.** Teslimden önce aşağıdaki denetimlerin hepsi geçmeli. Görünüşü etkileyen her
+   değişiklik gerçek tarayıcıda, masaüstü ve telefon boyutunda gözle de kontrol edilir.
+2. **Tasarım yapay zekâ işi gibi durmamalı.** Sitenin mevcut görsel dilini sürdürün. Hazır şablon görünümü,
+   gereksiz süs, emoji ya da degrade eklemeyin.
+3. **Sitenin yapısı dışında her şey panelden düzenlenebilir olmalı.** Yeni bir metin, görsel ya da bağlantı
+   eklenirken onun panelde düzenleneceği yer de eklenir (`src/admin/settings-forms.ts`,
+   `src/admin/resources.ts`). `docs/KULLANIM-KILAVUZU.md` de güncellenir.
+4. **Kod mu, ayar mı?** İstek ancak kodla çözülüyorsa kod değiştirilir. Panelden yapılabiliyorsa kod
+   değiştirilmez; depo sahibine paneldeki tam yol söylenir (ör. "Ayarlar → Görünüm").
+5. **Açık konuda sorun.** Belirsiz bir istekte varsayım yapmayın, sorun. İstekle birlikte ekran görüntüsü geldiyse
+   sonucu o görüntüyle karşılaştırın.
+6. **Rapor biçimi.** İstekler numaralı gelir. Cevap Türkçedir ve aynı numaralarla, madde madde verilir. Görsel
+   değişikliklerde numaralı ekran görüntüleri eklenir; görüntüler `deviceScaleFactor: 2` ile alınır.
+7. **Teslim doğrudan `main` dalına yapılır.** İstenmedikçe PR açılmaz.
+8. **Her teslimden sonra önizleme güncellenir** ([scripts/onizleme/README.md](scripts/onizleme/README.md)). Site
+   deposunda yalnızca önizleme klasörüne dokunulur. Teslim sitenin görünüşünü ya da içeriğini değiştirmiyorsa
+   (yalnız belge ya da betik değişikliği) önizlemeyi yeniden yayınlamak gerekmez.
+9. **Depo herkese açıktır.** Gizli değer, parola, kişisel veri (e-posta adresleri dahil) ve önizleme klasörünün
+   tam adı depoya yazılmaz. Gizli değerler sohbete de yazdırılmaz: depo sahibi onları kendi terminalinde
+   `wrangler secret put` ile girer.
+
+## Komutlar
+
+Node.js 22.18 veya üstü ve npm 11 gerekir. npm 10 ile `npm run …` komutları `EBADDEVENGINES` hatasıyla durur.
+Bu durumda ya `npm install -g npm@11` ile npm'i güncelleyin ya da araçları doğrudan çalıştırın:
+
+| İş                                        | npm 11 ile           | Doğrudan                                                                        |
+| ----------------------------------------- | -------------------- | ------------------------------------------------------------------------------- |
+| Derleme (tip denetimi ve testlerden önce) | `npm run build`      | `node scripts/build.mjs`                                                        |
+| Biçim ve kalite denetimi                  | `npm run lint`       | `./node_modules/.bin/biome check .`                                             |
+| Tip denetimi (üç ayrı proje)              | `npm run typecheck`  | `./node_modules/.bin/tsc --noEmit`, aynısı `-p src/client` ve `-p test/e2e` ile |
+| Birim ve entegrasyon testleri             | `npm test`           | `./node_modules/.bin/vitest run` (önce derleme)                                 |
+| Tarayıcı testleri                         | `npm run test:e2e`   | `./node_modules/.bin/playwright test --trace off`                               |
+| Yerel sunucu (<http://localhost:8787>)    | `npm run dev`        | `node node_modules/wrangler/bin/wrangler.js dev`                                |
+| Yerel veritabanına göç                    | `npm run db:migrate` | `node node_modules/wrangler/bin/wrangler.js d1 migrations apply DB --local`     |
+| Önizleme kopyası                          | —                    | `node scripts/onizleme/generate.mjs <geçici klasör> <önek>`                     |
+
+- İlk kurulum `npm run setup` ile yapılır. Deneme hesapları `hoca@demo.test` ve `yonetici@demo.test`; ilk
+  girişte iki adımlı doğrulama kurulur.
+- Teslimden önce şunların hepsi geçmeli: derleme, Biome, üç tip denetimi, Vitest ve Playwright (masaüstü ve
+  telefon).
+- Tarayıcı testleri kendi sunucusunu açar (8788 portu, `.wrangler/e2e`), geliştirme verisine dokunmaz.
+- `src/generated/` ve `public/assets/` altındaki derlenmiş dosyalar derlemenin ürünüdür. Elle düzenlenmez, depoya
+  girmez.
+
+## Bozulmaması gerekenler
+
+- **Sıkı CSP.** Satır içi betik ve stil yoktur (`<script>` gövdesi, `onclick`, `style="…"`, `<style>`).
+  Tarayıcı betikleri `src/client/`, stiller `src/styles/` altındadır. Derleme bunları içerik özetli adlarla
+  yayınlar.
+- **Renkler yalnız tema değişkenlerinden gelir** (`var(--ink)`, `rgb(var(--ink-rgb) / 0.16)`). Temalar
+  `src/shared/themes.ts` dosyasında tanımlıdır. Beyaz ve hata/başarı renkleri dışında sabit renk yazılmaz. Yeni
+  renk çiftleri için kontrast testi `test/unit/themes.test.ts` dosyasındadır.
+- **Başlıkları (h1–h4) CSS büyük harfe çevirir** (`lang="tr"` ile i→İ doğru çevrilir). Başlık metinleri normal
+  yazımla girilir, büyük harfe CSS çevirir.
+- **Veritabanı değişiklikleri.** Her değişiklik yeni bir `migrations/000N_ad.sql` dosyasına yazılır; eski
+  göçler değiştirilmez. Yerelde `npm run db:migrate` ile uygulanır. Canlıda `npm run deploy` önce göçleri
+  uygular, sonra yayınlar.
+- **Tutarlılık.** Birbirine bağlı yazmalar tek bir `batch` içinde yapılır. Panelde kaydetme sürüm koşuluna
+  bağlıdır: arada değişiklik olduysa kayıt yazılmaz, 409 döner. R2 ile D1 arasındaki kurallar
+  `src/lib/storage.ts` dosyasındadır.
+- **Önbellek.** İçeriği değiştiren her işlem, etkilenen sayfaları `purgePages` ile önbellekten siler
+  (`src/lib/page-cache.ts`).
+- **Kişisel veri.** Veri en az tutulur: IP ve cihaz bilgisi yalnız özet olarak ve 30 gün saklanır. Yeni bir
+  kişisel veri toplanırsa KVKK metni ve kılavuz da güncellenir.
+- **Testler.** Her değişikliğe test eklenir: saf işlevler `test/unit`, istekler `test/integration`, tarayıcıdaki
+  davranış ve ölçümler (hizalama gibi) `test/e2e` altında.
+
+## Açık işler
+
+- **Canlıya alma yapılmadı.** [docs/YAYINA-ALMA.md](docs/YAYINA-ALMA.md) adımları Cloudflare hesabı ve alan adı
+  sahibinin girişini gerektirir: `wrangler login`, Zero Trust ve Google girişi, gizli değerler. Bu adımlar depo
+  sahibiyle birlikte, adım adım yapılır.
+- **`STUDENT_EMAIL` kararı bekliyor.** Öğrencilere "sorun cevaplandı" e-postası gönderilip gönderilmeyeceği
+  henüz kararlaştırılmadı (YAYINA-ALMA 4.3).
+- **KVKK metni** yayından önce bir hukukçuya okutulmalı.
+- **Cevap bekleyen soru.** Depo sahibi "YouTube ikonu olmasın ana barda" dedi ve simge masaüstü üst menüden
+  kaldırıldı. Telefondaki açılır menünün altında sosyal medya simgeleri hâlâ duruyor. Oradan da kaldırılsın mı
+  diye soruldu, cevap gelmedi.
+- **Önizleme geçicidir.** Site canlıya alınınca site deposundan kaldırılması önerilir. Depo sahibinin onayı
+  olmadan silinmez.
