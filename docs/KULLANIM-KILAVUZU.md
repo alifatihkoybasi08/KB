@@ -189,7 +189,7 @@ Penceredeki ve yayın sayfasındaki yazılar (“Yayına Kalan Süre”, “Canl
 6. **Kapak görseli:** Kitabın ön kapak fotoğrafını yükleyin (JPEG, PNG ya da WebP; en çok 10 MB).
 7. **Durum:** “Yayında” sitede görünür; “Taslak” görünmez.
 8. **Sıra:** Küçük sayı önce gösterilir. En yeni kitabınızın başta görünmesi için ona daha küçük bir sayı verin.
-9. **Ana sayfada göster:** İşaretli kitaplar ana sayfadaki “Kitaplarım” bölümünde görünür.
+9. **Ana sayfada göster:** İşaretli kitaplar ana sayfadaki “Kitaplarım” bölümünde görünür (en çok 8 kitap). İşaretsiz kitaplar ana sayfada görünmez; **Yayınlar** sayfasında ve kitap sayfalarının altındaki “Diğer kitaplarım” bölümünde yine görünür. Hiçbir kitap işaretli değilse ana sayfada kitap bölümü çıkmaz.
 
 **Kitap ekle**ye basın. Kayıttan sonra sayfanın altındaki **Sitede gör** bağlantısıyla sonucu kontrol edebilirsiniz.
 
@@ -268,7 +268,7 @@ Her sayfada **Kaydet**ten sonra **Sitede gör** bağlantısıyla sonucu kontrol 
 
 **E-posta adresinizi göstermek:** İletişim sayfasında yalnız form vardır. Ziyaretçilerin görmesini istediğiniz bir e-posta adresi varsa **İletişim** metnindeki açıklamaya yazabilirsiniz.
 
-**Fotoğrafınız:** Ana sayfaya fotoğraf yüklemezseniz karşılama bölümünde kitap kapaklarınız gösterilir. Dikey ya da kare, yüzünüzün net göründüğü bir portre en iyi sonucu verir.
+**Fotoğrafınız:** Ana sayfaya fotoğraf yüklemezseniz karşılama bölümünde “Ana sayfada göster” işaretli ilk üç kitabın kapağı gösterilir. Dikey ya da kare, yüzünüzün net göründüğü bir portre en iyi sonucu verir.
 
 **KVKK metni** yasal bir metindir; değiştirirseniz bir hukukçuya kontrol ettirmeniz önerilir. Hazır metin, soru oylamasını da anlatır (oy kayıtlarında cihaz ve bağlantı özeti, 30 gün). KVKK metnini panelden daha önce değiştirip kaydettiyseniz bu paragraflar sizin metninize kendiliğinden eklenmez; metninizde oylamanın anlatıldığından emin olun.
 
