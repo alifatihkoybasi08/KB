@@ -112,13 +112,46 @@ Cloudflare'deki kayıtlar (hepsi **DNS only**):
 - **Deneme:** bildirim e-postası uçtan uca, site alan adına geçince iletişim formuyla denenir (workers.dev adresinde
   formlar çalışmaz).
 
+## İlk içerik
+
+9 Aralık 2026 14.55'te Claude, depodaki gerçek içeriği (`seed/`) canlı veritabanına ve görsel deposuna aktardı. Kayıtlar
+panelden girilmiş gibidir: her biri için **İşlem kaydı**'nda bir "Kayıt eklendi" satırı vardır, yapan "kurulum".
+
+| Ne                  | Sayı                                                                         | Kaynak                                            |
+| ------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------- |
+| Sınavlar            | 2 (ALES, DGS)                                                                | `scripts/seed.mjs`                                |
+| Konular             | 4 (Sözcükte Anlam, Cümlede Anlam, Paragraf, Sözel Mantık)                    | `scripts/seed.mjs`                                |
+| Yayınevi            | 1 (Benim Hocam Yayınları; sayfası `benimhocam.com/kadir-basar`)              | `seed/books.json`                                 |
+| Kitaplar            | 5, kapaklarıyla                                                              | `seed/books.json`, `seed/media/covers`            |
+| Video serileri      | 2 (2026 ve 2024 ALES/DGS Türkçe Konu Anlatımı), YouTube oynatma listeleriyle | `seed/videos.json`                                |
+| Videolar            | 42, kapak görselleriyle; 4'ü ana sayfada öne çıkan                           | `seed/videos.json`; kapaklar önizleme kopyasından |
+| Sosyal medya        | 2 (YouTube: Benim Hocam, yayınevinin sayfası)                                | `seed/videos.json`, `seed/books.json`             |
+| Duyuru              | 1 ("2027 ALES Türkçe Soru Bankası çıktı.", kitabın sayfasına bağlı)          | `scripts/seed.mjs`                                |
+| Canlı yayın sayfası | "Geçmiş yayınların kayıtları" bağlantısı 2026 serisine gider                 | `seed/canli-yayin.json`                           |
+
+- **Satın alma bağlantıları eklenmedi.** Depo sahibi bağlantıları kesinleştirecek. O zamana kadar kitap sayfasında
+  satın alma düğmesi yerine "Yayınevinin sayfası" bağlantısı görünür. Bağlantılar panelde **Kitaplar → kitap → Satın
+  alma bağlantıları** alanına girilir.
+- **Aktarılmayanlar:** örnek soru-cevaplar, örnek iletişim mesajı ve yer tutucu canlı yayın. Bunlar yalnız yerel demo
+  içindir.
+- **Video kapakları** 8 Aralık'ta önizleme kopyası üretilirken YouTube'dan indirilmişti (bu ortamdan YouTube'un görsel
+  sunucusuna erişilemiyor). Site kapakları aynı adla (içerik özetiyle) saklar; her dosyanın özeti adıyla karşılaştırıldı.
+  2024 serisinin 22 videosu YouTube'da da aynı kapağı kullanır, bu yüzden 42 video için 21 görsel var.
+- **Panelden girilmiş kayıtlara dokunulmadı:** Görünüm (tema "Gökyüzü"), Ana sayfa metinleri, KVKK metni ve "Deneme"
+  canlı yayını.
+- **Denetim:** aktarım önce yerel bir kopyada denendi; sayfalar masaüstü ve telefon boyutunda açıldı, kırık görsel ve
+  konsol hatası yoktu. Canlıda görseller (26 dosya) boyut ve sağlama toplamıyla, veritabanı kayıtları sayılarıyla
+  doğrulandı.
+
 ## Diğer kayıtlar (gizli değil)
 
 - **D1:** `kadirbasar` (`d1b4ebf9-c6a8-4a3b-b015-812781c5f735`). Göçler 0001–0003 uygulandı (8 Aralık 2026).
 - **R2:** `kadirbasar-uploads`, `kadirbasar-media`. Herkese kapalı; r2.dev adresi ve özel alan adı yok.
 - **Access:** ekip adresi `kadirbasar.cloudflareaccess.com`. "Yönetim paneli" uygulaması (AUD `wrangler.jsonc`'de),
   giriş yalnız Google ile, oturum 24 saat. Google OAuth uygulaması "Testing" modunda; test kullanıcıları
-  `ADMIN_EMAILS`'teki iki adres.
+  `ADMIN_EMAILS`'teki iki adres. Korunan adresler: `kadirbasar-production.kadirbasar.workers.dev` (tamamı) ile
+  `kadirbasar.com/yonetim` ve `kadirbasar.com/yonetim/*` (9 Aralık 2026 14.56'da API ile eklendi; kural ve AUD
+  değişmedi).
 - **Turnstile:** site key `0x4AAAAAAGmiFrAvNu-AkB3G`, yalnız `kadirbasar.com` için. workers.dev adresinde formlar bu
   yüzden çalışmaz.
 

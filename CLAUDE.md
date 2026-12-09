@@ -100,9 +100,10 @@ Bu durumda ya `npm install -g npm@11` ile npm'i güncelleyin ya da araçları do
   ve ilk yayın, dört gizli değer (API ile; `HASH_SECRET`'in kopyası yok, depo sahibinin kararı), ad sunucularının
   Cloudflare'e çevrilmesi (`kadirbasar.com` Cloudflare'de etkin, 9 DNS kaydı Squarespace'tekilerle birebir aynı,
   Squarespace'in kök adres HTTPS kaydı bilerek aktarılmadı), `bildirim.kadirbasar.com`'da Email Routing ve DMARC
-  (`p=none`); hepsi 9 Aralık. `STUDENT_EMAIL` `"off"` (Workers Paid'e geçilmeyecek). Sırada: alan adı düzenine geçiş
-  (YAYINA-ALMA bölüm 8.1; site alan adına geçince bildirim e-postası iletişim formuyla denenir), DNSSEC (DS kaydı
-  Squarespace'e girilir). Kapanış işleri (Cloudflare girişindeki iki adımlı doğrulamanın hocaya devri dahil) kurulum
+  (`p=none`), ilk içerik (`seed/`'deki gerçek kitaplar, videolar, sınavlar ve konular; satın alma bağlantıları depo
+  sahibinin onayını bekliyor, kurulum kaydında "İlk içerik"), Access'e `kadirbasar.com/yonetim` yolları; hepsi 9 Aralık.
+  `STUDENT_EMAIL` `"off"` (Workers Paid'e geçilmeyecek). Sırada: alan adı düzenine geçiş (YAYINA-ALMA bölüm 8.1; site
+  alan adına geçince bildirim e-postası iletişim formuyla denenir), DNSSEC (DS kaydı Squarespace'e girilir). Kapanış işleri (Cloudflare girişindeki iki adımlı doğrulamanın hocaya devri dahil) kurulum
   kaydındadır. **Ana alan adında Email Routing açılmaz:** posta Google Workspace'tedir
   ([docs/YAYINA-ALMA.md](docs/YAYINA-ALMA.md) bölüm 4). Panel Email Routing'i ana alan adı için "misconfigured"
   gösterir; bu beklenir, panelin önerdiği düzeltme yapılmaz.
