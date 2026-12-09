@@ -72,6 +72,22 @@ test("öğretmen giriş yapar, doğrulamayı kurar ve gelen soruyu cevaplayıp y
   await expect(publicPage.locator("html")).toHaveAttribute("data-theme", "gul");
   await expect(publicPage.locator(".theme-preview-bar")).toHaveCount(0);
 
+  // Logo: imza varsayılandır. Kutu kaldırılınca site adı yazıyla görünür, yeniden işaretlenince imza döner.
+  const signatureBox = page.locator("#form-gorunum").getByLabel("Logo olarak imzamı göster", { exact: false });
+  await expect(signatureBox).toBeChecked();
+  await expect(publicPage.locator(".site-header .logo__signature")).toBeVisible();
+  await signatureBox.uncheck();
+  await page.locator("#form-gorunum").getByRole("button", { name: "Kaydet" }).click();
+  await expect(page.locator(".flash")).toContainText("“Görünüm” kaydedildi.");
+  await publicPage.goto("/");
+  await expect(publicPage.locator(".site-header .logo__name")).toHaveText("Kadir Başar");
+  await expect(publicPage.locator(".site-header .logo__signature")).toHaveCount(0);
+  await signatureBox.check();
+  await page.locator("#form-gorunum").getByRole("button", { name: "Kaydet" }).click();
+  await expect(page.locator(".flash")).toContainText("“Görünüm” kaydedildi.");
+  await publicPage.goto("/");
+  await expect(publicPage.locator(".site-header .logo__signature")).toBeVisible();
+
   // Sonraki testler ilk renklerle çalışsın diye varsayılan temaya dönülür.
   await page.locator('#form-gorunum label[for="tema-lacivert"]').click();
   await page.locator("#form-gorunum").getByRole("button", { name: "Kaydet" }).click();

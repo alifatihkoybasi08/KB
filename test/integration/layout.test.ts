@@ -161,6 +161,17 @@ describe("üst menü ve alt bilgi", () => {
 });
 
 describe("sayfa başlıkları", () => {
+  it("ana sayfanın sekme başlığı site adı ve kısa tanıtımdır; kısa tanıtım boşsa yalnız site adı", async () => {
+    const { name, tagline } = DEFAULT_SETTINGS.site;
+    expect(await page("/")).toContain(`<title>${name} | ${tagline}</title>`);
+    await env.DB.prepare(
+      "INSERT INTO settings (key, value, updated_at, updated_by) VALUES ('site', ?, '2026-12-09T00:00:00.000Z', 'test')",
+    )
+      .bind(JSON.stringify({ tagline: "" }))
+      .run();
+    expect(await page("/")).toContain(`<title>${name}</title>`);
+  });
+
   it("Hakkımda başlığı sayfanın ortasında durur", async () => {
     const about = part(await page("/hakkimda"), '<main id="icerik">', "</main>");
     expect(about).toContain(

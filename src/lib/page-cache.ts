@@ -9,7 +9,10 @@
 //     önbelleğin şişirilmesi engellenir.
 //   * Tema önizlemesi (?tema=<geçerli tema>) önbellekten okunmaz ve önbelleğe yazılmaz: önizlenen renkler
 //     hiçbir zaman ziyaretçilere sunulan kopyaya karışmaz.
+//   * Anahtarda derlemenin kimliği de vardır. Sayfa, üretildiği derlemenin stil ve betik dosyalarını çağırır;
+//     yeni yayında o dosyalar artık yoktur. Yeni yayın eski kopyaları okumaz, onlar önbellekte kendiliğinden eskir.
 import type { MiddlewareHandler } from "hono";
+import { ASSETS } from "../generated/assets.ts";
 import { previewThemeFromUrl } from "../shared/themes.ts";
 import type { AppEnv } from "../types.ts";
 import { applySecurityHeaders } from "./security-headers.ts";
@@ -23,6 +26,7 @@ export function cacheKey(url: string): Request {
   const kept = [...parsed.searchParams.entries()]
     .filter(([name]) => KEPT_PARAMS.has(name))
     .sort(([a], [b]) => a.localeCompare(b));
+  kept.push(["derleme", ASSETS.build]);
   parsed.search = new URLSearchParams(kept).toString();
   parsed.hash = "";
   return new Request(parsed.toString(), { method: "GET" });

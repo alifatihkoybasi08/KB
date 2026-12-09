@@ -185,7 +185,9 @@ oy verilince de o sorunun sayfası, Soru-Cevap ve ana sayfa silinir; süzülmü�
 `/sorular?konu=paragraf`) en geç bu süre dolunca yenilenir. Formlar,
 takip sayfası ve panel hiç önbelleğe alınmaz. Sayfa yeniden üretilirken veritabanı hata verirse son başarılı
 kopya (en çok 7 gün eski) sunulur: D1'deki geçici bir aksaklıkta site açık kalır. Statik dosyaların adlarında
-içerik özeti vardır ve bir yıl önbellekte kalırlar.
+içerik özeti vardır ve bir yıl önbellekte kalırlar. Önbellek anahtarında derlemenin kimliği de vardır
+(`ASSETS.build`, dosya adlarından üretilir): yeni bir yayında eski derlemenin kopyaları, yani artık olmayan stil
+ve betik dosyalarını çağıran sayfalar, hiç sunulmaz.
 
 ## Renk temaları
 
@@ -206,6 +208,10 @@ stillerde sabit renk yoktur.
   değerini ekler; önizlemede site içinde gezilir. Tanınmayan değer yok sayılır.
 - **Simgeler:** Derleme her tema için ayrı bir SVG site simgesi üretir. PNG simgeler (eski tarayıcılar, telefon
   ana ekranı) varsayılan renklerde kalır.
+- **Logo:** Üst bölümdeki imza `src/assets/imza.svg` dosyasındaki tek bir SVG sembolüdür. Derleme onu içerik özetli
+  adla yayınlar (`ASSETS.signature`), sayfa `<use>` ile çağırır. Çizim `currentColor` ile boyanır: rengi temanın
+  yazı rengidir (`--ink`), her tema için ayrı dosya gerekmez. **Ayarlar → Görünüm**'deki kutu (`signatureLogo`)
+  kaldırılırsa imzanın yerine site adı yazıyla çizilir.
 - **Okunabilirlik:** `test/unit/themes.test.ts`, her temada sitede birlikte kullanılan yazı/zemin çiftlerinin
   WCAG AA kontrastını (yazı 4,5:1, arayüz öğeleri 3:1) denetler.
 - **Yeni tema:** `THEMES` listesine bir kayıt eklemek yeter; panel listesi, ayarın izinli değerleri, stiller ve

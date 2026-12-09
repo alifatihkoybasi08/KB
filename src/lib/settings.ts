@@ -67,6 +67,8 @@ export const SETTINGS_SCHEMAS = {
   appearance: z.object({
     /** Sitenin renk teması (src/shared/themes.ts). Tanınmayan bir değer varsayılan temaya döner. */
     theme: z.enum(THEME_IDS),
+    /** Üst bölümdeki logo: imza (src/assets/imza.svg) ya da site adı yazıyla. */
+    signatureLogo: z.boolean(),
   }),
   live: z.object({
     /** Yayın sayfasının üst başlığı; yayın yokken sayfanın başlığı. */
@@ -161,6 +163,7 @@ export const DEFAULT_SETTINGS: Settings = {
   },
   appearance: {
     theme: DEFAULT_THEME_ID,
+    signatureLogo: true,
   },
   live: {
     title: "Canlı yayın",

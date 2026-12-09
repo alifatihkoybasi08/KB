@@ -14,6 +14,7 @@ async function pageColors(page: Page) {
     theme: document.documentElement.dataset.theme,
     background: getComputedStyle(document.body).backgroundColor,
     text: getComputedStyle(document.body).color,
+    logo: getComputedStyle(document.querySelector(".logo") ?? document.body).color,
   }));
 }
 
@@ -25,6 +26,8 @@ test("her tema sayfanın renklerini değiştirir", async ({ page }) => {
       theme: theme.id,
       background: rgb(theme.colors.bg),
       text: rgb(theme.colors.ink),
+      // İmza logosu temanın yazı rengiyle çizilir.
+      logo: rgb(theme.colors.ink),
     });
     await expect(page.locator(".theme-preview-bar")).toContainText(`“${theme.name}” teması`);
   }

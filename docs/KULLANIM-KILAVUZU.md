@@ -257,7 +257,7 @@ Sitenin alt bölümünde ve telefondaki menüde görünen hesaplarınız. Her he
 | **Soru sor**              | Soru formunun üstündeki açıklama, gönderimden sonraki mesaj                    |
 | **İletişim**              | Formun üstündeki açıklama                                                      |
 | **KVKK aydınlatma metni** | Formların altında bağlantısı verilen yasal metin                               |
-| **Genel bilgiler**        | Site adı, Google’da görünen açıklama, alt bilgi notu                           |
+| **Genel bilgiler**        | Site adı, kısa tanıtım, Google’da görünen açıklama, alt bilgi notu             |
 | **Canlı yayın**           | Geri sayım penceresinin ve yayın sayfasının yazıları, geçmiş kayıtların serisi |
 
 Her sayfada **Kaydet**ten sonra **Sitede gör** bağlantısıyla sonucu kontrol edin.
@@ -276,10 +276,11 @@ Her sayfada **Kaydet**ten sonra **Sitede gör** bağlantısıyla sonucu kontrol 
 
 **Ayarlar** sayfasında beş bölüm vardır; her biri kendi **Kaydet** düğmesiyle kaydedilir:
 
-- **Görünüm:** Sitenin renk teması. Sekiz hazır tema vardır; hepsinde yazıların rahat okunduğu denetlenmiştir. Listede “ilk renkler” etiketiyle gösterilen **Lacivert**, sitenin ilk tasarımındaki renklerdir.
+- **Görünüm:** Sitenin renk teması ve üst bölümdeki logo. Sekiz hazır tema vardır; hepsinde yazıların rahat okunduğu denetlenmiştir. Listede “ilk renkler” etiketiyle gösterilen **Lacivert**, sitenin ilk tasarımındaki renklerdir.
   1. Bir temanın altındaki **Önizle** bağlantısına basın. Site o renklerle yeni sekmede açılır; sayfalar arasında gezebilirsiniz. Üstteki şerit önizlemede olduğunuzu hatırlatır. Ziyaretçiler bu sırada hiçbir değişiklik görmez.
   2. Beğendiğiniz temayı seçip **Kaydet**e basın. Site artık bütün ziyaretçilere bu renklerle görünür. Yönetim paneli kendi renklerini korur; sitenin gönderdiği e-postalar da değişmez.
   3. Değişiklik genellikle hemen görünür; bazı sayfalar en çok 2 dakika eski renklerle görünebilir (17. bölüm).
+  4. **Logo:** Sitenin sol üstünde imzanız görünür; rengi seçtiğiniz temanın yazı rengidir. İmzanın çizimi sitenin bir parçasıdır, panelden değiştirilmez. **Logo olarak imzamı göster** kutusunun işaretini kaldırıp **Kaydet**e basarsanız imzanın yerine site adı yazıyla, üstünde kavisli kısa tanıtım yazısıyla görünür (ikisi de **Sayfa metinleri → Genel bilgiler** bölümündedir). İmzaya dönmek için kutuyu yeniden işaretleyip kaydedin.
 - **Soru alma:** Soru formunu geçici olarak kapatabilir (örnek: tatildeyken), kapalıyken gösterilecek mesajı yazabilir, öğrenci başına günlük soru sınırını değiştirebilir ve yeni soru gelince e-posta alıp almayacağınızı seçebilirsiniz.
 - **İletişim formu:** Aynı seçenekler iletişim formu için.
 - **Yasaklı kelimeler:** Site yaygın küfür ve hakaretleri zaten tanır ve bu sözcükleri içeren soruları kabul etmez. Buraya yalnız ek kelimeler yazın; her satıra bir kelime:

@@ -36,6 +36,43 @@ test("ana sayfa açılır; menüden bütün bölümlere gidilir", async ({ page,
   expect(errors).toEqual([]);
 });
 
+test("üst bölümde imza logosu: oranı korunur, menüyle çakışmaz, ana sayfaya götürür", async ({ page, isMobile }) => {
+  const errors = watchErrors(page);
+  await page.goto("/hakkimda");
+  const logo = page.getByRole("link", { name: "Kadir Başar, ana sayfa" }).first();
+  const drawing = page.locator(".site-header .logo__signature");
+  await expect(drawing).toBeVisible();
+  // Çizim ayrı bir dosyadan gelir (<use>): dosya yüklenip sembol çizildiğinde genişliği ölçülebilir.
+  await expect
+    .poll(() => drawing.locator("use").evaluate((element) => (element as SVGGraphicsElement).getBBox().width))
+    .toBeGreaterThan(700);
+
+  const href = (await drawing.locator("use").getAttribute("href")) ?? "";
+  const file = await page.request.get(href.split("#")[0] ?? "");
+  expect(file.status()).toBe(200);
+  expect(file.headers()["content-type"]).toContain("image/svg+xml");
+  const svg = await file.text();
+  expect(svg).toContain('<symbol id="imza" viewBox="0 0 737 170">');
+  // Rengi dosyada sabit değildir; sayfadaki temadan gelir.
+  expect(svg).toContain('fill="currentColor"');
+  expect(svg).not.toMatch(/#[0-9a-f]{3,6}\b/i);
+
+  const box = await drawing.boundingBox();
+  const header = await page.locator(".site-header__inner").boundingBox();
+  const neighbour = await page.locator(isMobile ? ".mobile-nav__toggle" : ".site-nav").boundingBox();
+  if (!box || !header || !neighbour) throw new Error("Üst bölüm ölçülemedi.");
+  expect(box.width / box.height).toBeCloseTo(737 / 170, 1);
+  expect(box.width).toBeGreaterThanOrEqual(isMobile ? 180 : 230);
+  expect(box.width).toBeLessThanOrEqual(isMobile ? 250 : 290);
+  expect(box.x + box.width).toBeLessThan(neighbour.x - 16);
+  expect(Math.abs(box.y + box.height / 2 - (header.y + header.height / 2))).toBeLessThanOrEqual(1);
+  await expectNoHorizontalOverflow(page);
+
+  await logo.click();
+  await expect(page).toHaveURL(/\/$/);
+  expect(errors).toEqual([]);
+});
+
 test("Hakkımda başlığı sayfanın ortasında durur", async ({ page }) => {
   await page.goto("/hakkimda");
   const title = page.locator(".page-head h1");

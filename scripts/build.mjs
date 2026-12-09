@@ -69,6 +69,11 @@ const icons = await readFile("src/assets/icons.svg");
 const iconsName = `icons-${hash(icons)}.svg`;
 await writeFile(`${outdir}/img/${iconsName}`, icons);
 
+// Üst bölümdeki imza logosu: tek çizimlik bir SVG sembolü, rengini sayfadan alır.
+const signature = await readFile("src/assets/imza.svg");
+const signatureName = `imza-${hash(signature)}.svg`;
+await writeFile(`${outdir}/img/${signatureName}`, signature);
+
 const faviconSvg = await readFile("public/favicon.svg", "utf8");
 const favicons = {};
 for (const theme of THEMES) {
@@ -84,8 +89,12 @@ const manifest = {
   siteCss: outputFor(css, "src/styles/site.css"),
   adminCss: outputFor(css, "src/styles/admin.css"),
   icons: `/assets/img/${iconsName}`,
+  signature: `/assets/img/${signatureName}`,
   favicons,
 };
+// Derlemenin kimliği: dosya adlarından biri değişince değişir. Sayfa önbelleğinin anahtarındadır
+// (src/lib/page-cache.ts): yeni yayından sonra, artık olmayan dosyaları çağıran eski sayfalar sunulmaz.
+manifest.build = hash(JSON.stringify(manifest));
 
 await writeIfChanged(
   "src/generated/assets.ts",
@@ -115,6 +124,6 @@ await writeIfChanged(
 
 console.log(
   `build: ${Object.values(manifest)
-    .filter((value) => typeof value === "string")
-    .join(", ")}, ${THEMES.length} tema`,
+    .filter((value) => typeof value === "string" && value.startsWith("/"))
+    .join(", ")}, ${THEMES.length} tema, derleme ${manifest.build}`,
 );
