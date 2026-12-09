@@ -67,17 +67,21 @@ Saatler Türkiye saatidir.
 
 Cloudflare'deki kayıtlar (hepsi **DNS only**):
 
-| Ad                  | Tür         | Değer                                                                  | Ne için                                                                               |
-| ------------------- | ----------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| `kadirbasar.com`    | A (4 kayıt) | `198.185.159.144`, `198.185.159.145`, `198.49.23.144`, `198.49.23.145` | Squarespace'in "Yakında" sayfası. Site alan adına geçince Worker'ın kaydıyla değişir. |
-| `www`               | CNAME       | `ext-sq.squarespace.com`                                               | Aynı sayfa. Siteye geçişte www yönlendirmesine çevrilir (YAYINA-ALMA bölüm 10).       |
-| `_domainconnect`    | CNAME       | `_domainconnect.domains.squarespace.com`                               | Squarespace'in Domain Connect kaydı.                                                  |
-| `kadirbasar.com`    | MX          | `1 smtp.google.com`                                                    | Google Workspace postası. Dokunulmaz.                                                 |
-| `kadirbasar.com`    | TXT         | `v=spf1 include:_spf.google.com ~all`                                  | SPF (Workspace). Dokunulmaz.                                                          |
-| `google._domainkey` | TXT         | Workspace'in DKIM anahtarı (`v=DKIM1; k=rsa; p=…`)                     | DKIM (Workspace). Dokunulmaz.                                                         |
+| Ad                    | Tür          | Değer                                                                                       | Ne için                                                                               |
+| --------------------- | ------------ | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `kadirbasar.com`      | A (4 kayıt)  | `198.185.159.144`, `198.185.159.145`, `198.49.23.144`, `198.49.23.145`                      | Squarespace'in "Yakında" sayfası. Site alan adına geçince Worker'ın kaydıyla değişir. |
+| `www`                 | CNAME        | `ext-sq.squarespace.com`                                                                    | Aynı sayfa. Siteye geçişte www yönlendirmesine çevrilir (YAYINA-ALMA bölüm 10).       |
+| `_domainconnect`      | CNAME        | `_domainconnect.domains.squarespace.com`                                                    | Squarespace'in Domain Connect kaydı.                                                  |
+| `kadirbasar.com`      | MX           | `1 smtp.google.com`                                                                         | Google Workspace postası. Dokunulmaz.                                                 |
+| `kadirbasar.com`      | TXT          | `v=spf1 include:_spf.google.com ~all`                                                       | SPF (Workspace). Dokunulmaz.                                                          |
+| `google._domainkey`   | TXT          | Workspace'in DKIM anahtarı (`v=DKIM1; k=rsa; p=…`)                                          | DKIM (Workspace). Dokunulmaz.                                                         |
+| `_dmarc`              | TXT          | `v=DMARC1; p=none`                                                                          | DMARC, yalnız izleme (aşağıda E-posta).                                               |
+| `bildirim`            | MX (3 kayıt) | `14 route1.mx.cloudflare.net`, `14 route2.mx.cloudflare.net`, `21 route3.mx.cloudflare.net` | Email Routing, yalnız bildirim alt alan adı. Cloudflare kilitli tutar.                |
+| `bildirim`            | TXT          | `v=spf1 include:_spf.mx.cloudflare.net ~all`                                                | Bildirim alt alan adının SPF'i.                                                       |
+| `cf2024-1._domainkey` | TXT          | Cloudflare'in DKIM anahtarı (`v=DKIM1; h=sha256; k=rsa; p=…`)                               | Email Routing'in imza anahtarı. Cloudflare kilitli tutar.                             |
 
-- Geçişten önce Squarespace'in DNS listesi (panelden) ve yayındaki kayıtlar bu listeyle tek tek karşılaştırıldı; hepsi
-  aynıydı.
+- İlk altı satır (9 kayıt) Squarespace'ten aktarıldı. Geçişten önce Squarespace'in DNS listesiyle (panelden) ve
+  yayındaki kayıtlarla tek tek karşılaştırıldı; hepsi aynıydı. Son dört satır geçişten sonra eklendi (aşağıda E-posta).
 - Squarespace'in kendiliğinden eklediği kök adres **HTTPS** kaydı (`1 . alpn=h2,http/1.1 ipv4hint=…`, Squarespace'in
   dört IP'si) bilerek aktarılmadı. Yalnız Squarespace sayfası için tarayıcıya bir hız ipucudur; onsuz sayfa aynen
   açılır. Aktarılsaydı site alan adına geçince eski adresleri göstermeye devam ederdi.
@@ -85,6 +89,28 @@ Cloudflare'deki kayıtlar (hepsi **DNS only**):
   sunucularını kullanın**.
 - Etkinleşmeden sonra (14.16) kayıt listesi değişmedi; "Yakında" sayfası açılıyor, posta kayıtları Cloudflare'den aynı
   değerlerle geliyor.
+
+## E-posta
+
+- **Ana alan adının postası Google Workspace'te.** MX, SPF ve `google._domainkey` kayıtlarına dokunulmaz. Ana alan
+  adında Email Routing açılmaz.
+- **Bildirim alt alan adı:** Email Routing yalnız `bildirim.kadirbasar.com` için açık (9 Aralık 2026, API ile; durum
+  "ready"). Cloudflare alt alan adına üç MX ve bir SPF kaydı, kendi imza anahtarı için de
+  `cf2024-1._domainkey.kadirbasar.com` adına bir DKIM kaydı ekledi. Workspace'in kayıtları değişmedi (öncesi ve sonrası
+  karşılaştırıldı).
+- **Uyarı:** Cloudflare panelinde Email Routing ana alan adı için "misconfigured" görünür. Bu beklenen durumdur: ana
+  alan adının postası Google'dadır. Panelin önerdiği kayıt ekleme ya da düzeltme düğmelerine basılmaz; basılırsa ana
+  alan adına Cloudflare'in MX kayıtları eklenir ve Workspace postası bozulur.
+- **Gönderen ve alıcı:** site bildirimleri `site@bildirim.kadirbasar.com` adresinden (`EMAIL_FROM`) iletişim adresine
+  (`NOTIFY_EMAIL`) gider. İletişim adresi Email Routing'de doğrulanmış tek hedef adrestir.
+- **Yanıt yönlendirme kuralı eklenmedi:** kurulum token'ının yönlendirme kurallarına yetkisi yok. İletişim formu
+  bildirimlerinde yanıt adresi ziyaretçinin adresidir; hoca "yanıtla" deyince yanıt ziyaretçiye gider. Yeni soru
+  bildirimlerine verilen yanıtlar ise `site@bildirim.kadirbasar.com` adresine gider ve teslim edilmez. İstenirse
+  panelden eklenir: **Email Routing → Routing rules**, `site` adresi → iletişim adresi.
+- **DMARC:** `_dmarc.kadirbasar.com` = `v=DMARC1; p=none` (9 Aralık 2026, API ile). Yalnız izler, hiçbir postayı
+  engellemez. Rapor adresi (rua) yok; raporlar istenirse panelde **Email → DMARC Management** açılır.
+- **Deneme:** bildirim e-postası uçtan uca, site alan adına geçince iletişim formuyla denenir (workers.dev adresinde
+  formlar çalışmaz).
 
 ## Diğer kayıtlar (gizli değil)
 
@@ -95,8 +121,6 @@ Cloudflare'deki kayıtlar (hepsi **DNS only**):
   `ADMIN_EMAILS`'teki iki adres.
 - **Turnstile:** site key `0x4AAAAAAGmiFrAvNu-AkB3G`, yalnız `kadirbasar.com` için. workers.dev adresinde formlar bu
   yüzden çalışmaz.
-- **Email Routing:** ana alan adında kapalı ve kapalı kalacak (posta Google Workspace'te). Bildirim adresi
-  doğrulanmış.
 
 ## Kapanışta yapılacaklar
 

@@ -117,12 +117,19 @@ Cloudflare bir Worker'ın e-posta gönderebilmesi için gönderen adresin alan a
 ister. Gönderen adres bu yüzden `site@bildirim.kadirbasar.com`'dur (`EMAIL_FROM`). Alan adının Cloudflare'de etkin
 (active) olması gerekir; ad sunucuları değişmeden açılamaz.
 
-1. **Compute → Email Service → Email Routing → Settings → Subdomains → Add subdomain:** `bildirim`. Cloudflare yalnız
-   `bildirim.kadirbasar.com` adına üç MX ve bir SPF kaydı ekler.
-2. Açmadan önce ve sonra DNS kayıtlarını karşılaştırın: ana alan adındaki MX, SPF ve DKIM kayıtları aynı kalmalı.
-   Biri değiştiyse Email Routing'i kapatın, kayıtları geri getirin; site bildirimsiz de çalışır, hoca panele bakar.
-3. **Routing rules:** `site@bildirim.kadirbasar.com` → hocanın Workspace adresi. Bildirimi yanıtlayan olursa yanıt
-   kaybolmaz.
+1. **Compute → Email Service → Email Routing → Settings → Subdomains → Add subdomain:** `bildirim`. Cloudflare
+   `bildirim.kadirbasar.com` adına üç MX ve bir SPF kaydı, kendi imza anahtarı için de
+   `cf2024-1._domainkey.kadirbasar.com` adına bir DKIM kaydı ekler; ana alan adının kayıtlarına dokunmaz. API ile:
+   `POST /zones/{zone_id}/email/routing/dns`, gövde `{"name": "bildirim.kadirbasar.com"}`.
+2. Açmadan önce ve sonra DNS kayıtlarını karşılaştırın: ana alan adındaki MX, SPF ve DKIM kayıtları aynı kalmalı. Biri
+   değiştiyse Email Routing'i kapatın, kayıtları geri getirin; site bildirimsiz de çalışır, hoca panele bakar.
+3. **Routing rules** (isteğe bağlı): `site@bildirim.kadirbasar.com` → hocanın Workspace adresi. İletişim formu
+   bildirimlerinde yanıt adresi ziyaretçinin adresidir; bu kural yalnız yeni soru bildirimlerine verilen yanıtların
+   kaybolmaması içindir.
+
+> Alt alan adı açılınca panel Email Routing'i ana alan adı için **misconfigured** gösterir: ana alan adının postası
+> Google'da olduğu için beklenen durumdur. Panelin önerdiği kayıt ekleme ya da düzeltme düğmelerine basılmaz; basılırsa
+> ana alan adına Cloudflare'in MX kayıtları eklenir ve Workspace postası bozulur.
 
 ### 4.2 Hocaya bildirimler (ücretsiz)
 
@@ -376,8 +383,9 @@ Cloudflare Web Analytics çerez kullanmaz.
 | **Caching → Configuration → Browser Cache TTL**       | Respect Existing Headers | Sayfaların tarayıcıda ne kadar kalacağına site karar verir; aksi halde değişiklikler saatlerce görünmeyebilir.    |
 | **Speed → Speed Brain**, **Rocket Loader**            | kapalı                   | Sayfaya betik ya da başlık ekler.                                                                                 |
 
-**DMARC:** alan adı etkin olunca **Email → DMARC Management** ile `p=none` (yalnız izleme) bir `_dmarc` kaydı
-eklenir; raporlar Cloudflare panelinde görünür, hiçbir posta engellenmez.
+**DMARC:** alan adı etkin olunca `_dmarc` adına `v=DMARC1; p=none` (yalnız izleme) TXT kaydı eklenir; hiçbir posta
+engellenmez. Raporları Cloudflare panelinde görmek için **Email → DMARC Management** açılır ve panelin önerdiği
+rapor adresi (rua) kayda eklenir.
 
 ## 11. İlk içerik
 

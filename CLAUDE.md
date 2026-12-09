@@ -97,13 +97,15 @@ Bu durumda ya `npm install -g npm@11` ile npm'i güncelleyin ya da araçları do
   yazılır. Hazır olanlar: Cloudflare hesabı, D1 (`database_id` `wrangler.jsonc`'de, göçler canlı veritabanına
   uygulandı), iki kapalı R2 kovası, Turnstile, Zero Trust ve Google girişi, Access uygulaması (`ACCESS_AUD`
   `wrangler.jsonc`'de), doğrulanmış bildirim adresi, alan adı ayarları (YAYINA-ALMA bölüm 10), Workers Builds bağlantısı
-  ve ilk yayın (9 Aralık), dört gizli değer (9 Aralık, API ile; `HASH_SECRET`'in kopyası yok, depo sahibinin kararı), ad
-  sunucularının Cloudflare'e çevrilmesi (9 Aralık; `kadirbasar.com` Cloudflare'de etkin, 9 DNS kaydı
-  Squarespace'tekilerle birebir aynı, Squarespace'in kök adres HTTPS kaydı bilerek aktarılmadı). `STUDENT_EMAIL` `"off"`
-  (Workers Paid'e geçilmeyecek). Sırada: alan adı düzenine geçiş (YAYINA-ALMA bölüm 8.1), `bildirim.kadirbasar.com`'da
-  Email Routing, DMARC (`p=none`, onaylandı), DNSSEC (DS kaydı Squarespace'e girilir). Kapanış işleri (Cloudflare
-  girişindeki iki adımlı doğrulamanın hocaya devri dahil) kurulum kaydındadır. **Ana alan adında Email Routing
-  açılmaz:** posta Google Workspace'tedir ([docs/YAYINA-ALMA.md](docs/YAYINA-ALMA.md) bölüm 4).
+  ve ilk yayın, dört gizli değer (API ile; `HASH_SECRET`'in kopyası yok, depo sahibinin kararı), ad sunucularının
+  Cloudflare'e çevrilmesi (`kadirbasar.com` Cloudflare'de etkin, 9 DNS kaydı Squarespace'tekilerle birebir aynı,
+  Squarespace'in kök adres HTTPS kaydı bilerek aktarılmadı), `bildirim.kadirbasar.com`'da Email Routing ve DMARC
+  (`p=none`); hepsi 9 Aralık. `STUDENT_EMAIL` `"off"` (Workers Paid'e geçilmeyecek). Sırada: alan adı düzenine geçiş
+  (YAYINA-ALMA bölüm 8.1; site alan adına geçince bildirim e-postası iletişim formuyla denenir), DNSSEC (DS kaydı
+  Squarespace'e girilir). Kapanış işleri (Cloudflare girişindeki iki adımlı doğrulamanın hocaya devri dahil) kurulum
+  kaydındadır. **Ana alan adında Email Routing açılmaz:** posta Google Workspace'tedir
+  ([docs/YAYINA-ALMA.md](docs/YAYINA-ALMA.md) bölüm 4). Panel Email Routing'i ana alan adı için "misconfigured"
+  gösterir; bu beklenir, panelin önerdiği düzeltme yapılmaz.
 - **Yayın öncesi düzen: workers.dev.** Site alan adına geçirilene kadar `wrangler.jsonc` → `env.production` workers.dev
   düzenindedir: route yok, `workers_dev: true`, `preview_urls: false`, `SITE_URL`
   `https://kadirbasar-production.kadirbasar.workers.dev`. Bu adresin tamamını "Yönetim paneli" Access uygulaması korur;
