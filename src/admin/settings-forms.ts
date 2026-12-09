@@ -394,7 +394,7 @@ export const PAGE_FORMS: SettingsForm[] = [
         label: "Kısa tanıtım",
         kind: "text",
         max: 40,
-        hint: "Logonun üstündeki kavisli yazıda ve ana sayfadaki yuvarlak etikette görünür; kısa tutun. Örnek: Türkçe · ALES · DGS",
+        hint: "Ana sayfanın sekme başlığında ve ana sayfadaki yuvarlak etikette görünür; logo imza yerine yazıyla gösteriliyorsa (Ayarlar → Görünüm) logonun üstündeki kavisli yazıda da. Kısa tutun. Örnek: Türkçe · ALES · DGS",
       },
       {
         name: "description",
@@ -416,7 +416,7 @@ export const SETTING_FORMS: SettingsForm[] = [
     key: "appearance",
     slug: "gorunum",
     title: "Görünüm",
-    lead: "Sitenin renk teması. Kaydettiğinizde bütün sayfalara uygulanır; yönetim paneli kendi renklerini korur.",
+    lead: "Sitenin renk teması ve üst bölümdeki logo. Kaydettiğinizde bütün sayfalara uygulanır; yönetim paneli kendi renklerini korur.",
     purge: ALL_PAGES,
     fields: [
       {
@@ -425,6 +425,11 @@ export const SETTING_FORMS: SettingsForm[] = [
         kind: "theme",
         full: true,
         hint: "“Önizle” siteyi o renklerle yeni sekmede açar; ziyaretçiler siz kaydedene kadar şu anki temayı görür.",
+      },
+      {
+        name: "signatureLogo",
+        label: "Logo olarak imzamı göster (işaret kaldırılırsa site adı yazıyla görünür)",
+        kind: "bool",
       },
     ],
   },

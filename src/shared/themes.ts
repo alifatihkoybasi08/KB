@@ -3,11 +3,11 @@
 //
 // Her tema aynı rolleri doldurur; renklerin nerede kullanıldığı src/styles/site.css'tedir:
 //   bg             sayfa zemini; koyu bantların üstündeki yazı
-//   ink            ana yazı rengi; koyu bantlar, alt bilgi ve ikincil düğmeler
-//   ink600         koyu zemin üstündeki düğmelerin üzerine gelinmiş hâli
+//   ink            ana yazı rengi; imza logosu, koyu bantlar, alt bilgi ve ikincil düğmeler
+//   ink600         koyu zemin üstündeki düğmelerin ve imza logosunun üzerine gelinmiş hâli
 //   inkSoft        açık mürekkep tonu (etiketler, cevap kutusu çerçeveleri)
 //   inkDeep        en koyu ton (video oynatıcı zemini, video süresi rozeti)
-//   accent         ana düğmeler (üstünde beyaz yazı), duyuru şeridi, logo
+//   accent         ana düğmeler (üstünde beyaz yazı), duyuru şeridi, yazı logosu
 //   accentDark     ana düğmelerin üzerine gelinmiş hâli; açık vurgu zeminindeki yazı
 //   accentSoft     açık vurgu tonu
 //   highlight      pastel bantlar ve rozetler; koyu zemindeki vurgulu yazı

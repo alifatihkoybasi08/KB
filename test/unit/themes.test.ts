@@ -76,6 +76,9 @@ function pairs(c: ThemeColors): [string, string, string, number][] {
     ["soluk yazı / açık mürekkep", c.muted, c.inkSoft, 4.5],
     ["soluk yazı / açık pastel", c.muted, c.highlightSoft, 4.5],
     ["hata yazısı / zemin", DANGER, c.bg, 4.5],
+    // İmza logosu ince çizgilidir: yazı kadar okunaklı olmalı.
+    ["imza logosu / zemin", c.ink, c.bg, 4.5],
+    ["imza logosu üzeri / zemin", c.ink600, c.bg, 4.5],
     // Yazı olmayan öğeler (WCAG 1.4.11: 3)
     ["düğme / pastel bant", c.accent, c.highlight, 3],
     ["odak çizgisi (yazı rengi) / zemin", c.ink, c.bg, 3],
@@ -196,7 +199,18 @@ describe("görünüm ayarı", () => {
       const settings = settingsFromRows([{ key: "appearance", value }]);
       expect(settings.appearance.theme).toBe(DEFAULT_THEME_ID);
     }
-    expect(SETTINGS_SCHEMAS.appearance.safeParse({ theme: "gokyuzu" }).success).toBe(true);
-    expect(SETTINGS_SCHEMAS.appearance.safeParse({ theme: "mor" }).success).toBe(false);
+    expect(SETTINGS_SCHEMAS.appearance.safeParse({ theme: "gokyuzu", signatureLogo: true }).success).toBe(true);
+    expect(SETTINGS_SCHEMAS.appearance.safeParse({ theme: "mor", signatureLogo: true }).success).toBe(false);
+  });
+
+  it("logo varsayılan olarak imzadır; logo seçimi olmayan eski kayıt imzayla ve kendi temasıyla açılır", () => {
+    expect(DEFAULT_SETTINGS.appearance.signatureLogo).toBe(true);
+    const old = settingsFromRows([{ key: "appearance", value: JSON.stringify({ theme: "gokyuzu" }) }]);
+    expect(old.appearance).toEqual({ theme: "gokyuzu", signatureLogo: true });
+    const text = settingsFromRows([
+      { key: "appearance", value: JSON.stringify({ theme: "gokyuzu", signatureLogo: false }) },
+    ]);
+    expect(text.appearance).toEqual({ theme: "gokyuzu", signatureLogo: false });
+    expect(SETTINGS_SCHEMAS.appearance.safeParse({ theme: "gokyuzu", signatureLogo: "evet" }).success).toBe(false);
   });
 });

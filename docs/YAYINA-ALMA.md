@@ -1,8 +1,8 @@
 # Yayına alma
 
 Bu belge siteyi `kadirbasar.com` adresinde yayına almak için gereken hesapları ve adımları sırasıyla anlatır.
-Kurulum bir kez yapılır; sonraki güncellemeler tek komutla yayınlanır (`npm run deploy`). Sistemin nasıl
-çalıştığı [MIMARI.md](MIMARI.md), panelin kullanımı [KULLANIM-KILAVUZU.md](KULLANIM-KILAVUZU.md) belgesindedir.
+Kurulum bir kez yapılır; sonra GitHub'da `main` dalına gönderilen kod kendiliğinden yayınlanır (bölüm 8). Sistemin
+nasıl çalıştığı [MIMARI.md](MIMARI.md), panelin kullanımı [KULLANIM-KILAVUZU.md](KULLANIM-KILAVUZU.md) belgesindedir.
 
 `wrangler.jsonc` içinde `DOLDURULACAK` yazan her alan bu belgedeki bir adımda doldurulur. Biri boş kalırsa ya da
 bir gizli değer eksikse site canlıda çalışmayı reddeder ve "kısa bir bakımda" sayfası gösterir: eksik ya da
@@ -13,13 +13,13 @@ parantez içindedir.
 
 ## Maliyet
 
-| Kalem                                                                                    | Ücret                 | Not                                                                                                                                                                                 |
-| ---------------------------------------------------------------------------------------- | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Alan adı `kadirbasar.com` (Cloudflare Registrar)                                         | yıllık ~11 ABD doları | Tek sabit gider. Cloudflare alan adını maliyet fiyatına satar; kesin fiyat satın alırken görünür.                                                                                   |
-| Workers, D1, R2, Durable Objects (canlı sohbet), Turnstile, Email Routing, Web Analytics | ücretsiz              | Sınırlar: aşağıda, "İzleme ve sınırlar" bölümünde.                                                                                                                                  |
-| Zero Trust (Access, yönetim paneli girişi)                                               | ücretsiz              | 50 kullanıcıya kadar. Kurulumda ödeme bilgisi istenir, ücret alınmaz.                                                                                                               |
-| Google Cloud (Google ile giriş, YouTube anahtarı)                                        | ücretsiz              |                                                                                                                                                                                     |
-| İsteğe bağlı: Workers Paid                                                               | aylık 5 ABD doları    | Öğrencilere "sorun cevaplandı" e-postası göndermek için gerekir (bölüm 4.3). Canlı yayınları düzenli olarak 1000'den çok kişi izliyorsa önerilir ("Canlı sohbet ve ücretsiz plan"). |
+| Kalem                                                                                    | Ücret              | Not                                                                                                                                                                                 |
+| ---------------------------------------------------------------------------------------- | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Alan adı `kadirbasar.com` (Squarespace'te kayıtlı)                                       | yıllık yenileme    | Tek sabit gider; kayıt Squarespace'te kalır, yalnız DNS Cloudflare'e taşınır.                                                                                                       |
+| Workers, D1, R2, Durable Objects (canlı sohbet), Turnstile, Email Routing, Web Analytics | ücretsiz           | Sınırlar: aşağıda, "İzleme ve sınırlar" bölümünde.                                                                                                                                  |
+| Zero Trust (Access, yönetim paneli girişi)                                               | ücretsiz           | 50 kullanıcıya kadar. Kurulumda ödeme bilgisi istenir, ücret alınmaz.                                                                                                               |
+| Google Cloud (Google ile giriş, YouTube anahtarı)                                        | ücretsiz           |                                                                                                                                                                                     |
+| İsteğe bağlı: Workers Paid                                                               | aylık 5 ABD doları | Öğrencilere "sorun cevaplandı" e-postası göndermek için gerekir (bölüm 4.3). Canlı yayınları düzenli olarak 1000'den çok kişi izliyorsa önerilir ("Canlı sohbet ve ücretsiz plan"). |
 
 R2'yi ilk kez açarken de ödeme bilgisi istenebilir; ücretsiz kota aşılmadıkça ücret alınmaz.
 
@@ -27,9 +27,25 @@ R2'yi ilk kez açarken de ödeme bilgisi istenebilir; ücretsiz kota aşılmadı
 
 1. Hesap hocanın adına ve kendi e-posta adresiyle açılır: <https://dash.cloudflare.com/sign-up>. Profil
    ayarlarından (**Profile → Authentication**) hesaba iki adımlı doğrulama eklenir.
-2. **Alan adı:** **Domain Registration → Register Domains** → `kadirbasar.com`. Kayıt bilgileri hocanın bilgileridir;
-   Cloudflare bunları herkese açık kayıtta (WHOIS) gizler. Otomatik yenileme açık kalsın. Cloudflare'den alınan
-   alan adı doğrudan Cloudflare DNS'te çalışır, ad sunucusu ayarı gerekmez.
+2. **Alan adı:** `kadirbasar.com` Squarespace'te kayıtlıdır ve orada kalır; yalnız DNS'i Cloudflare'e taşınır.
+   Alan adının postası Google Workspace'tedir: taşırken Workspace kayıtları (MX, SPF, `google._domainkey` DKIM)
+   birebir korunmalıdır. Sıra önemlidir:
+   1. Squarespace'te alan adının **DNSSEC** ayarı kapatılır. Kapatınca `.com` kaydındaki DS kaydı silinir, ama
+      ağdaki DNS sunucuları onu 24 saate kadar hatırlar. Bu süre dolmadan ad sunucuları değişirse DNSSEC
+      denetleyen sunucular (Google DNS gibi) alan adını açamaz; posta da gelmez. En az iki gün beklenir ve
+      `dig DS kadirbasar.com +short` boş dönmelidir.
+   2. Cloudflare'de **Add a domain** → `kadirbasar.com`, **Free** plan. Alan adı "pending" durumda bekler; ad
+      sunucuları değişmeden hiçbir şeyi etkilemez. İçe aktarılan kayıtlar Squarespace'in **DNS Ayarları**
+      sayfasındaki listeyle tek tek karşılaştırılır; posta kayıtları **DNS only** (gri bulut) kalır. Squarespace'in
+      kendi eklediği kök adres **HTTPS** kaydı aktarılmaz: yalnız Squarespace sayfası için bir ipucudur, site alan
+      adına geçince eski adresleri göstermeye devam ederdi.
+   3. Squarespace'te **DNS → Alan Adı Ad Sunucuları → Özel ad sunucularını kullanın**: Cloudflare'in verdiği iki ad
+      girilir, **Kaydedin**. Cloudflare değişikliği görünce alan adı "active" olur. Cloudflare'de etkinleştirme
+      denetimi istenirse dakikalar içinde olur; istenmezse birkaç saat, en çok 48 saat sürer. Geçişte iki tarafın
+      kayıtları aynı olduğundan kesinti olmaz. Squarespace'teki kayıtlar silinmez: geri dönmek gerekirse aynı
+      sayfada **Squarespace ad sunucularını kullanın** seçilir.
+   4. Alan adı etkin olunca Cloudflare'de **DNS → Settings → DNSSEC** açılır ve verilen DS kaydı Squarespace'e
+      girilir.
 3. **Site yöneticisi:** **Manage Account → Members → Invite**: yöneticinin e-posta adresi, rol
    **Super Administrator - All Privileges**. Yönetici daveti kabul eder ve sonraki adımları kendi hesabıyla yapar;
    hocanın parolası kimseyle paylaşılmaz, hesabın sahibi hoca kalır.
@@ -46,7 +62,8 @@ npm install
 npx wrangler login
 ```
 
-Açılan tarayıcı penceresinde yöneticinin Cloudflare hesabıyla izin verin. Yönetici birden fazla Cloudflare hesabına
+Açılan tarayıcı penceresinde yöneticinin Cloudflare hesabıyla izin verin. (Tarayıcı açılamayan bir ortamda bunun
+yerine süreli bir API token'ı `CLOUDFLARE_API_TOKEN` ortam değişkeniyle verilir; kurulum bitince token silinir.) Yönetici birden fazla Cloudflare hesabına
 üyeyse Wrangler her komutta hangi hesabın kullanılacağını sorar. Sormaması için hesap kimliğini öğrenin:
 
 ```bash
@@ -88,39 +105,54 @@ kendi adresinden (`/medya/…`) sunulur.
 
 **Canlı sohbet odaları (Durable Objects)** için panelde bir şey oluşturulmaz. `wrangler.jsonc` içindeki
 `durable_objects` bağı (`CHAT_ROOMS` → `ChatRoom`) ve **Durable Object göçü** (`migrations`: etiket `v1`,
-`new_sqlite_classes: ["ChatRoom"]`) ilk yayında sınıfı kendisi kurar. İkisi hem üst düzeyde (yerel geliştirme) hem
-`env.production` altında yazılıdır: canlı ortam üst düzeyden hiçbir şey devralmaz. Ücretsiz plan yalnız SQLite
-tabanlı Durable Object'lere izin verir; `ChatRoom` öyledir. Göç kuralı D1'deki gibidir: sınıfın adı değişirse
-ya da sınıf kaldırılırsa `migrations` listesine yeni bir etiketle (`v2` …) `renamed_classes` ya da
-`deleted_classes` eklenir; var olan `v1` satırı değiştirilmez, silinmez. Sınıf silinirse bütün odaların verisi
-de silinir (sohbet verisi zaten en çok 24 saat tutulur).
+`new_sqlite_classes: ["ChatRoom"]`) sınıfı, sohbeti içeren ilk yayında kendisi kurar (bölüm 8). İkisi hem üst
+düzeyde (yerel geliştirme) hem `env.production` altında yazılıdır: canlı ortam üst düzeyden hiçbir şey devralmaz.
+Ücretsiz plan yalnız SQLite tabanlı Durable Object'lere izin verir; `ChatRoom` öyledir. Göç kuralı D1'deki
+gibidir: sınıfın adı değişirse ya da sınıf kaldırılırsa `migrations` listesine yeni bir etiketle (`v2` …)
+`renamed_classes` ya da `deleted_classes` eklenir; var olan `v1` satırı değiştirilmez, silinmez. Sınıf silinirse
+bütün odaların verisi de silinir (sohbet verisi zaten en çok 24 saat tutulur). Cloudflare yeni Worker'lar için
+`migrations` yerine `exports` alanını öneriyor; `migrations` geçerlidir. İkisi aynı yapılandırmada kullanılamaz ve
+`exports`'a geçiş geri alınamaz, bu yüzden geçilmedi.
 
 ## 4. E-posta
 
-### 4.1 Gelen posta: info@kadirbasar.com (ücretsiz)
+Alan adının postası Google Workspace'tedir (hocanın Workspace adresi). Workspace'in DNS kayıtlarına (MX, SPF,
+`google._domainkey` DKIM) dokunulmaz.
 
-Alan adına gelen postayı hocanın Gmail adresine yönlendirir.
+> **Ana alan adında (`kadirbasar.com`) Email Routing'i açmayın.** Email Routing alan adının MX kayıtlarını
+> kendisine çevirir; Workspace'e gelen posta durur. Site e-postaları bu yüzden ayrı bir alt alan adından gönderilir.
 
-1. **Compute → Email Service → Email Routing** (eski arayüzde alan adının altında **Email → Email Routing**) →
-   **Enable Email Routing**. Cloudflare'in önerdiği DNS kayıtlarını ekleyin.
-2. **Destination addresses** → hocanın Gmail adresini ekleyin. Gmail'e gelen doğrulama e-postasındaki
-   **Verify email address** bağlantısına tıklayın.
-3. **Routing rules → Create address:** `info` → **Send to an email** → hocanın Gmail adresi.
-4. Aynı yönlendirmeyi `bildirim` için de ekleyin. Site e-postaları `bildirim@kadirbasar.com` adresinden gönderir;
-   bir öğrenci bu e-postayı yanıtlarsa yanıtı kaybolmaz, hocaya ulaşır.
+### 4.1 Gönderen alt alan adı: bildirim.kadirbasar.com (ücretsiz)
 
-Email Routing yalnız gelen postayı yönlendirir. Hoca, gelen e-postalara Gmail'den kendi adresiyle yanıt verir.
+Cloudflare bir Worker'ın e-posta gönderebilmesi için gönderen adresin alan adında Email Routing'in açık olmasını
+ister. Gönderen adres bu yüzden `site@bildirim.kadirbasar.com`'dur (`EMAIL_FROM`). Alan adının Cloudflare'de etkin
+(active) olması gerekir; ad sunucuları değişmeden açılamaz.
+
+1. **Compute → Email Service → Email Routing → Settings → Subdomains → Add subdomain:** `bildirim`. Cloudflare
+   `bildirim.kadirbasar.com` adına üç MX ve bir SPF kaydı, kendi imza anahtarı için de
+   `cf2024-1._domainkey.kadirbasar.com` adına bir DKIM kaydı ekler; ana alan adının kayıtlarına dokunmaz. API ile:
+   `POST /zones/{zone_id}/email/routing/dns`, gövde `{"name": "bildirim.kadirbasar.com"}`.
+2. Açmadan önce ve sonra DNS kayıtlarını karşılaştırın: ana alan adındaki MX, SPF ve DKIM kayıtları aynı kalmalı. Biri
+   değiştiyse Email Routing'i kapatın, kayıtları geri getirin; site bildirimsiz de çalışır, hoca panele bakar.
+3. **Routing rules** (isteğe bağlı): `site@bildirim.kadirbasar.com` → hocanın Workspace adresi. İletişim formu
+   bildirimlerinde yanıt adresi ziyaretçinin adresidir; bu kural yalnız yeni soru bildirimlerine verilen yanıtların
+   kaybolmaması içindir.
+
+> Alt alan adı açılınca panel Email Routing'i ana alan adı için **misconfigured** gösterir: ana alan adının postası
+> Google'da olduğu için beklenen durumdur. Panelin önerdiği kayıt ekleme ya da düzeltme düğmelerine basılmaz; basılırsa
+> ana alan adına Cloudflare'in MX kayıtları eklenir ve Workspace postası bozulur.
 
 ### 4.2 Hocaya bildirimler (ücretsiz)
 
 Site, yeni soru ve iletişim mesajı geldiğinde hocaya e-posta gönderir. Cloudflare'in ücretsiz planında bir Worker
-yalnız hesapta doğrulanmış adreslere e-posta gönderebilir. Bu yüzden bildirim adresi (`NOTIFY_EMAIL`, bölüm 7.2)
-4.1'de doğruladığınız adres olmalıdır. Gönderen adres `bildirim@kadirbasar.com`'dur (`EMAIL_FROM`); Email Routing
-açıkken ayrıca bir ayar gerekmez.
+yalnız hesapta doğrulanmış adreslere e-posta gönderebilir: **Email Routing → Destination addresses** →
+hocanın Workspace adresi eklenir ve gelen doğrulama e-postasındaki **Verify email address** bağlantısına tıklanır.
+Aynı adres `NOTIFY_EMAIL` gizli değerine yazılır (bölüm 7.2).
 
-### 4.3 Öğrencilere "sorun cevaplandı" e-postası (karar gerekiyor)
+### 4.3 Öğrencilere "sorun cevaplandı" e-postası (kapalı)
 
-`wrangler.jsonc` → `env.production` → `vars` → `STUDENT_EMAIL`:
+`wrangler.jsonc` → `env.production` → `vars` → `STUDENT_EMAIL`. **Karar: `"off"`.** Workers Paid'e geçilmez:
+ücretsiz plandaki günlük istek sınırı, bir saldırıda fatura çıkmasını da engeller.
 
 - **`"off"`** (ücretsiz; başlangıç için önerilen): soru formunda e-posta alanı hiç görünmez. Öğrenci cevabı,
   soruyu gönderince aldığı takip bağlantısından izler.
@@ -134,7 +166,7 @@ açıkken ayrıca bir ayar gerekmez.
 
 Bu iki koşul olmadan `"on"` seçilirse öğrenci e-postaları gönderilemez (Cloudflare `E_RECIPIENT_PLAN_RESTRICTED`
 hatası verir). Site çalışmaya devam eder; e-postalar panelde **Giden posta** ekranında hata olarak görünür. Karar
-sonradan değiştirilebilir: değeri değiştirip `npm run deploy` çalıştırmak yeter.
+sonradan değiştirilebilir: değeri değiştirip `main` dalına göndermek yeter (bölüm 8).
 
 ## 5. Bot koruması (Turnstile)
 
@@ -162,9 +194,10 @@ Google Cloud tarafı (hocanın ya da yöneticinin Google hesabıyla, bir kez):
 
 1. <https://console.cloud.google.com> → yeni proje: `kadirbasar`.
 2. **APIs & Services → OAuth consent screen** (yeni arayüzde **Google Auth Platform**): uygulama adı
-   `kadirbasar.com yönetim`, destek e-postası, kullanıcı türü **External**. **Audience** bölümünde **Publish app**
-   ile uygulamayı yayına alın. Yalnız temel bilgiler (ad, e-posta) istendiği için Google incelemesi gerekmez.
-   Yayına almak herkesin panele girebileceği anlamına gelmez: kimin gireceğine Access kuralı (6.3) karar verir.
+   `kadirbasar.com yönetim`, destek e-postası, kullanıcı türü **External**. Uygulama **Testing** durumunda
+   bırakılır ve **Audience → Test users** listesine iki yöneticinin Google adresi eklenir: listede olmayan bir
+   hesap Google'dan geçemez. Bu, Access kuralına (6.3) ek bir kilittir. **Yeni bir yönetici eklenirken adresi üç
+   yere yazılır:** bu liste, Access kuralı ve `ADMIN_EMAILS` (7.2).
 3. **Credentials → Create credentials → OAuth client ID** (yeni arayüzde **Clients → Create client**): tür
    **Web application**.
    - **Authorized JavaScript origins:** `https://<takım>.cloudflareaccess.com`
@@ -180,12 +213,18 @@ Cloudflare tarafı:
 
 ### 6.3 Access uygulaması
 
+`kadirbasar.com` adresleri Access uygulamasına ancak alan adı Cloudflare'de etkin (active) olunca eklenebilir;
+"pending" durumda Cloudflare "domain does not belong to zone" hatası verir. O zamana kadar uygulama Worker'ın
+workers.dev adresini korur (8.1).
+
 1. **Zero Trust → Access controls → Applications** (eski arayüzde **Access → Applications**) →
    **Add an application → Self-hosted**.
 2. Ad: `Yönetim paneli`. **Session duration:** 24 saat. Site kendi oturumunu ayrıca 12 saatte, 3 saat işlem
    yapılmazsa daha önce kapatır.
 3. Korunacak adresler (**Public hostname**): alan adı `kadirbasar.com` olan iki satır ekleyin; yolları `yonetim` ve
    `yonetim/*`. Joker karakterli yol (`yonetim/*`) üst yolu (`/yonetim`) kapsamadığı için ikisi birlikte gerekir.
+   Yayın öncesi düzende (8.1) bunların yerine tek satır vardır: `kadirbasar-production.kadirbasar.workers.dev`, yol
+   boş (adresin tamamı korunur).
 4. Giriş yöntemi olarak yalnız **Google**'ı seçin. Tek yöntem olduğunda **Instant Auth** açılabilir: Access yöntem
    seçme ekranını atlayıp doğrudan Google'a gönderir.
 5. Kural (**Policy**): ad `Yöneticiler`, **Action: Allow**, **Include → Emails:** hocanın ve yöneticinin Google
@@ -220,13 +259,16 @@ Gizli değerler depoya yazılmaz; her biri şu biçimde Cloudflare'in şifreli d
 npx wrangler secret put HASH_SECRET --env production
 ```
 
-Komut değeri sorar; yapıştırıp Enter'a basın (ekranda görünmez). Kayıt hemen geçerli olur.
+Komut değeri sorar; yapıştırıp Enter'a basın (ekranda görünmez). Kayıt hemen geçerli olur. Aynı değerler panelden
+de girilebilir: **Workers & Pages → kadirbasar-production → Settings → Variables and secrets → Add**. Ortam
+**Production** seçili kalır, **Key** ve **Value** girilir, **Secret** kutusu işaretlenir ve **Add variable and deploy**
+ile kaydedilir. Kutu işaretlenmezse değer açıkta görünür ve bir sonraki yayın onu siler.
 
 | Ad                     | Değer                                                                                  |
 | ---------------------- | -------------------------------------------------------------------------------------- |
 | `HASH_SECRET`          | Rastgele, en az 32 karakter. Aşağıdaki komutla üretin.                                 |
 | `ADMIN_EMAILS`         | Panele girebilecek Google adresleri, virgülle: `<hocanın adresi>,<yöneticinin adresi>` |
-| `NOTIFY_EMAIL`         | Bildirimlerin gideceği, 4.1'de doğrulanmış adres                                       |
+| `NOTIFY_EMAIL`         | Bildirimlerin gideceği, 4.2'de doğrulanmış adres                                       |
 | `TURNSTILE_SECRET_KEY` | Turnstile secret key (bölüm 5)                                                         |
 | `YOUTUBE_API_KEY`      | İsteğe bağlı: oynatma listelerinin eşitlenmesi ve canlı yayının durumu için (aşağıda)  |
 
@@ -255,37 +297,127 @@ Anahtar yoksa site, yayının başladığını YouTube'dan öğrenemez; sayaç y
 "Canlı Yayına Gir" düğmesi çıkar. Yayın panelden **Canlı yayınlar → yayın → Yayını bitir** ile bitirilir;
 bitirilmezse başlangıcından 12 saat sonra kendiliğinden biter.
 
-## 8. İlk yayın
+## 8. Yayın: GitHub'dan Workers Builds
 
-```bash
-npm run deploy
-```
+Kod GitHub'daki `main` dalına gönderilince Cloudflare (Workers Builds) depoyu çeker, derler ve `kadirbasar-production`
+Worker'ına yayınlar. Bağlantı bir kez kurulur: **Workers & Pages → kadirbasar-production → Settings → Build** →
+**Connect**. Worker'da hiç sürüm yoksa panel bağlantıya izin vermez (**Connect** soluk görünür); önce bir sürüm
+yüklenir. Bağlantı kurulunca derleme kendiliğinden başlamaz: ilk derleme `main` dalına yeni bir gönderimle ya da
+Workers Builds API'siyle başlatılır.
 
-Komut sırasıyla: derler; biçim, tip ve testleri denetler (biri başarısızsa durur); veritabanı tablolarını kurar
-(onay ister); Worker'ı yayınlar. Sohbet odalarının Durable Object göçü yayınla birlikte uygulanır. İlk yayında `kadirbasar.com` adresi ve sertifikası Worker'a kendiliğinden bağlanır
-(birkaç dakika sürebilir). Worker panelde **Workers & Pages** altında `kadirbasar-production` adıyla görünür.
+| Ayar                                   | Değer                                  |
+| -------------------------------------- | -------------------------------------- |
+| Git deposu                             | `alifatihkoybasi08/KB`                 |
+| **Production branch**                  | `main`                                 |
+| **Build command**                      | boş                                    |
+| **Deploy command**                     | `npx wrangler deploy --env production` |
+| **Root directory**                     | boş (deponun kökü)                     |
+| **Builds for non-production branches** | kapalı                                 |
+| **Build variables**                    | `NODE_VERSION` = `24`                  |
+| **API token**                          | Cloudflare'in oluşturduğu              |
 
-Gizli değerler 7.2'de girildiyse site hemen açılır. Önce yayınlayıp gizli değerleri sonra girmek de güvenlidir:
-eksik değer kalan her an site "kısa bir bakımda" sayfası gösterir, son değer girilince açılır.
+- **Build command boş kalır.** Bağımlılıkları Cloudflare `package-lock.json` dosyasından kendisi kurar; stil ve
+  betikleri derleyen `node scripts/build.mjs` komutunu `wrangler deploy` kendisi çalıştırır.
+- **Node.js 24 gerekir** (npm 11 onunla gelir). Depodaki `.nvmrc` ve `NODE_VERSION` değişkeni bunu seçer. Derleme
+  kaydının başında Node 24 görünmeli. Kurulum `EBADDEVENGINES` hatasıyla durursa npm 11'den eski bir sürüm
+  kullanılmıştır.
+- **Denetimler Cloudflare'de çalışmaz:** `main` dalına gönderilen kod olduğu gibi yayına çıkar. Derleme, biçim, tip
+  denetimleri ve testler göndermeden önce çalıştırılır (`npm run check`, `npm run test:e2e`).
+- **Veritabanı göçleri yayına dahil değildir** (Cloudflare'in oluşturduğu token'ın veritabanı yetkisine
+  güvenilmez). Yeni bir göç, onu kullanan kod `main` dalına gönderilmeden önce ayrıca uygulanır:
+
+  ```bash
+  npx wrangler d1 migrations apply DB --remote --env production
+  ```
+
+  Göç koddan önce yayına çıktığı için arada eski kod yeni şemayla çalışır. Göçler eski kodu bozmayacak biçimde
+  yazılır (yeni tablo ya da sütun eklemek gibi).
+- **Durable Object göçü yayına dahildir.** Sohbet odalarının sınıfını (bölüm 3) `wrangler deploy` kendisi kurar;
+  elle bir şey yapılmaz. Cloudflare, sınıfı kuran yayından önceki sürümlere geri dönmeye izin vermez (**Deployments**
+  sekmesi ve `wrangler rollback`). O yayından sonra çıkan bir sorun, düzeltmenin `main` dalına gönderilmesiyle
+  giderilir.
+- Derleme ya da yayın başarısız olursa önceki sürüm yayında kalır. Derleme kayıtları Worker'ın **Deployments**
+  sekmesindedir.
+- Gizli değerler (7.2) yayından bağımsızdır: bir kez girilir, sonraki yayınlarda korunur. İlk yayından sonra
+  gizli değerler girilene kadar her istek "kısa bir bakımda" sayfası alır ve zamanlanmış görevler hiçbir şey
+  yapmadan döner; son değer girilince site açılır.
+
+Yedek yol: Workers Builds kullanılamazsa yönetici kendi bilgisayarından `npm run deploy` ile yayınlar (denetimler,
+göçler ve yayın sırasıyla).
+
+### 8.1 Yayın öncesi düzen (workers.dev) ve alan adına geçiş
+
+Site alan adına geçirilene kadar yalnız `https://kadirbasar-production.kadirbasar.workers.dev` adresinden açılır.
+`wrangler.jsonc` → `env.production` bu sırada şöyledir: `routes` yok, `"workers_dev": true`, `"preview_urls": false`,
+`SITE_URL` workers.dev adresi. Adresin tamamı "Yönetim paneli" Access uygulamasıyla korunur (6.3): yalnız Access
+kuralındaki Google hesapları girer, ziyaretçiler siteyi göremez. Panelde girilen içerik canlı veritabanına yazılır ve
+alan adına geçince olduğu gibi kalır. Bu adreste formlar çalışmaz (Turnstile yalnız alan adı için tanımlıdır); gerçek
+öğrenci verisi girilmez. Sürüm önizleme adresleri (`preview_urls`) her zaman kapalıdır: Access korumasının dışında
+kalırlardı.
+
+Alan adına geçiş, alan adı Cloudflare'de etkin olduktan sonra (bölüm 1.2) sırasıyla yapılır. Geçiş 9 Aralık 2026'da
+yapıldı; kaydı [KURULUM-KAYDI.md](KURULUM-KAYDI.md) dosyasında ("Siteye geçiş").
+
+1. Access uygulamasına `kadirbasar.com` alan adında `yonetim` ve `yonetim/*` yolları eklenir (6.3, adım 3). AUD
+   değişmez.
+2. **DNS → Records:** `kadirbasar.com` adındaki A, AAAA ve CNAME kayıtları (Squarespace'ten kalan dört A kaydı)
+   silinir. MX ve TXT kayıtlarına dokunulmaz. Bu kayıtlar dururken Cloudflare Worker'ı alan adına bağlamaz; yayın son
+   adımında `100117` hatasıyla durur ("Hostname 'kadirbasar.com' already has externally managed DNS records"). Workers
+   Builds kayıtları kendisi silmez. Silmeyle yayın arasında kök adres açılmaz; 3. adım hemen ardından yapılır.
+3. `wrangler.jsonc` → `env.production`: `"routes": [{ "pattern": "kadirbasar.com", "custom_domain": true }]`
+   eklenir, `"workers_dev": false` ve `SITE_URL` `"https://kadirbasar.com"` yapılır; `main` dalına gönderilir.
+   Yayınla birlikte Cloudflare köke Worker'ın AAAA kaydını ekler ve sertifikayı verir (birkaç dakika sürebilir). Yayın
+   `100117` ile durduysa 2. adım yapılıp derleme yeniden başlatılır (panelde Worker'ın derleme geçmişinden ya da API
+   ile; tetikleyici kimliği KURULUM-KAYDI'nda).
+4. Site `https://kadirbasar.com` adresinde açılınca Access uygulamasından workers.dev hedefi çıkarılır.
+5. Sayfa kaynağında `cloudflareinsights` aranır. Cloudflare'in kendiliğinden eklediği istatistik betiği varsa
+   kapatılır (bölüm 9).
+
+Yayından önce ve sonra DNS kayıtları karşılaştırılır; posta kayıtları değişmemelidir.
 
 ## 9. Ziyaretçi istatistikleri (isteğe bağlı)
 
 Cloudflare Web Analytics çerez kullanmaz.
 
+**Cloudflare'in kendiliğinden açtığı istatistik:** Cloudflare, ücretsiz plandaki alan adlarında Web Analytics'i
+kendiliğinden açar (duyurusuna göre 15 Ekim 2025'ten beri) ve her sayfaya `static.cloudflareinsights.com` betiğini
+ekler. Sitenin güvenlik politikası (CSP) bu betiği engeller: istatistik toplanmaz, her sayfada tarayıcı konsoluna hata
+düşer. Bu yüzden kapatılır. `kadirbasar.com`'da (9 Aralık 2026) API'de alan adının `rum` ayarı "off" görünüyordu,
+hesapta Web Analytics sitesi de yoktu, ama betik ekleniyordu. Ayar API ile açıkça yeniden "off" yazılınca
+(`PATCH /zones/<alan adı kimliği>/settings/rum`, gövde `{"value":"off"}`) betik birkaç dakikada kalktı.
+İstatistik istenirse aşağıdaki yol izlenir; otomatik kurulum açılmaz.
+
 1. **Analytics & Logs → Web Analytics → Add a site:** `kadirbasar.com`. Otomatik kurulumu açmayın: istatistik
    betiğini site kendisi ekler. İkisi birden açık olursa ziyaretler iki kez sayılır.
 2. Gösterilen JavaScript parçasındaki `"token": "…"` değerini (32 karakter) `wrangler.jsonc` →
-   `WEB_ANALYTICS_TOKEN` alanına yazın ve `npm run deploy` çalıştırın.
+   `WEB_ANALYTICS_TOKEN` alanına yazın ve `main` dalına gönderin.
 
 ## 10. www yönlendirmesi ve diğer ayarlar
 
-**www → kök adres:**
+**www → kök adres** (sırası önemli: kural önce kurulursa `www` hiçbir an hata sayfası göstermez):
 
-1. **DNS → Records → Add record:** tür `AAAA`, ad `www`, IPv6 adresi `100::`, **Proxied** (turuncu bulut açık).
-2. **Rules → Redirect Rules → Create rule:** **Redirect from WWW to root** şablonu; hedef
-   `https://kadirbasar.com`, durum kodu **301**, **Preserve query string** işaretli.
+1. **Rules → Redirect Rules → Create rule:** **Redirect from WWW to root** şablonu; hedef
+   `https://kadirbasar.com`, durum kodu **301**, **Preserve query string** işaretli. (Canlıdaki kural API ile kuruldu,
+   etkisi aynı: ad "www → kök adres", koşul `http.host eq "www.kadirbasar.com"`, hedef
+   `concat("https://kadirbasar.com", http.request.uri.path)`.)
+2. Squarespace'ten kalan `www` CNAME kaydı silinir. **DNS → Records → Add record:** tür `AAAA`, ad `www`, IPv6
+   adresi `100::`, **Proxied** (turuncu bulut açık).
 
 **`MEDIA_BASE_URL`:** boş bırakın. Görseller sitenin kendi adresinden (`/medya/…`) sunulur ve önbelleğe alınır.
+
+**Alan adı ayarları** (yeni eklenen bir alan adında varsayılanlar farklıdır):
+
+| Ayar                                                  | Değer                    | Neden                                                                                                             |
+| ----------------------------------------------------- | ------------------------ | ----------------------------------------------------------------------------------------------------------------- |
+| **SSL/TLS → Edge Certificates → Always Use HTTPS**    | açık                     | `http://` istekleri `https://` adresine yönlenir; site düz HTTP'den açılmaz.                                      |
+| **SSL/TLS → Edge Certificates → Minimum TLS Version** | TLS 1.2                  | Eski, güvensiz sürümler kapanır.                                                                                  |
+| **Security → Settings → Email Address Obfuscation**   | kapalı                   | Açıkken Cloudflare sayfadaki adresleri değiştirir ve sayfaya kendi betiğini ekler; site sayfaları kendisi üretir. |
+| **Caching → Configuration → Browser Cache TTL**       | Respect Existing Headers | Sayfaların tarayıcıda ne kadar kalacağına site karar verir; aksi halde değişiklikler saatlerce görünmeyebilir.    |
+| **Speed → Speed Brain**, **Rocket Loader**            | kapalı                   | Sayfaya betik ya da başlık ekler.                                                                                 |
+
+**DMARC:** alan adı etkin olunca `_dmarc` adına `v=DMARC1; p=none` (yalnız izleme) TXT kaydı eklenir; hiçbir posta
+engellenmez. Raporları Cloudflare panelinde görmek için **Email → DMARC Management** açılır ve panelin önerdiği
+rapor adresi (rua) kayda eklenir.
 
 ## 11. İlk içerik
 
@@ -300,17 +432,26 @@ içerik (`seed/`) canlıya kendiliğinden aktarılmaz.
 3. **Yayınevleri**, ardından **Kitaplar** (kapak, satın alma bağlantıları).
 4. **Video serileri** (YouTube oynatma listesi kimliğiyle), sonra **Videolar → YouTube'dan eşitle**.
 5. **Sosyal medya**, **Sayfa metinleri** (biyografi), **KVKK metni** (yayından önce bir hukukçuya okutulmalı).
+   Hazır metin başvurular için `info@kadirbasar.com` adresini verir; posta bu adrese ulaşmıyorsa metindeki adres
+   düzeltilir. Panelden kaydedilen KVKK metni, koddaki varsayılan metin değişse de kendiliğinden güncellenmez.
 
 ## 12. Yayın sonrası kontrol listesi
 
 - [ ] `https://kadirbasar.com` açılıyor; `http://` ve `www.` adresleri kök adrese yönleniyor.
+- [ ] `kadirbasar-production.kadirbasar.workers.dev` artık açılmıyor (workers.dev kapalı) ve Access uygulamasında
+      yalnız `kadirbasar.com` yolları kaldı.
+- [ ] Sayfa kaynağında Cloudflare'in eklediği bir betik yok (`/cdn-cgi/` ya da `cloudflareinsights`) ve tarayıcı
+      konsolunda CSP hatası yok.
 - [ ] `/yonetim`: Google girişi ve iki adımlı doğrulama her iki yönetici için çalışıyor; listede olmayan bir Google
       hesabı giremiyor.
 - [ ] Fotoğraflı bir deneme sorusu gönderildi; takip bağlantısı açılıyor; panelde cevaplanıp yayınlandı, sitede
       görünüyor; sonra silindi.
 - [ ] Hocaya "yeni soru" e-postası geldi (panelde **Giden posta**'da "Gönderildi").
 - [ ] İletişim formundan gelen mesaj panelde görünüyor ve hocaya e-postası geldi.
-- [ ] Dışarıdan `info@kadirbasar.com` adresine gönderilen e-posta hocanın Gmail'ine düştü.
+- [ ] Ana alan adının MX, SPF ve DKIM kayıtları Google Workspace'inkilerle aynı; hocanın Workspace adresi
+      dışarıdan e-posta alıyor. KVKK metnindeki başvuru adresine gönderilen e-posta da ulaşıyor.
+- [ ] DNSSEC Cloudflare'de açık, DS kaydı Squarespace'te girili; `dig DS kadirbasar.com +short` Cloudflare'in
+      verdiği değeri döndürüyor.
 - [ ] YouTube anahtarı girildiyse **YouTube'dan eşitle** çalışıyor.
 - [ ] Canlı yayın: Kadir Hoca'nın kanalında "Liste dışı" bir deneme yayını planlandı ve panelde **Canlı
       yayınlar**'a eklendi. Ana sayfada geri sayım penceresi görünüyor; yayın sayfasında oynatıcı açılıyor ve
@@ -327,11 +468,13 @@ içerik (`seed/`) canlıya kendiliğinden aktarılmaz.
 
 ## Güncellemeler ve yedek
 
-- **Kod güncellemesi:** `npm run deploy`. Denetimlerden biri başarısız olursa yayın yapılmaz.
-- **Önceki sürüme dönme:** `npx wrangler rollback --env production` (yalnız kodu geri alır, veritabanını değil).
-- **Şema değişikliği:** `migrations/` altına yeni bir göç dosyası eklenir; `npm run deploy` önce göçleri uygular.
-  Var olan göç dosyaları değiştirilmez. Sohbet odalarının tabloları odanın kendi kodunda kurulur
-  (`src/chat/room.ts`); Durable Object sınıfının adı değişirse yukarıdaki (bölüm 3) Durable Object göçü gerekir.
+- **Kod güncellemesi:** denetimler geçtikten sonra `main` dalına gönderilir; Workers Builds yayınlar (bölüm 8).
+- **Önceki sürüme dönme:** Worker'ın **Deployments** sekmesinden ya da `npx wrangler rollback --env production`
+  (yalnız kodu geri alır, veritabanını değil). `main` dalına yapılan bir sonraki gönderim yeniden yayınlar.
+  Sohbet odalarının (Durable Object) ilk yayınından önceki sürümlere dönülemez (bölüm 8, "Durable Object göçü").
+- **Şema değişikliği:** `migrations/` altına yeni bir göç dosyası eklenir ve kod gönderilmeden önce uygulanır
+  (bölüm 8). Var olan göç dosyaları değiştirilmez. Sohbet odalarının tabloları odanın kendi kodunda kurulur
+  (`src/chat/room.ts`); Durable Object sınıfının adı değişirse bölüm 3'teki Durable Object göçü gerekir.
 - **Sohbet verisi** yedeklenmez: odalardaki mesajlar, takma adlar ve engeller en çok 24 saat tutulur.
 - **Veritabanı yedeği:** D1 her değişikliği kaydeder ve son 7 günün (Workers Paid ile 30 günün) herhangi bir anına
   dönülebilir (Time Travel). Elde ayrıca bir kopya tutmak için:
@@ -449,8 +592,9 @@ npx wrangler d1 execute kadirbasar --remote --env production --command "DELETE F
 ## Kod deposu
 
 Kod herkese açık bir GitHub deposunda durabilir: depoda parola, anahtar ya da kişisel veri yoktur (`.dev.vars`,
-`.wrangler/` ve derleme çıktıları `.gitignore` ile dışarıdadır). Yayın, yöneticinin bilgisayarından
-`npm run deploy` ile yapılır; GitHub'a gönderilen kod kendiliğinden yayına çıkmaz.
+`.wrangler/` ve derleme çıktıları `.gitignore` ile dışarıdadır). `main` dalına gönderilen kod Workers Builds ile
+kendiliğinden yayına çıkar (bölüm 8). Depo gizliye alınırsa Cloudflare'in GitHub uygulamasının depoya erişimi
+sürmelidir; aksi halde yayınlar durur.
 
 ## Kaynaklar
 
@@ -462,6 +606,8 @@ Kod herkese açık bir GitHub deposunda durabilir: depoda parola, anahtar ya da 
 - [Durable Objects fiyatlandırma](https://developers.cloudflare.com/durable-objects/platform/pricing/),
   [sınırlar](https://developers.cloudflare.com/durable-objects/platform/limits/) ve
   [WebSocket Hibernation](https://developers.cloudflare.com/durable-objects/best-practices/websockets/)
+- [Durable Object göçleri (`migrations`)](https://developers.cloudflare.com/durable-objects/reference/durable-object-class-migrations-legacy/)
+  ve [sürüme geri dönme](https://developers.cloudflare.com/workers/versions-and-deployments/rollbacks/)
 - [Email Service fiyatlandırma](https://developers.cloudflare.com/email-service/platform/pricing/) ve
   [e-posta gönderimine başlama](https://developers.cloudflare.com/email-service/get-started/send-emails/)
 - [Access: Google ile giriş](https://developers.cloudflare.com/cloudflare-one/integrations/identity-providers/google/)

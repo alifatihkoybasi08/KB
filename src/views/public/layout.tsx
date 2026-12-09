@@ -86,12 +86,26 @@ export function SocialLinks(props: { links: SocialLink[]; class?: string }) {
   );
 }
 
-// Logonun üstündeki kavisli yazı. Yolun uzunluğu yaklaşık 205 birimdir; kenarlarda pay bırakılır.
+// İmza logosu: src/assets/imza.svg'deki tek sembol. Rengini bağlantının yazı renginden alır (currentColor).
+const SIGNATURE_VIEWBOX = "0 0 737 170";
+
+// Yazı logosunun üstündeki kavisli yazı. Yolun uzunluğu yaklaşık 205 birimdir; kenarlarda pay bırakılır.
 // Yazı sığmayacak kadar uzunsa (yönetim panelinden değiştirilebilir) harfler yola sığacak kadar sıkıştırılır.
 const ARC_ROOM = 190;
 const ARC_CHAR_WIDTH = 9.2; // 12.5 birimlik kalın büyük harfin, harf aralığıyla birlikte ortalama genişliği
 
-function Logo(props: { name: string; tagline: string }) {
+/** Üst bölümdeki logo: imza ya da (Ayarlar → Görünüm'de imza kapalıysa) site adı ve kısa tanıtım yazıyla. */
+function Logo(props: { name: string; tagline: string; signature: boolean }) {
+  if (props.signature) {
+    return (
+      <a class="logo logo--signature" href="/">
+        <svg class="logo__signature" viewBox={SIGNATURE_VIEWBOX} aria-hidden="true" focusable="false">
+          <use href={`${ASSETS.signature}#imza`} />
+        </svg>
+        <span class="visually-hidden">{`${props.name}, ana sayfa`}</span>
+      </a>
+    );
+  }
   const tagline = props.tagline.toLocaleUpperCase("tr");
   const fit =
     tagline.length * ARC_CHAR_WIDTH > ARC_ROOM ? { textLength: ARC_ROOM, lengthAdjust: "spacingAndGlyphs" } : {};
@@ -132,7 +146,8 @@ export function PublicLayout(props: {
   const { meta } = props;
   const site = settings.site;
   const theme = themeOrDefault(previewTheme ?? settings.appearance.theme);
-  const fullTitle = meta.path === "/" ? `${site.name} | ${site.tagline}` : `${meta.title} | ${site.name}`;
+  const homeTitle = site.tagline ? `${site.name} | ${site.tagline}` : site.name;
+  const fullTitle = meta.path === "/" ? homeTitle : `${meta.title} | ${site.name}`;
   const description = meta.description || site.description;
   const canonical = absoluteUrl(config, meta.path);
   const image = meta.image ? absoluteUrl(config, meta.image) : null;
@@ -211,7 +226,7 @@ export function PublicLayout(props: {
         ) : null}
         <header class="site-header">
           <div class="container site-header__inner">
-            <Logo name={site.name} tagline={site.tagline} />
+            <Logo name={site.name} tagline={site.tagline} signature={settings.appearance.signatureLogo} />
             <nav class="site-nav" aria-label="Ana menü">
               <ul class="site-nav__list">
                 {NAV.map((item) => (

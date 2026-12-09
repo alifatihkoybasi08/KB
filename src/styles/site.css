@@ -289,6 +289,22 @@ p {
   letter-spacing: -0.01em;
 }
 
+/* İmza logosu: genişlik ekranla ölçeklenir, yükseklik çizimin oranından (737 × 170) gelir. */
+.logo--signature {
+  color: var(--ink);
+}
+
+.logo--signature:hover {
+  color: var(--ink-600);
+}
+
+.logo__signature {
+  display: block;
+  width: clamp(230px, 14vw + 100px, 290px);
+  height: auto;
+  aspect-ratio: 737 / 170;
+}
+
 .site-nav {
   display: flex;
   align-items: center;
@@ -357,6 +373,10 @@ p {
   .logo__arc {
     width: 184px;
     height: 26px;
+  }
+
+  .logo__signature {
+    width: clamp(180px, 30vw + 80px, 250px);
   }
 }
 

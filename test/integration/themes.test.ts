@@ -18,12 +18,14 @@ function appearanceVersion(html: string): string {
   return /name="surum" value="([^"]*)"/.exec(form)?.[1] ?? "";
 }
 
-async function saveTheme(admin: Browser, theme: string | null): Promise<Response> {
+/** Görünüm formunu gönderir. Tarayıcı gibi: işaretli kutu "1" olarak gider, işaretsiz kutu hiç gitmez. */
+async function saveTheme(admin: Browser, theme: string | null, signatureLogo = true): Promise<Response> {
   const page = await (await admin.get("/yonetim/ayarlar")).text();
   const form = new FormData();
   form.set("_csrf", hiddenValue(page, "_csrf"));
   form.set("surum", appearanceVersion(page));
   if (theme !== null) form.set("theme", theme);
+  if (signatureLogo) form.set("signatureLogo", "1");
   return admin.post("/yonetim/ayarlar/gorunum", form);
 }
 
@@ -62,7 +64,10 @@ describe("renk teması", () => {
       value: string;
       updated_by: string;
     }>();
-    expect(row).toEqual({ value: JSON.stringify({ theme: "lavanta" }), updated_by: "hoca@demo.test" });
+    expect(row).toEqual({
+      value: JSON.stringify({ theme: "lavanta", signatureLogo: true }),
+      updated_by: "hoca@demo.test",
+    });
     const audit = await env.DB.prepare(
       "SELECT action, entity_id FROM audit_log WHERE entity = 'settings' ORDER BY id DESC LIMIT 1",
     ).first();
@@ -140,5 +145,55 @@ describe("renk teması", () => {
     const fresh = await visitor.get("/");
     expect(fresh.headers.get("X-Cache")).toBe("MISS");
     expect(themeOf(await fresh.text())).toBe("seftali");
+  });
+});
+
+describe("üst bölümdeki logo", () => {
+  // Çizim ekran okuyucudan gizlidir; bağlantının adı görünmeyen yazıdır.
+  const signature =
+    '<a class="logo logo--signature" href="/">' +
+    '<svg class="logo__signature" viewBox="0 0 737 170" aria-hidden="true" focusable="false">' +
+    `<use href="${ASSETS.signature}#imza"></use></svg>` +
+    '<span class="visually-hidden">Kadir Başar, ana sayfa</span></a>';
+  const checkedBox = 'name="signatureLogo" value="1" checked=""';
+
+  it("varsayılan olarak imzadır; panelde kutu işaretli gelir", async () => {
+    for (const path of ["/", "/hakkimda", "/sorular", "/olmayan-sayfa"]) {
+      const html = await (await new Browser().get(path)).text();
+      expect(html, path).toContain(signature);
+      expect(html, path).not.toContain("logo__name");
+      expect(html, path).not.toContain("logo__arc");
+    }
+    const admin = await signedInAdmin();
+    expect(await (await admin.get("/yonetim/ayarlar")).text()).toContain(checkedBox);
+  });
+
+  it("kutu kaldırılınca site adı ve kısa tanıtım yazıyla görünür; yeniden işaretlenince imza döner", async () => {
+    const admin = await signedInAdmin();
+    expect((await saveTheme(admin, "lacivert", false)).status).toBe(303);
+    const row = await env.DB.prepare("SELECT value FROM settings WHERE key = 'appearance'").first<{ value: string }>();
+    expect(row?.value).toBe(JSON.stringify({ theme: "lacivert", signatureLogo: false }));
+    const text = await (await new Browser().get("/")).text();
+    expect(text).not.toContain("logo--signature");
+    expect(text).not.toContain(ASSETS.signature);
+    expect(text).toContain('<a class="logo" href="/" aria-label="Kadir Başar, ana sayfa">');
+    expect(text).toContain('<span class="logo__name">Kadir Başar</span>');
+    expect(text).toContain(">TÜRKÇE · ALES · DGS</textPath>");
+    expect(await (await admin.get("/yonetim/ayarlar")).text()).not.toContain(checkedBox);
+
+    expect((await saveTheme(admin, "lacivert", true)).status).toBe(303);
+    expect(await (await new Browser().get("/")).text()).toContain(signature);
+  });
+
+  it("logo seçimi olmayan eski kayıtta imza gösterilir, kayıtlı tema korunur", async () => {
+    // Canlıdaki kayıt bu alan eklenmeden önce yazıldı: {"theme":"gokyuzu"}.
+    await env.DB.prepare(
+      "INSERT INTO settings (key, value, updated_at, updated_by) VALUES ('appearance', ?, '2026-12-09T00:00:00.000Z', 'kurulum')",
+    )
+      .bind(JSON.stringify({ theme: "gokyuzu" }))
+      .run();
+    const html = await (await new Browser().get("/")).text();
+    expect(themeOf(html)).toBe("gokyuzu");
+    expect(html).toContain(signature);
   });
 });

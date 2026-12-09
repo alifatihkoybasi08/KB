@@ -1,34 +1,10 @@
 import { describe, expect, it } from "vitest";
 import devVarsExample from "../../.dev.vars.example?raw";
 import type { Bindings } from "../../src/bindings.ts";
-import { parseConfig } from "../../src/config.ts";
+import { PLACEHOLDER, parseConfig } from "../../src/config.ts";
 import { DAILY_CRON, LIVE_CRON, QUEUE_CRON } from "../../src/crons.ts";
 import wranglerSource from "../../wrangler.jsonc?raw";
-
-/** JSONC (yorumlu JSON): metin içindeki "//" dokunulmadan yorumlar ve sondaki virgüller atılır. */
-function parseJsonc(source: string): unknown {
-  let out = "";
-  let inString = false;
-  for (let i = 0; i < source.length; i++) {
-    const ch = source[i];
-    if (inString) {
-      out += ch;
-      if (ch === "\\") out += source[++i] ?? "";
-      else if (ch === '"') inString = false;
-    } else if (ch === '"') {
-      inString = true;
-      out += ch;
-    } else if (ch === "/" && source[i + 1] === "/") {
-      while (i < source.length && source[i] !== "\n") i++;
-      out += "\n";
-    } else if (ch === "/" && source[i + 1] === "*") {
-      i = source.indexOf("*/", i + 2) + 1;
-    } else {
-      out += ch;
-    }
-  }
-  return JSON.parse(out.replace(/,(\s*[}\]])/g, "$1"));
-}
+import { parseJsonc } from "../jsonc.ts";
 
 /** .dev.vars biçimi: "AD=değer" satırları; "#" ile başlayan satırlar yorumdur. */
 function parseDevVars(source: string): Record<string, string> {
@@ -48,7 +24,15 @@ interface DurableObjectSettings {
 interface WranglerConfig extends DurableObjectSettings {
   vars: Record<string, string>;
   triggers: { crons: string[] };
-  env: { production: DurableObjectSettings & { vars: Record<string, string>; triggers: { crons: string[] } } };
+  env: {
+    production: DurableObjectSettings & {
+      vars: Record<string, string>;
+      triggers: { crons: string[] };
+      routes?: { pattern: string; custom_domain?: boolean }[];
+      workers_dev?: boolean;
+      preview_urls?: boolean;
+    };
+  };
 }
 
 const wrangler = parseJsonc(wranglerSource) as WranglerConfig;
@@ -92,8 +76,39 @@ describe("yapılandırma", () => {
     if (!result.ok) expect(result.errors.join(" ")).toContain("npm run setup");
   });
 
+  it("canlıda gönderen adres alt alan adında: ana alan adının postası Google Workspace'te kalır", () => {
+    // Email Routing gönderen adresin alan adında açılmalı; ana alan adında açılırsa MX değişir, Workspace postası durur.
+    expect(wrangler.env.production.vars.EMAIL_FROM).toMatch(/^[a-z0-9.-]+@bildirim\.kadirbasar\.com$/);
+  });
+
+  it("canlı adresler tutarlı: site ya alan adından ya da (yayın öncesi) workers.dev'den açılır, ikisinden birden değil", () => {
+    const production = wrangler.env.production;
+    // Sürüm önizleme adresleri Cloudflare Access korumasının dışında kalır: her zaman kapalı.
+    expect(production.preview_urls).toBe(false);
+    const site = new URL(production.vars.SITE_URL ?? "");
+    const routes = production.routes ?? [];
+    if (routes.length > 0) {
+      // Alan adı bağlıyken workers.dev kapalı: panel Access'i atlayan ikinci bir adresten açılmaz.
+      expect(production.workers_dev).toBe(false);
+      expect(routes.every((route) => route.custom_domain === true)).toBe(true);
+      expect(routes.map((route) => route.pattern)).toContain(site.hostname);
+    } else {
+      // Yayın öncesi: alan adı bağlı değil; site yalnız Worker'ın workers.dev adresinden açılır.
+      expect(production.workers_dev).toBe(true);
+      expect(site.hostname).toMatch(/^kadirbasar-production\.[a-z0-9-]+\.workers\.dev$/);
+    }
+  });
+
   it("canlı ortam doldurulmamış değerlerle çalışmayı reddeder", () => {
-    const result = parseConfig({ ...fakeBindings, ...wrangler.env.production.vars, HASH_SECRET: SECRET });
+    const result = parseConfig({
+      ...fakeBindings,
+      ...wrangler.env.production.vars,
+      ACCESS_TEAM_DOMAIN: PLACEHOLDER,
+      ACCESS_AUD: PLACEHOLDER,
+      TURNSTILE_SITE_KEY: PLACEHOLDER,
+      STUDENT_EMAIL: PLACEHOLDER,
+      HASH_SECRET: SECRET,
+    });
     expect(result.ok).toBe(false);
     if (!result.ok) {
       const errors = result.errors.join("\n");
@@ -102,6 +117,17 @@ describe("yapılandırma", () => {
       expect(errors).toContain("TURNSTILE_SITE_KEY");
       expect(errors).toContain("ADMIN_EMAILS");
       expect(errors).toContain("STUDENT_EMAIL");
+    }
+  });
+
+  it("wrangler.jsonc'deki canlı ayarlar gizli değerler girilmeden çalışmaz", () => {
+    const result = parseConfig({ ...fakeBindings, ...wrangler.env.production.vars, MAILER: {} as SendEmail });
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      const errors = result.errors.join("\n");
+      for (const name of ["HASH_SECRET", "ADMIN_EMAILS", "NOTIFY_EMAIL", "TURNSTILE_SECRET_KEY"]) {
+        expect(errors).toContain(name);
+      }
     }
   });
 

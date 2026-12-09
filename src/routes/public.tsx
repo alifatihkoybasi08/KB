@@ -126,7 +126,8 @@ publicRoutes.get("/", async (c) => {
   const db = c.env.DB;
   const nowMs = Date.now();
   const [books, videos, questions, series, live] = await Promise.all([
-    listBooks(db, { limit: 8 }),
+    // Yalnız panelde "Ana sayfada göster" işaretli kitaplar; bütün kitaplar Yayınlar sayfasındadır.
+    listBooks(db, { featuredOnly: true, limit: 8 }),
     listLatestVideos(db, 4),
     listPublishedQuestions(db, { limit: 3 }),
     listSeries(db),

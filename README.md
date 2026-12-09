@@ -78,7 +78,7 @@ npm run db:migrate
 | `npm run check`                     | Derleme + biçim/kalite denetimi (Biome) + tip denetimi + testler.                     |
 | `npm run format`                    | Biçimlendirme ve otomatik düzeltmeler.                                                |
 | `npm run blocklist`                 | Yasaklı kelime listesini koda işler (ayrıntı: `scripts/blocklist.mjs`).               |
-| `npm run deploy`                    | Canlıya alma: denetimler, veritabanı göçleri, yayın (bkz. docs/YAYINA-ALMA.md).       |
+| `npm run deploy`                    | Elle yayın (yedek yol). Normalde `main` dalı Workers Builds ile yayınlanır.           |
 | `node scripts/sohbet-yuk-testi.mjs` | Canlı sohbetin yük testi; elle çalıştırılır, CI'da yoktur (bkz. docs/YAYINA-ALMA.md). |
 
 Tarayıcı testleri ilk kez çalıştırılmadan önce tarayıcıyı bir kez indirin:
@@ -109,7 +109,7 @@ seed/               Örnek içerik (yalnız yerel demo için)
 scripts/            Kurulum, derleme, örnek içerik, test sunucusu, sohbet yük testi
   onizleme/         Geçici statik önizleme kopyasının üretimi ve denetimi
 test/               unit/, integration/ (Vitest), e2e/ (Playwright)
-docs/               Mimari, yayına alma ve kullanım kılavuzu
+docs/               Mimari, yayına alma, kurulum kaydı ve kullanım kılavuzu
 ```
 
 ## Belgeler
@@ -117,6 +117,7 @@ docs/               Mimari, yayına alma ve kullanım kılavuzu
 - [docs/MIMARI.md](docs/MIMARI.md): sistemin nasıl çalıştığı, veri modeli, güvenlik ve tutarlılık kuralları.
 - [docs/YAYINA-ALMA.md](docs/YAYINA-ALMA.md): hesaplar, alan adı, Cloudflare kurulumu, gizli değerler, canlıya alma.
 - [docs/KULLANIM-KILAVUZU.md](docs/KULLANIM-KILAVUZU.md): hocanın panel kılavuzu (panelde de görünür).
+- [docs/KURULUM-KAYDI.md](docs/KURULUM-KAYDI.md): canlı kurulumun kaydı: hangi ayar ve değer nerede, nereden geldi.
 - [scripts/onizleme/README.md](scripts/onizleme/README.md): geçici önizleme kopyasının üretilmesi ve
   yayınlanması.
 - [CLAUDE.md](CLAUDE.md): Claude Code oturumları için çalışma kuralları, komutlar ve açık işler.

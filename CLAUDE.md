@@ -8,13 +8,16 @@ Türkçe öğretmeni Kadir Başar'ın (ALES, DGS) kişisel sitesi. Cloudflare Wo
 Hono JSX sunucuda üretir, veriler D1'de, dosyalar R2'de durur. Arayüz, belgeler ve commit mesajları Türkçedir.
 
 - Depo sahibi siteyi Kadir Hoca için yapan kişidir ve istekler ondan gelir. alifatihkoybasi.com da ona aittir.
-- Site henüz canlıda değil. Göstermek için alifatihkoybasi.com'da gizli bir klasörde statik bir önizleme kopyası
-  yayında. Ayrıntısı [scripts/onizleme/README.md](scripts/onizleme/README.md) dosyasında.
+- Site 9 Aralık 2026'dan beri canlıda: <https://kadirbasar.com>. Canlıya almadan önce göstermek için
+  alifatihkoybasi.com'da gizli bir klasörde statik bir önizleme kopyası da yayında. Ayrıntısı
+  [scripts/onizleme/README.md](scripts/onizleme/README.md) dosyasında.
 - Belgeler:
   - [README.md](README.md): tanıtım, yerel demo, komutlar, klasörler.
   - [docs/MIMARI.md](docs/MIMARI.md): istek akışı, veri modeli, tutarlılık, önbellek, temalar, güvenlik.
   - [docs/YAYINA-ALMA.md](docs/YAYINA-ALMA.md): Cloudflare kurulumu ve canlıya alma.
   - [docs/KULLANIM-KILAVUZU.md](docs/KULLANIM-KILAVUZU.md): hocanın panel kılavuzu. Derlemede panele gömülür.
+  - [docs/KURULUM-KAYDI.md](docs/KURULUM-KAYDI.md): canlı kurulumun kaydı (hangi ayar ve değer nerede, nereden geldi;
+    gizli değerlerin kendisi değil). Teslim belgesinin kaynağıdır; kurulumda yapılan her işten sonra güncellenir.
 
 ## Çalışma kuralları (depo sahibinin istekleri)
 
@@ -31,7 +34,8 @@ Hono JSX sunucuda üretir, veriler D1'de, dosyalar R2'de durur. Arayüz, belgele
    sonucu o görüntüyle karşılaştırın.
 6. **Rapor biçimi.** İstekler numaralı gelir. Cevap Türkçedir ve aynı numaralarla, madde madde verilir. Görsel
    değişikliklerde numaralı ekran görüntüleri eklenir; görüntüler `deviceScaleFactor: 2` ile alınır.
-7. **Teslim doğrudan `main` dalına yapılır.** İstenmedikçe PR açılmaz.
+7. **Teslim doğrudan `main` dalına yapılır.** İstenmedikçe PR açılmaz. `main` dalına her gönderim Cloudflare
+   Workers Builds ile canlıya yayınlanır; denetimler geçmeden `main` dalına gönderilmez.
 8. **Her teslimden sonra önizleme güncellenir** ([scripts/onizleme/README.md](scripts/onizleme/README.md)). Site
    deposunda yalnızca önizleme klasörüne dokunulur. Teslim sitenin görünüşünü ya da içeriğini değiştirmiyorsa
    (yalnız belge ya da betik değişikliği) önizlemeyi yeniden yayınlamak gerekmez.
@@ -74,13 +78,16 @@ Bu durumda ya `npm install -g npm@11` ile npm'i güncelleyin ya da araçları do
 - **Başlıkları (h1–h4) CSS büyük harfe çevirir** (`lang="tr"` ile i→İ doğru çevrilir). Başlık metinleri normal
   yazımla girilir, büyük harfe CSS çevirir.
 - **Veritabanı değişiklikleri.** Her değişiklik yeni bir `migrations/000N_ad.sql` dosyasına yazılır; eski
-  göçler değiştirilmez. Yerelde `npm run db:migrate` ile uygulanır. Canlıda `npm run deploy` önce göçleri
-  uygular, sonra yayınlar.
+  göçler değiştirilmez. Yerelde `npm run db:migrate` ile uygulanır. Yayın (Workers Builds) göç uygulamaz: canlıda
+  göç, onu kullanan kod `main` dalına gönderilmeden önce elle uygulanır
+  (`npx wrangler d1 migrations apply DB --remote --env production`). Arada eski kod yeni şemayla çalışır; göçler
+  eski kodu bozmayacak biçimde yazılır.
 - **Sohbet odaları (Durable Object).** Bağ ve Durable Object göçleri `wrangler.jsonc`'de hem üst düzeyde hem
-  `env.production` altında yazılıdır; canlı ortam üst düzeyden bir şey devralmaz. Var olan göç etiketleri
-  değiştirilmez; sınıfın adı değişirse ya da sınıf kaldırılırsa yeni etiket eklenir (YAYINA-ALMA, bölüm 3). Odanın
-  çağrı başına işlemci süresi izleyici sayısıyla büyümemeli: toplu gönderim `sendTo` ile yapılır
-  (`src/chat/room.ts`). Ölçmek için yük testi: `node scripts/sohbet-yuk-testi.mjs`.
+  `env.production` altında yazılıdır; canlı ortam üst düzeyden bir şey devralmaz. D1 göçlerinden farklı olarak
+  Durable Object göçlerini yayın (`wrangler deploy`) kendisi uygular. Var olan göç etiketleri değiştirilmez; sınıfın
+  adı değişirse ya da sınıf kaldırılırsa yeni etiket eklenir (YAYINA-ALMA, bölüm 3). Odanın çağrı başına işlemci
+  süresi izleyici sayısıyla büyümemeli: toplu gönderim `sendTo` ile yapılır (`src/chat/room.ts`). Ölçmek için yük
+  testi: `node scripts/sohbet-yuk-testi.mjs`.
 - **Tutarlılık.** Birbirine bağlı yazmalar tek bir `batch` içinde yapılır. Panelde kaydetme sürüm koşuluna
   bağlıdır: arada değişiklik olduysa kayıt yazılmaz, 409 döner. R2 ile D1 arasındaki kurallar
   `src/lib/storage.ts` dosyasındadır.
@@ -97,14 +104,44 @@ Bu durumda ya `npm install -g npm@11` ile npm'i güncelleyin ya da araçları do
 - **Canlı yayının 3. aşaması (canlı soru) yapılmadı.** Başka bir oturum yapacak. İstek, mevcut yapı, önerilen
   tasarım ve depo sahibine sorulacaklar [docs/ASAMA-3-CANLI-SORU.md](docs/ASAMA-3-CANLI-SORU.md) dosyasında. Aşama
   bitince o dosya silinir, bu madde kaldırılır.
-- **Canlıya alma yapılmadı.** [docs/YAYINA-ALMA.md](docs/YAYINA-ALMA.md) adımları Cloudflare hesabı ve alan adı
-  sahibinin girişini gerektirir: `wrangler login`, Zero Trust ve Google girişi, gizli değerler. Bu adımlar depo
-  sahibiyle birlikte, adım adım yapılır.
-- **`STUDENT_EMAIL` kararı bekliyor.** Öğrencilere "sorun cevaplandı" e-postası gönderilip gönderilmeyeceği
-  henüz kararlaştırılmadı (YAYINA-ALMA 4.3).
-- **KVKK metni** yayından önce bir hukukçuya okutulmalı. Canlı sohbete katılım için hukuki dayanak olarak meşru
-  menfaat yazıldı, katılım formunda onay kutusu yok. Hukukçu açık rıza gerektiğini söylerse katılım formuna onay
-  kutusu eklenir.
+- **Kurulumun kalanı.** Site canlıda. Yapılanlar ve kullanılan değerler [docs/KURULUM-KAYDI.md](docs/KURULUM-KAYDI.md)
+  dosyasına yazılır. Hazır olanlar (8–9 Aralık 2026): Cloudflare hesabı, D1 (`database_id` `wrangler.jsonc`'de, göçler
+  canlı veritabanına uygulandı), iki kapalı R2 kovası, Turnstile, Zero Trust ve Google girişi, Access uygulaması
+  (`ACCESS_AUD` `wrangler.jsonc`'de), doğrulanmış bildirim adresi, alan adı ayarları (YAYINA-ALMA bölüm 10), Workers
+  Builds bağlantısı, dört gizli değer (API ile; `HASH_SECRET`'in kopyası yok, depo sahibinin kararı), ad sunucularının
+  Cloudflare'e çevrilmesi, `bildirim.kadirbasar.com`'da Email Routing ve DMARC (`p=none`), ilk içerik (`seed/`'deki
+  gerçek kitaplar, videolar, sınavlar ve konular; satın alma bağlantıları depo sahibinin onayını bekliyor, kurulum
+  kaydında "İlk içerik"), alan adına geçiş ve www yönlendirmesi (kurulum kaydında "Siteye geçiş"), bildirim
+  e-postasının iletişim formuyla denenmesi (başarılı). `STUDENT_EMAIL` `"off"` (Workers Paid'e geçilmeyecek). DNSSEC
+  Cloudflare'de açık; sırada DS kaydının Squarespace'e girilmesi (değerler kurulum kaydında "DNSSEC"; depo sahibi
+  girer, sonra DNS'ten denetlenir). Google Search Console ve depo sahibinin bakacakları kurulum kaydında "Sonraya
+  kalanlar" bölümündedir. Kapanış işleri
+  (Cloudflare girişindeki iki adımlı doğrulamanın hocaya devri dahil) kurulum kaydındadır. **Ana alan adında Email
+  Routing açılmaz:** posta Google Workspace'tedir ([docs/YAYINA-ALMA.md](docs/YAYINA-ALMA.md) bölüm 4). Panel Email
+  Routing'i ana alan adı için "misconfigured" gösterir; bu beklenir, panelin önerdiği düzeltme yapılmaz.
+- **Alan adı düzeni.** `wrangler.jsonc` → `env.production`: `kadirbasar.com` özel alan adı (route,
+  `custom_domain: true`), `workers_dev: false`, `preview_urls: false`, `SITE_URL` `https://kadirbasar.com`.
+  `test/unit/config.test.ts` bu ayarların birbiriyle tutarlı kalmasını denetler. Kökteki AAAA kaydını Cloudflare
+  Worker için kendisi tutar. `www` bir yönlendirme kuralıyla (Rules → Redirect Rules) köke 301 ile gider. "Yönetim
+  paneli" Access uygulaması yalnız `kadirbasar.com/yonetim` ve `/yonetim/*` yollarını korur. **Cloudflare'in istatistik
+  betiği kapalı kalmalı:** Cloudflare ücretsiz alan adlarında Web Analytics'i kendiliğinden açıp her sayfaya
+  `cloudflareinsights` betiği ekler; CSP bunu engeller ve konsola hata düşer. Kapatma yolu YAYINA-ALMA bölüm 9'da.
+- **Yayın Workers Builds ile.** `kadirbasar-production` Worker'ı GitHub'daki `main` dalına bağlıdır (9 Aralık): Build
+  command boş, deploy komutu `npx wrangler deploy --env production`, Node 24 (`.nvmrc`, `NODE_VERSION`). Derleme bu
+  oturumdan Workers Builds API'siyle başlatılıp izlenebilir (tetikleyici kurulum kaydında). Cloudflare API'si zaman
+  zaman `971` (HTTP 429) ile "bekleyin" der, özellikle panel açıkken: `Retry-After` kadar beklenip yeniden denenir. Bu
+  bulut oturumundan `wrangler deploy` çalışmaz: Cloudflare token'ı ağ gizli değeri (network secret) olarak durduğu için
+  vekil, statik dosya yüklemesinin geçici anahtarının (`Authorization` başlığı) üzerine token'ı yazar ve yükleme 401
+  alır. Depo sahibinin kararı: token ortam değişkenine taşınmaz, ortam ayarları değiştirilmez. Bu oturumdan D1 göçleri
+  ve diğer API işleri yapılabilir; Wrangler'a sahte bir `CLOUDFLARE_API_TOKEN` değeri verilir, vekil gerçek token'ı
+  kendisi ekler.
+- **KVKK metni** bir hukukçuya okutulmalı (yayından önce yapılamadı, bekleyen iş). Canlı veritabanında kayıtlıdır:
+  başvuru adresi `info@` yerine hocanın Workspace adresi (panelden kaydedilmiş gibi; İşlem kaydında "kurulum"). Bu
+  yüzden `src/content/kvkk.ts` içindeki varsayılan metinde yapılan değişiklikler canlıya kendiliğinden geçmez; canlıda
+  panelden yapılır (**Sayfa metinleri → KVKK aydınlatma metni**).
+  Canlı sohbetin paragrafları (2. aşama) bu yüzden canlıdaki metne panelden eklenmeli. Canlı sohbete katılım için
+  hukuki dayanak olarak meşru menfaat yazıldı, katılım formunda onay kutusu yok. Hukukçu açık rıza gerektiğini
+  söylerse katılım formuna onay kutusu eklenir.
 - **Canlı sohbet ve ücretsiz plan.** Ücretsiz planın günlük Durable Object sınırları yaklaşık 14.000 sohbet
   mesajına yeter. Yayınları düzenli olarak 1000'den çok kişi izlerse Workers Paid önerilir (YAYINA-ALMA, "Canlı
   sohbet ve ücretsiz plan"). Karar depo sahibinindir.
@@ -114,5 +151,6 @@ Bu durumda ya `npm install -g npm@11` ile npm'i güncelleyin ya da araçları do
 - **Canlı yayında yerleştirme denenmeli.** Kadir Hoca'nın kanalında canlı yayınların başka sitelerde oynatılmasına
   (yerleştirme) izin verildiği, liste dışı bir deneme yayınıyla doğrulanmalı (YAYINA-ALMA, yayın sonrası kontrol
   listesi). Örnek verideki yayın (`seed/canli-yayin.json`) yalnız yerel demo için bir yer tutucudur.
-- **Önizleme geçicidir.** Site canlıya alınınca site deposundan kaldırılması önerilir. Depo sahibinin onayı
-  olmadan silinmez.
+- **Önizleme geçicidir.** Site canlıya alındı; önizlemenin site deposundan kaldırılması önerildi, depo sahibinin onayı
+  bekleniyor. Onay olmadan silinmez. Bulut oturumundan güncellenemiyor (video kapaklarının sunucusu `i.ytimg.com` ve
+  alifatihkoybasi.com deposu erişilemez); imza logosundan (`5ebfb20`) beri eski hâliyle duruyor.

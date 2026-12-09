@@ -8,9 +8,17 @@ import { Browser, freshDatabase } from "./helpers.ts";
 
 beforeEach(freshDatabase);
 
-async function insertBook(slug: string, title: string, links: [label: string, url: string, sort: number][]) {
-  const book = await env.DB.prepare("INSERT INTO books (slug, title, status) VALUES (?, ?, 'published') RETURNING id")
-    .bind(slug, title)
+/** Yayında bir kitap. featured: panelde "Ana sayfada göster" (yeni kitapta işaretli gelir). */
+async function insertBook(
+  slug: string,
+  title: string,
+  links: [label: string, url: string, sort: number][],
+  featured = true,
+) {
+  const book = await env.DB.prepare(
+    "INSERT INTO books (slug, title, status, is_featured) VALUES (?, ?, 'published', ?) RETURNING id",
+  )
+    .bind(slug, title, featured ? 1 : 0)
     .first<{ id: number }>();
   const id = book?.id ?? 0;
   for (const [label, url, sort] of links) {
@@ -95,6 +103,27 @@ describe("kitap kartındaki Satın al", () => {
   });
 });
 
+describe("ana sayfadaki kitaplar", () => {
+  it("ana sayfada yalnız “Ana sayfada göster” işaretli kitaplar görünür; Yayınlar sayfasında hepsi", async () => {
+    await insertBook("isaretli", "İşaretli Kitap", []);
+    await insertBook("isaretsiz", "İşaretsiz Kitap", [], false);
+    const home = part(await page("/"), '<main id="icerik">', "</main>");
+    expect(home).toContain('href="/yayinlar/isaretli"');
+    expect(home).not.toContain('href="/yayinlar/isaretsiz"');
+    expect(home).not.toContain("İşaretsiz Kitap");
+    const all = part(await page("/yayinlar"), '<main id="icerik">', "</main>");
+    expect(all).toContain('href="/yayinlar/isaretli"');
+    expect(all).toContain('href="/yayinlar/isaretsiz"');
+  });
+
+  it("hiçbir kitap işaretli değilse ana sayfada kitap bölümü çıkmaz", async () => {
+    await insertBook("isaretsiz", "İşaretsiz Kitap", [], false);
+    const home = part(await page("/"), '<main id="icerik">', "</main>");
+    expect(home).not.toContain('id="kitaplar-baslik"');
+    expect(home).not.toContain("İşaretsiz Kitap");
+  });
+});
+
 describe("üst menü ve alt bilgi", () => {
   it("sosyal medya simgeleri üst menüde yok; alt bilgide ve telefondaki menüde platformun simgesiyle görünür", async () => {
     await insertSocial("youtube", "YouTube kanalım", "https://www.youtube.com/@benimhocam");
@@ -132,6 +161,17 @@ describe("üst menü ve alt bilgi", () => {
 });
 
 describe("sayfa başlıkları", () => {
+  it("ana sayfanın sekme başlığı site adı ve kısa tanıtımdır; kısa tanıtım boşsa yalnız site adı", async () => {
+    const { name, tagline } = DEFAULT_SETTINGS.site;
+    expect(await page("/")).toContain(`<title>${name} | ${tagline}</title>`);
+    await env.DB.prepare(
+      "INSERT INTO settings (key, value, updated_at, updated_by) VALUES ('site', ?, '2026-12-09T00:00:00.000Z', 'test')",
+    )
+      .bind(JSON.stringify({ tagline: "" }))
+      .run();
+    expect(await page("/")).toContain(`<title>${name}</title>`);
+  });
+
   it("Hakkımda başlığı sayfanın ortasında durur", async () => {
     const about = part(await page("/hakkimda"), '<main id="icerik">', "</main>");
     expect(about).toContain(
