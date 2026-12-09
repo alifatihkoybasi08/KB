@@ -93,22 +93,21 @@ Bu durumda ya `npm install -g npm@11` ile npm'i güncelleyin ya da araçları do
 
 ## Açık işler
 
-- **Canlıya alma sürüyor.** Yapılanlar ve kullanılan değerler [docs/KURULUM-KAYDI.md](docs/KURULUM-KAYDI.md)
-  dosyasına yazılır. Hazır olanlar: Cloudflare hesabı, D1 (`database_id` `wrangler.jsonc`'de, göçler canlı
-  veritabanına uygulandı), iki kapalı R2 kovası, Turnstile, Zero Trust ve Google girişi, Access uygulaması
-  (`ACCESS_AUD` `wrangler.jsonc`'de), doğrulanmış bildirim adresi, alan adı ayarları (YAYINA-ALMA bölüm 10),
-  Workers Builds bağlantısı ve ilk yayın (9 Aralık), dört gizli değer (9 Aralık, API ile; `HASH_SECRET`'in kopyası
-  yok, depo sahibinin kararı). `kadirbasar.com` zone'u Cloudflare'de "pending" durumda, Workspace kayıtları birebir
-  aktarıldı. `STUDENT_EMAIL` `"off"` (Workers Paid'e geçilmeyecek). Sırada: ad sunucularının Cloudflare'e çevrilmesi
-  (DNSSEC iki tarafta da kapalı, 9 Aralık'ta doğrulandı; öncesinde Squarespace'teki DNS listesi Cloudflare'deki 9
-  kayıtla karşılaştırılır), alan adı düzenine geçiş (YAYINA-ALMA bölüm 8.1), `bildirim.kadirbasar.com`'da Email
-  Routing, DMARC (`p=none`, onaylandı). Kapanış işleri (Cloudflare girişindeki iki adımlı doğrulamanın hocaya devri
-  dahil) kurulum kaydındadır. **Ana alan adında Email Routing açılmaz:** posta Google Workspace'tedir
-  ([docs/YAYINA-ALMA.md](docs/YAYINA-ALMA.md) bölüm 4).
-- **Yayın öncesi düzen: workers.dev.** Alan adı etkin olana kadar `wrangler.jsonc` → `env.production` workers.dev
+- **Canlıya alma sürüyor.** Yapılanlar ve kullanılan değerler [docs/KURULUM-KAYDI.md](docs/KURULUM-KAYDI.md) dosyasına
+  yazılır. Hazır olanlar: Cloudflare hesabı, D1 (`database_id` `wrangler.jsonc`'de, göçler canlı veritabanına
+  uygulandı), iki kapalı R2 kovası, Turnstile, Zero Trust ve Google girişi, Access uygulaması (`ACCESS_AUD`
+  `wrangler.jsonc`'de), doğrulanmış bildirim adresi, alan adı ayarları (YAYINA-ALMA bölüm 10), Workers Builds bağlantısı
+  ve ilk yayın (9 Aralık), dört gizli değer (9 Aralık, API ile; `HASH_SECRET`'in kopyası yok, depo sahibinin kararı), ad
+  sunucularının Cloudflare'e çevrilmesi (9 Aralık; `kadirbasar.com` Cloudflare'de etkin, 9 DNS kaydı
+  Squarespace'tekilerle birebir aynı, Squarespace'in kök adres HTTPS kaydı bilerek aktarılmadı). `STUDENT_EMAIL` `"off"`
+  (Workers Paid'e geçilmeyecek). Sırada: alan adı düzenine geçiş (YAYINA-ALMA bölüm 8.1), `bildirim.kadirbasar.com`'da
+  Email Routing, DMARC (`p=none`, onaylandı), DNSSEC (DS kaydı Squarespace'e girilir). Kapanış işleri (Cloudflare
+  girişindeki iki adımlı doğrulamanın hocaya devri dahil) kurulum kaydındadır. **Ana alan adında Email Routing
+  açılmaz:** posta Google Workspace'tedir ([docs/YAYINA-ALMA.md](docs/YAYINA-ALMA.md) bölüm 4).
+- **Yayın öncesi düzen: workers.dev.** Site alan adına geçirilene kadar `wrangler.jsonc` → `env.production` workers.dev
   düzenindedir: route yok, `workers_dev: true`, `preview_urls: false`, `SITE_URL`
-  `https://kadirbasar-production.kadirbasar.workers.dev`. Bu adresin tamamını "Yönetim paneli" Access uygulaması
-  korur; formlar orada çalışmaz, gerçek öğrenci verisi girilmez. Alan adı etkin olunca: Access uygulamasına
+  `https://kadirbasar-production.kadirbasar.workers.dev`. Bu adresin tamamını "Yönetim paneli" Access uygulaması korur;
+  formlar orada çalışmaz, gerçek öğrenci verisi girilmez. Alan adına geçişte: Access uygulamasına
   `kadirbasar.com/yonetim` ve `kadirbasar.com/yonetim/*` eklenir (AUD değişmez), route geri eklenir, `workers_dev`
   `false` ve `SITE_URL` `https://kadirbasar.com` yapılır, yayından sonra Access'ten workers.dev hedefi çıkarılır
   (YAYINA-ALMA bölüm 8.1). `test/unit/config.test.ts` bu ayarların birbiriyle tutarlı kalmasını denetler.

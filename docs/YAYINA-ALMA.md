@@ -35,10 +35,15 @@ R2'yi ilk kez açarken de ödeme bilgisi istenebilir; ücretsiz kota aşılmadı
       denetleyen sunucular (Google DNS gibi) alan adını açamaz; posta da gelmez. En az iki gün beklenir ve
       `dig DS kadirbasar.com +short` boş dönmelidir.
    2. Cloudflare'de **Add a domain** → `kadirbasar.com`, **Free** plan. Alan adı "pending" durumda bekler; ad
-      sunucuları değişmeden hiçbir şeyi etkilemez. İçe aktarılan kayıtlar Squarespace'in **DNS Settings**
-      sayfasındaki listeyle tek tek karşılaştırılır; posta kayıtları **DNS only** (gri bulut) kalır.
-   3. Squarespace'te ad sunucuları Cloudflare'in verdiği iki adla değiştirilir. Cloudflare değişikliği görünce alan
-      adı "active" olur (birkaç saat, en çok 48 saat). Geçişte iki tarafın kayıtları aynı olduğundan kesinti olmaz.
+      sunucuları değişmeden hiçbir şeyi etkilemez. İçe aktarılan kayıtlar Squarespace'in **DNS Ayarları**
+      sayfasındaki listeyle tek tek karşılaştırılır; posta kayıtları **DNS only** (gri bulut) kalır. Squarespace'in
+      kendi eklediği kök adres **HTTPS** kaydı aktarılmaz: yalnız Squarespace sayfası için bir ipucudur, site alan
+      adına geçince eski adresleri göstermeye devam ederdi.
+   3. Squarespace'te **DNS → Alan Adı Ad Sunucuları → Özel ad sunucularını kullanın**: Cloudflare'in verdiği iki ad
+      girilir, **Kaydedin**. Cloudflare değişikliği görünce alan adı "active" olur. Cloudflare'de etkinleştirme
+      denetimi istenirse dakikalar içinde olur; istenmezse birkaç saat, en çok 48 saat sürer. Geçişte iki tarafın
+      kayıtları aynı olduğundan kesinti olmaz. Squarespace'teki kayıtlar silinmez: geri dönmek gerekirse aynı
+      sayfada **Squarespace ad sunucularını kullanın** seçilir.
    4. Alan adı etkin olunca Cloudflare'de **DNS → Settings → DNSSEC** açılır ve verilen DS kaydı Squarespace'e
       girilir.
 3. **Site yöneticisi:** **Manage Account → Members → Invite**: yöneticinin e-posta adresi, rol
@@ -320,15 +325,15 @@ göçler ve yayın sırasıyla).
 
 ### 8.1 Yayın öncesi düzen (workers.dev) ve alan adına geçiş
 
-Alan adı Cloudflare'de etkin olana kadar site yalnız `https://kadirbasar-production.kadirbasar.workers.dev`
-adresinden açılır. `wrangler.jsonc` → `env.production` bu sırada şöyledir: `routes` yok, `"workers_dev": true`,
-`"preview_urls": false`, `SITE_URL` workers.dev adresi. Adresin tamamı "Yönetim paneli" Access uygulamasıyla
-korunur (6.3): yalnız Access kuralındaki Google hesapları girer, ziyaretçiler siteyi göremez. Panelde girilen içerik
-canlı veritabanına yazılır ve alan adına geçince olduğu gibi kalır. Bu adreste formlar çalışmaz (Turnstile yalnız
-alan adı için tanımlıdır); gerçek öğrenci verisi girilmez. Sürüm önizleme adresleri (`preview_urls`) her zaman
-kapalıdır: Access korumasının dışında kalırlardı.
+Site alan adına geçirilene kadar yalnız `https://kadirbasar-production.kadirbasar.workers.dev` adresinden açılır.
+`wrangler.jsonc` → `env.production` bu sırada şöyledir: `routes` yok, `"workers_dev": true`, `"preview_urls": false`,
+`SITE_URL` workers.dev adresi. Adresin tamamı "Yönetim paneli" Access uygulamasıyla korunur (6.3): yalnız Access
+kuralındaki Google hesapları girer, ziyaretçiler siteyi göremez. Panelde girilen içerik canlı veritabanına yazılır ve
+alan adına geçince olduğu gibi kalır. Bu adreste formlar çalışmaz (Turnstile yalnız alan adı için tanımlıdır); gerçek
+öğrenci verisi girilmez. Sürüm önizleme adresleri (`preview_urls`) her zaman kapalıdır: Access korumasının dışında
+kalırlardı.
 
-Alan adı etkin olunca (bölüm 1.2) sırasıyla:
+Alan adına geçiş, alan adı Cloudflare'de etkin olduktan sonra (bölüm 1.2) sırasıyla yapılır:
 
 1. Access uygulamasına `kadirbasar.com` alan adında `yonetim` ve `yonetim/*` yolları eklenir (6.3, adım 3). AUD
    değişmez.

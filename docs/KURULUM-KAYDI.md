@@ -37,11 +37,13 @@ anılır: **iletişim adresi** (alan adının Google Workspace'teki adresi) ve *
   vermez. API ile internete kapalı geçici bir yer tutucu yüklendi (sürüm 1), sonra bağlantı kuruldu.
 - Bağlantı kurulunca derleme kendiliğinden başlamadı. İlk derleme API ile başlatıldı: commit `7d80f72`, 40 saniye,
   başarılı. Access koruması ve Google girişi tarayıcıda denendi.
+- `main` dalına ilk gönderim (`823caac`, 9 Aralık) derlemeyi kendiliğinden başlattı ve bir dakikada yayına çıktı.
 
 ## Gizli değerler
 
 **Workers & Pages → kadirbasar-production → Settings → Variables and secrets**, dördü de **Secret** türünde. 9 Aralık
-2026'da Claude, Cloudflare API'siyle girdi. Değerler ekrana, sohbete ya da dosyaya yazılmadı.
+2026'da Claude, Cloudflare API'siyle girdi. Değerler ekrana, sohbete ya da dosyaya yazılmadı. Girişten sonra Worker
+kayıtlarında (Observability) ayar hatası kalmadı ve site bakım sayfasından çıktı.
 
 | Ad                     | Değerin kaynağı                                                                                                    | Değiştirmek gerekirse                                                                                                                                                 |
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -50,6 +52,39 @@ anılır: **iletişim adresi** (alan adının Google Workspace'teki adresi) ve *
 | `NOTIFY_EMAIL`         | Email Routing'de doğrulanmış adres: iletişim adresi                                                                | Yeni adres önce **Email Routing → Destination addresses**'ta doğrulanır.                                                                                              |
 | `TURNSTILE_SECRET_KEY` | Turnstile'daki `kadirbasar.com` kaydının secret key'i                                                              | Turnstile'da yenilenirse burada da güncellenir.                                                                                                                       |
 | `YOUTUBE_API_KEY`      | Girilmedi (isteğe bağlı)                                                                                           | [YAYINA-ALMA.md](YAYINA-ALMA.md) bölüm 7.2                                                                                                                            |
+
+## Alan adı ve DNS
+
+Saatler Türkiye saatidir.
+
+| Ne                      | Kayıt                                                                                                                                |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Alan adı                | `kadirbasar.com`, Squarespace'te kayıtlı. Kayıt ve yıllık yenileme Squarespace'te kalır.                                             |
+| DNS                     | Cloudflare. Ad sunucuları `andy.ns.cloudflare.com` ve `liberty.ns.cloudflare.com`.                                                   |
+| Ad sunucusu değişikliği | 9 Aralık 2026 14.13, Squarespace'te **Alan Adları → kadirbasar.com → DNS → Alan Adı Ad Sunucuları → Özel ad sunucularını kullanın**. |
+| Cloudflare'de etkin     | 9 Aralık 2026 14.15 (etkinleştirme denetimi API ile istendi).                                                                        |
+| DNSSEC                  | Kapalı: `.com`'da DS kaydı yok, Squarespace imza vermiyor. Açılması aşağıdaki listede.                                               |
+
+Cloudflare'deki kayıtlar (hepsi **DNS only**):
+
+| Ad                  | Tür         | Değer                                                                  | Ne için                                                                               |
+| ------------------- | ----------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `kadirbasar.com`    | A (4 kayıt) | `198.185.159.144`, `198.185.159.145`, `198.49.23.144`, `198.49.23.145` | Squarespace'in "Yakında" sayfası. Site alan adına geçince Worker'ın kaydıyla değişir. |
+| `www`               | CNAME       | `ext-sq.squarespace.com`                                               | Aynı sayfa. Siteye geçişte www yönlendirmesine çevrilir (YAYINA-ALMA bölüm 10).       |
+| `_domainconnect`    | CNAME       | `_domainconnect.domains.squarespace.com`                               | Squarespace'in Domain Connect kaydı.                                                  |
+| `kadirbasar.com`    | MX          | `1 smtp.google.com`                                                    | Google Workspace postası. Dokunulmaz.                                                 |
+| `kadirbasar.com`    | TXT         | `v=spf1 include:_spf.google.com ~all`                                  | SPF (Workspace). Dokunulmaz.                                                          |
+| `google._domainkey` | TXT         | Workspace'in DKIM anahtarı (`v=DKIM1; k=rsa; p=…`)                     | DKIM (Workspace). Dokunulmaz.                                                         |
+
+- Geçişten önce Squarespace'in DNS listesi (panelden) ve yayındaki kayıtlar bu listeyle tek tek karşılaştırıldı; hepsi
+  aynıydı.
+- Squarespace'in kendiliğinden eklediği kök adres **HTTPS** kaydı (`1 . alpn=h2,http/1.1 ipv4hint=…`, Squarespace'in
+  dört IP'si) bilerek aktarılmadı. Yalnız Squarespace sayfası için tarayıcıya bir hız ipucudur; onsuz sayfa aynen
+  açılır. Aktarılsaydı site alan adına geçince eski adresleri göstermeye devam ederdi.
+- Squarespace'teki kayıtlar silinmedi, artık kullanılmıyor. Geri dönmek gerekirse aynı sayfada **Squarespace ad
+  sunucularını kullanın**.
+- Etkinleşmeden sonra (14.16) kayıt listesi değişmedi; "Yakında" sayfası açılıyor, posta kayıtları Cloudflare'den aynı
+  değerlerle geliyor.
 
 ## Diğer kayıtlar (gizli değil)
 
@@ -60,10 +95,6 @@ anılır: **iletişim adresi** (alan adının Google Workspace'teki adresi) ve *
   `ADMIN_EMAILS`'teki iki adres.
 - **Turnstile:** site key `0x4AAAAAAGmiFrAvNu-AkB3G`, yalnız `kadirbasar.com` için. workers.dev adresinde formlar bu
   yüzden çalışmaz.
-- **Alan adı `kadirbasar.com`:** Squarespace'te kayıtlı. Cloudflare'de "pending"; Cloudflare'in ad sunucuları
-  `andy.ns.cloudflare.com` ve `liberty.ns.cloudflare.com`. Cloudflare'deki 9 kayıt Squarespace'in yayınladıklarıyla
-  aynı (9 Aralık 2026'da karşılaştırıldı). DNSSEC iki tarafta da kapalı: `.com`'da DS kaydı yok, Squarespace imza
-  vermiyor.
 - **Email Routing:** ana alan adında kapalı ve kapalı kalacak (posta Google Workspace'te). Bildirim adresi
   doğrulanmış.
 
@@ -73,7 +104,8 @@ anılır: **iletişim adresi** (alan adının Google Workspace'teki adresi) ve *
   sahibi kendi girişiyle hesaba üye olarak davet edilir (**Manage Account → Members**).
 - Kurulum token'ı silinir.
 - Depo gizliye alınır; Workers Builds'in depoya erişmeye devam ettiği denetlenir.
-- Alan adı etkin olunca DNSSEC açılır ve DS kaydı Squarespace'e girilir.
+- DNSSEC açılır: Cloudflare'de **DNS → Settings → DNSSEC**, verilen DS kaydı Squarespace'te **DNS → DNSSEC** sayfasına
+  girilir.
 - Site alan adında açılınca Access uygulamasından workers.dev hedefi çıkarılır.
 - Önizleme kopyası (alifatihkoybasi.com) depo sahibinin onayıyla kaldırılır.
 - KVKK metni bir hukukçuya okutulur.
