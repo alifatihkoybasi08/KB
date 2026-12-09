@@ -203,10 +203,27 @@ panelden girilmiş gibidir: her biri için **İşlem kaydı**'nda bir "Kayıt ek
   çevrildi. Altındaki "Türkçe öğretmeni" yazısı ve kırmızı çizgiler istek üzerine alınmadı. İmza sitenin üst bölümünde
   site adının yerinde durur; rengi temanın yazı rengidir. Panelde **Ayarlar → Görünüm → Logo olarak imzamı göster**;
   işaret kaldırılırsa eski yazı logosu görünür. Canlı veritabanında değişiklik gerekmedi: logo seçimi olmayan eski
-  Görünüm kaydı imzayla açılır. Alt bilgideki "KB" yuvarlağı ve sekme simgesi değişmedi.
+  Görünüm kaydı imzayla açılır. Alt bilgideki "KB" yuvarlağı ve sekme simgesi bu teslimde değişmedi (aşağıda "Kalem ucu
+  simgesi").
 - **Sayfa önbelleği yayına bağlandı (aynı teslim):** yeni bir yayından sonra önbellekteki sayfalar en çok 2 dakika
   daha eski stil dosyasını çağırabiliyordu. O dosya yayında artık yoktur (canlıda denetlendi: 404), sayfa stilsiz
   görünürdü. Önbellek anahtarına derlemenin kimliği eklendi; yeni yayın eski kopyaları okumaz.
+- **Kalem ucu simgesi, ana ekran bilgisi ve ziyaretçi istatistiği (9 Aralık 2026 17.16, `b0d40d5`, derleme
+  `566cc1dc`):**
+  - Sekme simgesi ve alt bilgideki "KB" yuvarlağı yerine imzadaki dolma kalemin ucu geldi. Simge seçili temanın
+    renklerini alır; iPhone ve Android ana ekranı için PNG kopyaları da vardır. Panelde ayrı bir ayarı yoktur, tema
+    değişince simge de değişir (**Ayarlar → Görünüm**). Diğer üç çizim seçeneği depo sahibine gösterildi; istenirse
+    değiştirilir.
+  - Ana ekran bilgisi (`/site.webmanifest`): site, telefonun ana ekranına adı ve simgesiyle eklenebilir. Chrome'un
+    kendiliğinden açtığı "Uygulamayı yükle" çubuğu gösterilmez; isteyen tarayıcının menüsünden ekler.
+  - Ziyaretçi istatistiği açıldı: Cloudflare Web Analytics (ücretsiz, çerezsiz). Betiği site kendisi ekler, anahtar
+    `wrangler.jsonc`'de. KVKK metni bu istatistiği zaten anlatıyordu (bölüm 7), değişiklik gerekmedi.
+  - **Denetim (20.22):** sitenin 7 sayfası ve 404 sayfası gerçek tarayıcıda masaüstü ve telefon boyutunda açıldı.
+    İstatistik betiği her sayfada bir kez var; Cloudflare kendisi ikinci bir betik eklemiyor. Güvenlik politikası (CSP)
+    betiğe izin veriyor, CSP hatası yok. Simge dosyaları, ana ekran bilgisi ve `/favicon.ico` ile
+    `/apple-touch-icon.png` yönlendirmeleri çalışıyor; Chromium siteyi ana ekrana eklenebilir buluyor. Claude'un bulut
+    ortamı istatistik sunucusuna erişemediği için ilk sayıların gelişi buradan denenemedi; gerçek ziyaretlerden sonra
+    Web Analytics'te denetlenir.
 - **Önizleme güncellenmedi:** aşağıda Kapanışta yapılacaklar.
 
 ## Diğer kayıtlar (gizli değil)
@@ -222,7 +239,11 @@ panelden girilmiş gibidir: her biri için **İşlem kaydı**'nda bir "Kayıt ek
 - **Turnstile:** site key `0x4AAAAAAGmiFrAvNu-AkB3G`, yalnız `kadirbasar.com` için.
 - **Yönlendirme kuralı:** **Rules → Redirect Rules → "www → kök adres"**: `www.kadirbasar.com` →
   `https://kadirbasar.com` ve aynı yol, 301, sorgu korunur (9 Aralık 2026 15.32).
-- **Web Analytics:** kapalı (alan adının `rum` ayarı "off"; otomatik kurulum yok). Yukarıda "Siteye geçiş".
+- **Web Analytics:** açık (9 Aralık 2026 17.16). Site `kadirbasar.com`, site etiketi `d96b4f5126d34c7bbd8427ab04fff956`.
+  Anahtar (gizli değil) `wrangler.jsonc` → `env.production` → `WEB_ANALYTICS_TOKEN`. Kaydı Cloudflare kendisi açmış:
+  oluşturulma saati 14.15, alan adının Cloudflare'de etkinleştiği saat. Kayıt otomatik ekleme türünde ve kapalı. Alan
+  adının `rum` ayarı "off": Cloudflare sayfalara betik eklemez, betiği site ekler. Kurulum token'ı kaydı okuyabilir,
+  değiştiremez. Yukarıda "Siteye geçiş" ve "Yayından sonraki değişiklikler"; ayrıntısı YAYINA-ALMA bölüm 9.
 
 ## Kapanışta yapılacaklar
 

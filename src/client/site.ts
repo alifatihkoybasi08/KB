@@ -718,7 +718,16 @@ function initThemePreview(): void {
 }
 
 // ---------------------------------------------------------------------------------------------------
+// Ana ekrana ekleme (src/lib/web-manifest.ts): Android'de Chrome'un kendiliğinden açtığı "Uygulamayı yükle"
+// çubuğu gösterilmez. Siteyi ana ekrana eklemek isteyen, tarayıcının menüsünü kullanır.
 
+function initInstallPrompt(): void {
+  window.addEventListener("beforeinstallprompt", (event) => event.preventDefault());
+}
+
+// ---------------------------------------------------------------------------------------------------
+
+initInstallPrompt();
 initThemePreview();
 initAnnouncement();
 initPlayers();

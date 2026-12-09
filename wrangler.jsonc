@@ -125,7 +125,9 @@
         // Karar: "off" (Workers Paid'e geçilmeyecek; docs/YAYINA-ALMA.md bölüm 4.3).
         "STUDENT_EMAIL": "off",
         "MEDIA_BASE_URL": "",
-        "WEB_ANALYTICS_TOKEN": "",
+        // Cloudflare Web Analytics (çerezsiz ziyaretçi istatistiği). Gizli değil: sayfanın içinde herkese
+        // görünür. Betiği site kendisi ekler; Cloudflare'in otomatik eklemesi kapalı kalır (YAYINA-ALMA bölüm 9).
+        "WEB_ANALYTICS_TOKEN": "cd58a01c18b142dfb279226a60312cb6",
         "PUBLIC_CACHE_SECONDS": "120"
       }
     }

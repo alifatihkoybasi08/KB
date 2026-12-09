@@ -257,7 +257,21 @@ export function themesCss(): string {
   return `/* scripts/build.mjs tarafından src/shared/themes.ts'ten üretilir, elle düzenlenmez. */\n\n${blocks.join("\n\n")}\n`;
 }
 
-/** Sekme simgesi (logo harfleri) temanın renkleriyle: daire mürekkep, harfler pastel renkte. */
+// Sitenin simgesi public/favicon.svg'dir: mürekkep renginde daire, içinde imzadaki dolma kalemin ucu.
+// Dosya varsayılan temanın renkleriyle çizilir; scripts/build.mjs her tema için aşağıdaki işlevlerle sekme
+// simgesini, PNG kopyalarını (iPhone ve Android ana ekranı) ve alt bilgideki işareti üretir.
+const FAVICON_CIRCLE = /<circle cx="50" cy="50" r="50" (fill="#[0-9a-f]{6}")\/>/g;
+const FAVICON_MARK = /<path fill="#[0-9a-f]{6}" d="([^"]+)"\/>/g;
+
+function single(svg: string, pattern: RegExp, what: string): RegExpMatchArray {
+  const matches = [...svg.matchAll(pattern)];
+  if (matches.length !== 1 || !matches[0]) {
+    throw new Error(`favicon.svg'de tek bir ${what} bekleniyordu (${matches.length} bulundu).`);
+  }
+  return matches[0];
+}
+
+/** Sekme simgesi temanın renkleriyle: daire mürekkep, kalem ucu pastel renkte. */
 export function themedFavicon(svg: string, colors: ThemeColors): string {
   const base = THEMES[0].colors;
   if (!svg.includes(`fill="${base.ink}"`) || !svg.includes(`fill="${base.highlight}"`)) {
@@ -266,4 +280,22 @@ export function themedFavicon(svg: string, colors: ThemeColors): string {
   return svg
     .replaceAll(`fill="${base.ink}"`, `fill="${colors.ink}"`)
     .replaceAll(`fill="${base.highlight}"`, `fill="${colors.highlight}"`);
+}
+
+/**
+ * Simgenin kare zeminli hâli: iPhone ve Android ana ekranı için. Zemin bütün kareyi kaplar, köşeleri
+ * telefon kendisi yuvarlar. scale ucu merkezde küçültür: Android simgeyi daire ya da başka bir biçimde
+ * kırpabilir, uç ortadaki güvenli alanda (çapın %80'i) kalmalıdır.
+ */
+export function squareFavicon(svg: string, scale = 1): string {
+  const [circle, fill] = single(svg, FAVICON_CIRCLE, "daire");
+  const [mark] = single(svg, FAVICON_MARK, "kalem ucu çizimi");
+  const placed = scale === 1 ? mark : `<g transform="translate(50 50) scale(${scale}) translate(-50 -50)">${mark}</g>`;
+  return svg.replace(circle, `<rect width="100" height="100" ${fill}/>`).replace(mark, placed);
+}
+
+/** Alt bilgideki işaret: simgedeki kalem ucunun çizimi; rengi sayfadan gelir (currentColor). */
+export function faviconMarkSymbol(svg: string, id: string): string {
+  const [, path] = single(svg, FAVICON_MARK, "kalem ucu çizimi");
+  return `<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><symbol id="${id}" viewBox="0 0 100 100"><path fill="currentColor" d="${path}"/></symbol></svg>\n`;
 }

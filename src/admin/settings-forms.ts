@@ -8,6 +8,7 @@ import { nowIso } from "../lib/db.ts";
 import { ImageError, type SanitizedImage, sanitizeImage } from "../lib/images.ts";
 import { putPublicImage } from "../lib/media.ts";
 import { SETTINGS_SCHEMAS, type Settings, type SettingsKey, saveSettingStatement } from "../lib/settings.ts";
+import { WEB_MANIFEST_PATH } from "../lib/web-manifest.ts";
 import { LIVE_PATH } from "../shared/live.ts";
 import { cleanInput } from "../shared/text.ts";
 import { isThemeId } from "../shared/themes.ts";
@@ -70,6 +71,8 @@ const ALL_PAGES = [
   "/iletisim",
   "/kvkk",
   LIVE_PATH,
+  // Ana ekran bilgisi: site adını, açıklamayı ve temanın renklerini taşır.
+  WEB_MANIFEST_PATH,
 ];
 export const MARKDOWN_HINT =
   "Biçim için: **kalın**, *italik*, ## ara başlık, satır başında - ile madde, [yazı](adres) ile bağlantı. Boş satır yeni paragraf başlatır.";

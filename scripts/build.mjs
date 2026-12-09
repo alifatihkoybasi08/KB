@@ -6,13 +6,15 @@
 //   5. src/generated/guide.ts: docs/KULLANIM-KILAVUZU.md (yönetim panelinde gösterilir)
 //   6. public/_headers: statik dosyaların önbellek ve güvenlik başlıkları
 //   7. src/generated/themes.css: renk temalarının CSS değişkenleri (src/shared/themes.ts'ten; site.css
-//      içe aktarır) ve her tema için sekme simgesi -> public/assets/img/favicon-<tema>-<özet>.svg
+//      içe aktarır) ve her tema için sekme simgesi -> public/assets/img/favicon-<tema>-<özet>.svg, simgenin
+//      PNG kopyaları (sharp ile) ve alt bilgideki kalem ucu işareti
 import { createHash } from "node:crypto";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import * as esbuild from "esbuild";
-import { THEMES, themedFavicon, themesCss } from "../src/shared/themes.ts";
+import sharp from "sharp";
+import { faviconMarkSymbol, squareFavicon, THEMES, themedFavicon, themesCss } from "../src/shared/themes.ts";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 process.chdir(root);
@@ -74,14 +76,40 @@ const signature = await readFile("src/assets/imza.svg");
 const signatureName = `imza-${hash(signature)}.svg`;
 await writeFile(`${outdir}/img/${signatureName}`, signature);
 
+// Sitenin simgesi (public/favicon.svg) her tema için: sekme simgesi (SVG), eski tarayıcılar için 32 piksellik
+// PNG, iPhone ana ekranı (180, kare zemin), Android ana ekranı (192 ve 512; maskelenen 512, kare zemin ve
+// güvenli alanda küçültülmüş uç). Alt bilgideki işaret de aynı çizimden gelir.
 const faviconSvg = await readFile("public/favicon.svg", "utf8");
+const png = (svg, size) =>
+  sharp(Buffer.from(svg.replace("<svg ", `<svg width="${size}" height="${size}" `)))
+    .png({ compressionLevel: 9 })
+    .toBuffer();
+async function writeImage(prefix, content, ext) {
+  const name = `${prefix}-${hash(content)}.${ext}`;
+  await writeFile(`${outdir}/img/${name}`, content);
+  return `/assets/img/${name}`;
+}
 const favicons = {};
+const appIcons = {};
 for (const theme of THEMES) {
   const svg = themedFavicon(faviconSvg, theme.colors);
-  const name = `favicon-${theme.id}-${hash(svg)}.svg`;
-  await writeFile(`${outdir}/img/${name}`, svg);
-  favicons[theme.id] = `/assets/img/${name}`;
+  favicons[theme.id] = await writeImage(`favicon-${theme.id}`, svg, "svg");
+  const [png32, apple, png192, png512, maskable] = await Promise.all([
+    png(svg, 32),
+    png(squareFavicon(svg), 180),
+    png(svg, 192),
+    png(svg, 512),
+    png(squareFavicon(svg, 0.8), 512),
+  ]);
+  appIcons[theme.id] = {
+    png32: await writeImage(`favicon-${theme.id}-32`, png32, "png"),
+    apple: await writeImage(`apple-touch-icon-${theme.id}`, apple, "png"),
+    png192: await writeImage(`icon-${theme.id}-192`, png192, "png"),
+    png512: await writeImage(`icon-${theme.id}-512`, png512, "png"),
+    maskable: await writeImage(`icon-${theme.id}-maskable`, maskable, "png"),
+  };
 }
+const mark = await writeImage("kalem-ucu", faviconMarkSymbol(faviconSvg, "kalem-ucu"), "svg");
 
 const manifest = {
   siteJs: outputFor(js, "src/client/site.ts"),
@@ -91,7 +119,9 @@ const manifest = {
   adminCss: outputFor(css, "src/styles/admin.css"),
   icons: `/assets/img/${iconsName}`,
   signature: `/assets/img/${signatureName}`,
+  mark,
   favicons,
+  appIcons,
 };
 // Derlemenin kimliği: dosya adlarından biri değişince değişir. Sayfa önbelleğinin anahtarındadır
 // (src/lib/page-cache.ts): yeni yayından sonra, artık olmayan dosyaları çağıran eski sayfalar sunulmaz.

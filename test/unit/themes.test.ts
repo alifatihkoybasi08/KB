@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
+import faviconSource from "../../public/favicon.svg?raw";
 import { DEFAULT_SETTINGS, SETTINGS_SCHEMAS, settingsFromRows } from "../../src/lib/settings.ts";
 import {
   DEFAULT_THEME_ID,
+  faviconMarkSymbol,
   hexToRgbTriplet,
   isThemeId,
   previewThemeFromUrl,
+  squareFavicon,
   THEME_IDS,
   THEMES,
   type ThemeColors,
@@ -81,6 +84,10 @@ function pairs(c: ThemeColors): [string, string, string, number][] {
     ["imza logosu üzeri / zemin", c.ink600, c.bg, 4.5],
     // Yazı olmayan öğeler (WCAG 1.4.11: 3)
     ["düğme / pastel bant", c.accent, c.highlight, 3],
+    // Site simgesi ve alt bilgideki işaret: mürekkep dairede pastel kalem ucu (üzerine gelince zemin rengi).
+    ["kalem ucu / simge dairesi", c.highlight, c.ink, 3],
+    ["kalem ucu üzeri / simge dairesi", c.bg, c.ink, 3],
+    ["simge dairesi / pastel bant", c.ink, c.highlight, 3],
     ["odak çizgisi (yazı rengi) / zemin", c.ink, c.bg, 3],
     ["odak çizgisi (pastel) / koyu bant", c.highlight, c.ink, 3],
   ];
@@ -162,17 +169,6 @@ describe("renk temaları", () => {
     expect(() => hexToRgbTriplet("#03f")).toThrow();
   });
 
-  it("sekme simgesi temanın renkleriyle üretilir", () => {
-    const base = THEMES[0].colors;
-    const svg = `<svg><circle fill="${base.ink}"/><path fill="${base.highlight}" d="M0 0"/></svg>`;
-    const lavanta = themeOrDefault("lavanta");
-    const themed = themedFavicon(svg, lavanta.colors);
-    expect(themed).toContain(`fill="${lavanta.colors.ink}"`);
-    expect(themed).toContain(`fill="${lavanta.colors.highlight}"`);
-    expect(themed).not.toContain(base.ink);
-    expect(() => themedFavicon("<svg/>", lavanta.colors)).toThrow();
-  });
-
   it("önizleme parametresi yalnız tanınan temayı kabul eder", () => {
     expect(previewThemeFromUrl("https://ornek.com/?tema=lavanta")).toBe("lavanta");
     expect(previewThemeFromUrl("https://ornek.com/sorular?sinav=ales&tema=gul")).toBe("gul");
@@ -212,5 +208,100 @@ describe("görünüm ayarı", () => {
     ]);
     expect(text.appearance).toEqual({ theme: "gokyuzu", signatureLogo: false });
     expect(SETTINGS_SCHEMAS.appearance.safeParse({ theme: "gokyuzu", signatureLogo: "evet" }).success).toBe(false);
+  });
+});
+
+/** Yoldaki noktalar (M, L ve yayın bitişi) ve yayların yarıçapı: public/favicon.svg yalnız bunları kullanır. */
+function pathGeometry(d: string): { points: [number, number][]; arcRadii: number[] } {
+  const tokens = d.match(/[A-Za-z]|-?(?:\d+\.?\d*|\.\d+)/g) ?? [];
+  const points: [number, number][] = [];
+  const arcRadii: number[] = [];
+  let command = "";
+  for (let i = 0; i < tokens.length; ) {
+    const token = tokens[i] ?? "";
+    if (/^[A-Za-z]$/.test(token)) {
+      command = token;
+      i += 1;
+      if (command === "Z") continue;
+    }
+    if (command === "M" || command === "L") {
+      points.push([Number(tokens[i]), Number(tokens[i + 1])]);
+      i += 2;
+    } else if (command === "A") {
+      arcRadii.push(Number(tokens[i]), Number(tokens[i + 1]));
+      points.push([Number(tokens[i + 5]), Number(tokens[i + 6])]);
+      i += 7;
+    } else {
+      throw new Error(`Beklenmeyen komut: ${command}`);
+    }
+  }
+  return { points, arcRadii };
+}
+
+describe("site simgesi (kalem ucu)", () => {
+  const base = THEMES[0].colors;
+  const markPath = /<path fill="#[0-9a-f]{6}" d="([^"]+)"\/>/.exec(faviconSource)?.[1] ?? "";
+
+  it("kaynak dosya: mürekkep renginde tek daire, pastel renkte tek kalem ucu ve başlık", () => {
+    expect(faviconSource).toMatch(/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="0 0 100 100">/);
+    expect(faviconSource).toContain("<title>Kadir Başar</title>");
+    expect(faviconSource.match(/<circle /g)?.length).toBe(1);
+    expect(faviconSource).toContain(`<circle cx="50" cy="50" r="50" fill="${base.ink}"/>`);
+    expect(faviconSource.match(/<path /g)?.length).toBe(1);
+    expect(faviconSource).toContain(`<path fill="${base.highlight}" d="`);
+    // Simgede yazı yoktur (yazı tipi her cihazda bulunmaz).
+    expect(faviconSource).not.toContain("<text");
+  });
+
+  it("uç dairenin içinde boşlukla durur; Android'in maskelenen simgesinde güvenli alanda kalır", () => {
+    const { points, arcRadii } = pathGeometry(markPath);
+    expect(points.length).toBeGreaterThan(8);
+    const farthest = Math.max(...points.map(([x, y]) => Math.hypot(x - 50, y - 50)));
+    // Daire yarıçapı 50: uç kenara en az 12 birim uzak.
+    expect(farthest).toBeLessThanOrEqual(38);
+    // Maskelenen simgede uç 0.8 ölçekle çizilir; güvenli alan çapın %80'i (yarıçap 40).
+    expect(farthest * 0.8).toBeLessThan(40 * 0.8);
+    // Tek yay mürekkep deliğidir: küçük bir daire.
+    expect(arcRadii.length).toBe(2);
+    for (const radius of arcRadii) expect(radius).toBeLessThan(8);
+  });
+
+  it("her tema için sekme simgesi o temanın renkleriyle üretilir", () => {
+    for (const theme of THEMES) {
+      const themed = themedFavicon(faviconSource, theme.colors);
+      expect(themed, theme.id).toContain(`<circle cx="50" cy="50" r="50" fill="${theme.colors.ink}"/>`);
+      expect(themed, theme.id).toContain(`<path fill="${theme.colors.highlight}" d="${markPath}"/>`);
+      if (theme.id !== DEFAULT_THEME_ID) expect(themed, theme.id).not.toContain(base.ink);
+    }
+    expect(() => themedFavicon("<svg/>", THEMES[1].colors)).toThrow();
+  });
+
+  it("ana ekran için kare zeminli hâli: daire kareye döner, uç aynı kalır ya da merkezde küçülür", () => {
+    const lavanta = themeOrDefault("lavanta");
+    const themed = themedFavicon(faviconSource, lavanta.colors);
+    const square = squareFavicon(themed);
+    expect(square).not.toContain("<circle");
+    expect(square).toContain(`<rect width="100" height="100" fill="${lavanta.colors.ink}"/>`);
+    expect(square).toContain(`<path fill="${lavanta.colors.highlight}" d="${markPath}"/>`);
+    expect(square).not.toContain("<g ");
+
+    const maskable = squareFavicon(themed, 0.8);
+    expect(maskable).toContain(`<rect width="100" height="100" fill="${lavanta.colors.ink}"/>`);
+    expect(maskable).toContain(
+      `<g transform="translate(50 50) scale(0.8) translate(-50 -50)"><path fill="${lavanta.colors.highlight}" d="${markPath}"/></g>`,
+    );
+
+    expect(() => squareFavicon('<svg><path fill="#000000" d="M0 0"/></svg>')).toThrow(/daire/);
+    const twoMarks = faviconSource.replace("</svg>", `<path fill="${base.highlight}" d="M1 1"/></svg>`);
+    expect(() => squareFavicon(twoMarks)).toThrow(/kalem ucu/);
+  });
+
+  it("alt bilgideki işaret: aynı çizim, rengi sayfadan gelir", () => {
+    const symbol = faviconMarkSymbol(faviconSource, "kalem-ucu");
+    expect(symbol).toBe(
+      `<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><symbol id="kalem-ucu" viewBox="0 0 100 100"><path fill="currentColor" d="${markPath}"/></symbol></svg>\n`,
+    );
+    expect(symbol).not.toMatch(/#[0-9a-f]{6}/i);
+    expect(() => faviconMarkSymbol("<svg/>", "kalem-ucu")).toThrow();
   });
 });

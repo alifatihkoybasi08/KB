@@ -4,6 +4,7 @@ import type { AppConfig } from "../../config.ts";
 import type { Announcement, SocialLink } from "../../data/public.ts";
 import { ASSETS } from "../../generated/assets.ts";
 import type { Settings } from "../../lib/settings.ts";
+import { WEB_MANIFEST_PATH } from "../../lib/web-manifest.ts";
 import { type ThemeId, themeOrDefault } from "../../shared/themes.ts";
 import { Icon, type IconName } from "../icon.tsx";
 
@@ -126,15 +127,6 @@ function Logo(props: { name: string; tagline: string; signature: boolean }) {
   );
 }
 
-function initials(name: string): string {
-  return name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part.charAt(0).toLocaleUpperCase("tr"))
-    .join("");
-}
-
 export function PublicLayout(props: {
   chrome: Chrome;
   meta: PageMeta;
@@ -173,8 +165,9 @@ export function PublicLayout(props: {
         <meta name="twitter:card" content={image ? "summary_large_image" : "summary"} />
         <meta name="theme-color" content={theme.colors.bg} />
         <link rel="icon" href={ASSETS.favicons[theme.id]} type="image/svg+xml" />
-        <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png" />
-        <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+        <link rel="icon" href={ASSETS.appIcons[theme.id].png32} sizes="32x32" type="image/png" />
+        <link rel="apple-touch-icon" href={ASSETS.appIcons[theme.id].apple} />
+        <link rel="manifest" href={WEB_MANIFEST_PATH} />
         <link rel="stylesheet" href={ASSETS.siteCss} />
         <script type="module" src={ASSETS.siteJs} />
         {meta.chat ? <script type="module" src={ASSETS.chatJs} /> : null}
@@ -182,8 +175,9 @@ export function PublicLayout(props: {
           <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer />
         ) : null}
         {config.analyticsToken ? (
+          // Cloudflare Web Analytics (çerezsiz): Cloudflare'in bu site için verdiği betik parçasıyla aynı.
           <script
-            defer
+            type="module"
             src="https://static.cloudflareinsights.com/beacon.min.js"
             data-cf-beacon={JSON.stringify({ token: config.analyticsToken })}
           />
@@ -274,8 +268,11 @@ export function PublicLayout(props: {
         <main id="icerik">{props.children}</main>
         <footer class="site-footer">
           <div class="container">
-            <a class="monogram" href="/" aria-label={`${site.name}, ana sayfa`}>
-              {initials(site.name)}
+            <a class="monogram" href="/">
+              <svg class="monogram__mark" viewBox="0 0 100 100" aria-hidden="true" focusable="false">
+                <use href={`${ASSETS.mark}#kalem-ucu`} />
+              </svg>
+              <span class="visually-hidden">{`${site.name}, ana sayfa`}</span>
             </a>
             <SocialLinks links={social} class="site-footer__social" />
             {site.footerNote ? <p class="site-footer__note">{site.footerNote}</p> : null}

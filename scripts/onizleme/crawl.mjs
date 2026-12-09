@@ -67,9 +67,8 @@ const SEEDS = [
   "/soru-takip",
   "/iletisim",
   "/kvkk",
+  // Simgenin PNG kopyaları ve ana ekran bilgisi sayfalardaki bağlantılardan bulunur.
   "/favicon.svg",
-  "/favicon-32.png",
-  "/apple-touch-icon.png",
   "/yonetim",
   "/yonetim/kilavuz",
   // Her temanın site simgesi (sayfalar yalnız kayıtlı temanınkini gösterir).

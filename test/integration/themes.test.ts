@@ -36,6 +36,11 @@ describe("renk teması", () => {
     expect(themeOf(html)).toBe("lacivert");
     expect(html).toContain(`<meta name="theme-color" content="${lacivert.colors.bg}"/>`);
     expect(html).toContain(`<link rel="icon" href="${ASSETS.favicons.lacivert}" type="image/svg+xml"/>`);
+    expect(html).toContain(
+      `<link rel="icon" href="${ASSETS.appIcons.lacivert.png32}" sizes="32x32" type="image/png"/>`,
+    );
+    expect(html).toContain(`<link rel="apple-touch-icon" href="${ASSETS.appIcons.lacivert.apple}"/>`);
+    expect(html).toContain('<link rel="manifest" href="/site.webmanifest"/>');
     expect(html).not.toContain("data-theme-preview");
     expect(html).not.toContain("theme-preview-bar");
   });
@@ -59,6 +64,19 @@ describe("renk teması", () => {
     const home = await (await new Browser().get("/")).text();
     expect(home).toContain(`<meta name="theme-color" content="${themeOrDefault("lavanta").colors.bg}"/>`);
     expect(home).toContain(`href="${ASSETS.favicons.lavanta}"`);
+    expect(home).toContain(`href="${ASSETS.appIcons.lavanta.png32}"`);
+    expect(home).toContain(`href="${ASSETS.appIcons.lavanta.apple}"`);
+    // Ana ekran bilgisi ve sayfada belirtilmeden istenen simgeler de yeni temadadır.
+    const manifest = await (await new Browser().get("/site.webmanifest")).json<{
+      theme_color: string;
+      icons: { src: string }[];
+    }>();
+    expect(manifest.theme_color).toBe(themeOrDefault("lavanta").colors.bg);
+    expect(manifest.icons[0]?.src).toBe(ASSETS.appIcons.lavanta.png192);
+    expect((await new Browser().get("/favicon.ico")).headers.get("Location")).toBe(ASSETS.appIcons.lavanta.png32);
+    expect((await new Browser().get("/apple-touch-icon.png")).headers.get("Location")).toBe(
+      ASSETS.appIcons.lavanta.apple,
+    );
 
     const row = await env.DB.prepare("SELECT value, updated_by FROM settings WHERE key = 'appearance'").first<{
       value: string;
@@ -138,6 +156,10 @@ describe("renk teması", () => {
     expect(ignored.headers.get("X-Cache")).toBe("HIT");
     expect(themeOf(await ignored.text())).toBe("lacivert");
 
+    const manifest = await visitor.get("/site.webmanifest");
+    expect(manifest.headers.get("X-Cache")).toBe("MISS");
+    expect((await visitor.get("/site.webmanifest")).headers.get("X-Cache")).toBe("HIT");
+
     const admin = await signedInAdmin();
     admin.envOverride = CACHED;
     expect((await saveTheme(admin, "seftali")).status).toBe(303);
@@ -145,6 +167,9 @@ describe("renk teması", () => {
     const fresh = await visitor.get("/");
     expect(fresh.headers.get("X-Cache")).toBe("MISS");
     expect(themeOf(await fresh.text())).toBe("seftali");
+    const freshManifest = await visitor.get("/site.webmanifest");
+    expect(freshManifest.headers.get("X-Cache")).toBe("MISS");
+    expect((await freshManifest.json<{ theme_color: string }>()).theme_color).toBe(themeOrDefault("seftali").colors.bg);
   });
 });
 
