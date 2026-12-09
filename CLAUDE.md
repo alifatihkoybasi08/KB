@@ -102,6 +102,11 @@ Bu durumda ya `npm install -g npm@11` ile npm'i güncelleyin ya da araçları do
 
 ## Açık işler
 
+- **Kendini Dene (4. aşama) yapılıyor.** İstek, önerilen tasarım, görsellerin depolanmasının değerlendirmesi, sonraki
+  fazın (Soru-Cevap'ta video ile cevap) araştırması ve depo sahibine sorulanlar
+  [docs/ASAMA-4-KENDINI-DENE.md](docs/ASAMA-4-KENDINI-DENE.md) dosyasında. Uygulama `claude/exciting-darwin-sqy5ln`
+  dalında sürüyor; `0005` göçü canlıya uygulanmadı, özellik `main`'e gönderilmedi. Cevaplar gelince teslim edilir.
+  Aşama bitince o dosya silinir, bu madde kaldırılır.
 - **Kurulumun kalanı.** Site canlıda. Yapılanlar ve kullanılan değerler [docs/KURULUM-KAYDI.md](docs/KURULUM-KAYDI.md)
   dosyasına yazılır. Hazır olanlar (8–9 Aralık 2026): Cloudflare hesabı, D1 (`database_id` `wrangler.jsonc`'de, göçler
   canlı veritabanına uygulandı), iki kapalı R2 kovası, Turnstile, Zero Trust ve Google girişi, Access uygulaması
