@@ -15,6 +15,8 @@ Hono JSX sunucuda üretir, veriler D1'de, dosyalar R2'de durur. Arayüz, belgele
   - [docs/MIMARI.md](docs/MIMARI.md): istek akışı, veri modeli, tutarlılık, önbellek, temalar, güvenlik.
   - [docs/YAYINA-ALMA.md](docs/YAYINA-ALMA.md): Cloudflare kurulumu ve canlıya alma.
   - [docs/KULLANIM-KILAVUZU.md](docs/KULLANIM-KILAVUZU.md): hocanın panel kılavuzu. Derlemede panele gömülür.
+  - [docs/KURULUM-KAYDI.md](docs/KURULUM-KAYDI.md): canlı kurulumun kaydı (hangi ayar ve değer nerede, nereden geldi;
+    gizli değerlerin kendisi değil). Teslim belgesinin kaynağıdır; kurulumda yapılan her işten sonra güncellenir.
 
 ## Çalışma kuralları (depo sahibinin istekleri)
 
@@ -91,15 +93,18 @@ Bu durumda ya `npm install -g npm@11` ile npm'i güncelleyin ya da araçları do
 
 ## Açık işler
 
-- **Canlıya alma sürüyor.** Hazır olanlar: Cloudflare hesabı, D1 (`database_id` `wrangler.jsonc`'de, göçler canlı
+- **Canlıya alma sürüyor.** Yapılanlar ve kullanılan değerler [docs/KURULUM-KAYDI.md](docs/KURULUM-KAYDI.md)
+  dosyasına yazılır. Hazır olanlar: Cloudflare hesabı, D1 (`database_id` `wrangler.jsonc`'de, göçler canlı
   veritabanına uygulandı), iki kapalı R2 kovası, Turnstile, Zero Trust ve Google girişi, Access uygulaması
-  (`ACCESS_AUD` `wrangler.jsonc`'de), doğrulanmış bildirim adresi, alan adı ayarları (YAYINA-ALMA bölüm 10).
-  `kadirbasar.com` zone'u Cloudflare'de "pending" durumda, Workspace kayıtları birebir aktarıldı. `STUDENT_EMAIL`
-  `"off"` (Workers Paid'e geçilmeyecek). Sırada: Workers Builds bağlantısı ve ilk yayın, gizli değerler (panelde
-  **Secret** türünde), ad sunucularının Cloudflare'e çevrilmesi (DNSSEC kalktıktan sonra; öncesinde Squarespace'teki
-  DNS listesi Cloudflare'deki 9 kayıtla karşılaştırılır), alan adı düzenine geçiş (YAYINA-ALMA bölüm 8.1),
-  `bildirim.kadirbasar.com`'da Email Routing, DMARC (`p=none`, onaylandı). **Ana alan adında Email Routing
-  açılmaz:** posta Google Workspace'tedir ([docs/YAYINA-ALMA.md](docs/YAYINA-ALMA.md) bölüm 4).
+  (`ACCESS_AUD` `wrangler.jsonc`'de), doğrulanmış bildirim adresi, alan adı ayarları (YAYINA-ALMA bölüm 10),
+  Workers Builds bağlantısı ve ilk yayın (9 Aralık), dört gizli değer (9 Aralık, API ile; `HASH_SECRET`'in kopyası
+  yok, depo sahibinin kararı). `kadirbasar.com` zone'u Cloudflare'de "pending" durumda, Workspace kayıtları birebir
+  aktarıldı. `STUDENT_EMAIL` `"off"` (Workers Paid'e geçilmeyecek). Sırada: ad sunucularının Cloudflare'e çevrilmesi
+  (DNSSEC iki tarafta da kapalı, 9 Aralık'ta doğrulandı; öncesinde Squarespace'teki DNS listesi Cloudflare'deki 9
+  kayıtla karşılaştırılır), alan adı düzenine geçiş (YAYINA-ALMA bölüm 8.1), `bildirim.kadirbasar.com`'da Email
+  Routing, DMARC (`p=none`, onaylandı). Kapanış işleri (Cloudflare girişindeki iki adımlı doğrulamanın hocaya devri
+  dahil) kurulum kaydındadır. **Ana alan adında Email Routing açılmaz:** posta Google Workspace'tedir
+  ([docs/YAYINA-ALMA.md](docs/YAYINA-ALMA.md) bölüm 4).
 - **Yayın öncesi düzen: workers.dev.** Alan adı etkin olana kadar `wrangler.jsonc` → `env.production` workers.dev
   düzenindedir: route yok, `workers_dev: true`, `preview_urls: false`, `SITE_URL`
   `https://kadirbasar-production.kadirbasar.workers.dev`. Bu adresin tamamını "Yönetim paneli" Access uygulaması
@@ -107,13 +112,15 @@ Bu durumda ya `npm install -g npm@11` ile npm'i güncelleyin ya da araçları do
   `kadirbasar.com/yonetim` ve `kadirbasar.com/yonetim/*` eklenir (AUD değişmez), route geri eklenir, `workers_dev`
   `false` ve `SITE_URL` `https://kadirbasar.com` yapılır, yayından sonra Access'ten workers.dev hedefi çıkarılır
   (YAYINA-ALMA bölüm 8.1). `test/unit/config.test.ts` bu ayarların birbiriyle tutarlı kalmasını denetler.
-- **Yayın Workers Builds ile.** `kadirbasar-production` Worker'ı GitHub'daki `main` dalına bağlıdır: Build command
-  boş, deploy komutu `npx wrangler deploy --env production`, Node 24 (`.nvmrc`, `NODE_VERSION`). Bu bulut
-  oturumundan `wrangler deploy` çalışmaz: Cloudflare token'ı ağ gizli değeri (network secret) olarak durduğu için
-  vekil, statik dosya yüklemesinin geçici anahtarının (`Authorization` başlığı) üzerine token'ı yazar ve yükleme
-  401 alır. Depo sahibinin kararı: token ortam değişkenine taşınmaz, ortam ayarları değiştirilmez. Bu oturumdan
-  D1 göçleri ve diğer API işleri yapılabilir; Wrangler'a sahte bir `CLOUDFLARE_API_TOKEN` değeri verilir, vekil
-  gerçek token'ı kendisi ekler.
+- **Yayın Workers Builds ile.** `kadirbasar-production` Worker'ı GitHub'daki `main` dalına bağlıdır (9 Aralık): Build
+  command boş, deploy komutu `npx wrangler deploy --env production`, Node 24 (`.nvmrc`, `NODE_VERSION`). Derleme bu
+  oturumdan Workers Builds API'siyle başlatılıp izlenebilir (tetikleyici kurulum kaydında). Cloudflare API'si zaman
+  zaman `971` (HTTP 429) ile "bekleyin" der, özellikle panel açıkken: `Retry-After` kadar beklenip yeniden denenir. Bu
+  bulut oturumundan `wrangler deploy` çalışmaz: Cloudflare token'ı ağ gizli değeri (network secret) olarak durduğu için
+  vekil, statik dosya yüklemesinin geçici anahtarının (`Authorization` başlığı) üzerine token'ı yazar ve yükleme 401
+  alır. Depo sahibinin kararı: token ortam değişkenine taşınmaz, ortam ayarları değiştirilmez. Bu oturumdan D1 göçleri
+  ve diğer API işleri yapılabilir; Wrangler'a sahte bir `CLOUDFLARE_API_TOKEN` değeri verilir, vekil gerçek token'ı
+  kendisi ekler.
 - **KVKK metni** yayından önce bir hukukçuya okutulmalı. Canlı veritabanında kayıtlıdır: başvuru adresi `info@` yerine
   hocanın Workspace adresi (panelden kaydedilmiş gibi; İşlem kaydında "kurulum"). Bu yüzden `src/content/kvkk.ts`
   içindeki varsayılan metinde yapılan değişiklikler canlıya kendiliğinden geçmez; canlıda panelden yapılır

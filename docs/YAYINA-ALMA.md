@@ -237,8 +237,9 @@ npx wrangler secret put HASH_SECRET --env production
 ```
 
 Komut değeri sorar; yapıştırıp Enter'a basın (ekranda görünmez). Kayıt hemen geçerli olur. Aynı değerler panelden
-de girilebilir: **Workers & Pages → kadirbasar-production → Settings → Variables and Secrets → Add**, tür
-**Secret**. Tür **Text** seçilirse değer açıkta görünür ve bir sonraki yayın onu siler.
+de girilebilir: **Workers & Pages → kadirbasar-production → Settings → Variables and secrets → Add**. Ortam
+**Production** seçili kalır, **Key** ve **Value** girilir, **Secret** kutusu işaretlenir ve **Add variable and deploy**
+ile kaydedilir. Kutu işaretlenmezse değer açıkta görünür ve bir sonraki yayın onu siler.
 
 | Ad                     | Değer                                                                                  |
 | ---------------------- | -------------------------------------------------------------------------------------- |
@@ -277,7 +278,9 @@ bitirilmezse başlangıcından 12 saat sonra kendiliğinden biter.
 
 Kod GitHub'daki `main` dalına gönderilince Cloudflare (Workers Builds) depoyu çeker, derler ve `kadirbasar-production`
 Worker'ına yayınlar. Bağlantı bir kez kurulur: **Workers & Pages → kadirbasar-production → Settings → Build** →
-Git deposunu bağla.
+**Connect**. Worker'da hiç sürüm yoksa panel bağlantıya izin vermez (**Connect** soluk görünür); önce bir sürüm
+yüklenir. Bağlantı kurulunca derleme kendiliğinden başlamaz: ilk derleme `main` dalına yeni bir gönderimle ya da
+Workers Builds API'siyle başlatılır.
 
 | Ayar                                   | Değer                                  |
 | -------------------------------------- | -------------------------------------- |
@@ -293,7 +296,8 @@ Git deposunu bağla.
 - **Build command boş kalır.** Bağımlılıkları Cloudflare `package-lock.json` dosyasından kendisi kurar; stil ve
   betikleri derleyen `node scripts/build.mjs` komutunu `wrangler deploy` kendisi çalıştırır.
 - **Node.js 24 gerekir** (npm 11 onunla gelir). Depodaki `.nvmrc` ve `NODE_VERSION` değişkeni bunu seçer. Derleme
-  kaydının başında Node 24 ve npm 11 görünmeli; daha eski bir sürümle kurulum `EBADDEVENGINES` hatasıyla durur.
+  kaydının başında Node 24 görünmeli. Kurulum `EBADDEVENGINES` hatasıyla durursa npm 11'den eski bir sürüm
+  kullanılmıştır.
 - **Denetimler Cloudflare'de çalışmaz:** `main` dalına gönderilen kod olduğu gibi yayına çıkar. Derleme, biçim, tip
   denetimleri ve testler göndermeden önce çalıştırılır (`npm run check`, `npm run test:e2e`).
 - **Veritabanı göçleri yayına dahil değildir** (Cloudflare'in oluşturduğu token'ın veritabanı yetkisine
