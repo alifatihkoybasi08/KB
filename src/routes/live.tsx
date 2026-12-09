@@ -52,6 +52,7 @@ liveRoutes.get(LIVE_PATH, async (c) => {
       pastHref={pastRecordingsHref(series?.slug)}
       chat={{
         texts: settings.chat,
+        question: settings.liveQuestion,
         filter: extraFilterData(settings.moderation.extraWords),
         reserved: [settings.chat.adminName, settings.site.name],
       }}

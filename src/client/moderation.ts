@@ -21,6 +21,7 @@ import {
 } from "../shared/chat.ts";
 import { LIMITS } from "../shared/limits.ts";
 import { CHAT_MODE_LABELS, type ChatMode, isChatMode, LIVE_STATUS_LABELS, type LiveStatus } from "../shared/live.ts";
+import { initQuestionCard } from "./moderation-question.ts";
 
 const PING_MS = 30_000;
 const PONG_WAIT_MS = 10_000;
@@ -80,6 +81,8 @@ function initModerationScreen(root: HTMLElement): void {
   const blockList = must<HTMLUListElement>(root, "[data-mod-blocks]");
   const blocksEmpty = must<HTMLElement>(root, "[data-mod-blocks-empty]");
   const streamStatus = root.querySelector<HTMLElement>("[data-mod-stream-status] .badge");
+  const questionRoot = root.querySelector<HTMLElement>("[data-mod-question]");
+  const question = questionRoot ? initQuestionCard(questionRoot) : null;
   const templates = {
     feed: must<HTMLTemplateElement>(root, "template[data-mod-template=feed]"),
     queue: must<HTMLTemplateElement>(root, "template[data-mod-template=queue]"),
@@ -191,6 +194,7 @@ function initModerationScreen(root: HTMLElement): void {
     const admin = m.a === 1;
     item.classList.toggle("mod-msg--admin", admin);
     item.querySelector("[data-mod-badge]")?.toggleAttribute("hidden", !admin);
+    item.querySelector("[data-mod-answer]")?.toggleAttribute("hidden", m.r !== 1);
     item.querySelector("[data-mod-block]")?.toggleAttribute("hidden", admin);
     return item;
   }
@@ -485,6 +489,7 @@ function initModerationScreen(root: HTMLElement): void {
         if (socket) startPing(socket);
         applyServerMode(frame.mode, frame.slow, frame.version);
         setStreamStatus(frame.status);
+        question?.setQuestion(frame.q ?? null);
         if (frame.status === "ended") finish();
         else showViewers();
         return;
@@ -526,6 +531,18 @@ function initModerationScreen(root: HTMLElement): void {
         return;
       case "end":
         finish();
+        return;
+      case "q":
+        question?.setQuestion(frame.q);
+        return;
+      case "qres":
+        question?.setTally(frame.id, frame.r);
+        return;
+      case "qanswers":
+        question?.setAnswers(frame.id, frame.answers);
+        return;
+      case "qanswer":
+        question?.addAnswer(frame.id, frame.a);
         return;
       default:
         return;
@@ -583,6 +600,10 @@ function initModerationScreen(root: HTMLElement): void {
       }
       case "temizle":
         clearMessages();
+        return;
+      case "yayinla":
+      case "kapat":
+        question?.afterAction(action, form);
         return;
       default:
         return;

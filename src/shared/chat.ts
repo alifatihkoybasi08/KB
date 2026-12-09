@@ -5,6 +5,16 @@
 import type { ContentFilter } from "./content-filter.ts";
 import { LIMITS } from "./limits.ts";
 import { type ChatMode, isChatMode, isLiveStatus, type LiveStatus } from "./live.ts";
+import {
+  isAnswerMark,
+  isQuestionAnswer,
+  isQuestionView,
+  isTally,
+  type QuestionAnswer,
+  type QuestionAnswerMark,
+  type QuestionTally,
+  type QuestionView,
+} from "./live-question.ts";
 import { cleanInput, foldForSearch } from "./text.ts";
 
 /** İzleyicinin sohbet bağlantısı (WebSocket) ve katılım isteği. */
@@ -121,7 +131,10 @@ export function messageProblem(text: string, filter: ContentFilter): MessageProb
 // ---------------------------------------------------------------------------------------------------
 // WebSocket çerçeveleri (JSON). Kısa alan adları bilinçlidir: bir mesaj bin bağlantıya aynı metinle gider.
 
-/** Sohbetteki bir mesaj. q: görünür olduğu sıra (onay bekleyen mesajda yok), a: yönetici mesajı. */
+/**
+ * Sohbetteki bir mesaj. q: görünür olduğu sıra (onay bekleyen mesajda yok), a: yönetici mesajı, r: canlı soruya
+ * verilen cevap (sohbette "Soruya cevap" etiketiyle görünür).
+ */
 export interface ChatMessage {
   id: number;
   q?: number;
@@ -129,6 +142,7 @@ export interface ChatMessage {
   b: string;
   at: number;
   a?: 1;
+  r?: 1;
 }
 
 /** Engellenen bir izleyici (yalnız yönetici görür). */
@@ -151,6 +165,10 @@ export type ChatErrorCode =
   | "slow"
   | "rate"
   | "busy"
+  | "qclosed"
+  | "answered"
+  | "choice"
+  | "verify"
   | MessageProblem;
 
 export interface ChatHello {
@@ -171,6 +189,12 @@ export interface ChatHello {
   mine: ChatMessage[];
   /** Yalnız yöneticiye: yayın kaydının sürümü (panelde mod değiştirirken sürüm koşulu için). */
   version?: string;
+  /** Yayındaki ya da en son kapanan canlı soru (yoksa null). */
+  q?: QuestionView | null;
+  /** Bu cihazın o soruya cevabı (cevapladıysa). */
+  qa?: QuestionAnswerMark | null;
+  /** Cihaz bot doğrulamasından geçti mi (sohbete katıldı ya da daha önce cevapladı): soruyu doğrulamasız cevaplar. */
+  verified?: boolean;
 }
 
 export type ServerFrame =
@@ -193,9 +217,28 @@ export type ServerFrame =
   | { t: "pending"; m: ChatMessage }
   | { t: "resolved"; ids: number[] }
   | { t: "blocks"; blocks: ChatBlock[] }
-  | { t: "viewers"; n: number };
+  | { t: "viewers"; n: number }
+  // Canlı soru: yayınlanan, kapanan ya da kaldırılan soru; saniyede en çok bir kez güncel sonuç; cevabın alındığı
+  // (cihazın bütün sekmelerine; c yalnız gönderen sekmeyi ilgilendirir); cihazın doğrulandığı.
+  | { t: "q"; q: QuestionView | null }
+  | { t: "qres"; id: number; r: QuestionTally }
+  | { t: "answered"; id: number; c?: string; ch?: number; r?: QuestionTally }
+  | { t: "verified" }
+  // Yalnız yöneticiye: sohbete düşmeyen açık uçlu cevaplar ("Sadece yönetici" ve "Yorum kapalı" modlarında).
+  | { t: "qanswers"; id: number; answers: QuestionAnswer[] }
+  | { t: "qanswer"; id: number; a: QuestionAnswer };
 
-export type ClientFrame = { t: "join"; ticket: string } | { t: "send"; text: string; c: string };
+/** Canlı soruya cevap: ch şıkkın sırası (şıklı soru), text yazılı cevap (açık uçlu); ticket doğrulama bileti. */
+export interface AnswerFrame {
+  t: "answer";
+  q: number;
+  c: string;
+  ch?: number;
+  text?: string;
+  ticket?: string;
+}
+
+export type ClientFrame = { t: "join"; ticket: string } | { t: "send"; text: string; c: string } | AnswerFrame;
 
 const CLIENT_ID_RE = /^[A-Za-z0-9_-]{1,32}$/;
 
@@ -220,6 +263,22 @@ export function parseClientFrame(raw: string): ClientFrame | null {
   ) {
     return { t: "send", text: frame.text, c: frame.c };
   }
+  if (frame.t === "answer" && Number.isSafeInteger(frame.q) && (frame.q as number) > 0) {
+    if (typeof frame.c !== "string" || !CLIENT_ID_RE.test(frame.c)) return null;
+    const choice = frame.ch;
+    const text = frame.text;
+    const hasChoice = choice !== undefined;
+    const hasText = text !== undefined;
+    if (hasChoice === hasText) return null;
+    if (hasChoice && !(Number.isSafeInteger(choice) && (choice as number) >= 0 && (choice as number) < 5)) return null;
+    if (hasText && typeof text !== "string") return null;
+    if (frame.ticket !== undefined && (typeof frame.ticket !== "string" || frame.ticket.length > 1024)) return null;
+    const answer: AnswerFrame = { t: "answer", q: frame.q as number, c: frame.c };
+    if (hasChoice) answer.ch = choice as number;
+    else answer.text = text as string;
+    if (typeof frame.ticket === "string") answer.ticket = frame.ticket;
+    return answer;
+  }
   return null;
 }
 
@@ -232,7 +291,8 @@ function isMessage(value: unknown): value is ChatMessage {
     typeof m.n === "string" &&
     typeof m.b === "string" &&
     typeof m.at === "number" &&
-    (m.a === undefined || m.a === 1)
+    (m.a === undefined || m.a === 1) &&
+    (m.r === undefined || m.r === 1)
   );
 }
 
@@ -271,7 +331,10 @@ export function parseServerFrame(raw: string): ServerFrame | null {
         (f.me === null || typeof f.me === "string") &&
         typeof f.device === "boolean" &&
         typeof f.blocked === "boolean" &&
-        isMessageList(f.mine)
+        isMessageList(f.mine) &&
+        (f.q === undefined || f.q === null || isQuestionView(f.q)) &&
+        (f.qa === undefined || f.qa === null || isAnswerMark(f.qa)) &&
+        (f.verified === undefined || typeof f.verified === "boolean")
         ? (f as unknown as ChatHello)
         : null;
     case "history":
@@ -304,10 +367,28 @@ export function parseServerFrame(raw: string): ServerFrame | null {
       return Array.isArray(f.blocks) && f.blocks.every(isBlock) ? (f as unknown as ServerFrame) : null;
     case "viewers":
       return Number.isSafeInteger(f.n) ? (f as unknown as ServerFrame) : null;
+    case "q":
+      return f.q === null || isQuestionView(f.q) ? (f as unknown as ServerFrame) : null;
+    case "qres":
+      return Number.isSafeInteger(f.id) && isTally(f.r) ? (f as unknown as ServerFrame) : null;
+    case "answered":
+      return Number.isSafeInteger(f.id) &&
+        (f.c === undefined || typeof f.c === "string") &&
+        (f.ch === undefined || Number.isSafeInteger(f.ch)) &&
+        (f.r === undefined || isTally(f.r))
+        ? (f as unknown as ServerFrame)
+        : null;
+    case "qanswers":
+      return Number.isSafeInteger(f.id) && Array.isArray(f.answers) && f.answers.every(isQuestionAnswer)
+        ? (f as unknown as ServerFrame)
+        : null;
+    case "qanswer":
+      return Number.isSafeInteger(f.id) && isQuestionAnswer(f.a) ? (f as unknown as ServerFrame) : null;
     case "clear":
     case "end":
     case "blocked":
     case "unblocked":
+    case "verified":
       return f as unknown as ServerFrame;
     default:
       return null;
@@ -328,11 +409,40 @@ export const CHAT_ERROR_MESSAGES: Record<ChatErrorCode, string> = {
   slow: "Yavaş mod açık. Biraz bekleyip tekrar yaz.",
   rate: "Çok sık mesaj gönderiyorsun. Lütfen biraz bekle.",
   busy: "Sohbet şu an mesaj alamıyor. Lütfen biraz sonra tekrar dene.",
+  qclosed: "Bu soru kapandı; cevap alınmıyor.",
+  answered: "Bu soruyu zaten cevapladın.",
+  choice: "Listeden bir şık seç.",
+  verify: "Doğrulama tamamlanamadı. Lütfen tekrar dene.",
   empty: "Boş mesaj gönderilemez.",
   long: `Mesaj en çok ${LIMITS.chat.messageMax} karakter olabilir.`,
   link: "Sohbette bağlantı, alan adı ya da e-posta adresi paylaşılamaz.",
   filter: "Mesajında uygun olmayan bir ifade var. Lütfen düzeltip tekrar gönder.",
 };
+
+/** Canlı soruya verilen cevabın hata açıklamaları (sohbetteki mesajınkinden farklı olanlar). */
+export const ANSWER_ERROR_MESSAGES: Partial<Record<ChatErrorCode, string>> = {
+  join: "Cevabın sohbette takma adınla görüneceği için önce sohbete katıl.",
+  device: "Soruyu cevaplamak için tarayıcının bu siteye çerez kaydetmesine izin vermesi gerekir.",
+  ticket: "Doğrulamanın süresi doldu. Lütfen tekrar dene.",
+  closed: "Cevap şu an alınamıyor. Lütfen biraz sonra tekrar dene.",
+  busy: "Cevap şu an alınamıyor. Lütfen biraz sonra tekrar dene.",
+  queue: "Onay bekleyen mesaj çok fazla. Cevabını biraz sonra tekrar gönder.",
+  ended: "Yayın sona erdi; cevap alınmıyor.",
+  blocked: "Bu sohbette engellendiğin için soruyu cevaplayamazsın.",
+  empty: "Boş cevap gönderilemez.",
+  long: `Cevap en çok ${LIMITS.chat.messageMax} karakter olabilir.`,
+  link: "Cevapta bağlantı, alan adı ya da e-posta adresi paylaşılamaz.",
+  filter: "Cevabında uygun olmayan bir ifade var. Lütfen düzeltip tekrar gönder.",
+};
+
+/** Canlı soruya verilen cevabın hatasının izleyiciye gösterilen açıklaması. */
+export function answerErrorText(code: string): string {
+  return (
+    (ANSWER_ERROR_MESSAGES as Record<string, string>)[code] ??
+    (CHAT_ERROR_MESSAGES as Record<string, string>)[code] ??
+    "Cevap gönderilemedi. Lütfen tekrar dene."
+  );
+}
 
 // ---------------------------------------------------------------------------------------------------
 // Yeniden bağlanma

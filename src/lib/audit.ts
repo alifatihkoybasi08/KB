@@ -18,6 +18,7 @@ export const AUDIT_ENTITY_LABELS = {
   admins: "Yönetici",
   email_outbox: "E-posta",
   live_streams: "Canlı yayın",
+  live_questions: "Canlı soru",
 } as const;
 
 export type AuditEntity = keyof typeof AUDIT_ENTITY_LABELS;
@@ -79,4 +80,9 @@ export const AUDIT_LABELS: Record<string, string> = {
   "live.chat_block": "Canlı sohbette izleyici engellendi",
   "live.chat_unblock": "Canlı sohbette engel kaldırıldı",
   "live.chat_clear": "Canlı sohbet temizlendi",
+  "live.question_create": "Canlı soru eklendi",
+  "live.question_update": "Canlı soru düzenlendi",
+  "live.question_publish": "Canlı soru yayınlandı",
+  "live.question_close": "Canlı soru kapatıldı",
+  "live.question_delete": "Canlı soru silindi",
 };

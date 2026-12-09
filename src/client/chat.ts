@@ -13,6 +13,8 @@
 //     alınır: arada gelen mesajlar eklenir, arada silinenler ekrandan kalkar.
 //   * Bağlıyken sayaç saati ve yayının durumunu buradan alır (src/client/live-events.ts). Yayın bitince oda
 //     bağlantıyı kapatır ya da sayaç bitişi bildirir: sohbet kapanır, yeniden bağlanılmaz.
+//   * Canlı soru kartı (src/client/live-question.ts) aynı bağlantıyı kullanır: soru çerçeveleri ona iletilir,
+//     cevabı bu bağlantıdan gönderir. Soruya verilen cevap sohbette "Soruya cevap" etiketiyle görünür.
 //
 // Mesajlar yalnız textContent ile yazılır; sunucudan gelen hiçbir metin HTML olarak yorumlanmaz.
 
@@ -40,6 +42,8 @@ import { CONTENT_FILTER_DATA } from "../shared/content-filter-data.ts";
 import { LIMITS } from "../shared/limits.ts";
 import type { ChatMode } from "../shared/live.ts";
 import { emit, LIVE_EVENTS } from "./live-events.ts";
+import { initQuestion, type QuestionCard } from "./live-question.ts";
+import { createCheck } from "./turnstile.ts";
 
 const PING_MS = 30_000;
 /** "ping"e bu sürede cevap gelmezse bağlantı kopmuş sayılır. */
@@ -52,24 +56,14 @@ const TOKEN_WAIT_MS = 30_000;
 const MAX_SHOWN = 200;
 /** Liste en alttan bu kadar yakındaysa yeni mesajda en alta kaydırılır. */
 const STICK_PX = 48;
-const TURNSTILE_SRC = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
 const ID_RE = /^[1-9][0-9]{0,11}$/;
 
 interface Labels {
   pending: string;
   rejected: string;
   badge: string;
-}
-
-interface TurnstileApi {
-  render(container: HTMLElement, options: Record<string, unknown>): string | undefined;
-  reset(widgetId?: string): void;
-}
-
-declare global {
-  interface Window {
-    turnstile?: TurnstileApi;
-  }
+  /** Canlı soruya verilen cevabın etiketi. */
+  answer: string;
 }
 
 function parseJson<T>(raw: string | undefined, fallback: T): T {
@@ -86,29 +80,6 @@ function isFilterData(value: unknown): value is ContentFilterData {
   return ["exact", "prefix", "allow"].every(
     (key) => Array.isArray(data[key]) && (data[key] as unknown[]).every((item) => typeof item === "string"),
   );
-}
-
-let turnstileLoading: Promise<TurnstileApi> | null = null;
-
-/** Bot doğrulaması yalnız katılırken yüklenir (sayfayı izleyen herkese yüklenmez). */
-function loadTurnstile(): Promise<TurnstileApi> {
-  turnstileLoading ??= new Promise<TurnstileApi>((resolve, reject) => {
-    if (window.turnstile) {
-      resolve(window.turnstile);
-      return;
-    }
-    const script = document.createElement("script");
-    script.src = TURNSTILE_SRC;
-    script.async = true;
-    script.addEventListener("load", () => (window.turnstile ? resolve(window.turnstile) : reject(new Error("yok"))));
-    script.addEventListener("error", () => {
-      turnstileLoading = null;
-      script.remove();
-      reject(new Error("yüklenemedi"));
-    });
-    document.head.append(script);
-  });
-  return turnstileLoading;
 }
 
 function must<T extends Element>(root: ParentNode, selector: string): T {
@@ -141,7 +112,7 @@ function initChat(root: HTMLElement, page: HTMLElement): void {
   const reservedNames = Array.isArray(reserved)
     ? reserved.filter((item): item is string => typeof item === "string")
     : [];
-  const labels = parseJson<Labels>(root.dataset.chatLabels, { pending: "", rejected: "", badge: "" });
+  const labels = parseJson<Labels>(root.dataset.chatLabels, { pending: "", rejected: "", badge: "", answer: "" });
 
   const statusLine = must<HTMLElement>(root, "[data-chat-status]");
   const list = must<HTMLOListElement>(root, "[data-chat-list]");
@@ -181,12 +152,10 @@ function initChat(root: HTMLElement, page: HTMLElement): void {
   let pingTimer: number | undefined;
   let pongTimer: number | undefined;
 
-  // Katılım ve gönderim.
+  // Katılım ve gönderim. Bot doğrulaması yalnız katılırken yüklenir (sayfayı izleyen herkese yüklenmez).
   let ticket: string | null = null;
   let joining = false;
-  let widgetId: string | undefined;
-  let token = "";
-  let tokenWaiters: ((value: string) => void)[] = [];
+  const check = createCheck({ siteKey, action, box: checkBox, waitMs: TOKEN_WAIT_MS });
   let sending: { c: string; timer: number } | null = null;
   let slowUntil = 0;
   let slowTimer: number | undefined;
@@ -194,6 +163,28 @@ function initChat(root: HTMLElement, page: HTMLElement): void {
   // Ekrandaki mesajlar: görünenler (sırayla) ve bu tarayıcının onay bekleyen ya da reddedilen mesajları.
   const shown = new Map<number, { m: ChatMessage; el: HTMLLIElement }>();
   const mine = new Map<number, HTMLLIElement>();
+
+  // Canlı soru kartı. Kartta bir sorun çıkarsa sohbet kartsız çalışmayı sürdürür.
+  let card: QuestionCard | null = null;
+  const cardRoot = root.querySelector<HTMLElement>("[data-chat-q]");
+  if (cardRoot) {
+    try {
+      card = initQuestion(cardRoot, {
+        streamId,
+        siteKey,
+        filter,
+        state: () => ({ connected, mode, me, blocked, ended }),
+        send: (frame) => send(frame),
+        hasDevice: () => hello?.device === true,
+        reconnect: () => reconnectNow(),
+        focusJoin: () => {
+          if (!joinForm.hidden) nickInput.focus();
+        },
+      });
+    } catch (error) {
+      console.error(error);
+    }
+  }
 
   // -----------------------------------------------------------------------------------------------
   // Görünüm
@@ -206,6 +197,7 @@ function initChat(root: HTMLElement, page: HTMLElement): void {
   /** Bağlantının durumu kökte de görünür (data-chat-open): testler ve stiller için. */
   function markOpen(open: boolean): void {
     root.toggleAttribute("data-chat-open", open);
+    card?.refresh();
   }
 
   function render(): void {
@@ -224,6 +216,7 @@ function initChat(root: HTMLElement, page: HTMLElement): void {
     compose.hidden = !writable || me === null;
     meLine.textContent = me ?? "";
     updateEmpty();
+    card?.refresh();
   }
 
   function updateEmpty(): void {
@@ -253,6 +246,7 @@ function initChat(root: HTMLElement, page: HTMLElement): void {
     item.dataset.id = String(m.id);
     item.append(span("chat-msg__nick", m.n));
     if (m.a && labels.badge) item.append(span("chat-msg__badge", labels.badge));
+    if (m.r && labels.answer) item.append(span("chat-msg__answer", labels.answer));
     item.append(span("chat-msg__text", m.b));
     // Etiketten önce boşluk (kenar boşluğu değil): etiket alt satıra geçince metinle aynı hizada başlar.
     if (state) item.append(" ", span("chat-msg__state", state === "pending" ? labels.pending : labels.rejected));
@@ -519,6 +513,7 @@ function initChat(root: HTMLElement, page: HTMLElement): void {
         emit(page, LIVE_EVENTS.sync, { now: frame.now, status: frame.status, startsAt: frame.startsAt });
         applyMine(frame.mine);
         render();
+        card?.hello(frame);
         if (ticket) {
           if (frame.device) send({ t: "join", ticket });
           else {
@@ -570,7 +565,8 @@ function initChat(root: HTMLElement, page: HTMLElement): void {
         if (element) {
           const text = element.querySelector(".chat-msg__text")?.textContent ?? "";
           const nick = element.querySelector(".chat-msg__nick")?.textContent ?? "";
-          addMine({ id: frame.id, n: nick, b: text, at: 0 }, "rejected");
+          const answer = element.querySelector(".chat-msg__answer") !== null;
+          addMine({ id: frame.id, n: nick, b: text, at: 0, ...(answer ? { r: 1 as const } : {}) }, "rejected");
         }
         return;
       }
@@ -601,6 +597,12 @@ function initChat(root: HTMLElement, page: HTMLElement): void {
       case "error":
         handleError(frame.code, frame.c, frame.retry);
         return;
+      case "q":
+      case "qres":
+      case "answered":
+      case "verified":
+        card?.apply(frame);
+        return;
       default:
         // Yönetici çerçeveleri (kuyruk, engeller) izleyiciye gelmez.
         return;
@@ -608,6 +610,16 @@ function initChat(root: HTMLElement, page: HTMLElement): void {
   }
 
   function handleError(code: ChatErrorCode, c: string | undefined, retry: number | undefined): void {
+    // Soru kartının gönderdiği cevabın hatası: nedeni kartta yazılır.
+    if (c !== undefined && card?.owns(c)) {
+      card.error(code, c);
+      if (code === "ended") finish();
+      else if (code === "blocked") {
+        blocked = true;
+        render();
+      }
+      return;
+    }
     if (code === "ended") {
       finish();
       return;
@@ -656,47 +668,6 @@ function initChat(root: HTMLElement, page: HTMLElement): void {
     }
   }
 
-  function takeToken(value: string): void {
-    token = value;
-    const waiters = tokenWaiters;
-    tokenWaiters = [];
-    for (const resolve of waiters) resolve(value);
-  }
-
-  async function showCheck(): Promise<void> {
-    if (!siteKey || widgetId !== undefined) return;
-    const api = await loadTurnstile();
-    if (widgetId !== undefined) return;
-    checkBox.hidden = false;
-    widgetId = api.render(checkBox, {
-      sitekey: siteKey,
-      action,
-      language: "tr",
-      theme: "light",
-      size: "flexible",
-      callback: (value: string) => takeToken(value),
-      "expired-callback": () => {
-        token = "";
-      },
-      "error-callback": () => {
-        token = "";
-      },
-    });
-  }
-
-  function resetCheck(): void {
-    token = "";
-    if (widgetId !== undefined) window.turnstile?.reset(widgetId);
-  }
-
-  function waitForToken(): Promise<string> {
-    if (!siteKey || token) return Promise.resolve(token);
-    return new Promise((resolve) => {
-      tokenWaiters.push(resolve);
-      window.setTimeout(() => resolve(token), TOKEN_WAIT_MS);
-    });
-  }
-
   async function join(): Promise<void> {
     if (joining) return;
     const nickname = cleanNickname(nickInput.value);
@@ -710,17 +681,17 @@ function initChat(root: HTMLElement, page: HTMLElement): void {
     joinError.hidden = true;
     setJoinBusy(true);
     try {
-      await showCheck();
+      await check.show();
     } catch {
       joinFailed("Doğrulama yüklenemedi. Bağlantını denetleyip tekrar dene.");
       return;
     }
-    if (siteKey && !token) {
+    if (check.enabled && !check.hasToken()) {
       joinError.textContent = "Doğrulama tamamlanıyor…";
       joinError.hidden = false;
     }
-    const value = await waitForToken();
-    if (siteKey && !value) {
+    const value = await check.wait();
+    if (check.enabled && !value) {
       joinFailed("Doğrulama tamamlanamadı. Kutucuğu onaylayıp tekrar dene.");
       return;
     }
@@ -744,7 +715,7 @@ function initChat(root: HTMLElement, page: HTMLElement): void {
     }
     const errors = (data?.errors ?? {}) as Record<string, unknown>;
     // Ad sunucuda reddedildiyse doğrulama yapılmamıştır: aynı doğrulama yeni adla yeniden kullanılır.
-    if (typeof errors.takma_ad !== "string") resetCheck();
+    if (typeof errors.takma_ad !== "string") check.reset();
     if (!response.ok || typeof data?.ticket !== "string") {
       const message =
         (typeof errors.takma_ad === "string" && errors.takma_ad) ||
@@ -844,7 +815,7 @@ function initChat(root: HTMLElement, page: HTMLElement): void {
   nickInput.addEventListener(
     "focus",
     () => {
-      void showCheck().catch(() => undefined);
+      void check.show().catch(() => undefined);
     },
     { once: true },
   );
@@ -867,6 +838,21 @@ function initChat(root: HTMLElement, page: HTMLElement): void {
     updateCount();
     if (!warnLine.hidden) warn("");
   });
+
+  // Liste en alttayken boyu değişirse (soru kartı açılıp kapanınca, pencere boyutu değişince) en altta kalır.
+  let pinned = true;
+  list.addEventListener(
+    "scroll",
+    () => {
+      pinned = atBottom();
+    },
+    { passive: true },
+  );
+  if (typeof ResizeObserver === "function") {
+    new ResizeObserver(() => {
+      if (pinned) list.scrollTop = list.scrollHeight;
+    }).observe(list);
+  }
 
   page.addEventListener(LIVE_EVENTS.state, (event) => {
     if ((event as CustomEvent<string>).detail === "ended") finish();

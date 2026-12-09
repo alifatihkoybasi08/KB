@@ -105,6 +105,26 @@ export const SETTINGS_SCHEMAS = {
     adminName: text(24).min(2),
     adminBadge: text(20).min(1),
   }),
+  liveQuestion: z.object({
+    /** Şıklı sorularda, sohbete katılmış izleyicilerin cevabı sohbette de görünsün (sohbetin moduna göre). */
+    choicesInChat: z.boolean(),
+    /** Soru kapanınca doğru şık izleyicilere gösterilsin (doğru şık belirtildiyse). */
+    revealCorrect: z.boolean(),
+    title: text(40).min(1),
+    answeredText: text(120).min(1),
+    closedText: text(120).min(1),
+    correctLabel: text(30).min(1),
+    mineLabel: text(30).min(1),
+    totalLabel: text(40).min(1),
+    placeholder: text(60).min(1),
+    sendLabel: text(30).min(1),
+    joinText: text(200).min(1),
+    joinLabel: text(40).min(1),
+    privateText: text(200).min(1),
+    chatLabel: text(30).min(1),
+    hideLabel: text(20).min(1),
+    showLabel: text(20).min(1),
+  }),
 } as const;
 
 export type SettingsKey = keyof typeof SETTINGS_SCHEMAS;
@@ -225,6 +245,24 @@ export const DEFAULT_SETTINGS: Settings = {
     endedText: "Yayın sona erdi; sohbet kapandı.",
     adminName: "Kadir Hoca",
     adminBadge: "Yönetici",
+  },
+  liveQuestion: {
+    choicesInChat: false,
+    revealCorrect: true,
+    title: "Canlı soru",
+    answeredText: "Cevabın alındı.",
+    closedText: "Soru kapandı.",
+    correctLabel: "Doğru cevap",
+    mineLabel: "Senin cevabın",
+    totalLabel: "Toplam cevap",
+    placeholder: "Cevabını yaz",
+    sendLabel: "Cevabı gönder",
+    joinText: "Cevabın sohbette takma adınla görünür. Cevap yazmak için önce sohbete katıl.",
+    joinLabel: "Sohbete katıl",
+    privateText: "Bu soruya yazdığın cevabı yalnız yönetici görür.",
+    chatLabel: "Soruya cevap",
+    hideLabel: "Gizle",
+    showLabel: "Göster",
   },
 };
 

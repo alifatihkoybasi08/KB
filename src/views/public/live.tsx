@@ -19,7 +19,7 @@ import type { Settings } from "../../lib/settings.ts";
 import type { ContentFilterData } from "../../shared/content-filter.ts";
 import { countdownParts, effectiveStatus, LIVE_PATH, type LiveStatus, pad2 } from "../../shared/live.ts";
 import { Icon } from "../icon.tsx";
-import { ChatPanel, type ChatTexts } from "./chat.tsx";
+import { ChatPanel, type ChatTexts, type QuestionTexts } from "./chat.tsx";
 import { Breadcrumb, EmptyState, Markdown, PageHead, Player } from "./components.tsx";
 
 export type LiveTexts = Settings["live"];
@@ -182,7 +182,7 @@ export function LivePage(props: {
   stream: LiveStream | null;
   nowMs: number;
   pastHref: string;
-  chat: { texts: ChatTexts; filter: ContentFilterData; reserved: string[] };
+  chat: { texts: ChatTexts; question: QuestionTexts; filter: ContentFilterData; reserved: string[] };
 }) {
   const { config, texts, stream } = props;
   if (!stream) {
@@ -244,6 +244,7 @@ export function LivePage(props: {
             <ChatPanel
               config={config}
               texts={props.chat.texts}
+              question={props.chat.question}
               streamId={stream.id}
               mode={stream.chat_mode}
               filter={props.chat.filter}

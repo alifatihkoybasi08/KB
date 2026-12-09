@@ -19,9 +19,23 @@
 //     kapatılır (src/shared/limits.ts: LIMITS.chat).
 //
 // Saklama (KVKK): sohbetle ilgili hiçbir kişisel veri 24 saatten uzun tutulmaz. Mesajlar, onay kuyruğu, takma
-// adlar, cihaz özetleri ve engeller yazıldıkları andan 23 saat 45 dakika sonra zamanlayıcıyla (alarm) silinir;
+// adlar, cihaz özetleri, engeller, soruya verilen cevaplar ve doğrulanan cihazlar yazıldıkları andan 23 saat 45
+// dakika sonra zamanlayıcıyla (alarm) silinir;
 // oda boşalınca bütün depolama silinir. IP özeti hiç yazılmaz, yalnız bağlantı açıkken bağlantı etiketinde
 // durur. Bağlantıların ekleri de aynı süreyi aşmasın diye eski bağlantılar kapatılır (tarayıcı yeniden bağlanır).
+//
+// Canlı soru (soru D1'de, live_questions; kişi başı cevaplar burada, answers tablosunda)
+//   * Odanın ayarlarıyla birlikte yayının güncel sorusu da okunur: yayındaki soru, yoksa en son kapanan soru.
+//     Panel soruyu yayınlayınca, kapatınca ya da silince Worker odayı uyarır (refresh); oda yeni durumu herkese
+//     bildirir. Doğru şık soru kapanmadan izleyiciye hiçbir çerçevede gönderilmez.
+//   * Her cihaz bir soruyu bir kez cevaplar (birincil anahtar). Şıklı soruda takma ad gerekmez; sohbete katılmamış
+//     cihaz bot doğrulaması biletiyle bir kez doğrulanır (verified). Açık uçlu cevap sohbetin moduna göre işlenir:
+//     herkese açıkta sohbete, onaylıda onay kuyruğuna düşer (ikisinde de takma ad gerekir); "Sadece yönetici" ve
+//     "Yorum kapalı"da yalnız yöneticiye gider.
+//   * Sayılar bellekte tutulur (oda uyanınca SQLite'tan bir kez sayılır). Sonuç en çok saniyede bir, tek bir
+//     çerçeveyle gönderilir (zamanlayıcı ve odanın kendine yaptığı çağrı: results). Soru kapanınca kesin sonuç
+//     SQLite'tan sayılır ve D1'e yazılır (result); kişi başı cevaplar silindikten sonra da panel sonucu gösterir.
+//     Yayın biterken yayında kalan soru da böyle kapanır. Silmeden önce sonucu yazılmamış sorunun sonucu yazılır.
 //
 // Performans: bir mesaj bir kez JSON'a çevrilir ve aynı metin bütün bağlantılara gönderilir. Bir çağrıda en çok
 // LIMITS.chat.fanoutPerCall bağlantıya gönderilir; izleyici daha çoksa kalanı odanın kendine yaptığı sonraki
@@ -35,6 +49,7 @@ import { loadConfig } from "../config.ts";
 import { readChatTicket } from "../lib/chat-ticket.ts";
 import { settingsFromRows } from "../lib/settings.ts";
 import {
+  type AnswerFrame,
   CHAT_CLOSE_ENDED,
   CHAT_CLOSE_POLICY,
   CHAT_PING,
@@ -56,6 +71,17 @@ import { type ContentFilter, createContentFilter } from "../shared/content-filte
 import { CONTENT_FILTER_DATA } from "../shared/content-filter-data.ts";
 import { LIMITS } from "../shared/limits.ts";
 import { type ChatMode, effectiveStatus, isChatMode, isLiveStatus, type LiveStatus } from "../shared/live.ts";
+import {
+  choiceText,
+  emptyTally,
+  isQuestionKind,
+  parseOptions,
+  parseTally,
+  type QuestionAnswer,
+  type QuestionKind,
+  type QuestionTally,
+  type QuestionView,
+} from "../shared/live-question.ts";
 
 /** Worker'ın odaya bağlantı açarken gönderdiği başlıklar. */
 export const ROOM_HEADERS = {
@@ -98,6 +124,32 @@ interface Delivery {
   close?: { code: number; reason: string };
 }
 
+/** Yayının güncel sorusu (yayındaki ya da en son kapanan). */
+interface RoomQuestion {
+  id: number;
+  kind: QuestionKind;
+  body: string;
+  options: string[];
+  /** Doğru şık; izleyiciye yalnız soru kapanınca (ve ayar açıksa) gider. */
+  correct: number | null;
+  status: "open" | "closed";
+  /** D1'e yazılmış kesin sonuç (soru kapanınca). */
+  result: QuestionTally | null;
+}
+
+/** Sonucu sayılıp D1'e yazılacak soru. */
+interface SettleItem {
+  id: number;
+  kind: QuestionKind;
+  optionCount: number;
+}
+
+/** Kapanmış ama sonucu D1'e henüz yazılmamış soru. */
+interface UnsettledQuestion extends SettleItem {
+  /** Yayınlandığı an (ms): bundan sonraki cevapların hiçbiri henüz silinmemiştir. */
+  openedAt: number;
+}
+
 interface RoomConfig {
   streamId: number;
   mode: ChatMode;
@@ -108,6 +160,11 @@ interface RoomConfig {
   version: string;
   words: string;
   filter: ContentFilter;
+  question: RoomQuestion | null;
+  unsettled: UnsettledQuestion[];
+  /** Canlı soru ayarları (Sayfa metinleri → Canlı soru). */
+  choicesInChat: boolean;
+  revealCorrect: boolean;
 }
 
 interface MessageRow extends Record<string, SqlStorageValue> {
@@ -118,6 +175,8 @@ interface MessageRow extends Record<string, SqlStorageValue> {
   body: string;
   admin: number;
   created_at: number;
+  /** Mesaj bir canlı soruya cevapsa sorunun numarası. */
+  question: number | null;
 }
 
 interface MemberRow extends Record<string, SqlStorageValue> {
@@ -140,6 +199,10 @@ export interface RoomSnapshot {
   blocks: ChatBlock[];
   /** Şu an bağlı izleyici bağlantısı sayısı. */
   viewers: number;
+  /** Güncel soru (yöneticinin gördüğü hâliyle: sonuç ve doğru şıkla). */
+  question: QuestionView | null;
+  /** Güncel açık uçlu soruya yalnız yöneticiye gelen cevaplar (en yenisi önde). */
+  answers: QuestionAnswer[];
 }
 
 export type AdminPostResult = { ok: true; id: number } | { ok: false; code: ChatErrorCode | "missing" };
@@ -149,10 +212,35 @@ function toMessage(row: MessageRow): ChatMessage {
   const message: ChatMessage = { id: row.id, n: row.nick, b: row.body, at: row.created_at };
   if (row.seq !== null) message.q = row.seq;
   if (row.admin) message.a = 1;
+  if (row.question !== null && row.question !== undefined) message.r = 1;
   return message;
 }
 
-const MESSAGE_COLUMNS = "id, seq, device, nick, body, admin, created_at";
+/** D1'deki soru satırından odanın güncel sorusu (taslak ya da bozuk satırsa null). */
+function toRoomQuestion(row: Record<string, unknown> | undefined): RoomQuestion | null {
+  if (!row || !isQuestionKind(row.kind) || (row.status !== "open" && row.status !== "closed")) return null;
+  const options = row.kind === "choice" ? parseOptions(row.options) : [];
+  const correct = Number(row.correct);
+  return {
+    id: Number(row.id),
+    kind: row.kind,
+    body: String(row.body ?? ""),
+    options,
+    correct:
+      row.correct !== null && Number.isInteger(correct) && correct >= 0 && correct < options.length ? correct : null,
+    status: row.status,
+    result: parseTally(row.result),
+  };
+}
+
+/** İki güncel soru aynı mı (soru yayınlandıktan sonra yalnız durumu değişebilir). */
+function sameQuestion(a: RoomQuestion | null | undefined, b: RoomQuestion | null | undefined): boolean {
+  return (a?.id ?? null) === (b?.id ?? null) && (a?.status ?? null) === (b?.status ?? null);
+}
+
+const MESSAGE_COLUMNS = "id, seq, device, nick, body, admin, created_at, question";
+/** Yönetim ekranında gösterilen, yalnız yöneticiye gelen açık uçlu cevap sayısı. */
+const ADMIN_ANSWERS = 200;
 
 export class ChatRoom extends DurableObject<Bindings> {
   private readonly sql: SqlStorage;
@@ -175,6 +263,15 @@ export class ChatRoom extends DurableObject<Bindings> {
   private readonly outbox: Delivery[] = [];
   /** Odanın kendine yaptığı sonraki çağrı (drain) yolda mı. */
   private draining = false;
+  /** Güncel sorunun sayıları (bellekte; oda uyanınca SQLite'tan bir kez sayılır). */
+  private tally: { id: number; value: QuestionTally } | null = null;
+  /** Son gönderimden sonra yeni cevap geldi mi. */
+  private tallyDirty = false;
+  private tallyTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Son sonuç gönderiminin anı. */
+  private tallyAt = 0;
+  /** Sonuç en sık bu aralıkla gönderilir (ms; testlerde küçültülür). */
+  tallyIntervalMs = 1000;
 
   constructor(ctx: DurableObjectState, env: Bindings) {
     super(ctx, env);
@@ -251,9 +348,14 @@ export class ChatRoom extends DurableObject<Bindings> {
     return new Response(null, { status: 101, webSocket: client });
   }
 
-  /** Bağlanan tarayıcıya: odanın durumu, kendi bilgileri ve son mesajlar (yöneticiye kuyruk ve engeller). */
+  /**
+   * Bağlanan tarayıcıya: odanın durumu, kendi bilgileri, güncel soru ve son mesajlar (yöneticiye kuyruk, engeller
+   * ve yalnız yöneticiye gelen cevaplar). Soruyu cevaplamış izleyici, soru açıkken de güncel sonucu alır.
+   */
   private greet(ws: WebSocket, attachment: Attachment, config: RoomConfig, now: number): void {
     const { d: device, r: role } = attachment;
+    const member = device ? this.member(device) : null;
+    const question = config.question;
     const hello: ChatHello = {
       t: "hello",
       now,
@@ -262,18 +364,37 @@ export class ChatRoom extends DurableObject<Bindings> {
       slow: config.slow,
       status: config.status,
       startsAt: config.startsAt,
-      me: device ? (this.member(device)?.nick ?? null) : null,
+      me: member?.nick ?? null,
       device: device !== "",
       blocked: device ? this.isBlocked(device) : false,
       mine: device ? this.pendingOf(device) : [],
+      q: question ? this.questionView(question, config, role) : null,
+      qa: null,
+      verified: device ? member !== null || this.isVerified(device) : false,
     };
     if (role === "admin") hello.version = config.version;
+    if (question && device) {
+      const answer = this.answerOf(question.id, device);
+      if (answer) {
+        hello.qa = answer.choice === null ? { id: question.id } : { id: question.id, ch: answer.choice };
+        if (hello.q && question.kind === "choice" && question.status === "open") hello.q.r = this.tallyOf(question);
+      }
+    }
     ws.send(JSON.stringify(hello));
     ws.send(this.historyText());
     if (role === "admin") {
       ws.send(JSON.stringify({ t: "queue", messages: this.queue() } satisfies ServerFrame));
       ws.send(JSON.stringify({ t: "blocks", blocks: this.blockList() } satisfies ServerFrame));
       ws.send(JSON.stringify({ t: "viewers", n: this.viewerCount() } satisfies ServerFrame));
+      if (question?.kind === "open") {
+        ws.send(
+          JSON.stringify({
+            t: "qanswers",
+            id: question.id,
+            answers: this.adminAnswers(question.id),
+          } satisfies ServerFrame),
+        );
+      }
     }
   }
 
@@ -319,10 +440,11 @@ export class ChatRoom extends DurableObject<Bindings> {
       code = "closed";
     }
     if (!config) {
-      this.reply(ws, { t: "error", code, ...(frame.t === "send" ? { c: frame.c } : {}) });
+      this.reply(ws, { t: "error", code, ...(frame.t === "join" ? {} : { c: frame.c }) });
       return;
     }
     if (frame.t === "join") await this.join(ws, attachment, frame.ticket, config);
+    else if (frame.t === "answer") await this.answer(ws, attachment, frame, config);
     else await this.post(ws, attachment, frame, config);
   }
 
@@ -349,7 +471,8 @@ export class ChatRoom extends DurableObject<Bindings> {
     if (!device) return this.reply(ws, { t: "error", code: "device" });
     const app = loadConfig(this.env);
     const ticket = app.ok ? await readChatTicket(app.config.hashSecret, value) : null;
-    if (!ticket || ticket.s !== attachment.s || ticket.d !== device)
+    // Takma adsız bilet yalnız soruyu cevaplamadan önceki doğrulama içindir; sohbete katılmak için ad gerekir.
+    if (!ticket || ticket.n === "" || ticket.s !== attachment.s || ticket.d !== device)
       return this.reply(ws, { t: "error", code: "ticket" });
     if (this.isEnded(config, Date.now())) return this.reply(ws, { t: "error", code: "ended" });
     if (this.isBlocked(device)) return this.reply(ws, { t: "error", code: "blocked" });
@@ -447,6 +570,162 @@ export class ChatRoom extends DurableObject<Bindings> {
     await this.ensureAlarm(now);
   }
 
+  /**
+   * Canlı soruya cevap. Cihaz başına bir kez; cevap, gerekiyorsa sohbete (herkese açık) ya da onay kuyruğuna
+   * (onaylı) mesaj olarak da düşer, "Sadece yönetici" ve "Yorum kapalı" modlarında açık uçlu cevap yalnız
+   * yöneticiye gider. Sohbete katılmamış ve daha önce doğrulanmamış cihaz, bot doğrulaması biletini de gönderir.
+   */
+  private async answer(ws: WebSocket, attachment: Attachment, frame: AnswerFrame, config: RoomConfig): Promise<void> {
+    const fail = (code: ChatErrorCode) => this.reply(ws, { t: "error", code, c: frame.c });
+    const device = attachment.d;
+    const early = this.answerProblem(frame, config, device);
+    if (early) return fail(early);
+    const now = Date.now();
+    if (!this.member(device) && !this.isVerified(device)) {
+      const app = loadConfig(this.env);
+      const ticket = frame.ticket && app.ok ? await readChatTicket(app.config.hashSecret, frame.ticket) : null;
+      if (!ticket || ticket.s !== attachment.s || ticket.d !== device) return fail("verify");
+      // Doğrulama cevaptan ayrı kaydedilir: cevap alınamasa da (ör. soru o anda kapandı) cihaz bu yayında bir
+      // daha doğrulama istemez.
+      try {
+        this.sql.exec(
+          "INSERT INTO verified (device, created_at) VALUES (?, ?) ON CONFLICT (device) DO NOTHING",
+          device,
+          now,
+        );
+      } catch (error) {
+        console.error(JSON.stringify({ msg: "chat_write_failed", op: "verify", error: String(error) }));
+        return fail("busy");
+      }
+      this.sendTo(`d:${device}`, { t: "verified" });
+      await this.ensureAlarm(now);
+    }
+    // Beklerken soru kapanmış ya da ayarlar değişmiş olabilir: denetim güncel ayarlarla yinelenir. Bundan sonrası
+    // beklemeden yürür; sonuç sayılırken araya başka cevap giremez.
+    const current = this.config && this.config.streamId === attachment.s ? this.config : config;
+    const late = this.answerProblem(frame, current, device);
+    if (late) return fail(late);
+    const written = this.commitAnswer(ws, device, frame, current, Date.now());
+    if (written) await this.ensureAlarm(written);
+  }
+
+  /** Cevabın alınmasına engel (beklemeden yapılan denetimler); engel yoksa null. */
+  private answerProblem(frame: AnswerFrame, config: RoomConfig, device: string): ChatErrorCode | null {
+    if (this.isEnded(config, Date.now())) return "ended";
+    const question = config.question;
+    if (!question || question.id !== frame.q || question.status !== "open") return "qclosed";
+    if (!device) return "device";
+    if (this.isBlocked(device)) return "blocked";
+    if (question.kind === "choice") {
+      if (frame.ch === undefined || frame.ch >= question.options.length) return "choice";
+    } else {
+      const problem = messageProblem(cleanMessage(frame.text ?? ""), config.filter);
+      if (problem) return problem;
+      // Sohbette takma adla göründüğü için açık uçlu cevap, sohbete düşecekse katılım ister.
+      if (this.answerGoesToChat(question.kind, config) && !this.member(device)) return "join";
+    }
+    if (this.answerOf(question.id, device)) return "answered";
+    return null;
+  }
+
+  /**
+   * Cevap sohbete de düşer mi: sohbet herkese açık ya da onaylıyken açık uçlu cevap her zaman, şıklı cevap
+   * "tek tek cevaplar sohbette görünsün" açıksa (katılmamış izleyicinin şıklı cevabı yalnız sayılır).
+   */
+  private answerGoesToChat(kind: QuestionKind, config: RoomConfig): boolean {
+    const chatOpen = config.mode === "open" || config.mode === "approval";
+    return chatOpen && (kind === "open" || config.choicesInChat);
+  }
+
+  /** Cevabı yazar ve bildirir (denetimlerden sonra, beklemeden). Yazıldıysa yazılma anı, yoksa null döner. */
+  private commitAnswer(
+    ws: WebSocket,
+    device: string,
+    frame: AnswerFrame,
+    config: RoomConfig,
+    now: number,
+  ): number | null {
+    const fail = (code: ChatErrorCode) => {
+      this.reply(ws, { t: "error", code, c: frame.c });
+      return null;
+    };
+    const question = config.question;
+    if (!question) return fail("qclosed");
+    const choice = question.kind === "choice" ? (frame.ch ?? null) : null;
+    const text = choice === null ? cleanMessage(frame.text ?? "") : "";
+    const member = this.member(device);
+    const pending = config.mode === "approval";
+    let toChat = member !== null && this.answerGoesToChat(question.kind, config);
+    const queued = toChat && pending ? this.queueSize() : 0;
+    if (toChat && pending && queued >= LIMITS.chat.queueMax) {
+      // Onay kuyruğu dolu: açık uçlu cevap alınmaz (yeniden denenebilir); şıklı cevap yalnız sayılır.
+      if (question.kind === "open") return fail("queue");
+      toChat = false;
+    }
+    const adminOnly = question.kind === "open" && !toChat;
+    const tally = this.tallyOf(question);
+
+    let outcome: { duplicate: true } | { duplicate: false; message: ChatMessage | null };
+    try {
+      // Cevap ve (varsa) sohbet mesajı birlikte yazılır; biri yazılamazsa hiçbiri yazılmaz.
+      outcome = this.ctx.storage.transactionSync(() => {
+        const inserted = this.sql
+          .exec(
+            `INSERT INTO answers (question_id, device, choice, body, nick, created_at) VALUES (?, ?, ?, ?, ?, ?)
+             ON CONFLICT (question_id, device) DO NOTHING RETURNING question_id`,
+            question.id,
+            device,
+            choice,
+            adminOnly ? text : null,
+            adminOnly ? (member?.nick ?? null) : null,
+            now,
+          )
+          .toArray();
+        if (inserted.length === 0) return { duplicate: true } as const;
+        if (!toChat || !member) return { duplicate: false, message: null } as const;
+        const row = this.sql
+          .exec<MessageRow>(
+            `INSERT INTO messages (seq, device, nick, body, admin, created_at, question)
+             VALUES (${pending ? "NULL" : "(SELECT COALESCE(MAX(seq), 0) + 1 FROM messages)"}, ?, ?, ?, 0, ?, ?)
+             RETURNING ${MESSAGE_COLUMNS}`,
+            device,
+            member.nick,
+            choice === null ? text : choiceText(question.options, choice),
+            now,
+            question.id,
+          )
+          .one();
+        return { duplicate: false, message: toMessage(row) } as const;
+      });
+    } catch (error) {
+      console.error(JSON.stringify({ msg: "chat_write_failed", op: "answer", error: String(error) }));
+      return fail("busy");
+    }
+    if (outcome.duplicate) return fail("answered");
+
+    tally.n += 1;
+    if (choice !== null) tally.c[choice] = (tally.c[choice] ?? 0) + 1;
+    // Cihazın bütün sekmeleri "cevabın alındı"yı görür; şıklıda cevaplayan güncel sonucu hemen alır.
+    this.sendTo(`d:${device}`, {
+      t: "answered",
+      id: question.id,
+      c: frame.c,
+      ...(choice === null ? {} : { ch: choice, r: tally }),
+    });
+    const message = outcome.message;
+    if (message && pending) {
+      this.pendingCount = queued + 1;
+      this.sendTo(`d:${device}`, { t: "mine", m: message });
+      this.sendTo("admin", { t: "pending", m: message });
+    } else if (message) {
+      this.publish(message);
+    } else if (adminOnly) {
+      this.sendTo("admin", { t: "qanswer", id: question.id, a: { n: member?.nick ?? null, b: text, at: now } });
+    }
+    this.scheduleTally();
+    return now;
+  }
+
   // -------------------------------------------------------------------------------------------------
   // Yönetici işlemleri (Worker çağırır: src/routes/admin/chat.tsx)
 
@@ -465,6 +744,8 @@ export class ChatRoom extends DurableObject<Bindings> {
         queue: [],
         blocks: [],
         viewers: 0,
+        question: null,
+        answers: [],
       };
     }
     this.ensureSchema();
@@ -486,6 +767,8 @@ export class ChatRoom extends DurableObject<Bindings> {
       queue: this.queue(),
       blocks: this.blockList(),
       viewers: this.viewerCount(),
+      question: config.question ? this.questionView(config.question, config, "admin") : null,
+      answers: config.question?.kind === "open" ? this.adminAnswers(config.question.id) : [],
     };
   }
 
@@ -632,6 +915,21 @@ export class ChatRoom extends DurableObject<Bindings> {
     await this.reload(streamId, true);
   }
 
+  /** Soru panelden silindi: o soruya verilen cevaplar da hemen silinir, güncel soru yeniden okunur. */
+  async forgetQuestion(streamId: number, questionId: number): Promise<void> {
+    this.ensureSchema();
+    this.sql.exec("DELETE FROM answers WHERE question_id = ?", questionId);
+    if (this.tally?.id === questionId) this.resetTally();
+    await this.reload(streamId, true);
+  }
+
+  /** Güncel sonucun gönderimi: odanın kendine yaptığı çağrı (sonuç zamanlayıcısından; Worker'dan çağrılmaz). */
+  async results(): Promise<void> {
+    const started = this.timing ? performance.now() : 0;
+    this.flushTally();
+    if (this.timing) this.logTiming("results", started);
+  }
+
   // -------------------------------------------------------------------------------------------------
   // Saklama
 
@@ -640,9 +938,25 @@ export class ChatRoom extends DurableObject<Bindings> {
   }
 
   /** Yaşı dolan kişisel verileri siler; oda tamamen boşaldıysa bütün depolamayı siler. */
-  async purge(nowMs: number): Promise<{ messages: number; members: number; blocks: number }> {
+  async purge(
+    nowMs: number,
+  ): Promise<{ messages: number; members: number; blocks: number; answers: number; verified: number }> {
     this.ensureSchema();
     const cutoff = nowMs - PURGE_AGE_MS;
+    // Cevapları silinecek sorunun sonucu D1'e yazılmadıysa önce yazılır (soru kapanmadan yayın kendiliğinden
+    // bittiyse olur). Yazılamazsa da cevaplar silinir: 24 saat kuralı önce gelir.
+    const due = this.sql
+      .exec<{ id: number }>("SELECT DISTINCT question_id AS id FROM answers WHERE created_at <= ?", cutoff)
+      .toArray()
+      .map((row) => row.id);
+    if (due.length > 0) await this.settleById(due, nowMs);
+    const answers = this.sql
+      .exec<{ question_id: number }>("DELETE FROM answers WHERE created_at <= ? RETURNING question_id", cutoff)
+      .toArray();
+    if (this.tally && answers.some((row) => row.question_id === this.tally?.id)) this.resetTally();
+    const verified = this.sql
+      .exec("DELETE FROM verified WHERE created_at <= ? RETURNING device", cutoff)
+      .toArray().length;
     const messages = this.sql
       .exec<{ id: number; seq: number | null }>("DELETE FROM messages WHERE created_at <= ? RETURNING id, seq", cutoff)
       .toArray();
@@ -673,7 +987,9 @@ export class ChatRoom extends DurableObject<Bindings> {
         `SELECT MIN(at) AS at FROM (
            SELECT MIN(created_at) AS at FROM messages
            UNION ALL SELECT MIN(created_at) FROM members
-           UNION ALL SELECT MIN(created_at) FROM blocks)`,
+           UNION ALL SELECT MIN(created_at) FROM blocks
+           UNION ALL SELECT MIN(created_at) FROM answers
+           UNION ALL SELECT MIN(created_at) FROM verified)`,
       )
       .one().at;
     if (oldest === null) {
@@ -689,7 +1005,7 @@ export class ChatRoom extends DurableObject<Bindings> {
       this.alarmAt = next;
       await this.ctx.storage.setAlarm(next);
     }
-    return { messages: messages.length, members, blocks: blocks.length };
+    return { messages: messages.length, members, blocks: blocks.length, answers: answers.length, verified };
   }
 
   /** Kişisel veri yazılınca silme zamanlayıcısı kurulur (yoksa). Yeni veri hep eskisinden sonra silinir. */
@@ -725,8 +1041,10 @@ export class ChatRoom extends DurableObject<Bindings> {
       try {
         const previous = this.config?.streamId === streamId ? this.config : null;
         const next = await this.readConfig(streamId, previous);
+        // Yeni ayarlar sonuç sayılmadan önce geçerli olur: kapanan soruya bundan sonra cevap alınmaz.
         this.config = next;
         this.configAt = Date.now();
+        if (next) await this.settleQuestions(next);
         await this.announce(previous, next, changed);
         return next;
       } finally {
@@ -739,15 +1057,30 @@ export class ChatRoom extends DurableObject<Bindings> {
 
   private async readConfig(streamId: number, previous: RoomConfig | null): Promise<RoomConfig | null> {
     const db = this.env.DB;
-    const [streams, settings] = await db.batch<Record<string, unknown>>([
+    const [streams, settings, questions, unsettled] = await db.batch<Record<string, unknown>>([
       db
         .prepare("SELECT status, starts_at, chat_mode, slow_mode_seconds, updated_at FROM live_streams WHERE id = ?")
         .bind(streamId),
-      db.prepare("SELECT key, value FROM settings WHERE key = 'moderation'"),
+      db.prepare("SELECT key, value FROM settings WHERE key IN ('moderation', 'liveQuestion')"),
+      // Güncel soru: yayındaki, yoksa en son yayınlanıp kapanan.
+      db
+        .prepare(
+          `SELECT id, kind, body, options, correct, status, result FROM live_questions
+            WHERE stream_id = ? AND status != 'draft'
+            ORDER BY status = 'open' DESC, opened_at DESC, id DESC LIMIT 1`,
+        )
+        .bind(streamId),
+      db
+        .prepare(
+          `SELECT id, kind, options, opened_at FROM live_questions
+            WHERE stream_id = ? AND status = 'closed' AND result IS NULL ORDER BY id LIMIT 20`,
+        )
+        .bind(streamId),
     ]);
     const row = streams?.results[0];
     if (!row) return null;
-    const words = settingsFromRows((settings?.results ?? []) as { key: string; value: string }[]).moderation.extraWords;
+    const loaded = settingsFromRows((settings?.results ?? []) as { key: string; value: string }[]);
+    const words = loaded.moderation.extraWords;
     const wordsKey = words.join("\n");
     const slow = Number(row.slow_mode_seconds);
     return {
@@ -760,6 +1093,21 @@ export class ChatRoom extends DurableObject<Bindings> {
       words: wordsKey,
       filter:
         previous && previous.words === wordsKey ? previous.filter : createContentFilter(CONTENT_FILTER_DATA, words),
+      question: toRoomQuestion(questions?.results[0]),
+      unsettled: (unsettled?.results ?? []).flatMap((item) => {
+        if (!isQuestionKind(item.kind)) return [];
+        const openedAt = Date.parse(String(item.opened_at ?? ""));
+        return [
+          {
+            id: Number(item.id),
+            kind: item.kind,
+            optionCount: parseOptions(item.options).length,
+            openedAt: Number.isFinite(openedAt) ? openedAt : 0,
+          },
+        ];
+      }),
+      choicesInChat: loaded.liveQuestion.choicesInChat,
+      revealCorrect: loaded.liveQuestion.revealCorrect,
     };
   }
 
@@ -779,11 +1127,16 @@ export class ChatRoom extends DurableObject<Bindings> {
     }
     const now = Date.now();
     const ended = this.isEnded(next, now);
+    const questionChanged = !previous || !sameQuestion(previous.question, next.question);
+    // Güncel soru değişti: eski sorunun sayıları ve bekleyen sonuç gönderimi bırakılır.
+    if (this.tally && this.tally.id !== next.question?.id) this.resetTally();
     if (ended && (!previous || !this.isEnded(previous, now))) {
       // Yayın bitti: herkese bildirilir, izleyicilerin bağlantısı kapanır (yönetim ekranı açık kalır). Önce
-      // durum gider: yayın sayfasındaki sayaç da hemen "yayın sona erdi"ye döner.
+      // durum gider: yayın sayfasındaki sayaç da hemen "yayın sona erdi"ye döner. Yayında kalan soru kapanmıştır
+      // (settleQuestions): kesin sonuç da gider.
       if (this.ctx.getWebSockets().length > 0) {
         this.announceStatus({ ...next, status: "ended" }, now);
+        if (questionChanged) this.announceQuestion(next);
         this.broadcast({ t: "end" });
         this.closeAll(false);
       }
@@ -793,6 +1146,7 @@ export class ChatRoom extends DurableObject<Bindings> {
       if (changed && this.ctx.getWebSockets().length > 0) {
         this.announceMode(next, true);
         this.announceStatus(next, now);
+        this.announceQuestion(next);
       }
       return;
     }
@@ -801,6 +1155,121 @@ export class ChatRoom extends DurableObject<Bindings> {
     // Yönetim ekranı her sürüm değişikliğini alır (mod formunun sürüm koşulu için).
     if (modeChanged || previous.version !== next.version) this.announceMode(next, modeChanged);
     if (statusChanged) this.announceStatus(next, now);
+    // Ayar değişince (doğru şıkkı gösterme) kapanmış sorunun izleyiciye giden hâli de değişebilir.
+    const viewChanged =
+      next.question?.status === "closed" &&
+      (previous.revealCorrect !== next.revealCorrect || previous.choicesInChat !== next.choicesInChat);
+    if (questionChanged || viewChanged) this.announceQuestion(next);
+  }
+
+  /**
+   * Güncel soru: izleyicilere kendi hâliyle (doğru şık ve sonuç kapanınca), yönetim ekranına sonuç ve doğru
+   * şıkla; açık uçlu soruda yöneticiye gelen cevaplar da. Bağlantı yoksa hiçbir şey hesaplanmaz.
+   */
+  private announceQuestion(next: RoomConfig): void {
+    const question = next.question;
+    if (this.ctx.getWebSockets("viewer").length > 0) {
+      this.sendTo("viewer", { t: "q", q: question ? this.questionView(question, next, "viewer") : null });
+    }
+    if (this.ctx.getWebSockets("admin").length > 0) {
+      this.sendTo("admin", { t: "q", q: question ? this.questionView(question, next, "admin") : null });
+      if (question?.kind === "open") {
+        this.sendTo("admin", { t: "qanswers", id: question.id, answers: this.adminAnswers(question.id) });
+      }
+    }
+  }
+
+  /**
+   * Kesin sonuçlar: kapanmış ama sonucu yazılmamış sorular ile yayın bittiği hâlde yayında kalan soru odadaki
+   * cevaplardan sayılır ve D1'e yazılır (yayında kalan soru böylece kapanır). Cevapları silinmiş olabilecek eski
+   * sorunun sonucu yazılmaz: sıfır yazmak yanlış olurdu, panel onu "sonuç yok" diye gösterir. Yazılamayan sonuç
+   * sonraki okumada yeniden denenir.
+   */
+  private async settleQuestions(config: RoomConfig): Promise<void> {
+    const now = Date.now();
+    const current = config.question;
+    const items: SettleItem[] = [];
+    if (current?.status === "open" && this.isEnded(config, now)) {
+      items.push({ id: current.id, kind: current.kind, optionCount: current.options.length });
+    }
+    if (config.unsettled.length > 0) {
+      this.ensureSchema();
+      for (const item of config.unsettled) {
+        if (item.openedAt > now - PURGE_AGE_MS || this.hasAnswers(item.id)) items.push(item);
+      }
+    }
+    if (items.length === 0) return;
+    const written = await this.settle(items, now);
+    const value = current ? written.get(current.id) : undefined;
+    if (current && value) config.question = { ...current, status: "closed", result: value };
+    config.unsettled = config.unsettled.filter((item) => !written.has(item.id));
+  }
+
+  /**
+   * Sorunun kesin sonucu odadaki cevaplardan sayılır ve D1'e yazılır; yayında kalmış soru da kapanır (sürümü
+   * değişir). Sonucu zaten yazılmış soruya dokunulmaz. Yazılan sonuçlar döner; D1'e ulaşılamazsa boş döner.
+   */
+  private async settle(items: SettleItem[], nowMs: number): Promise<Map<number, QuestionTally>> {
+    const written = new Map<number, QuestionTally>();
+    if (items.length === 0) return written;
+    this.ensureSchema();
+    // Sayım beklemeden yapılır: soru kapalı sayıldığı için bundan sonra cevap alınmaz.
+    const tallies = items.map((item) => ({ id: item.id, value: this.countAnswers(item) }));
+    const at = new Date(nowMs).toISOString();
+    const db = this.env.DB;
+    try {
+      const results = await db.batch(
+        tallies.map(({ id, value }) =>
+          db
+            .prepare(
+              `UPDATE live_questions
+                  SET result = ?, status = 'closed', closed_at = COALESCE(closed_at, ?),
+                      updated_at = CASE WHEN status = 'open'
+                        THEN max(?, strftime('%Y-%m-%dT%H:%M:%fZ', updated_at, '+0.001 seconds'))
+                        ELSE updated_at END
+                WHERE id = ? AND status != 'draft' AND result IS NULL`,
+            )
+            .bind(JSON.stringify(value), at, at, id),
+        ),
+      );
+      results.forEach((result, index) => {
+        const item = tallies[index];
+        if (item && (result.meta.changes ?? 0) > 0) written.set(item.id, item.value);
+      });
+    } catch (error) {
+      console.error(JSON.stringify({ msg: "chat_settle_failed", error: String(error) }));
+    }
+    return written;
+  }
+
+  /** Cevapları silinmek üzere olan soruların sonucu (yazılmadıysa) önce yazılır (silme zamanlayıcısından). */
+  private async settleById(ids: number[], nowMs: number): Promise<void> {
+    const db = this.env.DB;
+    const items: SettleItem[] = [];
+    try {
+      for (let start = 0; start < ids.length; start += 50) {
+        const chunk = ids.slice(start, start + 50);
+        const { results } = await db
+          .prepare(
+            `SELECT id, kind, options FROM live_questions
+              WHERE id IN (${chunk.map(() => "?").join(", ")}) AND status != 'draft' AND result IS NULL`,
+          )
+          .bind(...chunk)
+          .all<Record<string, unknown>>();
+        for (const row of results) {
+          if (isQuestionKind(row.kind)) {
+            items.push({ id: Number(row.id), kind: row.kind, optionCount: parseOptions(row.options).length });
+          }
+        }
+      }
+    } catch (error) {
+      console.error(JSON.stringify({ msg: "chat_settle_failed", error: String(error) }));
+      return;
+    }
+    const written = await this.settle(items, nowMs);
+    // Güncel soru böyle kapandıysa bağlı herkes öğrenir.
+    const config = this.config;
+    if (config?.question && written.has(config.question.id)) await this.reload(config.streamId, true);
   }
 
   /** Sohbet modu: izleyicilere (viewers ise) ve yönetim ekranına (sürümle) bildirilir. */
@@ -1014,6 +1483,134 @@ export class ChatRoom extends DurableObject<Bindings> {
     job.next = end;
   }
 
+  // -------------------------------------------------------------------------------------------------
+  // Canlı soru yardımcıları
+
+  /**
+   * Sorunun bağlantıya giden hâli. Yönetici sonucu ve doğru şıkkı her zaman görür. İzleyiciye soru açıkken ikisi
+   * de gitmez (cevaplayan güncel sonucu ayrı çerçevelerle alır); soru kapanınca şıklı sorunun sonucu ve ayar
+   * açıksa doğru şık gider.
+   */
+  private questionView(question: RoomQuestion, config: RoomConfig, role: ChatRole): QuestionView {
+    const view: QuestionView = {
+      id: question.id,
+      k: question.kind,
+      b: question.body,
+      o: question.options,
+      st: question.status,
+    };
+    const admin = role === "admin";
+    const closed = question.status === "closed";
+    if (admin || (closed && question.kind === "choice")) view.r = question.result ?? this.tallyOf(question);
+    if (question.correct !== null && (admin || (closed && config.revealCorrect))) view.x = question.correct;
+    return view;
+  }
+
+  /** Güncel sorunun sayıları: bellekte yoksa odadaki cevaplardan bir kez sayılır. */
+  private tallyOf(question: RoomQuestion): QuestionTally {
+    if (this.tally?.id !== question.id) {
+      this.tally = {
+        id: question.id,
+        value: this.countAnswers({ id: question.id, kind: question.kind, optionCount: question.options.length }),
+      };
+    }
+    return this.tally.value;
+  }
+
+  private countAnswers(item: SettleItem): QuestionTally {
+    const tally = emptyTally(item.kind, item.optionCount);
+    const rows = this.sql
+      .exec<{ choice: number | null; n: number }>(
+        "SELECT choice, COUNT(*) AS n FROM answers WHERE question_id = ? GROUP BY choice",
+        item.id,
+      )
+      .toArray();
+    for (const row of rows) {
+      tally.n += row.n;
+      if (row.choice !== null && row.choice >= 0 && row.choice < tally.c.length) {
+        tally.c[row.choice] = (tally.c[row.choice] ?? 0) + row.n;
+      }
+    }
+    return tally;
+  }
+
+  private hasAnswers(questionId: number): boolean {
+    return this.sql.exec("SELECT 1 FROM answers WHERE question_id = ? LIMIT 1", questionId).toArray().length > 0;
+  }
+
+  /** Cihazın bu soruya cevabı (şıklıda şık, açık uçluda null) ya da cevap yoksa null. */
+  private answerOf(questionId: number, device: string): { choice: number | null } | null {
+    return (
+      this.sql
+        .exec<{ choice: number | null }>(
+          "SELECT choice FROM answers WHERE question_id = ? AND device = ?",
+          questionId,
+          device,
+        )
+        .toArray()[0] ?? null
+    );
+  }
+
+  /** Cihaz bu yayında bot doğrulamasından geçti mi (sohbete katılan da geçmiştir). */
+  private isVerified(device: string): boolean {
+    return this.sql.exec("SELECT 1 FROM verified WHERE device = ?", device).toArray().length > 0;
+  }
+
+  /** Açık uçlu soruya yalnız yöneticiye gelen cevaplar (en yenisi önde). */
+  private adminAnswers(questionId: number): QuestionAnswer[] {
+    return this.sql
+      .exec<{ nick: string | null; body: string; created_at: number }>(
+        `SELECT nick, body, created_at FROM answers WHERE question_id = ? AND body IS NOT NULL
+          ORDER BY created_at DESC LIMIT ${ADMIN_ANSWERS}`,
+        questionId,
+      )
+      .toArray()
+      .map((row) => ({ n: row.nick, b: row.body, at: row.created_at }));
+  }
+
+  /**
+   * Yeni cevap geldi: güncel sonuç en sık tallyIntervalMs aralıkla, tek çerçeveyle gönderilir. Gönderim odanın
+   * kendine yaptığı çağrıyla yapılır (results): her çağrının kendi işlemci süresi vardır.
+   */
+  private scheduleTally(): void {
+    this.tallyDirty = true;
+    if (this.tallyTimer !== null) return;
+    const wait = Math.max(0, this.tallyAt + this.tallyIntervalMs - Date.now());
+    this.tallyTimer = setTimeout(() => {
+      this.tallyTimer = null;
+      // Çağrı sürerken gelen cevap, sonraki gönderimi bir aralık sonraya kurar.
+      this.tallyAt = Date.now();
+      this.env.CHAT_ROOMS.get(this.ctx.id)
+        .results()
+        .then(
+          () => undefined,
+          (error: unknown) => {
+            console.error(JSON.stringify({ msg: "chat_results_failed", error: String(error) }));
+            this.flushTally();
+          },
+        );
+    }, wait);
+  }
+
+  /** Güncel sonuç: şıklı soruda herkese (tarayıcı, cevaplamayana göstermez), açık uçluda yalnız yöneticiye. */
+  private flushTally(): void {
+    const tally = this.tally;
+    const question = this.config?.question;
+    if (!this.tallyDirty || !tally || !question || question.id !== tally.id || question.status !== "open") return;
+    this.tallyDirty = false;
+    this.tallyAt = Date.now();
+    const frame: ServerFrame = { t: "qres", id: tally.id, r: tally.value };
+    if (question.kind === "choice") this.broadcast(frame);
+    else this.sendTo("admin", frame);
+  }
+
+  private resetTally(): void {
+    if (this.tallyTimer !== null) clearTimeout(this.tallyTimer);
+    this.tallyTimer = null;
+    this.tally = null;
+    this.tallyDirty = false;
+  }
+
   private reply(ws: WebSocket, frame: ServerFrame): void {
     try {
       ws.send(JSON.stringify(frame));
@@ -1043,7 +1640,8 @@ export class ChatRoom extends DurableObject<Bindings> {
         nick TEXT NOT NULL,
         body TEXT NOT NULL,
         admin INTEGER NOT NULL DEFAULT 0,
-        created_at INTEGER NOT NULL
+        created_at INTEGER NOT NULL,
+        question INTEGER
       );
       CREATE UNIQUE INDEX IF NOT EXISTS messages_seq ON messages (seq) WHERE seq IS NOT NULL;
       CREATE INDEX IF NOT EXISTS messages_device ON messages (device) WHERE device IS NOT NULL;
@@ -1065,7 +1663,28 @@ export class ChatRoom extends DurableObject<Bindings> {
         created_at INTEGER NOT NULL
       );
       CREATE INDEX IF NOT EXISTS blocks_created ON blocks (created_at);
+      CREATE TABLE IF NOT EXISTS answers (
+        question_id INTEGER NOT NULL,
+        device TEXT NOT NULL,
+        choice INTEGER,
+        body TEXT,
+        nick TEXT,
+        created_at INTEGER NOT NULL,
+        PRIMARY KEY (question_id, device)
+      ) WITHOUT ROWID;
+      CREATE INDEX IF NOT EXISTS answers_created ON answers (created_at);
+      CREATE TABLE IF NOT EXISTS verified (
+        device TEXT PRIMARY KEY,
+        created_at INTEGER NOT NULL
+      ) WITHOUT ROWID;
+      CREATE INDEX IF NOT EXISTS verified_created ON verified (created_at);
     `);
+    // 2. aşamada kurulan odalarda mesajın soru sütunu yoktur: eklenir.
+    try {
+      this.sql.exec("SELECT question FROM messages LIMIT 0");
+    } catch {
+      this.sql.exec("ALTER TABLE messages ADD COLUMN question INTEGER");
+    }
     this.schemaReady = true;
   }
 
@@ -1075,5 +1694,6 @@ export class ChatRoom extends DurableObject<Bindings> {
     this.historyFrame = null;
     this.blocked = null;
     this.pendingCount = null;
+    this.resetTally();
   }
 }

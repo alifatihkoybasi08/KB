@@ -6,11 +6,13 @@
 // Yeni gelen öğeler sayfadaki şablonlardan (<template>) çoğaltılır; satır içi betik yoktur.
 import type { RoomSnapshot } from "../../chat/room.ts";
 import type { LiveStream } from "../../data/live.ts";
+import type { LiveQuestion } from "../../data/live-questions.ts";
 import { formatLongDateTime, formatTime } from "../../lib/format.ts";
 import type { ChatBlock, ChatMessage } from "../../shared/chat.ts";
 import { LIMITS } from "../../shared/limits.ts";
 import { CHAT_MODE_LABELS, CHAT_MODES, type ChatMode, LIVE_PATH, LIVE_STATUS_LABELS } from "../../shared/live.ts";
 import { CsrfField, StatusBadge } from "./layout.tsx";
+import { ChatQuestionCard } from "./live-questions.tsx";
 
 const STATUS_LABELS: Record<string, string> = LIVE_STATUS_LABELS;
 const ENDED_TEXT = "Yayın bitti; sohbet kapandı. Mesajlar ve engeller en çok 24 saat sonra kendiliğinden silinir.";
@@ -56,8 +58,23 @@ function ActionForm(props: {
 const BLOCK_CONFIRM =
   "Bu izleyici bu yayının sohbetinde engellenecek ve bütün mesajları silinecek. Engel en çok 24 saat sürer. Emin misiniz?";
 
+/** Mesaj bir canlı soruya cevapsa küçük etiket ("Soruya cevap"). */
+function AnswerTag(props: { label: string; shown: boolean }) {
+  return (
+    <span class="badge mod-msg__answer" data-mod-answer hidden={!props.shown}>
+      {props.label}
+    </span>
+  );
+}
+
 /** Sohbetteki bir mesaj (akışta). Yönetici mesajı engellenemez. */
-export function FeedItem(props: { base: string; csrf: string; message: ChatMessage | null; badge: string }) {
+export function FeedItem(props: {
+  base: string;
+  csrf: string;
+  message: ChatMessage | null;
+  badge: string;
+  answerLabel: string;
+}) {
   const m = props.message;
   const admin = Boolean(m?.a);
   return (
@@ -74,6 +91,7 @@ export function FeedItem(props: { base: string; csrf: string; message: ChatMessa
           <span class="badge mod-msg__badge" data-mod-badge hidden={!admin}>
             {props.badge}
           </span>
+          <AnswerTag label={props.answerLabel} shown={Boolean(m?.r)} />
           <time class="mod-msg__time" data-mod-time>
             {m ? formatTime(m.at) : ""}
           </time>
@@ -110,7 +128,7 @@ export function FeedItem(props: { base: string; csrf: string; message: ChatMessa
 }
 
 /** Onay kuyruğundaki mesaj. */
-export function QueueItem(props: { base: string; csrf: string; message: ChatMessage | null }) {
+export function QueueItem(props: { base: string; csrf: string; message: ChatMessage | null; answerLabel: string }) {
   const m = props.message;
   return (
     <li class="mod-msg mod-msg--queued" data-id={m ? String(m.id) : ""}>
@@ -119,6 +137,7 @@ export function QueueItem(props: { base: string; csrf: string; message: ChatMess
           <strong class="mod-msg__nick" data-mod-nick>
             {m?.n ?? ""}
           </strong>
+          <AnswerTag label={props.answerLabel} shown={Boolean(m?.r)} />
           <time class="mod-msg__time" data-mod-time>
             {m ? formatTime(m.at) : ""}
           </time>
@@ -190,6 +209,10 @@ export function ChatModerationPage(props: {
   snapshot: RoomSnapshot;
   adminName: string;
   badge: string;
+  /** Soruya cevap olan mesajların etiketi (Sayfa metinleri → Canlı soru). */
+  answerLabel: string;
+  /** Yayının taslak soruları (Canlı soru kartında "Yayınla"). */
+  drafts: LiveQuestion[];
   ended: boolean;
 }) {
   const { stream, snapshot, csrf } = props;
@@ -226,7 +249,7 @@ export function ChatModerationPage(props: {
           </h2>
           <ol class="mod-list mod-feed__list" aria-live="polite" data-mod-feed>
             {snapshot.messages.map((message) => (
-              <FeedItem base={base} csrf={csrf} message={message} badge={props.badge} />
+              <FeedItem base={base} csrf={csrf} message={message} badge={props.badge} answerLabel={props.answerLabel} />
             ))}
           </ol>
           <p class="mod-empty" data-mod-feed-empty hidden={snapshot.messages.length > 0}>
@@ -262,6 +285,15 @@ export function ChatModerationPage(props: {
         </section>
 
         <div class="mod-side">
+          <ChatQuestionCard
+            csrf={csrf}
+            streamId={stream.id}
+            question={snapshot.question}
+            answers={snapshot.answers}
+            drafts={props.drafts}
+            ended={props.ended}
+          />
+
           <section class="card mod-queue" aria-labelledby="mod-kuyruk-baslik">
             <h2 class="card__title" id="mod-kuyruk-baslik">
               Onay kuyruğu{" "}
@@ -274,7 +306,7 @@ export function ChatModerationPage(props: {
             </h2>
             <ol class="mod-list" aria-live="polite" data-mod-queue>
               {snapshot.queue.map((message) => (
-                <QueueItem base={base} csrf={csrf} message={message} />
+                <QueueItem base={base} csrf={csrf} message={message} answerLabel={props.answerLabel} />
               ))}
             </ol>
             <p class="mod-empty" data-mod-queue-empty hidden={snapshot.queue.length > 0}>
@@ -364,10 +396,10 @@ export function ChatModerationPage(props: {
       </div>
 
       <template data-mod-template="feed">
-        <FeedItem base={base} csrf={csrf} message={null} badge={props.badge} />
+        <FeedItem base={base} csrf={csrf} message={null} badge={props.badge} answerLabel={props.answerLabel} />
       </template>
       <template data-mod-template="queue">
-        <QueueItem base={base} csrf={csrf} message={null} />
+        <QueueItem base={base} csrf={csrf} message={null} answerLabel={props.answerLabel} />
       </template>
       <template data-mod-template="block">
         <BlockItem base={base} csrf={csrf} block={null} />

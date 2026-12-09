@@ -1,5 +1,6 @@
-// Canlı sohbetin izleyici uçları: sohbet bağlantısı (WebSocket) ve takma adla katılım. Sohbetin kuralları ve
-// mesajlar sohbet odasındadır (src/chat/room.ts); burada bağlantı açılmadan önceki denetimler yapılır.
+// Canlı sohbetin izleyici uçları: sohbet bağlantısı (WebSocket), takma adla katılım ve canlı soruyu cevaplamadan
+// önceki bot doğrulaması. Sohbetin kuralları, mesajlar ve cevaplar sohbet odasındadır (src/chat/room.ts); burada
+// bağlantı açılmadan önceki denetimler yapılır.
 import type { Context } from "hono";
 import { Hono } from "hono";
 import { type ChatRole, ROOM_HEADERS } from "../chat/room.ts";
@@ -21,6 +22,7 @@ import {
 import { createContentFilter } from "../shared/content-filter.ts";
 import { CONTENT_FILTER_DATA } from "../shared/content-filter-data.ts";
 import { effectiveStatus } from "../shared/live.ts";
+import { QUESTION_VERIFY_ACTION, QUESTION_VERIFY_PATH } from "../shared/live-question.ts";
 import type { AppEnv } from "../types.ts";
 
 type Ctx = Context<AppEnv>;
@@ -135,4 +137,34 @@ chatRoutes.post(CHAT_JOIN_PATH, async (c) => {
   const ticket = await createChatTicket(config.hashSecret, { streamId: id, deviceHash: device, nickname });
   c.header("Cache-Control", "no-store");
   return c.json({ ticket, nick: nickname });
+});
+
+// Canlı soruyu cevaplamadan önceki bot doğrulaması: sohbete katılmamış izleyici içindir, takma ad istemez. Turnstile
+// doğrulanınca takma adsız, kısa ömürlü bir bilet verilir; bilet cevapla birlikte odaya gider ve oda cihazı bu
+// yayın için doğrulanmış sayar. Cihaz çerezi yoksa burada yazılır (tarayıcı sonra yeniden bağlanır).
+chatRoutes.post(QUESTION_VERIFY_PATH, async (c) => {
+  const form = await readForm(c, JOIN_MAX_BYTES);
+  const id = streamIdFrom(formText(form, "yayin"));
+  if (id === null) return joinProblem(422, "Yayın numarası geçersiz.");
+  const row = await getStreamStatus(c.env.DB, id);
+  if (!row) return joinProblem(404, "Yayın bulunamadı.");
+  if (effectiveStatus(row.status, Date.parse(row.starts_at), Date.now()) === "ended") {
+    return joinProblem(410, "Yayın sona erdi.");
+  }
+  const config = c.var.config;
+  const turnstile = await verifyTurnstile(config, form.get("cf-turnstile-response"), {
+    ip: clientIp(c),
+    action: QUESTION_VERIFY_ACTION,
+    idempotencyKey: crypto.randomUUID(),
+    hostname: config.siteUrl.hostname,
+  });
+  if (!turnstile.ok) {
+    return turnstile.reason === "unavailable"
+      ? joinProblem(503, "Bot doğrulaması şu an yapılamıyor. Lütfen biraz sonra tekrar deneyin.")
+      : joinProblem(400, "Doğrulama tamamlanamadı. Kutucuğun onaylanmasını bekleyip tekrar deneyin.", "dogrulama");
+  }
+  const device = await ensureDeviceHash(c);
+  const ticket = await createChatTicket(config.hashSecret, { streamId: id, deviceHash: device, nickname: "" });
+  c.header("Cache-Control", "no-store");
+  return c.json({ ticket });
 });

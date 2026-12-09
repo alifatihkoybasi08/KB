@@ -7,6 +7,7 @@
 import { Hono } from "hono";
 import type { ModerationResult } from "../../chat/room.ts";
 import { getCurrentStream, type LiveStream } from "../../data/live.ts";
+import { listStreamQuestions } from "../../data/live-questions.ts";
 import { auditStatement, PREVIOUS_CHANGED } from "../../lib/audit.ts";
 import { nextVersion } from "../../lib/db.ts";
 import { HttpError } from "../../lib/http.ts";
@@ -88,7 +89,11 @@ chatAdminRoutes.get("/", async (c) => {
 chatAdminRoutes.get("/:id{[0-9]+}", async (c) => {
   const admin = requireAdmin(c);
   const id = idParam(c);
-  const [stream, settings] = await Promise.all([loadStream(c, id), loadSettings(c.env.DB)]);
+  const [stream, settings, questions] = await Promise.all([
+    loadStream(c, id),
+    loadSettings(c.env.DB),
+    listStreamQuestions(c.env.DB, id),
+  ]);
   const snapshot = await chatRoom(c.env, id).snapshot(id);
   const ended = effectiveStatus(stream.status, Date.parse(stream.starts_at), Date.now()) === "ended";
   // Ekran kendi adresine WebSocket bağlantısı açar.
@@ -105,6 +110,8 @@ chatAdminRoutes.get("/:id{[0-9]+}", async (c) => {
       snapshot={snapshot}
       adminName={settings.chat.adminName}
       badge={settings.chat.adminBadge}
+      answerLabel={settings.liveQuestion.chatLabel}
+      drafts={questions.filter((question) => question.status === "draft")}
       ended={ended}
     />,
   );

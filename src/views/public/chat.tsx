@@ -6,23 +6,30 @@
 // katılma formu): bağlantı kurulunca sayfa kaymaz. Bağlantı durumu mesaj penceresinin üstünde, akışın dışında
 // görünür.
 //
-// Yazılar panelden değişir (Sayfa metinleri → Canlı sohbet). Panelden eklenen yasaklı kelimeler tarayıcıya
-// yalnız özet (cyrb53) olarak gider: tarayıcı gönderimden önce uyarır, asıl kararı sohbet odası verir.
+// Canlı soru kartı (src/client/live-question.ts) mesaj penceresinin içinde, mesajların üstündedir ve soru gelene
+// kadar gizlidir. Pencerenin yüksekliği sabittir: kart açılıp kapanınca yalnız mesajlara kalan yer değişir. Soru
+// sayfaya bağlantıdan gelir; sayfanın HTML'inde soru (ve doğru şık) yoktur.
+//
+// Yazılar panelden değişir (Sayfa metinleri → Canlı sohbet ve Canlı soru). Panelden eklenen yasaklı kelimeler
+// tarayıcıya yalnız özet (cyrb53) olarak gider: tarayıcı gönderimden önce uyarır, asıl kararı sohbet odası verir.
 import type { AppConfig } from "../../config.ts";
 import type { Settings } from "../../lib/settings.ts";
 import { CHAT_JOIN_ACTION } from "../../shared/chat.ts";
 import type { ContentFilterData } from "../../shared/content-filter.ts";
 import { LIMITS } from "../../shared/limits.ts";
 import type { ChatMode } from "../../shared/live.ts";
+import type { QuestionCardTexts } from "../../shared/live-question.ts";
 import { Markdown } from "./components.tsx";
 
 export type ChatTexts = Settings["chat"];
+export type QuestionTexts = Settings["liveQuestion"];
 
 /** Tarayıcının mesajlara yazdığı kısa etiketler. */
 export interface ChatLabels {
   pending: string;
   rejected: string;
   badge: string;
+  answer: string;
 }
 
 function Note(props: { name: string; text: string; shown?: boolean }) {
@@ -33,9 +40,89 @@ function Note(props: { name: string; text: string; shown?: boolean }) {
   );
 }
 
+/** Canlı soru kartının iskeleti: soru, şıklar ve sonuçlar tarayıcıda yazılır. */
+function QuestionCard(props: { texts: QuestionTexts }) {
+  const { texts } = props;
+  const cardTexts: QuestionCardTexts = {
+    answered: texts.answeredText,
+    closed: texts.closedText,
+    correct: texts.correctLabel,
+    mine: texts.mineLabel,
+    total: texts.totalLabel,
+    hide: texts.hideLabel,
+    show: texts.showLabel,
+  };
+  return (
+    <section
+      class="chat-q"
+      aria-labelledby="canli-soru-baslik"
+      data-chat-q
+      data-chat-q-texts={JSON.stringify(cardTexts)}
+      hidden
+    >
+      <div class="chat-q__head">
+        <h3 class="chat-q__title" id="canli-soru-baslik">
+          {texts.title}
+        </h3>
+        <button
+          class="chat-q__toggle"
+          type="button"
+          aria-expanded="true"
+          aria-controls="canli-soru-icerik"
+          data-chat-q-toggle
+        >
+          {texts.hideLabel}
+        </button>
+      </div>
+      <div class="chat-q__body" id="canli-soru-icerik" data-chat-q-body>
+        <p class="chat-q__text" data-chat-q-text />
+        {/* Durum, hata ve (gerekirse) doğrulama kutusu sorunun hemen altında: uzun soruda da görünür kalır. */}
+        <p class="chat-q__status" role="status" data-chat-q-status hidden />
+        <p class="field__error chat-q__error" id="canli-soru-hata" role="alert" data-chat-q-error hidden />
+        <div class="chat-q__check" data-chat-q-turnstile hidden />
+        <ol class="chat-q__options" data-chat-q-options hidden />
+        <p class="chat-q__total" data-chat-q-total hidden />
+        <div class="chat-q__join" data-chat-q-join hidden>
+          <p>{texts.joinText}</p>
+          <button class="button button--small button--outline" type="button">
+            {texts.joinLabel}
+          </button>
+        </div>
+        <p class="chat-q__private" data-chat-q-private hidden>
+          {texts.privateText}
+        </p>
+        <form class="chat-q__form" method="post" novalidate data-chat-q-form hidden>
+          <label class="visually-hidden" for="canli-soru-cevap">
+            Cevabın
+          </label>
+          <textarea
+            class="textarea chat-q__input"
+            id="canli-soru-cevap"
+            name="cevap"
+            rows={2}
+            maxlength={LIMITS.chat.messageMax}
+            placeholder={texts.placeholder}
+            aria-describedby="canli-soru-hata"
+          />
+          <div class="chat-q__row">
+            <span class="counter" data-chat-q-count>
+              0 / {LIMITS.chat.messageMax}
+            </span>
+            <button class="button button--small" type="submit">
+              {texts.sendLabel}
+            </button>
+          </div>
+        </form>
+      </div>
+    </section>
+  );
+}
+
 export function ChatPanel(props: {
   config: AppConfig;
   texts: ChatTexts;
+  /** Canlı soru kartının yazıları. */
+  question: QuestionTexts;
   streamId: number;
   /** Sayfa çizilirkenki sohbet modu: iskelet buna göre çizilir (bağlantı gelince sayfa kaymasın). */
   mode: ChatMode;
@@ -46,7 +133,12 @@ export function ChatPanel(props: {
 }) {
   const { texts } = props;
   const siteKey = props.config.turnstile.mode === "off" ? "" : props.config.turnstile.siteKey;
-  const labels: ChatLabels = { pending: texts.pendingLabel, rejected: texts.rejectedLabel, badge: texts.adminBadge };
+  const labels: ChatLabels = {
+    pending: texts.pendingLabel,
+    rejected: texts.rejectedLabel,
+    badge: texts.adminBadge,
+    answer: props.question.chatLabel,
+  };
   const writable = props.mode === "open" || props.mode === "approval";
   return (
     <section
@@ -65,13 +157,16 @@ export function ChatPanel(props: {
       </h2>
       <div class="chat__body">
         <div class="chat__window">
-          <ol class="chat__list" role="log" aria-label="Sohbet mesajları" tabindex={0} data-chat-list />
-          <p class="chat__empty" data-chat-empty hidden>
-            {texts.emptyText}
-          </p>
-          <p class="chat__status" role="status" data-chat-status hidden>
-            Sohbete bağlanılıyor…
-          </p>
+          <QuestionCard texts={props.question} />
+          <div class="chat__feed">
+            <ol class="chat__list" role="log" aria-label="Sohbet mesajları" tabindex={0} data-chat-list />
+            <p class="chat__empty" data-chat-empty hidden>
+              {texts.emptyText}
+            </p>
+            <p class="chat__status" role="status" data-chat-status hidden>
+              Sohbete bağlanılıyor…
+            </p>
+          </div>
         </div>
         <div class="chat__foot" data-chat-foot>
           <Note name="closed" text={texts.closedText} shown={props.mode === "closed"} />

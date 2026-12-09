@@ -346,8 +346,8 @@ async function saveForm(c: AdminCtx, form: SettingsForm, kind: "page" | "setting
   const result = await saveSettingsForm(c.env, form, { value, images, version }, admin.email);
   if (!result.ok) return fail(result.errors, result.errors._ ? 409 : 422);
   purge(c, form.purge);
-  // Yasaklı kelimeler canlı sohbette de kullanılır: açık sohbet odaları yeni listeyi hemen okur.
-  if (form.key === "moderation") await refreshOpenChatRooms(c.env);
+  // Yasaklı kelimeler ve canlı soru ayarları sohbet odalarında da kullanılır: açık odalar yenisini hemen okur.
+  if (form.key === "moderation" || form.key === "liveQuestion") await refreshOpenChatRooms(c.env);
   const location = kind === "page" ? `/yonetim/sayfalar/${form.slug}` : `/yonetim/ayarlar#form-${form.slug}`;
   return redirectWith(c, location, { kind: "success", message: `“${form.title}” kaydedildi.` });
 }

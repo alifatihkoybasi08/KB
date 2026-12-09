@@ -15,6 +15,7 @@ import {
   rowToValues,
   saveResource,
 } from "../../admin/resources.ts";
+import { listStreamQuestions } from "../../data/live-questions.ts";
 import { announcementQuery } from "../../data/public.ts";
 import { nowIso, pagination } from "../../lib/db.ts";
 import { HttpError } from "../../lib/http.ts";
@@ -23,9 +24,11 @@ import { purgePages } from "../../lib/page-cache.ts";
 import { syncYouTube } from "../../lib/youtube.ts";
 import { refreshChatRooms } from "../../services/chat.ts";
 import { endLiveStream, LIVE_PAGES } from "../../services/live.ts";
+import { effectiveStatus, isLiveStatus } from "../../shared/live.ts";
 import type { AppEnv } from "../../types.ts";
 import { CsrfField } from "../../views/admin/layout.tsx";
 import { LiveStreamActions } from "../../views/admin/live.tsx";
+import { StreamQuestionsSection } from "../../views/admin/live-questions.tsx";
 import { ResourceFormView, ResourceListView, resourcePath } from "../../views/admin/resource.tsx";
 import { type AdminCtx, adminForm, idParam, redirectWith, renderAdmin, requireAdmin } from "./support.tsx";
 
@@ -139,7 +142,7 @@ contentRoutes.get("/:resource", async (c) => {
   );
 });
 
-function renderForm(
+async function renderForm(
   c: AdminCtx,
   resource: ResourceDef,
   state: {
@@ -154,6 +157,15 @@ function renderForm(
 ) {
   const admin = requireAdmin(c);
   const title = state.row ? rowLabel(resource, state.row) : `Yeni ${resource.singular.toLocaleLowerCase("tr")}`;
+  const streamId = resource.table === "live_streams" && state.row ? Number(state.row.id) : null;
+  const questions = streamId === null ? [] : await listStreamQuestions(c.env.DB, streamId);
+  const streamStatus = state.row?.status;
+  const streamEnded =
+    effectiveStatus(
+      isLiveStatus(streamStatus) ? streamStatus : "ended",
+      Date.parse(String(state.row?.starts_at ?? "")),
+      Date.now(),
+    ) === "ended";
   return renderAdmin(
     c,
     {
@@ -177,8 +189,11 @@ function renderForm(
       version={state.version}
       usage={state.usage}
       after={
-        resource.table === "live_streams" && state.row ? (
-          <LiveStreamActions csrf={admin.csrf} row={state.row} canCheck={LIVE_SOURCE.canCheck(c.var.config)} />
+        streamId !== null && state.row ? (
+          <>
+            <LiveStreamActions csrf={admin.csrf} row={state.row} canCheck={LIVE_SOURCE.canCheck(c.var.config)} />
+            <StreamQuestionsSection csrf={admin.csrf} streamId={streamId} questions={questions} ended={streamEnded} />
+          </>
         ) : null
       }
     />,
