@@ -9,6 +9,9 @@ import { syncYouTube } from "./lib/youtube.ts";
 import { pollLiveStreams } from "./services/live.ts";
 import { runRetention } from "./services/maintenance.ts";
 
+// Canlı sohbet odası (Durable Object). Sınıf, Worker'ın ana modülünden dışa aktarılmalıdır (wrangler.jsonc).
+export { ChatRoom } from "./chat/room.ts";
+
 const app = createApp();
 
 const EMAILS_PER_RUN = 15;

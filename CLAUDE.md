@@ -76,24 +76,38 @@ Bu durumda ya `npm install -g npm@11` ile npm'i güncelleyin ya da araçları do
 - **Veritabanı değişiklikleri.** Her değişiklik yeni bir `migrations/000N_ad.sql` dosyasına yazılır; eski
   göçler değiştirilmez. Yerelde `npm run db:migrate` ile uygulanır. Canlıda `npm run deploy` önce göçleri
   uygular, sonra yayınlar.
+- **Sohbet odaları (Durable Object).** Bağ ve Durable Object göçleri `wrangler.jsonc`'de hem üst düzeyde hem
+  `env.production` altında yazılıdır; canlı ortam üst düzeyden bir şey devralmaz. Var olan göç etiketleri
+  değiştirilmez; sınıfın adı değişirse ya da sınıf kaldırılırsa yeni etiket eklenir (YAYINA-ALMA, bölüm 3). Odanın
+  çağrı başına işlemci süresi izleyici sayısıyla büyümemeli: toplu gönderim `sendTo` ile yapılır
+  (`src/chat/room.ts`). Ölçmek için yük testi: `node scripts/sohbet-yuk-testi.mjs`.
 - **Tutarlılık.** Birbirine bağlı yazmalar tek bir `batch` içinde yapılır. Panelde kaydetme sürüm koşuluna
   bağlıdır: arada değişiklik olduysa kayıt yazılmaz, 409 döner. R2 ile D1 arasındaki kurallar
   `src/lib/storage.ts` dosyasındadır.
 - **Önbellek.** İçeriği değiştiren her işlem, etkilenen sayfaları `purgePages` ile önbellekten siler
   (`src/lib/page-cache.ts`).
-- **Kişisel veri.** Veri en az tutulur: IP ve cihaz bilgisi yalnız özet olarak ve 30 gün saklanır. Yeni bir
-  kişisel veri toplanırsa KVKK metni ve kılavuz da güncellenir.
+- **Kişisel veri.** Veri en az tutulur: IP ve cihaz bilgisi yalnız özet olarak ve 30 gün saklanır. Canlı
+  sohbetteki kişisel veriler (takma ad, mesaj, onay kuyruğu, cihaz özeti, engel) 24 saat dolmadan silinir; IP
+  özeti hiç yazılmaz. Yeni bir kişisel veri toplanırsa KVKK metni ve kılavuz da güncellenir.
 - **Testler.** Her değişikliğe test eklenir: saf işlevler `test/unit`, istekler `test/integration`, tarayıcıdaki
   davranış ve ölçümler (hizalama gibi) `test/e2e` altında.
 
 ## Açık işler
 
+- **Canlı yayının 3. aşaması (canlı soru) yapılmadı.** Başka bir oturum yapacak. İstek, mevcut yapı, önerilen
+  tasarım ve depo sahibine sorulacaklar [docs/ASAMA-3-CANLI-SORU.md](docs/ASAMA-3-CANLI-SORU.md) dosyasında. Aşama
+  bitince o dosya silinir, bu madde kaldırılır.
 - **Canlıya alma yapılmadı.** [docs/YAYINA-ALMA.md](docs/YAYINA-ALMA.md) adımları Cloudflare hesabı ve alan adı
   sahibinin girişini gerektirir: `wrangler login`, Zero Trust ve Google girişi, gizli değerler. Bu adımlar depo
   sahibiyle birlikte, adım adım yapılır.
 - **`STUDENT_EMAIL` kararı bekliyor.** Öğrencilere "sorun cevaplandı" e-postası gönderilip gönderilmeyeceği
   henüz kararlaştırılmadı (YAYINA-ALMA 4.3).
-- **KVKK metni** yayından önce bir hukukçuya okutulmalı.
+- **KVKK metni** yayından önce bir hukukçuya okutulmalı. Canlı sohbete katılım için hukuki dayanak olarak meşru
+  menfaat yazıldı, katılım formunda onay kutusu yok. Hukukçu açık rıza gerektiğini söylerse katılım formuna onay
+  kutusu eklenir.
+- **Canlı sohbet ve ücretsiz plan.** Ücretsiz planın günlük Durable Object sınırları yaklaşık 14.000 sohbet
+  mesajına yeter. Yayınları düzenli olarak 1000'den çok kişi izlerse Workers Paid önerilir (YAYINA-ALMA, "Canlı
+  sohbet ve ücretsiz plan"). Karar depo sahibinindir.
 - **Cevap bekleyen soru.** Depo sahibi "YouTube ikonu olmasın ana barda" dedi ve simge masaüstü üst menüden
   kaldırıldı. Telefondaki açılır menünün altında sosyal medya simgeleri hâlâ duruyor. Oradan da kaldırılsın mı
   diye soruldu, cevap gelmedi.

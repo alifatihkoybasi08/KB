@@ -59,6 +59,8 @@ export function renderPublic(c: Ctx, chrome: Chrome, meta: PageMeta, content: Ch
   const preview = Boolean(chrome.previewTheme);
   const pageMeta = preview ? { ...meta, noindex: true } : meta;
   if (pageMeta.turnstile) c.set("csp", { ...c.var.csp, turnstile: true });
+  // Canlı sohbet: sitenin kendi WebSocket adresi ve katılırken yüklenen bot doğrulaması.
+  if (pageMeta.chat) c.set("csp", { ...c.var.csp, chat: true, turnstile: true });
   if (pageMeta.noindex) c.set("noindex", true);
   if (options.cacheable && !preview) c.set("cacheable", true);
   return sendHtml(

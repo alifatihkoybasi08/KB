@@ -17,6 +17,7 @@ import { pageCache } from "./lib/page-cache.ts";
 import { applySecurityHeaders } from "./lib/security-headers.ts";
 import { DEFAULT_SETTINGS } from "./lib/settings.ts";
 import { adminRoutes } from "./routes/admin.tsx";
+import { chatRoutes } from "./routes/chat.ts";
 import { liveRoutes } from "./routes/live.tsx";
 import { publicRoutes } from "./routes/public.tsx";
 import { siteRoutes } from "./routes/site.ts";
@@ -125,6 +126,8 @@ export function createApp() {
       await next();
     }
 
+    // Açılan sohbet bağlantısı (WebSocket, 101) olduğu gibi döner: yanıtın kopyalanması bağlantıyı koparır.
+    if (c.res.status === 101) return;
     let response = c.res;
     try {
       response.headers.set("X-Request-Id", requestId);
@@ -150,6 +153,7 @@ export function createApp() {
 
   app.route("/", siteRoutes);
   app.route("/", liveRoutes);
+  app.route("/", chatRoutes);
   app.route("/yonetim", adminRoutes);
   app.route("/", publicRoutes);
 

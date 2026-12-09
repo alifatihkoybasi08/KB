@@ -31,7 +31,10 @@ export function cacheKey(url: string): Request {
 export function pageCache(): MiddlewareHandler<AppEnv> {
   return async (c, next) => {
     const seconds = c.var.config.publicCacheSeconds;
-    if (c.req.method !== "GET" || seconds === 0 || previewThemeFromUrl(c.req.url)) return next();
+    // WebSocket bağlantı istekleri (sohbet) önbelleğe hiç uğramaz.
+    if (c.req.method !== "GET" || seconds === 0 || c.req.header("Upgrade") || previewThemeFromUrl(c.req.url)) {
+      return next();
+    }
 
     const cache = caches.default;
     const key = cacheKey(c.req.url);

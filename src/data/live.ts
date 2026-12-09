@@ -53,6 +53,14 @@ export async function getStreamStatus(
   return db.prepare("SELECT id, status, starts_at FROM live_streams WHERE id = ?").bind(id).first();
 }
 
+/** Sohbetin kuralları için yayının durumu ve sohbet modu. */
+export async function getStreamChat(
+  db: D1Database,
+  id: number,
+): Promise<{ id: number; status: LiveStatus; starts_at: string; chat_mode: ChatMode } | null> {
+  return db.prepare("SELECT id, status, starts_at, chat_mode FROM live_streams WHERE id = ?").bind(id).first();
+}
+
 /** Geçmiş yayınların kayıtlarının bulunduğu seri (panelde seçilir); yoksa ya da gizliyse null. */
 export function pastSeriesQuery(db: D1Database, seriesId: number): D1PreparedStatement {
   return db.prepare("SELECT slug FROM video_series WHERE id = ? AND is_active = 1").bind(seriesId);

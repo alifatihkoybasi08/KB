@@ -102,13 +102,14 @@ export interface ContentFilter {
 }
 
 /**
- * extraWords: yönetim panelinden eklenen düz kelimeler. "+kök" biçimindeki giriş ekli halleri de yakalar
- * (en az MIN_PREFIX harf), "!kelime" yanlış alarmı düzeltir, düz kelime yalnız kendisini yakalar.
+ * Yönetim panelinden eklenen düz kelimelerin özetleri. "+kök" biçimindeki giriş ekli halleri de yakalar
+ * (en az MIN_PREFIX harf), "!kelime" yanlış alarmı düzeltir, düz kelime yalnız kendisini yakalar. Tarayıcıya
+ * kelimelerin kendisi değil bu özetler gönderilir (canlı sohbetteki ön uyarı için).
  */
-export function createContentFilter(data: ContentFilterData, extraWords: readonly string[] = []): ContentFilter {
-  const exact = new Set(data.exact);
-  const prefix = new Set(data.prefix);
-  const allow = new Set(data.allow);
+export function extraFilterData(extraWords: readonly string[]): ContentFilterData {
+  const exact = new Set<string>();
+  const prefix = new Set<string>();
+  const allow = new Set<string>();
   for (const raw of extraWords) {
     const entry = raw.trim();
     if (!entry) continue;
@@ -119,6 +120,23 @@ export function createContentFilter(data: ContentFilterData, extraWords: readonl
     else if (mode === "!") allow.add(hash(word));
     else exact.add(hash(word));
   }
+  return { exact: [...exact], prefix: [...prefix], allow: [...allow] };
+}
+
+export function mergeFilterData(base: ContentFilterData, extra: ContentFilterData): ContentFilterData {
+  return {
+    exact: [...base.exact, ...extra.exact],
+    prefix: [...base.prefix, ...extra.prefix],
+    allow: [...base.allow, ...extra.allow],
+  };
+}
+
+/** extraWords: yönetim panelinden eklenen düz kelimeler (extraFilterData). */
+export function createContentFilter(data: ContentFilterData, extraWords: readonly string[] = []): ContentFilter {
+  const extra = extraFilterData(extraWords);
+  const exact = new Set([...data.exact, ...extra.exact]);
+  const prefix = new Set([...data.prefix, ...extra.prefix]);
+  const allow = new Set([...data.allow, ...extra.allow]);
 
   const isBlocked = (candidate: string): boolean => {
     const hashes = prefixHashes(candidate);

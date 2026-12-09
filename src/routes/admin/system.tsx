@@ -23,6 +23,7 @@ import { readStoredEmail } from "../../lib/email.ts";
 import { HttpError } from "../../lib/http.ts";
 import { purgePages } from "../../lib/page-cache.ts";
 import { loadSettings, type Settings } from "../../lib/settings.ts";
+import { refreshOpenChatRooms } from "../../services/chat.ts";
 import type { AppEnv } from "../../types.ts";
 import {
   AccountView,
@@ -345,6 +346,8 @@ async function saveForm(c: AdminCtx, form: SettingsForm, kind: "page" | "setting
   const result = await saveSettingsForm(c.env, form, { value, images, version }, admin.email);
   if (!result.ok) return fail(result.errors, result.errors._ ? 409 : 422);
   purge(c, form.purge);
+  // Yasaklı kelimeler canlı sohbette de kullanılır: açık sohbet odaları yeni listeyi hemen okur.
+  if (form.key === "moderation") await refreshOpenChatRooms(c.env);
   const location = kind === "page" ? `/yonetim/sayfalar/${form.slug}` : `/yonetim/ayarlar#form-${form.slug}`;
   return redirectWith(c, location, { kind: "success", message: `“${form.title}” kaydedildi.` });
 }

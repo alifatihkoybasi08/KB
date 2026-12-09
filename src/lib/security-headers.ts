@@ -8,6 +8,11 @@ export const YOUTUBE_EMBED_ORIGIN = "https://www.youtube-nocookie.com";
 const ANALYTICS_SCRIPT_ORIGIN = "https://static.cloudflareinsights.com";
 const ANALYTICS_CONNECT_ORIGIN = "https://cloudflareinsights.com";
 
+/** Sitenin WebSocket kökeni: https -> wss, http -> ws. */
+export function socketOrigin(siteUrl: URL): string {
+  return `${siteUrl.protocol === "https:" ? "wss:" : "ws:"}//${siteUrl.host}`;
+}
+
 export function contentSecurityPolicy(config: AppConfig, needs: CspNeeds): string {
   const scripts = ["'self'"];
   const frames: string[] = [];
@@ -19,6 +24,8 @@ export function contentSecurityPolicy(config: AppConfig, needs: CspNeeds): strin
     frames.push(TURNSTILE_ORIGIN);
   }
   if (needs.youtube) frames.push(YOUTUBE_EMBED_ORIGIN);
+  // 'self' WebSocket adreslerini her tarayıcıda kapsamaz: sitenin kendi wss:// (yerelde ws://) adresi açıkça yazılır.
+  if (needs.chat) connect.push(socketOrigin(config.siteUrl));
   if (config.analyticsToken) {
     scripts.push(ANALYTICS_SCRIPT_ORIGIN);
     connect.push(ANALYTICS_CONNECT_ORIGIN);

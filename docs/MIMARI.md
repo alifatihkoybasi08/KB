@@ -14,7 +14,9 @@ Bu belge sitenin nasıl çalıştığını ve hangi kurallara göre yazıldığ�
                        │                                ├─ R2 MEDIA: açık görseller      │
                        │                                ├─ Cache API: sayfa önbelleği    │
                        │                                ├─ Turnstile: bot koruması       │
-                       │                                └─ send_email: bildirimler       │
+                       │                                ├─ send_email: bildirimler       │
+ İzleyici ──WebSocket─▶│                                └─ Durable Objects: canlı sohbet │
+                       │                                   (yayın başına bir oda)        │
                        │  Zamanlanmış görevler: dakikada bir (canlı yayının durumu)       │
                        │                        15 dakikada bir (e-posta, depo temizliği) │
                        │                        her gece (YouTube eşitlemesi, saklama)    │
@@ -57,12 +59,14 @@ Bu belge sitenin nasıl çalıştığını ve hangi kurallara göre yazıldığ�
 | `questions`, `question_images`                          | Öğrenci soruları, cevaplar, soru/çözüm fotoğrafları                          |
 | `question_votes`                                        | Ziyaretçi oyları: cihaz özeti başına tek oy (30 gün; sayılar sorudadır)      |
 | `announcements`, `social_links`                         | Duyuru şeridi, sosyal medya bağlantıları                                     |
-| `live_streams`                                          | Canlı yayınlar: başlık, YouTube kimliği, saat (UTC), durum, sohbet kuralları |
+| `live_streams`                                          | Canlı yayınlar: başlık, YouTube kimliği, saat (UTC), durum, sohbet modu      |
 | `contact_messages`                                      | İletişim formu mesajları                                                     |
 | `email_outbox`                                          | Giden e-posta kuyruğu (alıcı ve içerik şifreli)                              |
 | `storage_trash`                                         | Depodan silinecek dosyalar (aşağıda: "Depo ile veritabanının tutarlılığı")   |
 
 Şema `migrations/` altındadır; değişiklik yeni bir göç dosyasıyla yapılır, eski göç dosyası değiştirilmez.
+Canlı sohbetin mesajları, takma adları ve engelleri D1'de değil, yayının sohbet odasında (Durable Object'in kendi
+SQLite deposunda) en çok 24 saat durur (aşağıda: "Canlı sohbet").
 
 ## Yönetim paneline giriş
 
@@ -150,6 +154,89 @@ Hoca yayını YouTube'da "Liste dışı" olarak açar; ziyaretçi yayını sited
   listesine ekler; gecelik eşitleme videoyu siteye getirir. Yayın sayfasındaki "Geçmiş yayınların kayıtları"
   bağlantısı panelde seçilen serinin Videolar sayfasındaki yerine gider.
 
+## Canlı sohbet
+
+Sohbet yalnız yayın sayfasındadır ve yayın planlıyken ya da sürerken açıktır. Her yayının bir sohbet odası
+vardır: SQLite tabanlı bir Durable Object (`src/chat/room.ts`, sınıf `ChatRoom`, bağ `CHAT_ROOMS`; Workers
+ücretsiz planı yalnız SQLite tabanlı Durable Object'leri destekler). Odanın adı yayının numarasından türetilir
+(`yayin-<numara>`); bir yayının bütün izleyicileri aynı odaya bağlanır. Sorgulama (polling) yerine WebSocket
+seçildi: bin izleyicinin birkaç saniyede bir sorması ücretsiz planın günlük 100.000 istek sınırını aşar.
+
+```text
+ Tarayıcı ──WebSocket /api/canli-yayin/sohbet?yayin=N──▶ Worker ──▶ Sohbet odası (Durable Object)
+          ──POST /api/canli-yayin/sohbet/katil─────────▶ Worker    SQLite: mesajlar, takma adlar, engeller
+            (takma ad + Turnstile → imzalı bilet, 5 dk)            (en çok 24 saat)
+ Panel ──WebSocket /yonetim/canli-sohbet/N/baglan (yalnız dinler)──▶ oda
+       ──form (onayla, sil, engelle, mod…) ─▶ Worker ──RPC──▶ oda
+```
+
+- **Bağlantı** (`src/routes/chat.ts`): Worker bağlantıyı açmadan önce kökeni (yalnız sitenin kendi sayfaları),
+  yayını (yoksa 404, bittiyse 410) denetler; cihaz ve IP özetlerini (HMAC) başlıkla odaya iletir. Odaya Worker
+  dışından ulaşılamaz. Oda **WebSocket Hibernation API** ile çalışır: boşta kalınca bellekten çıkar, bağlantılar
+  açık kalır ve beklerken süre ücreti işlemez. Bağlantıya özgü bilgi (yayın, rol, cihaz özeti, açılış anı)
+  bağlantının ekinde durur. Tarayıcı 30 saniyede bir `ping` gönderir; oda uyandırılmadan `pong` ile cevaplanır
+  (`setWebSocketAutoResponse`). CSP'nin `connect-src` yönergesine sitenin kendi `wss://` adresi eklenir (yalnız
+  sohbetli sayfada).
+- **Protokol** (`src/shared/chat.ts`): JSON çerçeveler, kısa alan adlarıyla. Bağlanan tarayıcıya önce odanın durumu
+  (`hello`: mod, yavaş mod, yayının durumu, sunucu saati, bu cihazın takma adı ve onay bekleyen mesajları) ve son
+  50 mesaj (`history`) gider; sonra yeni mesaj (`msg`), silme (`del`), temizleme (`clear`), mod (`mode`), yayın
+  durumu (`status`) ve bitiş (`end`) çerçeveleri gelir. Yönetim ekranının bağlantısı ayrıca onay kuyruğunu,
+  engelleri ve izleyici sayısını alır; yalnız dinler, işlemler panelin formlarıyla (oturum ve CSRF denetiminden
+  geçerek) yapılır ve Worker odayı RPC ile çağırır.
+- **Katılım:** İzleyici okumak için katılmaz; yazmak için takma ad seçer. Ad tarayıcıda denetlenir (yalnız
+  uyarı), Worker'da kesin olarak: uzunluk, izinli karakterler, içerik filtresi ve panelden eklenen kelimeler,
+  ayrılmış adlar ("hoca", "yönetici", "admin" içerenler ve panelde yönetici mesajları için seçilen ad). Sonra
+  Turnstile doğrulanır ve kısa ömürlü (5 dakika), imzalı bir **sohbet bileti** verilir (`src/lib/chat-ticket.ts`:
+  yayın, cihaz özeti, takma ad, süre; HMAC). Bilet bağlantıdan odaya gönderilir; oda imzayı, süreyi, yayını ve
+  cihazı denetler, takma adın bu odada başka bir cihaza ait olmadığına bakar. Cihaz, soru oylarındaki rastgele
+  cihaz çerezinin özetiyle tanınır: aynı tarayıcının bütün sekmeleri aynı adla yazar.
+- **Modlar** (yayının kaydında; panelde yayının kaydından ya da Canlı sohbet ekranından değişir): `closed` (kimse
+  yazamaz), `admins` (yalnız yönetici, panelden), `approval` (izleyicinin mesajı onay kuyruğuna düşer; yazan
+  "onay bekliyor" görür; onaylanınca herkese görünür, reddedilirse yalnız yazanı "onaylanmadı" görür), `open`
+  (kurallardan geçen mesaj hemen görünür). Mod ya da yavaş mod değişince, yayın bitince ya da silinince, yasaklı
+  kelimeler değişince Worker ilgili odaları uyarır (`src/services/chat.ts`, `refresh`); oda ayarları D1'den
+  yeniden okur ve değişeni bağlı herkese hemen bildirir. Uyarı bir sebeple ulaşmazsa oda ayarları en çok bir
+  dakikada bir kendisi yeniden okur. Mod değişikliği de sürüm koşuluna bağlıdır (409).
+- **Filtre ve sınırlar** (`LIMITS.chat`, `src/shared/limits.ts`): mesaj en çok 300 karakter; bağlantı, alan adı,
+  IP ve e-posta adresi yasak; içerik filtresi (`src/shared/content-filter.ts`) panelden eklenen kelimelerle
+  birlikte. Tarayıcı aynı denetimi gönderimden önce yapıp uyarır, kararı oda verir. Yavaş mod (yayın başına,
+  panelden), cihaz başına dakikada 6 mesaj, cihaz başına bir yayına 5, aynı ağdan (IP) 100 bağlantı; onay
+  kuyruğu en çok 300 mesaj. Bir bağlantıdan 10 saniyede 20'den çok ya da 4096 karakterden uzun çerçeve gelirse
+  bağlantı kapatılır.
+- **Moderasyon:** silme, engelleme (izleyicinin bütün mesajları silinir; engel yalnız o yayında ve en çok 24
+  saat), engeli kaldırma, onay ve ret, sohbeti temizleme, yönetici olarak yazma (panelde seçilen adla ve
+  rozetle). İşlem kaydına işlem ve yayın yazılır; takma ad ya da mesaj yazılmaz (24 saat kuralı).
+- **Yayının bitmesi:** YouTube bitişi bildirince, panelde "Yayını bitir"e basılınca ya da başlangıçtan 12 saat
+  geçince oda izleyicilere önce yayının durumunu (sayfadaki sayaç "Yayın sona erdi"ye döner), sonra bitişi
+  bildirir ve izleyici bağlantılarını 4000 koduyla kapatır; tarayıcı yeniden bağlanmaz. Yönetim ekranı açık
+  kalır. Yayın silinirse bütün bağlantılar kapanır ve odanın bütün depolaması silinir.
+- **Yeniden bağlanma** (`src/client/chat.ts`): kopan bağlantı artan aralıklarla (1, 2, 4, 8, 16, en çok 30
+  saniye; her bekleme yarısıyla tamamı arasında rastgele, sunucu yeniden açılınca herkes aynı anda bağlanmasın)
+  yeniden açılır. Gelen son mesajlarla ekran birleştirilir: arada gelenler eklenir, arada silinenler kalkar.
+  Bağlantı açıkken yayın sayfası durum sorgusunu (yukarıda, geri sayım) yapmaz; saati ve durumu bağlantıdan
+  alır. Bağlantı koparsa sorgu kaldığı yerden sürer.
+- **Saklama (KVKK):** sohbetle ilgili hiçbir kişisel veri 24 saatten uzun tutulmaz. Mesajlar, onay kuyruğu, takma
+  adlar, cihaz özetleri ve engeller yazıldıkları andan 23 saat 45 dakika sonra odanın zamanlayıcısıyla (alarm)
+  silinir; zamanlayıcı her zaman en eski kaydın silinme anına kurulur. Oda boşalınca ve kişisel veri kalmayınca
+  bütün depolama silinir. IP özeti hiç yazılmaz, yalnız bağlantı açıkken bağlantının etiketinde durur.
+  Bağlantıların ekleri de bu süreyi aşmasın diye o kadar eski bağlantılar kapatılır (tarayıcı yeniden
+  bağlanır). İşlem kaydı ve D1'de sohbete ait kişisel veri yoktur. Test: `test/integration/chat.test.ts`
+  ("kişisel verilerin saklanması").
+- **Performans:** bir mesaj bir kez JSON'a çevrilir; aynı metin bütün bağlantılara gider. Sık okunanlar (son
+  mesajlar, engeller, kuyruk uzunluğu, yayının ayarları) bellekte tutulur. Ücretsiz planda bir çağrının işlemci
+  süresi 10 ms ile sınırlıdır ve sınır izleyici sayısıyla büyümez; bu yüzden oda bir çağrıda en çok 400
+  bağlantıya gönderir (`LIMITS.chat.fanoutPerCall`). Daha çok izleyici varsa kalanı, odanın kendine yaptığı
+  sonraki çağrılarla (`drain`) gider; her çağrının kendi işlemci süresi vardır. Bekleyen gönderim varken gelen
+  yeni çerçeve sıraya girer; her bağlantı çerçeveleri gönderildikleri sırayla alır. Bu ek çağrılar istek sayılır:
+  1000 izleyicide mesaj başına 2 ek istek.
+- **Yük testi** (`scripts/sohbet-yuk-testi.mjs`, CI'da çalışmaz): kendi yerel sunucusunu kendi veri klasörüyle
+  açar, 1000 (ya da `--izleyici` ile verilen sayıda) WebSocket istemcisi bağlar, yazanları katıştırır ve sürekli
+  akışta ve patlamada gecikmeyi, sohbet odasının çağrı başına süresini (`CHAT_TIMING=1` iken oda her çağrının
+  süresini günlüğe yazar) ve sunucu süreçlerinin işlemci süresini ölçer. Kullanım ve son ölçümler
+  [YAYINA-ALMA.md](YAYINA-ALMA.md) belgesinin "İzleme ve sınırlar" bölümündedir.
+- **Önizleme:** statik önizleme kopyasında sohbet çalışmaz; sohbet bölümünün yerinde bunu söyleyen bir not
+  görünür (`scripts/onizleme/`).
+
 ## Tutarlılık kuralları
 
 **Toplu işlemler.** Birbirine bağlı yazmalar tek bir D1 toplu işleminde (`batch`) yapılır; toplu işlem tek bir
@@ -220,11 +307,13 @@ stillerde sabit renk yoktur.
   vermeden işlenir; tehlikeli bağlantı türleri (`javascript:`, `data:` vb.) reddedilir, dış bağlantılar yeni
   sekmede `noopener noreferrer` ile açılır.
 - **Başlıklar:** Sıkı CSP (satır içi betik yok; YouTube yalnız `youtube-nocookie.com` çerçevesi, Turnstile ve
-  Web Analytics dışında dış kaynak yok), HSTS, çerçeveleme yasağı.
+  Web Analytics dışında dış kaynak yok; WebSocket yalnız sitenin kendi `wss://` adresine), HSTS, çerçeveleme
+  yasağı.
 - **Kişisel veri en aza indirilir (KVKK):** öğrenci e-postası yalnız şifreli ve bildirim gidene kadar, IP/cihaz
   yalnız özet olarak ve 30 gün tutulur (soru oyları dahil; oy sayıları kimseyle ilişkilendirilmeden kalır). Cevapsız sorular (varsayılan 365 gün), reddedilenler (90 gün), iletişim
   mesajları (varsayılan 730 gün), giden e-posta kayıtları (30 gün) ve işlem kaydı (2 yıl) her gece silinir
   (`src/services/maintenance.ts`). Öğrenci sorusunu takip bağlantısından kendisi de kalıcı olarak silebilir.
+  Canlı sohbetin takma adları, mesajları, cihaz özetleri ve engelleri en çok 24 saat tutulur (yukarıda).
 
 ## Zamanlanmış görevler
 
@@ -244,8 +333,12 @@ kalır. YouTube eşitlemesi 50 videoluk her sayfa için iki sorgu yapar ve bir t
   tema renklerinin kontrastı, canlı yayının durumu ve geri sayımı…).
 - `test/integration`: gerçek Workers çalışma ortamında (Miniflare) uçtan uca istekler: soru gönderme, cevaplama,
   çakışma (409), depo tutarlılığı, saklama süreleri, YouTube eşitlemesinin sorgu ve istek sayıları, tema seçimi,
-  önizleme ve önbellek, canlı yayın kayıtları ve dakikalık YouTube denetimi.
+  önizleme ve önbellek, canlı yayın kayıtları ve dakikalık YouTube denetimi; canlı sohbet (gerçek WebSocket
+  bağlantılarıyla: katılım, modlar, filtre ve sınırlar, moderasyon, yayının bitmesi, oda uykudan uyanınca
+  süreklilik, çok izleyicide parça parça gönderim, kişisel verilerin 24 saat dolmadan silinmesi).
 - `test/e2e`: Playwright ile gerçek tarayıcıda masaüstü ve telefon boyutunda: menüler, kitap bağlantıları,
   video oynatıcı, fotoğraflı soru, takip ve silme, yönetici girişi (TOTP kurulumu dahil), cevaplama ve yayınlama,
   tema önizlemesi ve seçimi, canlı yayın penceresi (cihaz saati yanlışken geri sayım, küçültme, düzen kayması,
-  betik kapalıyken görünüm).
+  betik kapalıyken görünüm), canlı sohbet (onaylı mod ve moderasyon, bağlantı kopunca yeniden bağlanma ve
+  kaçırılan mesajlar, yayın bitince sohbetin kapanması, betik kapalıyken görünüm).
+- `scripts/sohbet-yuk-testi.mjs`: canlı sohbetin yük testi; elle çalıştırılır (yukarıda).

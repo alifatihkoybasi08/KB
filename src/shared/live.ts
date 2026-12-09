@@ -7,6 +7,17 @@ export type LiveStatus = (typeof LIVE_STATUSES)[number];
 export const CHAT_MODES = ["closed", "admins", "approval", "open"] as const;
 export type ChatMode = (typeof CHAT_MODES)[number];
 
+/** Yayın durumlarının paneldeki kısa adları. */
+export const LIVE_STATUS_LABELS: Record<LiveStatus, string> = { planned: "Planlandı", live: "Canlı", ended: "Bitti" };
+
+/** Sohbet modlarının paneldeki adları. */
+export const CHAT_MODE_LABELS: Record<ChatMode, string> = {
+  closed: "Yorum kapalı",
+  admins: "Sadece yönetici",
+  approval: "Yönetici Onaylı Paylaşım",
+  open: "Herkese Açık",
+};
+
 const MINUTE = 60 * 1000;
 const HOUR = 60 * MINUTE;
 

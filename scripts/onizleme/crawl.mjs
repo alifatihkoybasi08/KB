@@ -19,6 +19,9 @@
 //     adresleri (?tema=...) taranmaz, temayı sayfa çizilmeden önce _onizleme/tema.js uygular;
 //   * canlı yayın sayacının sunucudan okuduğu saat yanıtı tarayıcıda üretilir (_onizleme/onizleme.js); yayın
 //     saati geçtiyse yayın bir sonraki haftaya alınır ki geri sayım penceresi görünsün;
+//   * canlı sohbet sunucuyla canlı bağlantı (WebSocket) ister, burada çalışmaz: yayın sayfasında sohbetin
+//     başlığı ve kuralları kalır, mesaj penceresi ve formların yerine bunu anlatan bir not gelir, sohbet betiği
+//     yüklenmez; paneldeki Canlı sohbet ekranı bağlantı açmaz, durum satırında aynı bilgi görünür;
 //   * giriş, doğrulama, çıkış ve API adresleri taranmaz.
 import { createHash } from "node:crypto";
 import { mkdir, readdir, rm, stat, writeFile } from "node:fs/promises";
@@ -72,8 +75,15 @@ const SEEDS = [
   // Her temanın site simgesi (sayfalar yalnız kayıtlı temanınkini gösterir).
   ...Object.values(ASSETS.favicons),
 ];
-// Taranmayan adresler: giriş/doğrulama/çıkış ekranları, API ve kaynak haritaları.
-const NO_CRAWL = [/^\/yonetim\/(giris|dogrulama|cikis)(\/|$)/, /^\/api\//, /\.map$/];
+// Taranmayan adresler: giriş/doğrulama/çıkış ekranları, API, kaynak haritaları; canlı sohbetin betiği ve
+// yönetim ekranının bağlantı adresi (sohbet önizlemede çalışmaz; aşağıda, stubChat).
+const NO_CRAWL = [
+  /^\/yonetim\/(giris|dogrulama|cikis)(\/|$)/,
+  /^\/api\//,
+  /\.map$/,
+  /^\/assets\/js\/chat-[A-Z0-9]+\.js$/,
+  /^\/yonetim\/canli-sohbet\/\d+\/baglan$/,
+];
 // Açılınca durum değiştiren sayfalar (mesaj "okundu" olur): en sona bırakılır ki diğer sayfalardaki sayılar
 // tutarlı kalsın.
 const DEFERRED = [/^\/yonetim\/mesajlar\/\d+$/];
@@ -378,6 +388,42 @@ function rewriteHtml(html, pageUrl) {
   return output;
 }
 
+// Canlı sohbet sunucuyla canlı bağlantı (WebSocket) ister; statik kopyada çalışmaz. Sayfa, bağlantı adresleri
+// önek almadan (rewriteHtml'den önce) düzenlenir.
+const CHAT_NOTE =
+  "Sohbet bu önizleme kopyasında çalışmaz, çünkü sunucuyla canlı bağlantı gerektirir. Gerçek sitede izleyiciler " +
+  "takma adla katılıp yazar ve mesajlar herkese anında görünür; Kadir Hoca sohbeti yönetim panelindeki Canlı " +
+  "sohbet ekranından yönetir.";
+const MOD_NOTE =
+  "Önizleme kopyası: canlı akış burada çalışmaz. Gerçek panelde mesajlar, onay kuyruğu ve bağlı izleyici sayısı " +
+  "sayfa yenilenmeden gelir.";
+
+function stubChat(html) {
+  let output = html;
+  if (output.includes("data-chat-stream=")) {
+    // Yayın sayfası: başlık ve kurallar kalır; mesaj penceresi, formlar ve betik kapalıyken görünen not gider.
+    const start = output.indexOf('<div class="chat__window">');
+    const end = start === -1 ? -1 : output.indexOf("</noscript>", start);
+    if (end === -1) throw new Error("Sohbet bölümü beklenen biçimde değil");
+    output =
+      output.slice(0, start) +
+      `<p class="chat__note onizleme-sohbet" data-onizleme-sohbet>${CHAT_NOTE}</p>` +
+      output.slice(end + "</noscript>".length);
+    output = output.replace(/ data-chat-stream="\d+"/, "");
+    const before = output;
+    output = output.replace(/<script type="module" src="\/assets\/js\/chat-[A-Z0-9]+\.js"><\/script>/, "");
+    if (output === before) throw new Error("Sohbet betiği bulunamadı");
+  }
+  if (output.includes("data-mod-socket=")) {
+    // Paneldeki Canlı sohbet ekranı: bağlantı açılmaz, durum satırında açıklama görünür.
+    output = output.replace(/ data-mod-socket="[^"]*"/, "");
+    const before = output;
+    output = output.replace(/(<p class="mod__status" data-mod-status[^>]*>)[^<]*(<\/p>)/, `$1${MOD_NOTE}$2`);
+    if (output === before) throw new Error("Canlı sohbet ekranının durum satırı bulunamadı");
+  }
+  return output;
+}
+
 const ROBOTS = '<meta name="robots" content="noindex, nofollow"/>';
 const PREVIEW_STYLE = `<link rel="stylesheet" href="${ROOT}/_onizleme/onizleme.css"/>`;
 // Önizleme betiği sitenin betiğinden önce çalışmalı: canlı yayın sayacı açılır açılmaz saat yanıtını ister ve
@@ -462,7 +508,7 @@ for (const record of records.values()) {
   let body = record.body;
   if (record.kind === "html") {
     const isAdmin = record.url.pathname === "/yonetim" || record.url.pathname.startsWith("/yonetim/");
-    body = decorateHtml(rewriteHtml(body.toString("utf8"), record.url), isAdmin);
+    body = decorateHtml(rewriteHtml(stubChat(body.toString("utf8")), record.url), isAdmin);
   } else if (record.kind === "css") {
     body = rewriteCss(body.toString("utf8"), record.url);
   } else if (record.kind === "js") {
@@ -545,6 +591,7 @@ await writeFile(
   cursor: pointer;
 }
 .onizleme-uyari button:focus-visible { outline: 3px solid var(--highlight, #c5dd37); outline-offset: 3px; }
+.chat .onizleme-sohbet { padding: 16px 20px; line-height: 1.5; }
 `,
 );
 await writeFile(

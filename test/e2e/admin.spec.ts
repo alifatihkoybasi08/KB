@@ -2,14 +2,14 @@
 // sitenin renk temasının değiştirilmesi.
 import { expect, test } from "@playwright/test";
 import { base32Decode, currentStep, totpCode } from "../../src/lib/totp.ts";
-import { askQuestion, watchErrors } from "./support.ts";
+import { adminEmail, askQuestion, rememberTotp, watchErrors } from "./support.ts";
 
 test("öğretmen giriş yapar, doğrulamayı kurar ve gelen soruyu cevaplayıp yayınlar", async ({
   page,
   browser,
 }, testInfo) => {
   // Her proje ayrı bir yönetici hesabıyla girer (iki adımlı doğrulama hesap başına bir kez kurulur).
-  const email = testInfo.project.name === "mobil" ? "yonetici@demo.test" : "hoca@demo.test";
+  const email = adminEmail(testInfo);
   const question = `Hocam, "göz" sözcüğü bu cümlede hangi anlamda kullanılmış? (${testInfo.project.name} paneli)`;
 
   // Öğrenci soruyu ayrı bir tarayıcı oturumundan gönderir.
@@ -28,9 +28,12 @@ test("öğretmen giriş yapar, doğrulamayı kurar ve gelen soruyu cevaplayıp y
   const secret = (await page.locator("code.secret").textContent())?.replace(/\s+/g, "") ?? "";
   const key = base32Decode(secret);
   expect(key).not.toBeNull();
-  await page.getByLabel("Uygulamadaki 6 haneli kod").fill(await totpCode(key ?? new Uint8Array(), currentStep()));
+  const step = currentStep();
+  await page.getByLabel("Uygulamadaki 6 haneli kod").fill(await totpCode(key ?? new Uint8Array(), step));
   await page.getByRole("button", { name: "Kurulumu tamamla" }).click();
   await expect(page.locator("ul.recovery li")).toHaveCount(10);
+  // Sonraki testler (ör. canlı sohbet) aynı hesapla yeniden girer.
+  await rememberTotp(testInfo, email, { secret, step });
   await page.getByRole("link", { name: "Kaydettim, devam et" }).click();
   await expect(page).toHaveURL(/\/yonetim$/);
 

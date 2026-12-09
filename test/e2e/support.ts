@@ -1,5 +1,8 @@
 // Uçtan uca testlerin ortak yardımcıları.
-import { expect, type Page } from "@playwright/test";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { type Cookie, expect, type Page, type TestInfo } from "@playwright/test";
+import { base32Decode, currentStep, totpCode } from "../../src/lib/totp.ts";
 import { JPEG_24x16 } from "../fixtures/images.ts";
 
 /** Sayfadaki JavaScript hatalarını ve konsol hatalarını toplar; test sonunda boş olmalıdır. */
@@ -51,4 +54,86 @@ export async function askQuestion(page: Page, text: string, options: { photo?: b
   const url = (await page.locator("#takip-baglantisi").textContent())?.trim() ?? "";
   expect(url).toMatch(/\/soru-takip#[A-Za-z0-9_-]{43}$/);
   return url;
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Yönetim paneline giriş
+
+/** Her proje ayrı bir yönetici hesabıyla girer (iki adımlı doğrulama hesap başına bir kez kurulur). */
+export function adminEmail(testInfo: TestInfo): string {
+  return testInfo.project.name === "mobil" ? "yonetici@demo.test" : "hoca@demo.test";
+}
+
+interface TotpState {
+  secret: string;
+  /** Son kullanılan adım: aynı kod ikinci kez kabul edilmez. */
+  step: number;
+  /** Son girişin oturum çerezleri: sonraki testler yeniden kod girmeden aynı oturumla girer. */
+  cookies?: Cookie[];
+}
+
+// Doğrulama anahtarı, kurulumdan sonraki girişler için testlerin çıktı klasöründe tutulur. Klasör her
+// çalıştırmanın başında silinir; sunucu da her çalıştırmada temiz veriyle açılır.
+function totpFile(testInfo: TestInfo, email: string): string {
+  return path.join(testInfo.project.outputDir, ".dogrulama", `${email}.json`);
+}
+
+/** Kurulan doğrulamanın anahtarını ve kullanılan adımı saklar (sonraki girişler için). */
+export async function rememberTotp(testInfo: TestInfo, email: string, state: TotpState): Promise<void> {
+  const file = totpFile(testInfo, email);
+  await mkdir(path.dirname(file), { recursive: true });
+  await writeFile(file, JSON.stringify(state));
+}
+
+/**
+ * Projenin yönetici hesabıyla panele girer. Doğrulama kurulmamışsa kurar (uygulamanın yerine kodu test
+ * üretir); kurulmuşsa saklanan anahtarla kodu girer.
+ */
+export async function signInAdmin(page: Page, testInfo: TestInfo): Promise<void> {
+  const email = adminEmail(testInfo);
+  const saved = await readTotp(testInfo, email);
+  if (saved?.cookies) {
+    // Önceki testin oturumu hâlâ geçerliyse kod girilmez (kodlar 30 saniyede bir değişir, tekrar kullanılamaz).
+    await page.context().addCookies(saved.cookies);
+    await page.goto("/yonetim");
+    if (new URL(page.url()).pathname === "/yonetim") return;
+    await page.context().clearCookies();
+  }
+  await page.goto("/yonetim/giris");
+  await page.getByLabel("Hesap").selectOption(email);
+  await page.getByRole("button", { name: "Devam et" }).click();
+  await expect(page).toHaveURL(/\/yonetim\/dogrulama/);
+  const setup = page.locator("code.secret");
+  if ((await setup.count()) > 0) {
+    const secret = (await setup.textContent())?.replace(/\s+/g, "") ?? "";
+    const key = base32Decode(secret);
+    if (!key) throw new Error("Doğrulama anahtarı okunamadı.");
+    const step = currentStep();
+    await page.getByLabel("Uygulamadaki 6 haneli kod").fill(await totpCode(key, step));
+    await page.getByRole("button", { name: "Kurulumu tamamla" }).click();
+    await expect(page.locator("ul.recovery li")).toHaveCount(10);
+    await rememberTotp(testInfo, email, { secret, step });
+    await page.getByRole("link", { name: "Kaydettim, devam et" }).click();
+    await expect(page).toHaveURL(/\/yonetim$/);
+    await rememberTotp(testInfo, email, { secret, step, cookies: await page.context().cookies() });
+    return;
+  }
+  if (!saved) throw new Error(`${email} için doğrulama anahtarı saklanmamış.`);
+  const key = base32Decode(saved.secret);
+  if (!key) throw new Error("Saklanan doğrulama anahtarı okunamadı.");
+  // Sunucu bir sonraki adımın kodunu da kabul eder; o da kullanıldıysa yeni adım beklenir.
+  const step = Math.max(currentStep(), saved.step + 1);
+  while (step > currentStep() + 1) await new Promise((resolve) => setTimeout(resolve, 500));
+  await page.locator("#dogrulama-kodu").fill(await totpCode(key, step));
+  await page.getByRole("button", { name: "Giriş yap" }).click();
+  await expect(page).toHaveURL(/\/yonetim$/);
+  await rememberTotp(testInfo, email, { secret: saved.secret, step, cookies: await page.context().cookies() });
+}
+
+async function readTotp(testInfo: TestInfo, email: string): Promise<TotpState | null> {
+  try {
+    return JSON.parse(await readFile(totpFile(testInfo, email), "utf8")) as TotpState;
+  } catch {
+    return null;
+  }
 }

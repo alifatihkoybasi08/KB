@@ -82,6 +82,27 @@ export const SETTINGS_SCHEMAS = {
     /** Geçmiş yayınların kayıtlarının bulunduğu video serisi; 0: seri seçilmedi (Videolar sayfası). */
     pastSeriesId: z.number().int().min(0),
   }),
+  chat: z.object({
+    title: text(40).min(1),
+    rulesTitle: text(60).min(1),
+    rulesMd: text(2000),
+    joinLabel: text(40).min(1),
+    nicknameLabel: text(40).min(1),
+    joinNoteMd: text(600),
+    placeholder: text(60).min(1),
+    sendLabel: text(30).min(1),
+    emptyText: text(120).min(1),
+    closedText: text(200).min(1),
+    adminsText: text(200).min(1),
+    approvalText: text(200).min(1),
+    pendingLabel: text(40).min(1),
+    rejectedLabel: text(60).min(1),
+    blockedText: text(200).min(1),
+    endedText: text(200).min(1),
+    /** Yönetici mesajlarında görünen ad; izleyiciler bu adı ve benzerlerini takma ad olarak alamaz. */
+    adminName: text(24).min(2),
+    adminBadge: text(20).min(1),
+  }),
 } as const;
 
 export type SettingsKey = keyof typeof SETTINGS_SCHEMAS;
@@ -138,7 +159,7 @@ export const DEFAULT_SETTINGS: Settings = {
   },
   kvkk: {
     bodyMd: DEFAULT_KVKK_MD,
-    updatedOn: "8 Aralık 2026",
+    updatedOn: "9 Aralık 2026",
   },
   questions: {
     open: true,
@@ -174,6 +195,33 @@ export const DEFAULT_SETTINGS: Settings = {
       "Şu an planlanmış bir canlı yayın yok. Yeni bir yayın planlandığında burada ve ana sayfada geri sayımla duyurulur.",
     pastLabel: "Geçmiş yayınların kayıtları",
     pastSeriesId: 0,
+  },
+  chat: {
+    title: "Sohbet",
+    rulesTitle: "Sohbet kuralları",
+    rulesMd: [
+      "- Saygılı ol; hakaret, küfür ve kişisel saldırı içeren mesajlar silinir.",
+      "- Bağlantı, e-posta adresi ya da telefon numarası paylaşma.",
+      "- Kendinle ya da başkalarıyla ilgili kişisel bilgi yazma.",
+      "- Konu dışı mesajlarla sohbeti doldurma; sorularını derse dair tut.",
+      "- Kurallara uymayanlar sohbetten engellenebilir.",
+    ].join("\n"),
+    joinLabel: "Sohbete katıl",
+    nicknameLabel: "Takma ad",
+    joinNoteMd:
+      "Takma adın ve mesajların yalnız bu sohbet için kullanılır ve en çok 24 saat saklanır. Ayrıntılar [KVKK Aydınlatma Metni](/kvkk)'nde.",
+    placeholder: "Mesajını yaz",
+    sendLabel: "Gönder",
+    emptyText: "Henüz mesaj yok.",
+    closedText: "Sohbet şu an kapalı.",
+    adminsText: "Sohbete şu an yalnız yönetici yazabilir.",
+    approvalText: "Mesajlar, yönetici onayladıktan sonra herkese görünür.",
+    pendingLabel: "Onay bekliyor",
+    rejectedLabel: "Onaylanmadı",
+    blockedText: "Bu sohbette mesaj yazman engellendi.",
+    endedText: "Yayın sona erdi; sohbet kapandı.",
+    adminName: "Kadir Hoca",
+    adminBadge: "Yönetici",
   },
 };
 

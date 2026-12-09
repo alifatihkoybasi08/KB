@@ -41,6 +41,12 @@
     // Herkese açık görseller: kitap kapakları, video kapakları, yayınlanan soru ve çözüm fotoğrafları.
     { "binding": "MEDIA", "bucket_name": "kadirbasar-media" }
   ],
+  // Canlı sohbet: her yayın için bir sohbet odası (SQLite tabanlı Durable Object; ücretsiz plan yalnız bunu
+  // destekler). Göç (migrations) sınıfı ilk yayında oluşturur; sınıfın adı değişirse yeni bir göç gerekir.
+  "durable_objects": {
+    "bindings": [{ "name": "CHAT_ROOMS", "class_name": "ChatRoom" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ChatRoom"] }],
   "triggers": {
     // 03:15 UTC (06:15 TSİ): YouTube eşitlemesi ve saklama süresi dolan kayıtların temizliği.
     // Her 15 dakikada bir: bekleyen e-postaların gönderimi ve silinecek fotoğrafların depodan silinmesi.
@@ -91,6 +97,11 @@
         { "binding": "MEDIA", "bucket_name": "kadirbasar-media" }
       ],
       "send_email": [{ "name": "MAILER" }],
+      // Canlı ortam üst düzeyden hiçbir şey devralmaz: sohbet odaları ve göçü burada da tanımlıdır.
+      "durable_objects": {
+        "bindings": [{ "name": "CHAT_ROOMS", "class_name": "ChatRoom" }]
+      },
+      "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ChatRoom"] }],
       "triggers": { "crons": ["15 3 * * *", "*/15 * * * *", "* * * * *"] },
       "vars": {
         "ENVIRONMENT": "production",

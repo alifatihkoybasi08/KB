@@ -142,7 +142,7 @@ Canlı derslerinizi YouTube’da yaparsınız; öğrenciler yayını sitede, **C
    - **Başlangıç (Türkiye saati):** Yayının başlayacağı gün ve saat. Sayaç bu saate göre sayar.
    - **Durum:** Yeni yayında **Planlandı** kalsın; site durumu kendisi günceller (aşağıda).
    - **Açıklama:** İsterseniz yayın sayfasında başlığın altında görünür.
-   - **Sohbet** ve **Yavaş mod:** Yayın sayfasındaki sohbetin kurallarıdır. Sohbet bu sürümde henüz sitede yoktur; bu iki ayar sohbet eklendiğinde kullanılır.
+   - **Sohbet** ve **Yavaş mod:** Yayın sayfasındaki sohbete kimin yazabileceği ve bir öğrencinin iki mesajı arasındaki en kısa süre (aşağıda, “Canlı sohbet”). İkisi de yayın sırasında **Canlı sohbet** ekranından değiştirilebilir.
    - **Ana sayfada geri sayımla göster:** İşaretliyse ana sayfada pencere açılır. İşareti kaldırırsanız yayın yalnız Canlı yayın sayfasında görünür.
 4. **Kaydet**e basın. Pencere ana sayfada hemen görünür.
 
@@ -154,9 +154,47 @@ Birden fazla yayını önceden planlayabilirsiniz. Sitede şu an canlı olan yay
 - Sayaç yayın saatinde sıfıra iner ve **Canlı Yayına Gir** düğmesi çıkar. YouTube’da yayın birkaç dakika geç başlasa da düğme görünür; öğrenci yayın sayfasında oynatıcıyı açıp bekler.
 - Yayını ertelediyseniz **Başlangıç**ı değiştirip kaydedin. Sayaç yeni saate göre sayar (açık sayfalarda birkaç dakika içinde).
 
+### Canlı sohbet
+
+Yayın sayfasında oynatıcının yanında (telefonda altında) bir sohbet bölümü vardır. Sohbet, yayın planlandığı andan bittiği ana kadar açıktır.
+
+- **Okumak** için bir şey gerekmez: sayfayı açan herkes mesajları canlı görür.
+- **Yazmak** için öğrenci bir **takma ad** yazıp **Sohbete katıl**a basar; katılmadan önce kısa bir bot doğrulaması yapılır (çoğu zaman kendiliğinden geçer). Ad, e-posta ya da üyelik istenmez. Site uygunsuz kelime ya da bağlantı içeren adları ve sizinle karışabilecek adları (“Hoca”, “Yönetici”, “Admin” içerenler ve yönetici mesajlarında görünen adınız) kabul etmez. Bir ad aynı sohbette yalnız bir kişinin olur.
+- Mesajlar en çok 300 karakterdir. Bağlantı, alan adı, e-posta adresi ya da yasaklı kelime içeren mesaj gönderilmez; öğrenci nedenini mesaj kutusunun altında görür. Bir öğrenci dakikada en çok 6 mesaj gönderebilir.
+- Öğrencinin bağlantısı koparsa sayfa kendisi yeniden bağlanır ve arada yazılan mesajları getirir.
+- **Sohbet modu** sohbete kimin yazabileceğini belirler:
+
+| Mod                          | Ne olur?                                                                                                                                                                |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Yorum kapalı**             | Kimse yazamaz; yazılmış mesajlar görünmeye devam eder.                                                                                                                  |
+| **Sadece yönetici**          | Yalnız siz (Canlı sohbet ekranından) yazarsınız; öğrenciler okur.                                                                                                       |
+| **Yönetici Onaylı Paylaşım** | Öğrencinin mesajı önce size gelir, onayladığınızda herkese görünür. Yazan öğrenci kendi mesajını “Onay bekliyor” etiketiyle görür. Yeni yayınlarda bu mod seçili gelir. |
+| **Herkese Açık**             | Kurallardan geçen mesaj hemen herkese görünür.                                                                                                                          |
+
+- **Yavaş mod:** Bir öğrencinin iki mesajı arasında geçmesi gereken en kısa süre (saniye, en çok 600). Kalabalık yayınlarda 10–30 saniye sohbeti okunur tutar. 0: kapalı.
+
+Mod ve yavaş mod, yayının kaydında (**Canlı yayınlar** → yayın → **Sohbet**, **Yavaş mod**) ya da yayın sırasında **Canlı sohbet** ekranında değişir. Değişiklik sayfayı açık olan herkese hemen yansır; kimsenin sayfayı yenilemesi gerekmez.
+
+### Sohbeti yönetmek: Canlı sohbet ekranı
+
+Sol menüde **Canlı yayın → Canlı sohbet**. Ekran, sitede görünen yayının (şu an canlı olan, yoksa en yakın planlı yayın) sohbetini açar. Başka bir yayının sohbeti için yayını açıp **Canlı sohbeti yönet** düğmesine basın. Yayın sırasında bu ekranı açık tutun: mesajlar sayfa yenilenmeden gelir, üstte bağlı izleyici sayısı görünür.
+
+- **Mesajlar:** Sohbette görünen mesajlar. **Sil** mesajı herkesin ekranından kaldırır. **Engelle**, mesajı yazan öğrencinin bu sohbetteki bütün mesajlarını siler; öğrenci bu yayının sohbetine artık yazamaz ve yeniden katılamaz. Engel yalnız bu yayının sohbetinde geçerlidir ve en çok 24 saat sürer.
+- **Yönetici olarak yazmak:** Mesajlar listesinin altındaki kutuya yazıp **Gönder**e basın. Mesajınız “Kadir Hoca” adıyla ve “Yönetici” rozetiyle görünür (ikisi de **Sayfa metinleri → Canlı sohbet**ten değişir). **Yorum kapalı** modunda siz de yazamazsınız.
+- **Onay kuyruğu:** **Yönetici Onaylı Paylaşım** modunda gelen mesajlar. **Onayla**: mesaj herkese görünür. **Reddet**: mesaj silinir; yalnız yazan öğrenci mesajının yanında “Onaylanmadı” görür. Kuyrukta en çok 300 mesaj bekleyebilir; kuyruk doluyken yeni mesaj alınmaz.
+- **Sohbet modu:** Modu seçin, gerekirse yavaş modu yazın ve **Kaydet**e basın.
+- **Engellenenler:** Engellediğiniz öğrenciler. Yanlışlıkla engellediyseniz **Engeli kaldır**a basın (silinen mesajları geri gelmez).
+- **Sohbeti temizle:** Görünen ve onay bekleyen bütün mesajları siler; öğrencilerin ekranından da kalkar. Geri alınamaz.
+
+Silme, engelleme, engeli kaldırma, temizleme ve mod değişikliği **İşlem kaydı**na yazılır; kayda öğrencinin takma adı ya da mesajı yazılmaz. İki yönetici bu ekranı aynı anda kullanabilir. İkiniz aynı anda modu değiştirirseniz ikinci kayıt yapılmaz, ekran güncel hâliyle yenilenir; tekrar deneyin.
+
+**Sohbetin kişisel verileri** (takma adlar, mesajlar, onay kuyruğu, engeller) en çok 24 saat saklanır, sonra kendiliğinden silinir. Yayından sonra sohbete bakmak isterseniz ertesi güne bırakmayın.
+
+**Yasaklı kelimeler:** Site yaygın küfür ve hakaretleri zaten tanır. Kendi eklemek istediğiniz kelimeler **Ayarlar → Yasaklı kelimeler** bölümündedir (12. bölüm); eklediğiniz kelime açık sohbetlerde hemen geçerli olur.
+
 ### Yayını bitirmek
 
-Yayın bitince ana sayfadaki pencere ve yayın sayfasındaki sayaç kalkar. Sitenin YouTube anahtarı tanımlı değilse site yayının bittiğini öğrenemez: yayını açın ve **Yayının durumu** bölümündeki **Yayını bitir** düğmesine basın. Basmazsanız yayın, başlangıcından 12 saat sonra kendiliğinden biter.
+Yayın bitince ana sayfadaki pencere ve yayın sayfasındaki sayaç kalkar; sohbet “Yayın sona erdi” notuyla kapanır ve öğrenciler artık yazamaz. Canlı sohbet ekranı açık kalır. Sitenin YouTube anahtarı tanımlı değilse site yayının bittiğini öğrenemez: yayını açın ve **Yayının durumu** bölümündeki **Yayını bitir** düğmesine basın. Basmazsanız yayın, başlangıcından 12 saat sonra kendiliğinden biter.
 
 Başlangıcının üzerinden 12 saatten fazla geçmiş bir yayın **Planlandı** ya da **Canlı** olarak kaydedilemez, çünkü sitede görünmezdi. Saati düzeltin ya da durumu **Bitti** yapın.
 
@@ -172,6 +210,8 @@ Yayın bittikten sonra kaydının sitede görünmesi için yeni bir şey eklemen
 ### Yazılar
 
 Penceredeki ve yayın sayfasındaki yazılar (“Yayına Kalan Süre”, “Canlı Yayına Gir”, “Şu an canlı”, “Yayın sona erdi.”, yayın yokken görünen yazı…) **Sayfa metinleri → Canlı yayın** bölümündedir.
+
+Sohbetin yazıları ve kuralları **Sayfa metinleri → Canlı sohbet** bölümündedir: bölümün başlığı, **Sohbet kuralları** (katılmadan önce ve sohbetin altında görünür), katılma düğmesi ve takma ad alanı, katılma formunun altındaki not, mesaj kutusu, modlara göre görünen yazılar, “Onay bekliyor” ve “Onaylanmadı” etiketleri, engellenen öğrencinin gördüğü yazı, yayın bitince görünen yazı, yönetici mesajlarında görünen ad ve rozet.
 
 > **Kanalınızda yerleştirme açık olmalı.** YouTube’da yayının yerleştirme (başka sitelerde oynatma) izni kapalıysa oynatıcı sitede açılmaz; öğrenci “YouTube’da izle” bağlantısıyla YouTube’a gider. İlk gerçek yayından önce liste dışı bir deneme yayını planlayıp sitede oynatıcının açıldığını kontrol edin.
 
@@ -259,6 +299,7 @@ Sitenin alt bölümünde ve telefondaki menüde görünen hesaplarınız. Her he
 | **KVKK aydınlatma metni** | Formların altında bağlantısı verilen yasal metin                               |
 | **Genel bilgiler**        | Site adı, Google’da görünen açıklama, alt bilgi notu                           |
 | **Canlı yayın**           | Geri sayım penceresinin ve yayın sayfasının yazıları, geçmiş kayıtların serisi |
+| **Canlı sohbet**          | Sohbetin yazıları ve kuralları, yönetici mesajlarında görünen ad ve rozet      |
 
 Her sayfada **Kaydet**ten sonra **Sitede gör** bağlantısıyla sonucu kontrol edin.
 
@@ -270,7 +311,7 @@ Her sayfada **Kaydet**ten sonra **Sitede gör** bağlantısıyla sonucu kontrol 
 
 **Fotoğrafınız:** Ana sayfaya fotoğraf yüklemezseniz karşılama bölümünde kitap kapaklarınız gösterilir. Dikey ya da kare, yüzünüzün net göründüğü bir portre en iyi sonucu verir.
 
-**KVKK metni** yasal bir metindir; değiştirirseniz bir hukukçuya kontrol ettirmeniz önerilir. Hazır metin, soru oylamasını da anlatır (oy kayıtlarında cihaz ve bağlantı özeti, 30 gün). KVKK metnini panelden daha önce değiştirip kaydettiyseniz bu paragraflar sizin metninize kendiliğinden eklenmez; metninizde oylamanın anlatıldığından emin olun.
+**KVKK metni** yasal bir metindir; değiştirirseniz bir hukukçuya kontrol ettirmeniz önerilir. Hazır metin, soru oylamasını (oy kayıtlarında cihaz ve bağlantı özeti, 30 gün) ve canlı yayın sohbetini (takma ad ve mesajlar, en çok 24 saat) da anlatır. KVKK metnini panelden daha önce değiştirip kaydettiyseniz bu paragraflar sizin metninize kendiliğinden eklenmez; metninizde oylamanın ve sohbetin anlatıldığından emin olun.
 
 ## 12. Ayarlar
 
@@ -282,7 +323,7 @@ Her sayfada **Kaydet**ten sonra **Sitede gör** bağlantısıyla sonucu kontrol 
   3. Değişiklik genellikle hemen görünür; bazı sayfalar en çok 2 dakika eski renklerle görünebilir (17. bölüm).
 - **Soru alma:** Soru formunu geçici olarak kapatabilir (örnek: tatildeyken), kapalıyken gösterilecek mesajı yazabilir, öğrenci başına günlük soru sınırını değiştirebilir ve yeni soru gelince e-posta alıp almayacağınızı seçebilirsiniz.
 - **İletişim formu:** Aynı seçenekler iletişim formu için.
-- **Yasaklı kelimeler:** Site yaygın küfür ve hakaretleri zaten tanır ve bu sözcükleri içeren soruları kabul etmez. Buraya yalnız ek kelimeler yazın; her satıra bir kelime:
+- **Yasaklı kelimeler:** Site yaygın küfür ve hakaretleri zaten tanır ve bu sözcükleri içeren soruları, mesajları, canlı sohbet mesajlarını ve takma adlarını kabul etmez. Buraya yalnız ek kelimeler yazın; her satıra bir kelime. Kaydettiğiniz kelime açık sohbetlerde hemen geçerli olur:
   - `kelime`: yalnız bu kelimeyi yakalar.
   - `+kök`: kelimenin ekli hallerini de yakalar (örnek: `+reklam` → reklamlar, reklamcı…). En az 4 harf olmalı.
   - `!kelime`: yanlışlıkla engellenen masum bir kelimeye izin verir.
@@ -358,6 +399,12 @@ Takip bağlantısı yalnız öğrencide olan gizli bir anahtardır; sitede bir k
 
 **Uygunsuz bir soru geldi.**
 Soruyu açıp **İstenmeyen olarak işaretle** deyin. Fotoğrafları hemen silinir, soru hiçbir yerde görünmez.
+
+**Bir öğrenci sohbete katılamıyor.**
+Öğrenci, takma adın altında nedenini görür. Sık nedenler: ad başka biri tarafından alınmış ya da kurallara uymuyor (başka bir ad seçmeli); tarayıcı bu sitenin çerez kaydetmesine izin vermiyor (katılmak için gerekir); öğrenci bu yayının sohbetinde engellenmiş (**Canlı sohbet → Engellenenler**). Sohbet modu **Yorum kapalı** ya da **Sadece yönetici** ise öğrenciler katılamaz.
+
+**Sohbet “şu an mesaj alamıyor” diyor.**
+Sitenin ücretsiz Cloudflare planında sohbete günde yazılabilecek mesaj sayısının bir sınırı vardır (yaklaşık 14.000 mesaj). Sınır dolunca sohbet o gün Türkiye saatiyle 03.00’e kadar yeni mesaj almaz; mesajlar okunmaya devam eder, yayın etkilenmez. Bu sık oluyorsa site yöneticisine haber verin (ücretli plana geçmek sınırı kaldırır).
 
 **Bir şey ters gitti, ne yapayım?**
 Ekrandaki hata mesajının fotoğrafını çekin (sayfanın altında küçük bir “İstek no” varsa onu da) ve site yöneticisine gönderin. Sitede yapılan her işlem kayıt altında olduğu için sorun bulunabilir.

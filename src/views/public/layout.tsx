@@ -29,6 +29,8 @@ export interface PageMeta {
   jsonLd?: unknown[];
   noindex?: boolean;
   turnstile?: boolean;
+  /** Sayfada canlı sohbet var: sohbet betiği yüklenir (bağlantı ve doğrulama izinleri: src/views/render.tsx). */
+  chat?: boolean;
   nav?: NavKey;
 }
 
@@ -160,6 +162,7 @@ export function PublicLayout(props: {
         <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
         <link rel="stylesheet" href={ASSETS.siteCss} />
         <script type="module" src={ASSETS.siteJs} />
+        {meta.chat ? <script type="module" src={ASSETS.chatJs} /> : null}
         {meta.turnstile && config.turnstile.mode !== "off" ? (
           <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer />
         ) : null}

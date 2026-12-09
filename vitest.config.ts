@@ -11,6 +11,9 @@ export default defineConfig(async () => {
       cloudflareTest({
         main: "./src/index.ts",
         wrangler: { configPath: "./wrangler.jsonc" },
+        // Çalışma ortamının ayrıntılı günlüğü kapalı: testler arasında sohbet odaları (Durable Object) silinirken
+        // yazılan iç bilgi satırları hata gibi görünmesin. Testlerin kendi çıktısı ve hatalar yine görünür.
+        verbose: false,
         miniflare: {
           // Testler .dev.vars dosyasına bağlı kalmasın: sabit, yalnız testte kullanılan değerler.
           bindings: {

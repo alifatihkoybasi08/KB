@@ -1,6 +1,8 @@
 // Yönetim panelinin tarayıcı betiği: dar ekranda menü, onay soruları, kısa ad üretimi, kaydedilmemiş
-// değişiklik uyarısı, görsel önizleme ve yazdırma. Panel betik olmadan da kullanılabilir.
+// değişiklik uyarısı, görsel önizleme, yazdırma ve canlı sohbet ekranı (moderation.ts). Panel betik olmadan da
+// kullanılabilir.
 import { slugify } from "../shared/text.ts";
+import { initModeration } from "./moderation.ts";
 
 function $all<T extends Element>(selector: string, root: ParentNode = document): T[] {
   return Array.from(root.querySelectorAll<T>(selector));
@@ -130,3 +132,5 @@ initImagePreview();
 initCounters();
 initPrint();
 focusErrors();
+// Onay sorusu dinleyicisinden (initConfirm) sonra: vazgeçilen gönderim sohbet ekranında da gönderilmez.
+initModeration();

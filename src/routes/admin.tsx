@@ -31,6 +31,7 @@ import { loadSettings } from "../lib/settings.ts";
 import type { AppEnv } from "../types.ts";
 import { AccessDeniedPage, DevLoginPage, EnrollPage, RecoveryCodesPage, VerifyPage } from "../views/admin/auth.tsx";
 import { sendHtml } from "../views/render.tsx";
+import { chatAdminRoutes } from "./admin/chat.tsx";
 import { contentRoutes } from "./admin/content.tsx";
 import { questionRoutes } from "./admin/questions.tsx";
 import { ADMIN_BODY_LIMIT, type AdminCtx, adminForm, safeNext, text } from "./admin/support.tsx";
@@ -264,4 +265,5 @@ adminRoutes.post("/cikis", async (c) => {
 
 adminRoutes.route("/sorular", questionRoutes);
 adminRoutes.route("/icerik", contentRoutes);
+adminRoutes.route("/canli-sohbet", chatAdminRoutes);
 adminRoutes.route("/", systemRoutes);

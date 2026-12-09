@@ -2751,6 +2751,255 @@ p {
   font-weight: 700;
 }
 
+/* Canlı sohbet: yayının durum kutusunun altında, aynı kart dilinde. Mesajlar kaydırılan bir pencerede akar;
+   altta mod notu, katılma ya da yazma formu, en altta sohbet kuralları. */
+.chat {
+  margin-top: 20px;
+  overflow: hidden;
+  border-radius: var(--radius);
+  background: var(--paper);
+}
+
+.chat [hidden] {
+  display: none;
+}
+
+.chat__head {
+  margin: 0;
+  padding: 16px 20px;
+  background: var(--ink);
+  color: var(--bg);
+  font-size: 1rem;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+}
+
+/* Bağlantı durumu mesaj penceresinin üstünde, akışın dışında durur: görünüp kaybolunca sayfa kaymaz. */
+.chat__status {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 1;
+  margin: 0;
+  padding: 10px 20px;
+  border-bottom: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--muted);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.chat__window {
+  position: relative;
+}
+
+.chat__list {
+  height: 340px;
+  margin: 0;
+  padding: 10px 20px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+}
+
+.chat__list:focus-visible {
+  outline: 3px solid var(--highlight);
+  outline-offset: -3px;
+}
+
+.chat__empty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 20px;
+  color: var(--muted);
+  font-size: 0.95rem;
+  text-align: center;
+  pointer-events: none;
+}
+
+.chat-msg {
+  padding: 5px 0;
+  font-size: 0.97rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.chat-msg__nick {
+  margin-right: 0.45em;
+  font-weight: 800;
+}
+
+.chat-msg__badge {
+  display: inline-block;
+  margin-right: 0.45em;
+  padding: 1px 8px 2px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--bg);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  line-height: 1.4;
+  text-transform: uppercase;
+  vertical-align: 0.12em;
+}
+
+.chat-msg--admin {
+  margin: 4px -10px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--highlight-soft);
+}
+
+.chat-msg--mine .chat-msg__text {
+  color: var(--muted);
+}
+
+.chat-msg__state {
+  color: var(--muted);
+  font-size: 0.82rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.chat-msg--rejected .chat-msg__state {
+  color: var(--danger);
+}
+
+.chat__foot {
+  display: grid;
+  gap: 12px;
+  padding: 14px 20px 18px;
+  border-top: 1px solid var(--line);
+}
+
+.chat__note {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.chat__note--closed,
+.chat__note--ended {
+  color: var(--muted);
+}
+
+.chat__note--blocked {
+  color: var(--danger);
+}
+
+.chat noscript .chat__note {
+  display: block;
+  padding: 16px 20px;
+}
+
+/* Betik kapalıyken mesaj penceresi ve formlar çalışmaz: yerlerinde yalnız yukarıdaki not görünür. */
+@media (scripting: none) {
+  .chat .chat__window,
+  .chat .chat__foot {
+    display: none;
+  }
+}
+
+.chat-join,
+.chat-compose {
+  display: grid;
+  gap: 8px;
+}
+
+.chat-join .field__label {
+  font-size: 0.92rem;
+}
+
+.chat-join__row {
+  display: flex;
+  gap: 8px;
+}
+
+.chat-join__input {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 44px;
+  padding: 9px 14px;
+  font-size: 1rem;
+}
+
+.chat-join__button {
+  flex: none;
+}
+
+.chat-join__check {
+  min-height: 65px;
+}
+
+.chat-join__note,
+.chat__rules-body {
+  max-width: none;
+  color: var(--muted);
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+
+.chat-join__note p {
+  margin: 0;
+}
+
+.chat-compose__me {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
+.chat-compose__me strong {
+  color: var(--ink);
+}
+
+.chat-compose__text {
+  min-height: 76px;
+  padding: 10px 14px;
+  font-size: 1rem;
+  resize: none;
+}
+
+.chat-compose__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.chat-compose__row .counter {
+  justify-self: auto;
+}
+
+.chat-compose__warn {
+  font-size: 0.9rem;
+}
+
+.chat__rules {
+  padding: 12px 20px 16px;
+  border-top: 1px solid var(--line);
+}
+
+.chat__rules summary {
+  font-size: 0.95rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.chat__rules-body {
+  margin-top: 8px;
+}
+
+.chat__rules-body ul {
+  margin: 0;
+  padding-left: 1.2em;
+}
+
 @media (max-width: 960px) {
   .live-layout {
     grid-template-areas:
@@ -2763,6 +3012,10 @@ p {
 
   .live-layout__side {
     margin-bottom: 28px;
+  }
+
+  .chat__list {
+    height: 300px;
   }
 }
 

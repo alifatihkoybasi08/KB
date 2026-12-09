@@ -21,6 +21,7 @@ import { HttpError } from "../../lib/http.ts";
 import { LIVE_SOURCE } from "../../lib/live-source.ts";
 import { purgePages } from "../../lib/page-cache.ts";
 import { syncYouTube } from "../../lib/youtube.ts";
+import { refreshChatRooms } from "../../services/chat.ts";
 import { endLiveStream, LIVE_PAGES } from "../../services/live.ts";
 import type { AppEnv } from "../../types.ts";
 import { CsrfField } from "../../views/admin/layout.tsx";
@@ -89,9 +90,10 @@ contentRoutes.post("/canli-yayinlar/:id{[0-9]+}/bitir", async (c) => {
     });
   }
   purge(c, LIVE_PAGES);
+  await refreshChatRooms(c.env, [id]);
   return redirectWith(c, location, {
     kind: "success",
-    message: "Yayın bitirildi. Ana sayfadaki geri sayım penceresi ve yayın sayfasındaki sayaç kalktı.",
+    message: "Yayın bitirildi. Ana sayfadaki geri sayım penceresi ve yayın sayfasındaki sayaç kalktı; sohbet kapandı.",
   });
 });
 
@@ -243,6 +245,8 @@ async function save(c: AdminCtx, resource: ResourceDef, id: number | null): Prom
     ...resource.purgePaths(result.row),
     ...(result.previousRow ? resource.purgePaths(result.previousRow) : []),
   ]);
+  // Yayının sohbet modu, yavaş modu, saati ya da durumu değişmiş olabilir: bağlı izleyicilere hemen yansır.
+  if (resource.table === "live_streams") await refreshChatRooms(c.env, [result.id]);
   const singular = resource.singular;
   const message = id === null ? `${singular} eklendi.` : "Değişiklikler kaydedildi.";
   return redirectWith(c, resourcePath(resource, `/${result.id}`), {
@@ -261,5 +265,7 @@ contentRoutes.post("/:resource/:id{[0-9]+}/sil", async (c) => {
   const row = await deleteResource(c.env, resource, id, admin.email);
   if (!row) return redirectWith(c, resourcePath(resource), { kind: "warning", message: "Kayıt zaten silinmiş." });
   purge(c, resource.purgePaths(row));
+  // Silinen yayının sohbeti kapanır ve odadaki bütün veriler silinir.
+  if (resource.table === "live_streams") await refreshChatRooms(c.env, [id]);
   return redirectWith(c, resourcePath(resource), { kind: "success", message: `“${rowLabel(resource, row)}” silindi.` });
 });

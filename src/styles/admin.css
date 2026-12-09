@@ -933,6 +933,295 @@ p {
   border-radius: 16px;
 }
 
+/* ---------- Canlı sohbet (moderasyon ekranı) ---------- */
+
+.mod [hidden] {
+  display: none;
+}
+
+.mod__summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  margin-bottom: 6px;
+}
+
+.mod__summary a {
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.mod__status {
+  margin: 0 0 18px;
+  color: var(--muted);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* İşlem sonucu: sayfa kaydırılsa da görünür kalır. */
+.mod__notice {
+  position: sticky;
+  top: 12px;
+  z-index: 2;
+  box-shadow: 0 6px 18px rgba(0, 63, 114, 0.12);
+}
+
+.mod-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(300px, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.mod-side {
+  display: grid;
+  gap: 20px;
+}
+
+.mod-side > .card + .card,
+.mod-side > .danger-zone {
+  margin-top: 0;
+}
+
+.mod-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mod-feed__list {
+  max-height: min(540px, 65vh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-right: 6px;
+}
+
+.mod-msg {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px 14px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.mod-list > .mod-msg:last-child {
+  border-bottom: 0;
+}
+
+.mod-msg__body {
+  flex: 1;
+  min-width: 0;
+}
+
+.mod-msg__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 10px;
+  margin: 0 0 2px;
+  font-size: 0.88rem;
+}
+
+.mod-msg__nick {
+  overflow-wrap: anywhere;
+}
+
+.mod-msg__time {
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.mod-msg__text {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.mod-msg__actions {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  font-size: 0.88rem;
+}
+
+.mod-msg--admin {
+  margin: 4px 0;
+  padding: 10px 12px;
+  border-bottom: 0;
+  border-radius: 12px;
+  background: var(--lime-soft);
+}
+
+.mod-msg__badge {
+  background: var(--lime);
+}
+
+/* Kuyruktaki mesajda düğmeler metnin altında durur (yan sütun dar). */
+.mod-msg--queued {
+  flex-direction: column;
+}
+
+.mod-msg__actions--queue {
+  gap: 8px 12px;
+}
+
+.mod-danger {
+  color: var(--danger);
+}
+
+.mod-empty {
+  margin: 0;
+  padding: 8px 0;
+  color: var(--muted);
+}
+
+.mod-count {
+  margin-left: 6px;
+  vertical-align: 2px;
+}
+
+.mod-count--zero {
+  background: var(--navy-soft);
+  color: var(--navy);
+}
+
+.mod-write {
+  display: grid;
+  gap: 8px;
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.mod-write__text {
+  min-height: 76px;
+}
+
+.mod-write__note {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.mod-settings {
+  gap: 16px;
+}
+
+.mod-modes {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.mod-mode {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  box-shadow: inset 0 0 0 1px var(--line);
+  cursor: pointer;
+}
+
+.mod-mode:has(input:checked) {
+  background: var(--navy-soft);
+  box-shadow: inset 0 0 0 2px var(--navy);
+}
+
+.mod-mode input {
+  width: 18px;
+  height: 18px;
+  margin: 3px 0 0;
+  flex: none;
+  accent-color: var(--navy);
+}
+
+.mod-mode > span {
+  display: grid;
+  gap: 2px;
+}
+
+.mod-settings__slow {
+  max-width: 140px;
+}
+
+.mod-block {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.mod-list > .mod-block:last-child {
+  border-bottom: 0;
+}
+
+.mod-block strong {
+  overflow-wrap: anywhere;
+}
+
+.mod-blocks > .field__hint {
+  margin-top: 10px;
+}
+
+.mod-clear {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+}
+
+/* Dar ekran: tek sütun; onay kuyruğu en üstte, sonra mesajlar, mod, engellenenler. */
+@media (max-width: 1100px) {
+  .mod-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .mod-side {
+    display: contents;
+  }
+
+  .mod-queue {
+    order: 1;
+  }
+
+  .mod-feed {
+    order: 2;
+  }
+
+  .mod-modes-card {
+    order: 3;
+  }
+
+  .mod-blocks {
+    order: 4;
+  }
+
+  .mod-clear {
+    order: 5;
+  }
+
+  .mod-layout > .card + .card {
+    margin-top: 0;
+  }
+}
+
+@media (max-width: 560px) {
+  .mod-msg {
+    flex-direction: column;
+    gap: 6px;
+  }
+}
+
 /* ---------- Giriş ve iki adımlı doğrulama ---------- */
 
 .auth {

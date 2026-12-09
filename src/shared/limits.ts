@@ -29,6 +29,38 @@ export const LIMITS = {
     perIpPerQuestionPerDay: 20,
     perIpPerDay: 300,
   },
+  /**
+   * Canlı sohbet (src/chat/room.ts). Cihaz: rastgele cihaz çerezinin özeti (bir tarayıcı); bağlantı: tek bir
+   * WebSocket (bir sekme). Yavaş mod bunlardan ayrıdır ve her yayın için panelden ayarlanır.
+   */
+  chat: {
+    nicknameMin: 2,
+    nicknameMax: 24,
+    messageMax: 300,
+    /** Bir cihazın bir dakikada gönderebileceği en çok mesaj (yavaş mod kapalı olsa da). */
+    perDevicePerMinute: 6,
+    /** Bir cihazın aynı yayının sohbetine açabileceği en çok bağlantı (sekme). */
+    connectionsPerDevice: 5,
+    /** Aynı ağdan (IP) bir yayının sohbetine açılabilecek en çok bağlantı. Okul, yurt ve mobil operatör ağları
+     * paylaşımlı olduğu için geniş tutuldu; yalnız tek bir makineden açılan bağlantı selini durdurur. */
+    connectionsPerIp: 100,
+    /** Bir bağlantıdan 10 saniyede gelebilecek en çok çerçeve; aşılırsa bağlantı kapatılır. */
+    framesPer10s: 20,
+    /** Tarayıcıdan gelen bir çerçevenin en büyük boyutu (karakter). */
+    frameMax: 4096,
+    /** Bağlanınca gönderilen son mesaj sayısı (bağlantı kopup geri gelince kaçırılanlar da bunlardan gelir). */
+    history: 50,
+    /** Onay kuyruğunda bekleyebilecek en çok mesaj; kuyruk doluyken yeni mesaj kabul edilmez. */
+    queueMax: 300,
+    /** Sohbet biletinin geçerlilik süresi: Turnstile doğrulamasından sonra bu süre içinde kullanılmalı. */
+    ticketMs: 5 * 60 * 1000,
+    /**
+     * Sohbet odası bir çağrıda en çok bu kadar bağlantıya gönderir; fazlası odanın kendine yaptığı sonraki
+     * çağrılarla gider. Böylece çağrı başına işlemci süresi izleyici sayısıyla büyümez (ücretsiz planda çağrı
+     * başına sınır 10 ms'dir; yük testinde 1000 bağlantıya gönderim yerelde yaklaşık 7 ms sürdü).
+     */
+    fanoutPerCall: 400,
+  },
   emailMax: 254,
   /** Bir formun doldurulması için tanınan en kısa ve en uzun süre (saniye). */
   formMinSeconds: 3,
@@ -36,4 +68,4 @@ export const LIMITS = {
 } as const;
 
 /** KVKK aydınlatma metni sürümü: metin değiştiğinde artırılır ve her kayıtta saklanır. */
-export const CONSENT_VERSION = "2026-12-08";
+export const CONSENT_VERSION = "2026-12-09";

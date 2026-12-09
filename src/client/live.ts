@@ -7,7 +7,8 @@
 //
 // İstekler: sayfa başına açılışta bir; sayfa açık ve görünür kaldıkça planlı yayında 15, canlı yayında 5
 // dakikada bir; sayfa uzun süre arka planda kaldıysa öne gelince bir; sayaç sıfıra inince (yayın ertelendi
-// mi diye) bir. Bitmiş yayın için hiç istek yapılmaz.
+// mi diye) bir. Bitmiş yayın için hiç istek yapılmaz. Yayın sayfasında canlı sohbet bağlıyken saat ve durum
+// sohbet bağlantısından gelir, istek yapılmaz (src/client/live-events.ts).
 
 import {
   type CountdownParts,
@@ -19,6 +20,7 @@ import {
   type LiveStatus,
   pad2,
 } from "../shared/live.ts";
+import { emit, LIVE_EVENTS, type LiveSyncDetail } from "./live-events.ts";
 
 /** Küçültülen pencerenin yayını (yayın numarası). Başka bir yayında pencere yeniden açık gelir. */
 export const COLLAPSED_KEY = "kb-canli-kucuk";
@@ -76,6 +78,8 @@ function startClock(root: HTMLElement, hooks: ClockHooks = {}): LiveClock | null
   let zeroChecked = false;
   let syncWhenVisible = false;
   let hiddenAt = 0;
+  /** Canlı sohbet bağlı: saat ve durum oradan gelir, durum sorgusu yapılmaz. */
+  let socketOpen = false;
   const boxes = Array.from(root.querySelectorAll<HTMLElement>("[data-live-state]"));
   const counters = Array.from(root.querySelectorAll<HTMLElement>("[data-countdown]"));
   let shown: LiveViewState = (boxes[0]?.dataset.liveState as LiveViewState | undefined) ?? "pending";
@@ -87,6 +91,19 @@ function startClock(root: HTMLElement, hooks: ClockHooks = {}): LiveClock | null
     shown = state;
     for (const box of boxes) box.dataset.liveState = state;
     hooks.onState?.(state);
+    emit(root, LIVE_EVENTS.state, state);
+  }
+
+  function settle(): void {
+    if (settled) return;
+    settled = true;
+    hooks.onSettled?.();
+  }
+
+  /** Yeni bir yayın saati: sayaç sıfıra inince yayının ertelenip ertelenmediği yeniden sorulabilir. */
+  function setStart(next: number): void {
+    if (next !== startsAt) zeroChecked = false;
+    startsAt = next;
   }
 
   function paint(parts: CountdownParts): void {
@@ -159,9 +176,7 @@ function startClock(root: HTMLElement, hooks: ClockHooks = {}): LiveClock | null
         status = "ended";
       } else {
         status = data.stream.status;
-        const next = Date.parse(data.stream.startsAt);
-        if (next !== startsAt) zeroChecked = false;
-        startsAt = next;
+        setStart(Date.parse(data.stream.startsAt));
       }
       tick();
       if (!stopped) schedule(shown === "live" ? SYNC_LIVE_MS : SYNC_PLANNED_MS);
@@ -172,16 +187,13 @@ function startClock(root: HTMLElement, hooks: ClockHooks = {}): LiveClock | null
     } finally {
       window.clearTimeout(timeout);
       syncing = false;
-      if (!settled) {
-        settled = true;
-        hooks.onSettled?.();
-      }
+      settle();
     }
   }
 
   function schedule(delay: number): void {
     window.clearTimeout(syncTimer);
-    if (stopped) return;
+    if (stopped || socketOpen) return;
     syncTimer = window.setTimeout(() => {
       if (document.visibilityState === "hidden") syncWhenVisible = true;
       else void sync();
@@ -208,6 +220,28 @@ function startClock(root: HTMLElement, hooks: ClockHooks = {}): LiveClock | null
     window.clearTimeout(syncTimer);
     document.removeEventListener("visibilitychange", onVisibility);
   }
+
+  // Canlı sohbetten gelen saat ve durum (yalnız yayın sayfasında).
+  root.addEventListener(LIVE_EVENTS.sync, (event) => {
+    const detail = (event as CustomEvent<LiveSyncDetail>).detail;
+    if (stopped || !detail || !Number.isFinite(detail.now) || !isLiveStatus(detail.status)) return;
+    anchor = { server: detail.now, mono: performance.now(), wall: Date.now() };
+    failures = 0;
+    status = detail.status;
+    setStart(Date.parse(detail.startsAt));
+    tick();
+    settle();
+  });
+  root.addEventListener(LIVE_EVENTS.socket, (event) => {
+    const open = Boolean((event as CustomEvent<{ open: boolean }>).detail?.open);
+    if (open === socketOpen) return;
+    socketOpen = open;
+    if (open) window.clearTimeout(syncTimer);
+    else schedule(shown === "live" ? SYNC_LIVE_MS : SYNC_PLANNED_MS);
+  });
+  root.addEventListener(LIVE_EVENTS.check, () => {
+    if (!socketOpen) void sync();
+  });
 
   document.addEventListener("visibilitychange", onVisibility);
   void sync();

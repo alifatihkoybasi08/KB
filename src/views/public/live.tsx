@@ -16,8 +16,10 @@ import type { LiveStream } from "../../data/live.ts";
 import { formatLongDateTime } from "../../lib/format.ts";
 import { LIVE_SOURCE } from "../../lib/live-source.ts";
 import type { Settings } from "../../lib/settings.ts";
+import type { ContentFilterData } from "../../shared/content-filter.ts";
 import { countdownParts, effectiveStatus, LIVE_PATH, type LiveStatus, pad2 } from "../../shared/live.ts";
 import { Icon } from "../icon.tsx";
+import { ChatPanel, type ChatTexts } from "./chat.tsx";
 import { Breadcrumb, EmptyState, Markdown, PageHead, Player } from "./components.tsx";
 
 export type LiveTexts = Settings["live"];
@@ -180,6 +182,7 @@ export function LivePage(props: {
   stream: LiveStream | null;
   nowMs: number;
   pastHref: string;
+  chat: { texts: ChatTexts; filter: ContentFilterData; reserved: string[] };
 }) {
   const { config, texts, stream } = props;
   if (!stream) {
@@ -238,6 +241,14 @@ export function LivePage(props: {
                 </div>
               </div>
             </div>
+            <ChatPanel
+              config={config}
+              texts={props.chat.texts}
+              streamId={stream.id}
+              mode={stream.chat_mode}
+              filter={props.chat.filter}
+              reserved={props.chat.reserved}
+            />
           </aside>
           <div class="live-layout__info">
             {stream.description_md ? <Markdown source={stream.description_md} /> : null}

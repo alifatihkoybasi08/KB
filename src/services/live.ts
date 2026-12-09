@@ -11,6 +11,7 @@ import { nextVersion } from "../lib/db.ts";
 import { LIVE_SOURCE, type LiveSource, type SourceStatus } from "../lib/live-source.ts";
 import { purgePages } from "../lib/page-cache.ts";
 import { LIVE_CHECK_LEAD_MS, LIVE_MAX_MS, LIVE_PATH, type LiveStatus } from "../shared/live.ts";
+import { refreshChatRooms } from "./chat.ts";
 
 /** Bir turda en çok bu kadar yayına bakılır (tek dış istek: kaynağın bir istekte aldığı en çok kimlik). */
 const POLL_LIMIT = 50;
@@ -37,9 +38,16 @@ interface OpenRow {
   updated_at: string;
 }
 
-/** Yayınların durumu değişince: ana sayfa ve yayın sayfası önbellekten silinir. */
-export async function announceLiveChange(config: AppConfig): Promise<void> {
-  await purgePages(config.origin, LIVE_PAGES);
+/**
+ * Yayınların durumu değişince: ana sayfa ve yayın sayfası önbellekten silinir, değişen yayınların sohbet
+ * odaları uyarılır (yayın bittiyse bağlı izleyicilere bildirilir ve sohbet kapanır).
+ */
+export async function announceLiveChange(
+  env: Bindings,
+  config: AppConfig,
+  streamIds: readonly number[],
+): Promise<void> {
+  await Promise.all([purgePages(config.origin, LIVE_PAGES), refreshChatRooms(env, streamIds)]);
 }
 
 export async function pollLiveStreams(
@@ -84,7 +92,7 @@ export async function pollLiveStreams(
   // sonraki turda güncel hâliyle yeniden bakılır). İşlem kaydı yalnız güncelleme bir satırı değiştirdiyse eklenir.
   // Durum değişikliği yeni bir sürümdür: o sırada panelde açık olan form kaydedilirken çakışma uyarısı alır.
   const statements: D1PreparedStatement[] = [];
-  const updates: number[] = [];
+  const updates: { index: number; id: number }[] = [];
   const update = (row: OpenRow, sql: string, params: (string | null)[], action: string, actor: string) => {
     statements.push(
       db
@@ -92,7 +100,7 @@ export async function pollLiveStreams(
         .bind(...params, nextVersion(row.updated_at, nowMs), row.id, row.updated_at),
       auditStatement(db, actor, action, "live_streams", row.id, {}, PREVIOUS_CHANGED),
     );
-    updates.push(statements.length - 2);
+    updates.push({ index: statements.length - 2, id: row.id });
   };
 
   for (const row of expired) {
@@ -123,8 +131,9 @@ export async function pollLiveStreams(
   if (statements.length === 0) return summary;
 
   const results = await db.batch(statements);
-  summary.changed = updates.filter((index) => (results[index]?.meta.changes ?? 0) > 0).length;
-  if (summary.changed > 0) await announceLiveChange(config);
+  const changed = updates.filter(({ index }) => (results[index]?.meta.changes ?? 0) > 0).map(({ id }) => id);
+  summary.changed = changed.length;
+  if (changed.length > 0) await announceLiveChange(env, config, changed);
   return summary;
 }
 

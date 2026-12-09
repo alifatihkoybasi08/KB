@@ -40,10 +40,15 @@ function parseDevVars(source: string): Record<string, string> {
   return vars;
 }
 
-interface WranglerConfig {
+interface DurableObjectSettings {
+  durable_objects?: { bindings: { name: string; class_name: string }[] };
+  migrations?: { tag: string; new_sqlite_classes?: string[] }[];
+}
+
+interface WranglerConfig extends DurableObjectSettings {
   vars: Record<string, string>;
   triggers: { crons: string[] };
-  env: { production: { vars: Record<string, string>; triggers: { crons: string[] } } };
+  env: { production: DurableObjectSettings & { vars: Record<string, string>; triggers: { crons: string[] } } };
 }
 
 const wrangler = parseJsonc(wranglerSource) as WranglerConfig;
@@ -59,6 +64,14 @@ describe("yapılandırma", () => {
     expect([...wrangler.env.production.triggers.crons].sort()).toEqual(crons);
     // Ücretsiz planda hesap başına en çok 5 zamanlanmış tetikleyici olabilir.
     expect(crons.length).toBeLessThanOrEqual(5);
+  });
+
+  it("sohbet odası (Durable Object) yerelde ve canlı ortamda aynı tanımlı; ücretsiz planın desteklediği SQLite sınıfı", () => {
+    // Canlı ortam üst düzeyden hiçbir bağlama devralmaz: bağlama ve göç iki yerde de yazılı olmalı.
+    for (const scope of [wrangler, wrangler.env.production]) {
+      expect(scope.durable_objects?.bindings).toEqual([{ name: "CHAT_ROOMS", class_name: "ChatRoom" }]);
+      expect(scope.migrations).toEqual([{ tag: "v1", new_sqlite_classes: ["ChatRoom"] }]);
+    }
   });
 
   it("yerel geliştirme ayarları geçerli (wrangler.jsonc ve .dev.vars örneği)", () => {

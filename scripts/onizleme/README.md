@@ -10,16 +10,19 @@ içindir:
 - Canlı yayın sayacı sunucunun saati yerine cihazın saatiyle işler. Demo yayının saati geçtiyse yayın her hafta
   aynı saatte yapılıyormuş gibi bir sonraki haftaya alınır; böylece ana sayfadaki geri sayım penceresi kopya her
   açıldığında görünür.
+- Canlı sohbet sunucuyla canlı bağlantı (WebSocket) gerektirdiği için kopyada çalışmaz. Yayın sayfasında sohbetin
+  başlığı ve kuralları görünür; mesaj penceresi ve formların yerinde bunu anlatan bir not vardır. Paneldeki
+  **Canlı sohbet** ekranı da canlı akış olmadan, durum satırındaki bir notla görünür.
 - Herkese açık sayfaların yanında yönetim paneli de vardır. Panel, deneme hesabıyla (`hoca@demo.test`) girilmiş
   hâliyle taranır. Giriş, doğrulama, çıkış ve API adresleri kopyaya alınmaz.
 
 Bu klasördeki betikler:
 
-| Betik          | Ne yapar                                                                                                                 |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `generate.mjs` | Her şeyi baştan yapar: temiz demo verisi, yerel sunucu, tarama, denetim. Normalde yalnız bu çalıştırılır.                |
-| `crawl.mjs`    | Çalışan yerel sunucuyu tarar ve kopyayı yazar (bağlantıları `/<önek>/...` biçimine çevirir).                             |
-| `verify.mjs`   | Kopyayı GitHub Pages gibi sunar ve denetler (bağlantılar, konsol hataları, formlar, oynatıcı, tema, oylar, canlı yayın). |
+| Betik          | Ne yapar                                                                                                                              |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `generate.mjs` | Her şeyi baştan yapar: temiz demo verisi, yerel sunucu, tarama, denetim. Normalde yalnız bu çalıştırılır.                             |
+| `crawl.mjs`    | Çalışan yerel sunucuyu tarar ve kopyayı yazar (bağlantıları `/<önek>/...` biçimine çevirir).                                          |
+| `verify.mjs`   | Kopyayı GitHub Pages gibi sunar ve denetler (bağlantılar, konsol hataları, formlar, oynatıcı, tema, oylar, canlı yayın, sohbet notu). |
 
 ## Gerekenler
 

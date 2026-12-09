@@ -60,6 +60,11 @@ export function formatLongDateTime(value: string | null | undefined): string {
   return date ? `${longDateFormat.format(date)}, ${timeFormat.format(date)}` : "";
 }
 
+/** Saat ve dakika (İstanbul saati): "20:14". ms: Unix zamanı (milisaniye). */
+export function formatTime(ms: number): string {
+  return Number.isFinite(ms) ? timeFormat.format(new Date(ms)) : "";
+}
+
 export function formatNumber(value: number): string {
   return numberFormat.format(value);
 }

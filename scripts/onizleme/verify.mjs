@@ -437,6 +437,8 @@ async function checkLive(label, options, shiftDays) {
   );
   const livePage = await liveContext.newPage();
   livePage.on("pageerror", (error) => fail(`sayfa hatası: ${error.message}`));
+  // Sohbet önizlemede çalışmaz: hiçbir sayfa sohbet bağlantısı açmaya çalışmamalı.
+  livePage.on("websocket", (socket) => fail(`WebSocket açılmaya çalışıldı: ${socket.url()}`));
   livePage.on("response", (response) => {
     if (response.status() >= 400) fail(`HTTP ${response.status()}: ${response.url()}`);
   });
@@ -491,6 +493,13 @@ async function checkLive(label, options, shiftDays) {
   const meta = await livePage.locator(".video-meta time").textContent();
   if (meta !== liveFormat(expectedStart)) fail(`yayın sayfasındaki tarih "${meta}"`);
   if (!(await livePage.locator("[data-live-page] [data-player-button]").count())) fail("yayın sayfasında oynatıcı yok");
+  // Sohbet: başlık ve kurallar görünür, çalışan parçaların yerinde önizleme notu vardır.
+  if (!(await livePage.locator("[data-onizleme-sohbet]").isVisible())) fail("sohbetin önizleme notu görünmüyor");
+  if (!(await livePage.locator(".chat__head").isVisible())) fail("sohbet başlığı görünmüyor");
+  if (await livePage.locator("[data-chat-stream], [data-chat-join], [data-chat-compose], [data-chat-list]").count())
+    fail("sohbetin çalışan parçaları önizlemede kalmış");
+  const chatOverflow = await livePage.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+  if (chatOverflow) fail("yayın sayfası yatayda taşıyor");
   if (shotDir) await livePage.screenshot({ path: join(shotDir, `canli-${label}-sayfa.png`), fullPage: true });
   await liveContext.close();
   console.log(
@@ -502,6 +511,26 @@ current = "canlı yayın";
 await checkLive("masaüstü", { viewport: { width: 1280, height: 900 } }, 0);
 await checkLive("telefon", devices["iPhone 13"], 0);
 await checkLive("masaüstü-sonraki-hafta", { viewport: { width: 1280, height: 900 } }, 10);
+
+// 3e) Paneldeki Canlı sohbet ekranı: bağlantı açmaz, durum satırında önizleme notu görünür.
+{
+  const modPath = pagePaths.find((p) => /\/yonetim\/canli-sohbet\/\d+\/$/.test(p));
+  if (!modPath) {
+    problems.push("panelde Canlı sohbet ekranı taranmamış");
+  } else {
+    current = modPath;
+    const sockets = [];
+    const onSocket = (socket) => sockets.push(socket.url());
+    page.on("websocket", onSocket);
+    await page.goto(`${ORIGIN}${modPath}`, { waitUntil: "load" });
+    await page.waitForTimeout(300);
+    page.off("websocket", onSocket);
+    const status = (await page.locator("[data-mod-status]").textContent()) ?? "";
+    if (!status.startsWith("Önizleme kopyası")) problems.push(`Canlı sohbet ekranının durum satırı: ${status}`);
+    if (sockets.length) problems.push(`Canlı sohbet ekranı WebSocket açmaya çalıştı: ${sockets.join(", ")}`);
+    console.log("  canlı sohbet: yayın sayfasında not, panel ekranında bağlantısız görünüm denendi");
+  }
+}
 
 // ---------------------------------------------------------------------------------------------------
 // 4) Görünüm (yalnız kontrol için)

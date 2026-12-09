@@ -26,7 +26,7 @@ import { ImageError, type SanitizedImage, sanitizeImage } from "../lib/images.ts
 import { LIVE_SOURCE } from "../lib/live-source.ts";
 import { putPublicImage } from "../lib/media.ts";
 import { parseYouTubeId, storeThumbnail } from "../lib/youtube.ts";
-import { LIVE_MAX_MS, LIVE_PATH } from "../shared/live.ts";
+import { CHAT_MODE_LABELS, CHAT_MODES, LIVE_MAX_MS, LIVE_PATH } from "../shared/live.ts";
 import { cleanInput, slugify } from "../shared/text.ts";
 
 export type FieldKind =
@@ -590,13 +590,8 @@ export const RESOURCES: ResourceDef[] = [
         kind: "select",
         required: true,
         initial: "approval",
-        options: [
-          { value: "closed", label: "Yorum kapalı" },
-          { value: "admins", label: "Sadece yönetici" },
-          { value: "approval", label: "Yönetici Onaylı Paylaşım" },
-          { value: "open", label: "Herkese Açık" },
-        ],
-        hint: "Yayın sayfasındaki sohbetin kimlere açık olduğu. Yayın öncesinde de sırasında da değiştirilebilir.",
+        options: CHAT_MODES.map((mode) => ({ value: mode, label: CHAT_MODE_LABELS[mode] })),
+        hint: "Yayın sayfasındaki sohbetin kimlere açık olduğu. Yayın öncesinde de sırasında da değiştirilebilir; yayın sırasında en kolayı Canlı sohbet ekranıdır.",
       },
       {
         name: "slow_mode_seconds",

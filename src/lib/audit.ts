@@ -74,4 +74,9 @@ export const AUDIT_LABELS: Record<string, string> = {
   "live.started": "Canlı yayın başladı (YouTube bildirdi)",
   "live.ended": "Canlı yayın bitti (YouTube bildirdi)",
   "live.auto_end": "Canlı yayın 12 saat dolduğu için bitti",
+  "live.chat_settings": "Canlı sohbetin modu değişti",
+  "live.chat_delete": "Canlı sohbetten mesaj silindi",
+  "live.chat_block": "Canlı sohbette izleyici engellendi",
+  "live.chat_unblock": "Canlı sohbette engel kaldırıldı",
+  "live.chat_clear": "Canlı sohbet temizlendi",
 };

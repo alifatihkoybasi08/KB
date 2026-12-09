@@ -1,8 +1,9 @@
 // Panelde canlı yayın kaydının düzenleme ekranındaki ek bölüm: yayının güncel durumu ve "Yayını bitir".
 import { formatDateTime } from "../../lib/format.ts";
+import { LIVE_STATUS_LABELS } from "../../shared/live.ts";
 import { CsrfField, StatusBadge } from "./layout.tsx";
 
-const STATUS_LABELS: Record<string, string> = { planned: "Planlandı", live: "Canlı", ended: "Bitti" };
+const STATUS_LABELS: Record<string, string> = LIVE_STATUS_LABELS;
 
 function timeOrDash(value: unknown): string {
   return typeof value === "string" && value ? formatDateTime(value) : "—";
@@ -35,6 +36,11 @@ export function LiveStreamActions(props: { csrf: string; row: Record<string, unk
             : "YouTube anahtarı tanımlı olmadığı için yapılmıyor. Yayın bitince aşağıdaki düğmeyle bitirin; bitirilmezse başlangıçtan 12 saat sonra kendiliğinden biter."}
         </dd>
       </dl>
+      <p>
+        <a class="button button--navy button--small" href={`/yonetim/canli-sohbet/${String(row.id)}`}>
+          Canlı sohbeti yönet
+        </a>
+      </p>
       {status !== "ended" ? (
         <form
           method="post"

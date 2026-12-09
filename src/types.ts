@@ -6,6 +6,8 @@ import type { AdminContext } from "./lib/admin-auth.ts";
 export interface CspNeeds {
   turnstile?: boolean;
   youtube?: boolean;
+  /** Canlı sohbet: sayfa sitenin kendi adresine WebSocket bağlantısı açar. */
+  chat?: boolean;
 }
 
 export interface AppVariables {
