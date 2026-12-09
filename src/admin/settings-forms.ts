@@ -450,9 +450,8 @@ export const PAGE_FORMS: SettingsForm[] = [
         max: 200,
         required: true,
         full: true,
-        hint: "Sohbet herkese açık ya da onaylıyken açık uçlu cevap sohbette takma adla göründüğü için önce sohbete katılmak gerekir.",
+        hint: "Sohbet herkese açık ya da onaylıyken açık uçlu cevap sohbette takma adla göründüğü için önce sohbete katılmak gerekir. Katılma formu soru kartının hemen altındadır.",
       },
-      { name: "joinLabel", label: "Sohbete katılma bağlantısının yazısı", kind: "text", max: 40, required: true },
       {
         name: "privateText",
         label: "Cevapları yalnız yöneticinin gördüğü durumda gösterilen yazı",

@@ -6,9 +6,11 @@
 // katılma formu): bağlantı kurulunca sayfa kaymaz. Bağlantı durumu mesaj penceresinin üstünde, akışın dışında
 // görünür.
 //
-// Canlı soru kartı (src/client/live-question.ts) mesaj penceresinin içinde, mesajların üstündedir ve soru gelene
-// kadar gizlidir. Pencerenin yüksekliği sabittir: kart açılıp kapanınca yalnız mesajlara kalan yer değişir. Soru
-// sayfaya bağlantıdan gelir; sayfanın HTML'inde soru (ve doğru şık) yoktur.
+// Canlı soru kartı (src/client/live-question.ts) mesaj penceresinin içinde, mesajların altındadır ve soru gelene
+// kadar gizlidir. Pencerenin yüksekliği sabittir: kart açılıp kapanınca mesaj listesi yalnız alttan kısalıp uzar,
+// listenin üst kenarı ve sayfa kaymaz. Soru sayfaya bağlantıdan gelir; sayfanın HTML'inde soru (ve doğru şık) yoktur.
+// Kart, biçimi değişince bu iskeletin kopyasıyla baştan çizilir; bu yüzden kartın doğrulama kutusu ve ekran okuyucu
+// duyuruları kartın dışındadır.
 //
 // Yazılar panelden değişir (Sayfa metinleri → Canlı sohbet ve Canlı soru). Panelden eklenen yasaklı kelimeler
 // tarayıcıya yalnız özet (cyrb53) olarak gider: tarayıcı gönderimden önce uyarır, asıl kararı sohbet odası verir.
@@ -76,18 +78,16 @@ function QuestionCard(props: { texts: QuestionTexts }) {
       </div>
       <div class="chat-q__body" id="canli-soru-icerik" data-chat-q-body>
         <p class="chat-q__text" data-chat-q-text />
-        {/* Durum, hata ve (gerekirse) doğrulama kutusu sorunun hemen altında: uzun soruda da görünür kalır. */}
-        <p class="chat-q__status" role="status" data-chat-q-status hidden />
-        <p class="field__error chat-q__error" id="canli-soru-hata" role="alert" data-chat-q-error hidden />
-        <div class="chat-q__check" data-chat-q-turnstile hidden />
+        {/* Durum ve hata sorunun hemen altında: uzun soruda da görünür kalır. Ekran okuyucuya kartın dışındaki
+            kalıcı bölgelerden duyurulur (ChatPanel). */}
+        <p class="chat-q__status" data-chat-q-status hidden />
+        <p class="field__error chat-q__error" id="canli-soru-hata" data-chat-q-error hidden />
         <ol class="chat-q__options" data-chat-q-options hidden />
         <p class="chat-q__total" data-chat-q-total hidden />
-        <div class="chat-q__join" data-chat-q-join hidden>
-          <p>{texts.joinText}</p>
-          <button class="button button--small button--outline" type="button">
-            {texts.joinLabel}
-          </button>
-        </div>
+        {/* Katılma formu kartın hemen altında (sohbetin alt bölümünde). */}
+        <p class="chat-q__join" data-chat-q-join hidden>
+          {texts.joinText}
+        </p>
         <p class="chat-q__private" data-chat-q-private hidden>
           {texts.privateText}
         </p>
@@ -157,7 +157,6 @@ export function ChatPanel(props: {
       </h2>
       <div class="chat__body">
         <div class="chat__window">
-          <QuestionCard texts={props.question} />
           <div class="chat__feed">
             <ol class="chat__list" role="log" aria-label="Sohbet mesajları" tabindex={0} data-chat-list />
             <p class="chat__empty" data-chat-empty hidden>
@@ -167,6 +166,11 @@ export function ChatPanel(props: {
               Sohbete bağlanılıyor…
             </p>
           </div>
+          {/* Canlı sorunun bot doğrulaması: yalnız ziyaretçinin bir şey yapması gerekirse görünür. */}
+          <div class="chat-q__check" data-chat-q-turnstile hidden />
+          <QuestionCard texts={props.question} />
+          <p class="visually-hidden" role="status" data-chat-q-say />
+          <p class="visually-hidden" role="alert" data-chat-q-alert />
         </div>
         <div class="chat__foot" data-chat-foot>
           <Note name="closed" text={texts.closedText} shown={props.mode === "closed"} />

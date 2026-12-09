@@ -2,9 +2,8 @@
 // hello ve soru çerçeveleri (q, qres, answered, verified) oradan bu modüle gelir, cevap oradan gider. Sunucu
 // tarafı: src/chat/room.ts (cevaplar ve sonuç), src/routes/chat.ts (doğrulama ucu).
 //
-//   * Kart yayındaki ya da en son kapanan soruyu gösterir; soru yoksa gizlidir. Kart sohbetin mesaj penceresinin
-//     içinde, mesajların üstünde durur: pencerenin yüksekliği sabittir, kart açılıp kapanınca sayfa kaymaz.
-//     İzleyici kartı gizleyip mesajlara yer açabilir; yeni soru gelince kart yeniden açılır.
+//   * Kart yayındaki ya da en son kapanan soruyu gösterir; soru yoksa gizlidir. İzleyici kartı gizleyip mesajlara
+//     yer açabilir; yeni soru gelince kart yeniden açılır.
 //   * Şıklı soru: şıkka dokununca cevap gider. Cevaplayan güncel sonucu görür (oda en çok saniyede bir gönderir);
 //     soru kapanınca herkes görür ve doğru şık ("Kapanınca doğru şıkkı göster" açıksa) işaretlenir.
 //   * Açık uçlu soru: cevap sohbette takma adla görünecekse (sohbet herkese açık ya da onaylı) önce sohbete
@@ -12,7 +11,19 @@
 //   * Sohbete katılmamış ve daha önce doğrulanmamış cihaz, ilk cevaptan önce bot doğrulamasından (Turnstile) geçer:
 //     Worker takma adsız, kısa ömürlü bir bilet verir; bilet cevapla birlikte odaya gider. Cihaz çerezi yoksa
 //     doğrulamada yazılır: bağlantı yeni çerezle yeniden açılır, cevap hello gelince gider.
-//   * Saniyelik sonuç güncellemeleri ekran okuyucuda okunmaz; yalnız durum satırı ("Cevabın alındı.") okunur.
+//
+// Düzen kayması (CLS). Kart, yüksekliği sabit mesaj penceresinin altında, mesajların altındadır: mesaj listesinin
+// üst kenarı hiç oynamaz, kart açılınca liste yalnız alttan kısalır (en alttaysa en altta kalır, src/client/chat.ts).
+// Kartın alt kenarı sabit olduğu için kartın yüksekliği değişince üst kenarı oynar; Chrome'un ölçümü bunu kayma
+// sayardı. Bu yüzden kartın biçimi (soru, şıklar, sonuç, durum, hata, form) sunucudan gelen bir değişiklikle
+// değişince kart, sayfadaki boş iskeletin yeni bir kopyasıyla baştan çizilir: yeni öğeler kayma sayılmaz. Odak
+// ve yazılmakta olan cevap yeni karta taşınır. İzleyicinin kendi dokunuşundan hemen sonraki değişiklikler (kartı
+// gizlemek, cevabı göndermek, yazarken hatanın silinmesi) kayma sayılmadığı için yerinde yapılır. Saniyelik sonuç
+// güncellemesi yalnız sayıları değiştirir, kartın yüksekliğini değiştirmez.
+//
+// Ekran okuyucu. Kart baştan çizildiği için duyurular kartın dışındaki kalıcı, gizli iki bölgeden yapılır: yeni
+// soru ve durum ("Cevabın alındı.") nazik bölgeden, hatalar uyarı bölgesinden. Saniyelik sonuç güncellemeleri
+// okunmaz.
 //
 // Sunucudan gelen metinler yalnız textContent ile yazılır.
 
@@ -35,6 +46,7 @@ import {
   QUESTION_VERIFY_PATH,
   type QuestionAnswerMark,
   type QuestionCardTexts,
+  type QuestionKind,
   type QuestionTally,
   type QuestionView,
   sharePercents,
@@ -69,8 +81,6 @@ export interface QuestionHost {
   hasDevice(): boolean;
   /** Bağlantıyı (yeni çerezle) yeniden açar. */
   reconnect(): void;
-  /** Sohbetin katılma formuna götürür. */
-  focusJoin(): void;
 }
 
 export interface QuestionCard {
@@ -99,6 +109,41 @@ interface Pending {
 interface ResultRow {
   share: HTMLElement;
   bar: HTMLProgressElement;
+}
+
+/** Ekrandaki kartın öğeleri. Kart baştan çizilince yenileri alınır. */
+interface View {
+  card: HTMLElement;
+  toggle: HTMLButtonElement;
+  body: HTMLElement;
+  text: HTMLElement;
+  options: HTMLOListElement;
+  total: HTMLElement;
+  join: HTMLElement;
+  form: HTMLFormElement;
+  input: HTMLTextAreaElement;
+  counter: HTMLElement;
+  send: HTMLButtonElement;
+  privateNote: HTMLElement;
+  status: HTMLElement;
+  error: HTMLElement;
+  rows: ResultRow[];
+}
+
+/** Kartın biçimi: bunlardan biri değişince kartın yüksekliği değişebilir. */
+interface Shape {
+  id: number;
+  text: string;
+  kind: QuestionKind;
+  options: string[];
+  results: boolean;
+  mark: number | null;
+  correct: number | null;
+  join: boolean;
+  form: boolean;
+  privateNote: boolean;
+  status: string;
+  error: string;
 }
 
 const TEXT_KEYS = ["answered", "closed", "correct", "mine", "total", "hide", "show"] as const;
@@ -142,32 +187,37 @@ function span(className: string, text: string): HTMLSpanElement {
   return element;
 }
 
+function setText(element: HTMLElement, text: string): void {
+  element.textContent = text;
+  element.hidden = text === "";
+}
+
 function randomId(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(9));
   return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-export function initQuestion(card: HTMLElement, host: QuestionHost): QuestionCard {
-  const texts = parseTexts(card.dataset.chatQTexts);
-  const toggle = must<HTMLButtonElement>(card, "[data-chat-q-toggle]");
-  const body = must<HTMLElement>(card, "[data-chat-q-body]");
-  const textLine = must<HTMLElement>(card, "[data-chat-q-text]");
-  const options = must<HTMLOListElement>(card, "[data-chat-q-options]");
-  const totalLine = must<HTMLElement>(card, "[data-chat-q-total]");
-  const joinBox = must<HTMLElement>(card, "[data-chat-q-join]");
-  const joinButton = must<HTMLButtonElement>(joinBox, "button");
-  const form = must<HTMLFormElement>(card, "[data-chat-q-form]");
-  const input = must<HTMLTextAreaElement>(form, "textarea");
-  const counter = must<HTMLElement>(form, "[data-chat-q-count]");
-  const sendButton = must<HTMLButtonElement>(form, "button[type=submit]");
-  const privateNote = must<HTMLElement>(card, "[data-chat-q-private]");
-  const statusLine = must<HTMLElement>(card, "[data-chat-q-status]");
-  const errorLine = must<HTMLElement>(card, "[data-chat-q-error]");
-  // Kutu yalnız ziyaretçinin bir şey yapması gerekirse görünür; çoğu zaman doğrulama görünmeden biter.
+/** Odaklı öğenin karttaki yeri (kart baştan çizilince odak aynı yere taşınır). */
+type FocusSpot = "toggle" | "input" | "send" | `choice:${number}` | "card";
+
+/**
+ * Kartı başlatır. root: sohbet bölümü; kartın iskeletini (data-chat-q), doğrulama kutusunu ve duyuru bölgelerini
+ * içerir.
+ */
+export function initQuestion(root: HTMLElement, host: QuestionHost): QuestionCard {
+  const first = must<HTMLElement>(root, "[data-chat-q]");
+  const texts = parseTexts(first.dataset.chatQTexts);
+  const title = first.querySelector(".chat-q__title")?.textContent?.trim() ?? "";
+  // Kartın boş iskeleti: kart her baştan çizilişte bunun yeni bir kopyasıyla kurulur.
+  const blank = first.cloneNode(true) as HTMLElement;
+  const say = must<HTMLElement>(root, "[data-chat-q-say]");
+  const alertBox = must<HTMLElement>(root, "[data-chat-q-alert]");
+  // Doğrulama kutusu kartın dışındadır (kart baştan çizilince içindeki doğrulama yeniden yüklenmesin). Kutu yalnız
+  // ziyaretçinin bir şey yapması gerekirse görünür; çoğu zaman doğrulama görünmeden biter.
   const check = createCheck({
     siteKey: host.siteKey,
     action: QUESTION_VERIFY_ACTION,
-    box: must<HTMLElement>(card, "[data-chat-q-turnstile]"),
+    box: must<HTMLElement>(root, "[data-chat-q-turnstile]"),
     waitMs: TOKEN_WAIT_MS,
     appearance: "interaction-only",
   });
@@ -184,16 +234,65 @@ export function initQuestion(card: HTMLElement, host: QuestionHost): QuestionCar
   let tokenUsed = false;
   /** Kartın gönderdiği cevapların kimlikleri: odanın hata çerçevesi bunlardan biriyle gelirse kartındır. */
   const issued = new Set<string>();
-  // Ekrandaki şıkların biçimi değişmedikçe şıklar yeniden çizilmez, yalnız sayılar güncellenir.
+  /** Kartta gösterilen hata (cevap gönderilemedi, doğrulama tamamlanamadı…). */
+  let errorText = "";
+  /** Ekrandaki kartın biçimi (JSON); boşsa kart gizlidir. */
   let drawn = "";
-  let rows: ResultRow[] = [];
+  /** Son duyurulan durum ve soru: aynısı yeniden okunmaz. */
+  let saidStatus = "";
+  let saidQuestion = 0;
+
+  let view = bind(first);
 
   // -----------------------------------------------------------------------------------------------
   // Görünüm
 
-  function setText(element: HTMLElement, text: string): void {
-    element.textContent = text;
-    element.hidden = text === "";
+  function bind(card: HTMLElement): View {
+    const form = must<HTMLFormElement>(card, "[data-chat-q-form]");
+    const next: View = {
+      card,
+      toggle: must<HTMLButtonElement>(card, "[data-chat-q-toggle]"),
+      body: must<HTMLElement>(card, "[data-chat-q-body]"),
+      text: must<HTMLElement>(card, "[data-chat-q-text]"),
+      options: must<HTMLOListElement>(card, "[data-chat-q-options]"),
+      total: must<HTMLElement>(card, "[data-chat-q-total]"),
+      join: must<HTMLElement>(card, "[data-chat-q-join]"),
+      form,
+      input: must<HTMLTextAreaElement>(form, "textarea"),
+      counter: must<HTMLElement>(form, "[data-chat-q-count]"),
+      send: must<HTMLButtonElement>(form, "button[type=submit]"),
+      privateNote: must<HTMLElement>(card, "[data-chat-q-private]"),
+      status: must<HTMLElement>(card, "[data-chat-q-status]"),
+      error: must<HTMLElement>(card, "[data-chat-q-error]"),
+      rows: [],
+    };
+    next.options.addEventListener("click", onChoice);
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      submitText();
+    });
+    next.input.addEventListener("keydown", (event) => {
+      // Enter gönderir; Shift+Enter ve yazı girişi (IME) sürerken basılan Enter göndermez.
+      if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+        event.preventDefault();
+        submitText();
+      }
+    });
+    next.input.addEventListener("input", () => {
+      updateCount();
+      if (errorText) {
+        errorText = "";
+        render(true);
+      }
+    });
+    next.toggle.addEventListener("click", () => {
+      collapsed = !collapsed;
+      // Kartı gizlemek izleyicinin kendi işidir: yerinde yapılır (kayma sayılmaz).
+      applyCollapsed(view);
+    });
+    card.addEventListener("pointerenter", prepare);
+    card.addEventListener("focusin", prepare);
+    return next;
   }
 
   function answeredHere(): boolean {
@@ -201,84 +300,161 @@ export function initQuestion(card: HTMLElement, host: QuestionHost): QuestionCar
   }
 
   function updateCount(): void {
-    const length = [...input.value].length;
-    counter.textContent = `${length} / ${LIMITS.chat.messageMax}`;
-    counter.classList.toggle("counter--over", length > LIMITS.chat.messageMax);
+    const length = [...view.input.value].length;
+    view.counter.textContent = `${length} / ${LIMITS.chat.messageMax}`;
+    view.counter.classList.toggle("counter--over", length > LIMITS.chat.messageMax);
   }
 
-  function render(): void {
+  function applyCollapsed(target: View): void {
+    target.body.hidden = collapsed;
+    target.toggle.textContent = collapsed ? texts.show : texts.hide;
+    target.toggle.setAttribute("aria-expanded", collapsed ? "false" : "true");
+  }
+
+  /** Kartın güncel biçimi; soru yoksa null. */
+  function shapeOf(): Shape | null {
     const q = question;
-    card.hidden = q === null;
-    if (!q) return;
+    if (!q) return null;
     const state = host.state();
     const open = q.st === "open" && !state.ended;
     const answered = answeredHere();
-    const busy = pending !== null;
     const canAnswer = open && !answered && !state.blocked;
-
-    body.hidden = collapsed;
-    toggle.textContent = collapsed ? texts.show : texts.hide;
-    toggle.setAttribute("aria-expanded", collapsed ? "false" : "true");
-    textLine.textContent = q.b;
-
-    if (q.k === "choice") {
-      const results = tally !== null && (answered || !open);
-      drawChoices(q, results, !canAnswer || busy);
-    } else {
-      drawn = "";
-      rows = [];
-      options.replaceChildren();
-      options.hidden = true;
-      setText(totalLine, "");
-    }
-
     // Açık uçlu cevap sohbette takma adla görünecekse önce sohbete katılmak gerekir.
     const toChat = state.mode === "open" || state.mode === "approval";
     const writing = q.k === "open" && canAnswer;
     const needsJoin = toChat && state.me === null;
-    joinBox.hidden = !(writing && needsJoin);
-    form.hidden = !(writing && !needsJoin);
-    privateNote.hidden = !(writing && !toChat);
-    sendButton.disabled = busy;
-    sendButton.setAttribute("aria-busy", busy ? "true" : "false");
-
+    const results = q.k === "choice" && tally !== null && (answered || !open);
     let status = "";
     if (pending?.phase === "verify" && check.enabled) status = "Doğrulama tamamlanıyor…";
     else if (!open) status = texts.closed;
     else if (answered) status = texts.answered;
     else if (state.blocked) status = answerErrorText("blocked");
-    setText(statusLine, status);
+    return {
+      id: q.id,
+      text: q.b,
+      kind: q.k,
+      options: q.k === "choice" ? q.o : [],
+      results,
+      mark: results && answered ? (mine?.ch ?? null) : null,
+      correct: results ? (q.x ?? null) : null,
+      join: writing && needsJoin,
+      form: writing && !needsJoin,
+      privateNote: writing && !toChat,
+      status,
+      error: errorText,
+    };
   }
 
-  function drawChoices(q: QuestionView, results: boolean, disabled: boolean): void {
-    const letters = lettersOnly(q.o);
-    const mark = answeredHere() ? mine?.ch : undefined;
-    const correct = results ? q.x : undefined;
-    const key = JSON.stringify([q.id, results, q.o, mark ?? null, correct ?? null]);
-    if (key !== drawn) {
-      drawn = key;
-      rows = [];
-      options.className = "chat-q__options";
-      options.classList.toggle("chat-q__options--letters", letters);
-      options.classList.toggle("chat-q__options--results", results);
-      options.classList.toggle("chat-q__options--revealed", correct !== undefined);
-      options.replaceChildren(
-        ...q.o.map((text, index) =>
-          results ? resultItem(text, index, letters, mark, correct) : choiceItem(text, index, letters),
-        ),
-      );
-      options.hidden = false;
-    }
-    if (results) {
-      paintTally();
+  /**
+   * Kartı günceller. byUser: değişiklik izleyicinin dokunuşunun hemen ardından geliyor (kayma sayılmaz); kart
+   * yerinde güncellenir. Yoksa biçim değiştiyse kart baştan çizilir.
+   */
+  function render(byUser = false): void {
+    const shape = shapeOf();
+    if (!shape) {
+      // Kartın gizlenmesi kayma sayılmaz; liste yalnız alttan uzar.
+      view.card.hidden = true;
+      drawn = "";
       return;
     }
-    setText(totalLine, "");
-    for (const button of Array.from(options.querySelectorAll<HTMLButtonElement>("button[data-choice]"))) {
-      button.disabled = disabled;
-      const chosen = pending !== null && pending.id === q.id && pending.ch === Number(button.dataset.choice);
+    const key = JSON.stringify(shape);
+    if (key !== drawn) {
+      const before = drawn === "" ? null : (JSON.parse(drawn) as Shape);
+      if (byUser && before) patch(shape, before);
+      else redraw(shape, before);
+      drawn = key;
+    }
+    paintState(shape);
+    announce(shape);
+  }
+
+  /** Kartı boş iskeletin yeni bir kopyasıyla baştan çizer; odak ve yazılmakta olan cevap yeni karta geçer. */
+  function redraw(shape: Shape, before: Shape | null): void {
+    const old = view;
+    const spot = focusSpot(old);
+    const value = old.input.value;
+    const selection =
+      spot === "input"
+        ? ([old.input.selectionStart, old.input.selectionEnd, old.input.selectionDirection] as const)
+        : null;
+    const card = blank.cloneNode(true) as HTMLElement;
+    const next = bind(card);
+    applyCollapsed(next);
+    next.text.textContent = shape.text;
+    drawOptions(next, shape);
+    applyParts(next, shape);
+    next.input.value = value;
+    card.hidden = false;
+    view = next;
+    updateCount();
+    paintState(shape);
+    // Aynı sorunun yeni hâlinde izleyici kartın içinde kaldığı yerden devam eder (uzun soruda şıkların altı).
+    const scroll = before?.id === shape.id && !old.card.hidden ? old.card.scrollTop : 0;
+    old.card.replaceWith(card);
+    if (scroll > 0) card.scrollTop = scroll;
+    restoreFocus(spot, selection);
+  }
+
+  /** İzleyicinin dokunuşundan sonra kartı yerinde günceller (şıklar yalnız biçimleri değiştiyse yeniden yazılır). */
+  function patch(shape: Shape, before: Shape): void {
+    view.text.textContent = shape.text;
+    const optionsChanged =
+      shape.id !== before.id ||
+      shape.results !== before.results ||
+      shape.mark !== before.mark ||
+      shape.correct !== before.correct ||
+      JSON.stringify(shape.options) !== JSON.stringify(before.options);
+    if (optionsChanged) drawOptions(view, shape);
+    applyParts(view, shape);
+  }
+
+  function applyParts(target: View, shape: Shape): void {
+    target.join.hidden = !shape.join;
+    target.form.hidden = !shape.form;
+    target.privateNote.hidden = !shape.privateNote;
+    setText(target.status, shape.status);
+    setText(target.error, shape.error);
+  }
+
+  /** Biçimi değiştirmeyen durum: düğmelerin kullanılabilirliği ve sonuç sayıları. */
+  function paintState(shape: Shape): void {
+    const state = host.state();
+    const q = question;
+    const busy = pending !== null;
+    const canAnswer = q !== null && q.st === "open" && !state.ended && !answeredHere() && !state.blocked;
+    for (const button of Array.from(view.options.querySelectorAll<HTMLButtonElement>("button[data-choice]"))) {
+      button.disabled = !canAnswer || busy;
+      const chosen = pending !== null && pending.id === shape.id && pending.ch === Number(button.dataset.choice);
       button.setAttribute("aria-busy", chosen ? "true" : "false");
     }
+    view.send.disabled = busy;
+    view.send.setAttribute("aria-busy", busy ? "true" : "false");
+    if (shape.results) paintTally();
+  }
+
+  function drawOptions(target: View, shape: Shape): void {
+    target.rows = [];
+    if (shape.kind !== "choice") {
+      target.options.replaceChildren();
+      target.options.hidden = true;
+      setText(target.total, "");
+      return;
+    }
+    const letters = lettersOnly(shape.options);
+    target.options.className = "chat-q__options";
+    target.options.classList.toggle("chat-q__options--letters", letters);
+    target.options.classList.toggle("chat-q__options--results", shape.results);
+    target.options.classList.toggle("chat-q__options--revealed", shape.correct !== null);
+    target.options.replaceChildren(
+      ...shape.options.map((text, index) =>
+        shape.results
+          ? resultItem(target, text, index, letters, shape.mark, shape.correct)
+          : choiceItem(text, index, letters),
+      ),
+    );
+    target.options.hidden = false;
+    // Toplam satırı sonuçla birlikte görünür; sayılar aynı çizimde yazılır (paintTally).
+    if (!shape.results) setText(target.total, "");
   }
 
   function choiceItem(text: string, index: number, letters: boolean): HTMLLIElement {
@@ -295,11 +471,12 @@ export function initQuestion(card: HTMLElement, host: QuestionHost): QuestionCar
   }
 
   function resultItem(
+    target: View,
     text: string,
     index: number,
     letters: boolean,
-    mark: number | undefined,
-    correct: number | undefined,
+    mark: number | null,
+    correct: number | null,
   ): HTMLLIElement {
     const item = document.createElement("li");
     item.className = "chat-q__result";
@@ -329,21 +506,84 @@ export function initQuestion(card: HTMLElement, host: QuestionHost): QuestionCar
       });
       item.append(" ", box);
     }
-    rows.push({ share, bar });
+    target.rows.push({ share, bar });
     return item;
   }
 
-  /** Yüzdeleri ve toplamı günceller (şıklar yeniden çizilmez). */
+  /** Yüzdeleri ve toplamı günceller (şıklar yeniden çizilmez; kartın yüksekliği değişmez). */
   function paintTally(): void {
-    if (!tally) return;
+    if (!tally || view.rows.length === 0) return;
     const counts = tally.c;
-    const shares = sharePercents(rows.map((_, index) => counts[index] ?? 0));
-    rows.forEach((row, index) => {
+    const shares = sharePercents(view.rows.map((_, index) => counts[index] ?? 0));
+    view.rows.forEach((row, index) => {
       const share = shares[index] ?? 0;
       row.share.textContent = `%${share}`;
       row.bar.value = share;
     });
-    setText(totalLine, `${texts.total}: ${tally.n}`);
+    setText(view.total, `${texts.total}: ${tally.n}`);
+  }
+
+  function focusSpot(target: View): FocusSpot | null {
+    const active = document.activeElement;
+    if (!(active instanceof HTMLElement) || !target.card.contains(active)) return null;
+    if (active === target.toggle) return "toggle";
+    if (active === target.input) return "input";
+    if (active === target.send) return "send";
+    if (active.dataset.choice !== undefined) return `choice:${Number(active.dataset.choice)}`;
+    return "card";
+  }
+
+  function restoreFocus(
+    spot: FocusSpot | null,
+    selection: readonly [number | null, number | null, "forward" | "backward" | "none" | null] | null,
+  ): void {
+    if (!spot) return;
+    let target: HTMLElement | null = null;
+    if (spot === "input") target = view.input;
+    else if (spot === "send") target = view.send;
+    else if (spot.startsWith("choice:"))
+      target = view.options.querySelector<HTMLElement>(`button[data-choice="${spot.slice("choice:".length)}"]`);
+    // Aynı öğe yoksa (şıklar sonuca döndü, form kapandı) odak kartın düğmesine geçer.
+    const usable = (element: HTMLElement | null): element is HTMLElement =>
+      element !== null && !element.closest("[hidden]") && !(element as HTMLButtonElement).disabled;
+    if (!usable(target)) target = view.toggle;
+    target.focus({ preventScroll: true });
+    if (target === view.input && selection) {
+      const [start, end, direction] = selection;
+      view.input.setSelectionRange(
+        start ?? view.input.value.length,
+        end ?? view.input.value.length,
+        direction ?? "none",
+      );
+    }
+  }
+
+  /** Yeni soruyu ve durumu ekran okuyucuya duyurur (kartın dışındaki kalıcı bölgeden). */
+  function announce(shape: Shape): void {
+    let message = "";
+    if (shape.id !== saidQuestion) {
+      saidQuestion = shape.id;
+      if (question?.st === "open" && !answeredHere()) message = title ? `${title}: ${shape.text}` : shape.text;
+    }
+    if (shape.status !== saidStatus) {
+      saidStatus = shape.status;
+      if (shape.status) message = message ? `${message} ${shape.status}` : shape.status;
+    }
+    if (message) say.textContent = message;
+  }
+
+  /** Hatayı kartta gösterir ve uyarı bölgesinden duyurur. */
+  function showError(message: string): void {
+    errorText = message;
+    if (alertBox.textContent === message) {
+      // Aynı uyarı yeniden okunsun diye bölge önce boşaltılır.
+      alertBox.textContent = "";
+      window.setTimeout(() => {
+        alertBox.textContent = message;
+      }, 50);
+    } else {
+      alertBox.textContent = message;
+    }
   }
 
   // -----------------------------------------------------------------------------------------------
@@ -357,7 +597,7 @@ export function initQuestion(card: HTMLElement, host: QuestionHost): QuestionCar
   function fail(current: Pending, message: string): void {
     if (pending !== current) return;
     clearPending();
-    setText(errorLine, message);
+    showError(message);
     render();
   }
 
@@ -369,22 +609,30 @@ export function initQuestion(card: HTMLElement, host: QuestionHost): QuestionCar
       mine = null;
       tally = null;
       collapsed = false;
-      input.value = "";
-      updateCount();
-      setText(errorLine, "");
+      errorText = "";
+      // Yazılmış cevap önceki sorunundur: yeni soruya taşınmaz (kart yeni soruyla baştan çizilir).
+      view.input.value = "";
     }
     if (next?.r) tally = next.r;
     if (mark !== undefined) mine = next && mark?.id === next.id ? mark : null;
     if (pending && (!next || pending.id !== next.id || next.st !== "open" || mine?.id === pending.id)) clearPending();
   }
 
+  function onChoice(event: Event): void {
+    const target = event.target instanceof Element ? event.target : null;
+    const button = target?.closest<HTMLButtonElement>("button[data-choice]");
+    if (!button || button.disabled) return;
+    submit({ ch: Number(button.dataset.choice) });
+  }
+
   function submit(answer: { ch: number } | { text: string }): void {
     const q = question;
     const state = host.state();
     if (pending || !q || q.st !== "open" || state.ended || state.blocked || answeredHere()) return;
-    setText(errorLine, "");
+    errorText = "";
     if (!state.connected) {
-      setText(errorLine, "Sohbete bağlı değilsin. Bağlantı gelince tekrar dene.");
+      showError("Sohbete bağlı değilsin. Bağlantı gelince tekrar dene.");
+      render(true);
       return;
     }
     const c = randomId();
@@ -393,14 +641,15 @@ export function initQuestion(card: HTMLElement, host: QuestionHost): QuestionCar
     pending = current;
     if (verified || state.me !== null) dispatch(current);
     else void verify(current);
-    render();
+    render(true);
   }
 
   function submitText(): void {
-    const text = cleanMessage(input.value);
+    const text = cleanMessage(view.input.value);
     const problem = messageProblem(text, host.filter);
     if (problem) {
-      setText(errorLine, answerErrorText(problem));
+      showError(answerErrorText(problem));
+      render(true);
       return;
     }
     submit({ text });
@@ -508,7 +757,7 @@ export function initQuestion(card: HTMLElement, host: QuestionHost): QuestionCar
         // Sonuç herkese gider; cevaplamamış izleyicinin ekranında yalnız soru kapanınca görünür.
         if (question && frame.id === question.id) {
           tally = frame.r;
-          if (rows.length > 0) paintTally();
+          paintTally();
         }
         return true;
       case "answered": {
@@ -516,13 +765,10 @@ export function initQuestion(card: HTMLElement, host: QuestionHost): QuestionCar
         if (question && frame.id === question.id) {
           mine = frame.ch === undefined ? { id: frame.id } : { id: frame.id, ch: frame.ch };
           if (frame.r) tally = frame.r;
-          setText(errorLine, "");
+          errorText = "";
         }
         if (pending && (pending.c === frame.c || pending.id === frame.id)) {
-          if (pending.text !== undefined) {
-            input.value = "";
-            updateCount();
-          }
+          if (pending.text !== undefined) view.input.value = "";
           clearPending();
         }
         render();
@@ -561,42 +807,13 @@ export function initQuestion(card: HTMLElement, host: QuestionHost): QuestionCar
   // -----------------------------------------------------------------------------------------------
   // Olaylar
 
-  options.addEventListener("click", (event) => {
-    const target = event.target instanceof Element ? event.target : null;
-    const button = target?.closest<HTMLButtonElement>("button[data-choice]");
-    if (!button || button.disabled) return;
-    submit({ ch: Number(button.dataset.choice) });
-  });
-  form.addEventListener("submit", (event) => {
-    event.preventDefault();
-    submitText();
-  });
-  input.addEventListener("keydown", (event) => {
-    // Enter gönderir; Shift+Enter ve yazı girişi (IME) sürerken basılan Enter göndermez.
-    if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
-      event.preventDefault();
-      submitText();
-    }
-  });
-  input.addEventListener("input", () => {
-    updateCount();
-    if (!errorLine.hidden) setText(errorLine, "");
-  });
-  toggle.addEventListener("click", () => {
-    collapsed = !collapsed;
-    render();
-  });
-  joinButton.addEventListener("click", () => host.focusJoin());
-
   // Doğrulama, kartla etkileşim başlayınca hazırlanır: şıkka dokunulduğunda çoğu zaman tamamlanmış olur. Bütün
   // izleyicilere yüklenmez; yalnız soruyu cevaplayacak gibi görünen, doğrulanmamış izleyiciye.
-  const prepare = () => {
+  function prepare(): void {
     if (question?.st !== "open" || verified || tokenUsed || answeredHere()) return;
     if (host.state().me !== null) return;
     void check.show().catch(() => undefined);
-  };
-  card.addEventListener("pointerenter", prepare);
-  card.addEventListener("focusin", prepare);
+  }
 
   updateCount();
   return { hello, apply, owns: (c) => issued.has(c), error, refresh };

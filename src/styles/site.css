@@ -2775,7 +2775,8 @@ p {
 
 /* Canlı sohbet: yayının durum kutusunun altında, aynı kart dilinde. Mesajlar kaydırılan bir pencerede akar;
    altta mod notu, katılma ya da yazma formu, en altta sohbet kuralları. Canlı soru kartı pencerenin içinde,
-   mesajların üstündedir: pencerenin yüksekliği sabittir, kart açılıp kapanınca sayfa kaymaz. */
+   mesajların altındadır: pencerenin yüksekliği sabittir; kart açılıp kapanınca mesaj listesi yalnız alttan kısalıp
+   uzar, listenin üst kenarı ve sayfa kaymaz. */
 .chat {
   margin-top: 20px;
   overflow: hidden;
@@ -2822,10 +2823,17 @@ p {
   height: clamp(340px, 50vh, 460px);
 }
 
+/* Mesajlar pencerenin üstünde, kalan yeri doldurur; soru kartı açıkken en az bir mesaj satırı görünür kalır. */
 .chat__feed {
   position: relative;
-  flex: 1 1 auto;
-  min-height: 0;
+  flex: 1 1 0;
+  min-height: 48px;
+}
+
+/* Soru kartı açıkken mesaj yoksa "henüz mesaj yok" yazısı gösterilmez (kartın üstündeki dar alanda ortalansa
+   kart açılıp kapandıkça yer değiştirirdi). */
+.chat__window:has(> .chat-q:not([hidden]) > .chat-q__body:not([hidden])) .chat__empty {
+  display: none;
 }
 
 .chat__list {
@@ -3049,16 +3057,22 @@ p {
   padding-left: 1.2em;
 }
 
-/* Canlı soru kartı. Altında en az bir mesaj satırı kalır; kart sığmazsa kendi içinde kayar. Gizlenince yalnız
-   başlık satırı kalır. */
+/* Canlı soru kartı: mesajların altında, yazma alanının hemen üstünde. Pencereye sığmazsa kendi içinde kayar
+   (üstünde en az bir mesaj satırı kalır). Gizlenince yalnız başlık satırı kalır. */
 .chat-q {
-  flex: none;
-  max-height: calc(100% - 48px);
+  flex: 0 1 auto;
+  min-height: 0;
   padding: 8px 20px 12px;
   overflow-y: auto;
   overscroll-behavior: contain;
-  border-bottom: 1px solid var(--line);
+  border-top: 1px solid var(--line);
   background: var(--paper);
+}
+
+/* Canlı sorunun bot doğrulaması (kartın üstünde): yalnız ziyaretçinin bir şey yapması gerekirse görünür. */
+.chat-q__check {
+  flex: none;
+  padding: 0 20px;
 }
 
 .chat-q__head {
@@ -3197,7 +3211,8 @@ p {
     "letter option share"
     "letter bar bar"
     "letter tags tags";
-  grid-template-columns: 26px minmax(0, 1fr) auto;
+  /* Yüzde sütunu sabit genişlikte: sayılar değişince şıkların satır kırılması (kartın yüksekliği) değişmez. */
+  grid-template-columns: 26px minmax(0, 1fr) 3.2em;
   grid-template-rows: minmax(26px, auto) auto auto;
   align-items: center;
   column-gap: 10px;
@@ -3230,7 +3245,6 @@ p {
 
 .chat-q__share {
   grid-area: share;
-  min-width: 3.2em;
   font-size: 0.92rem;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
@@ -3323,12 +3337,6 @@ p {
 }
 
 .chat-q__join {
-  display: grid;
-  justify-items: start;
-  gap: 8px;
-}
-
-.chat-q__join p {
   margin: 0;
   color: var(--muted);
   font-size: 0.9rem;
@@ -3369,7 +3377,6 @@ p {
   margin: -2px 0 8px;
   font-size: 0.88rem;
 }
-
 
 @media (max-width: 960px) {
   .live-layout {

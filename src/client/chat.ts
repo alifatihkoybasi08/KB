@@ -166,10 +166,9 @@ function initChat(root: HTMLElement, page: HTMLElement): void {
 
   // Canlı soru kartı. Kartta bir sorun çıkarsa sohbet kartsız çalışmayı sürdürür.
   let card: QuestionCard | null = null;
-  const cardRoot = root.querySelector<HTMLElement>("[data-chat-q]");
-  if (cardRoot) {
+  if (root.querySelector("[data-chat-q]")) {
     try {
-      card = initQuestion(cardRoot, {
+      card = initQuestion(root, {
         streamId,
         siteKey,
         filter,
@@ -177,9 +176,6 @@ function initChat(root: HTMLElement, page: HTMLElement): void {
         send: (frame) => send(frame),
         hasDevice: () => hello?.device === true,
         reconnect: () => reconnectNow(),
-        focusJoin: () => {
-          if (!joinForm.hidden) nickInput.focus();
-        },
       });
     } catch (error) {
       console.error(error);
