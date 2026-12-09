@@ -481,14 +481,6 @@ export function initQuestion(root: HTMLElement, host: QuestionHost): QuestionCar
     const item = document.createElement("li");
     item.className = "chat-q__result";
     item.append(span("chat-q__letter", OPTION_LETTERS[index] ?? "?"));
-    if (!letters) item.append(" ", span("chat-q__option", text));
-    const share = span("chat-q__share", "");
-    const bar = document.createElement("progress");
-    bar.className = "chat-q__bar";
-    bar.max = 100;
-    bar.value = 0;
-    bar.setAttribute("aria-hidden", "true");
-    item.append(" ", share, bar);
     const tags: HTMLSpanElement[] = [];
     if (index === correct) {
       item.classList.add("chat-q__result--correct");
@@ -498,14 +490,28 @@ export function initQuestion(root: HTMLElement, host: QuestionHost): QuestionCar
       item.classList.add("chat-q__result--mine");
       tags.push(span("chat-q__tag", texts.mine));
     }
-    if (tags.length > 0) {
-      const box = span("chat-q__tags", "");
-      tags.forEach((tag, position) => {
-        if (position > 0) box.append(" ");
-        box.append(tag);
-      });
-      item.append(" ", box);
+    const box = span("chat-q__tags", "");
+    tags.forEach((tag, position) => {
+      if (position > 0) box.append(" ");
+      box.append(tag);
+    });
+    const tagged = tags.length > 0;
+    // Etiketler şıkkın metninin yanında durur (sığmazsa altına geçer): kart kısa kalır. Yalnız harf varsa
+    // etiketler çubuğun altındadır.
+    if (!letters) {
+      const label = span("chat-q__label", "");
+      label.append(span("chat-q__option", text));
+      if (tagged) label.append(" ", box);
+      item.append(" ", label);
     }
+    const share = span("chat-q__share", "");
+    const bar = document.createElement("progress");
+    bar.className = "chat-q__bar";
+    bar.max = 100;
+    bar.value = 0;
+    bar.setAttribute("aria-hidden", "true");
+    item.append(" ", share, bar);
+    if (letters && tagged) item.append(" ", box);
     target.rows.push({ share, bar });
     return item;
   }

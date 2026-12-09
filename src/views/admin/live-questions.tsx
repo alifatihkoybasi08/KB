@@ -314,7 +314,7 @@ export function LiveQuestionForm(props: {
             required
             full
             error={errors.soru}
-            hint="İzleyicilerin ekranında sohbetin üstünde görünür. Soru yayında ekranda da görünüyorsa kısa yazabilirsiniz (ör. “Ekrandaki sorunun cevabı?”)."
+            hint="İzleyicilerin ekranında sohbet penceresinde, mesajların altında görünür. Soru yayında ekranda da görünüyorsa kısa yazabilirsiniz (ör. “Ekrandaki sorunun cevabı?”)."
           />
           <fieldset class="field field--full field-group question-form__choices" id="alan-siklar">
             <legend>Şıklar</legend>

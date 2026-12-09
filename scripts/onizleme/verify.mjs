@@ -496,8 +496,14 @@ async function checkLive(label, options, shiftDays) {
   // Sohbet: başlık ve kurallar görünür, çalışan parçaların yerinde önizleme notu vardır.
   if (!(await livePage.locator("[data-onizleme-sohbet]").isVisible())) fail("sohbetin önizleme notu görünmüyor");
   if (!(await livePage.locator(".chat__head").isVisible())) fail("sohbet başlığı görünmüyor");
-  if (await livePage.locator("[data-chat-stream], [data-chat-join], [data-chat-compose], [data-chat-list]").count())
-    fail("sohbetin çalışan parçaları önizlemede kalmış");
+  if (
+    await livePage
+      .locator("[data-chat-stream], [data-chat-join], [data-chat-compose], [data-chat-list], [data-chat-q]")
+      .count()
+  )
+    fail("sohbetin ya da canlı sorunun çalışan parçaları önizlemede kalmış");
+  if (!/canlı soru/i.test((await livePage.locator("[data-onizleme-sohbet]").textContent()) ?? ""))
+    fail("sohbetin önizleme notu canlı soruyu anlatmıyor");
   const chatOverflow = await livePage.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
   if (chatOverflow) fail("yayın sayfası yatayda taşıyor");
   if (shotDir) await livePage.screenshot({ path: join(shotDir, `canli-${label}-sayfa.png`), fullPage: true });
@@ -528,7 +534,9 @@ await checkLive("masaüstü-sonraki-hafta", { viewport: { width: 1280, height: 9
     const status = (await page.locator("[data-mod-status]").textContent()) ?? "";
     if (!status.startsWith("Önizleme kopyası")) problems.push(`Canlı sohbet ekranının durum satırı: ${status}`);
     if (sockets.length) problems.push(`Canlı sohbet ekranı WebSocket açmaya çalıştı: ${sockets.join(", ")}`);
-    console.log("  canlı sohbet: yayın sayfasında not, panel ekranında bağlantısız görünüm denendi");
+    if (!(await page.locator("[data-mod-question]").isVisible()))
+      problems.push("Canlı sohbet ekranında Canlı soru kartı görünmüyor");
+    console.log("  canlı sohbet ve soru: yayın sayfasında not, panel ekranında bağlantısız görünüm denendi");
   }
 }
 

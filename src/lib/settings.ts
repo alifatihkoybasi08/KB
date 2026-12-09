@@ -180,7 +180,7 @@ export const DEFAULT_SETTINGS: Settings = {
   },
   kvkk: {
     bodyMd: DEFAULT_KVKK_MD,
-    updatedOn: "9 Aralık 2026",
+    updatedOn: "10 Aralık 2026",
   },
   questions: {
     open: true,

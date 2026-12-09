@@ -109,6 +109,51 @@ async function windowHeight(viewer: Viewer): Promise<number> {
   return frame?.height ?? 0;
 }
 
+/**
+ * Sonucun düzeni: toplam cevap kartın görünen alanında (sonuç kartın içinde kaysa da durum satırında, üstte); her
+ * satırda harf, şıkkın ilk satırı ve yüzde aynı hizada. sameHeight verilirse o iki satır aynı boydadır: sığan etiket
+ * şıkkın metninin yanında durur, satırı uzatmaz.
+ */
+async function expectResultLayout(viewer: Viewer, sameHeight?: readonly [number, number]): Promise<void> {
+  const layout = await questionCard(viewer).evaluate((card) => {
+    /** Öğedeki ilk karakterin dikey ortası (yazının satırı). */
+    const middle = (element: Element | null): number | null => {
+      const node = element ? document.createTreeWalker(element, NodeFilter.SHOW_TEXT).nextNode() : null;
+      if (!node?.textContent) return null;
+      const range = document.createRange();
+      range.setStart(node, 0);
+      range.setEnd(node, 1);
+      const box = range.getBoundingClientRect();
+      return box.top + box.height / 2;
+    };
+    const frame = card.getBoundingClientRect();
+    const total = card.querySelector("[data-chat-q-total]")?.getBoundingClientRect();
+    return {
+      totalInside: total
+        ? total.height > 0 && total.top >= frame.top - 0.5 && total.bottom <= frame.bottom + 0.5
+        : false,
+      rows: Array.from(card.querySelectorAll(".chat-q__result"), (row) => ({
+        height: row.getBoundingClientRect().height,
+        letter: middle(row.querySelector(".chat-q__letter")),
+        option: middle(row.querySelector(".chat-q__option")),
+        share: middle(row.querySelector(".chat-q__share")),
+      })),
+    };
+  });
+  expect(layout.totalInside).toBe(true);
+  expect(layout.rows.length).toBeGreaterThan(0);
+  for (const row of layout.rows) {
+    expect(row.letter).not.toBeNull();
+    expect(Math.abs((row.share ?? 0) - (row.letter ?? 0))).toBeLessThan(1.5);
+    // Yalnız harfli şıklarda metin yoktur.
+    if (row.option !== null) expect(Math.abs(row.option - (row.letter ?? 0))).toBeLessThan(1.5);
+  }
+  if (sameHeight) {
+    const [first, second] = sameHeight.map((index) => layout.rows[index]?.height ?? -1);
+    expect(Math.abs((first ?? 0) - (second ?? 0))).toBeLessThan(0.5);
+  }
+}
+
 test("şıklı soru: izleyici tek tıkla cevaplar ve sonucu görür; soru kapanınca herkes doğru şıkkı görür; sayfa kaymaz", async ({
   page,
   browser,
@@ -154,6 +199,7 @@ test("şıklı soru: izleyici tek tıkla cevaplar ve sonucu görür; soru kapan�
     await expect(results.locator(".chat-q__share")).toHaveText(["%0", "%100", "%0"]);
     await expect(results.nth(1).locator(".chat-q__tag")).toHaveText("Senin cevabın");
     await expect(voterCard.locator("[data-chat-q-total]")).toHaveText("Toplam cevap: 1");
+    await expectResultLayout(voter, [0, 1]);
     await expect(page.locator("[data-mod-q-total]")).toHaveText("1");
 
     // Cevaplamayan izleyici sonucu soru açıkken görmez; sayfası da kaymaz.
@@ -172,6 +218,9 @@ test("şıklı soru: izleyici tek tıkla cevaplar ve sonucu görür; soru kapan�
       "Doğru cevap",
       "Senin cevabın",
     ]);
+    await expect(card.locator("[data-chat-q-total]")).toHaveText("Toplam cevap: 1");
+    await expectResultLayout(watcher, [0, 1]);
+    await expectResultLayout(voter);
     await expectNoShift(watcher.page);
     expect(await windowHeight(watcher)).toBe(height);
 
@@ -194,6 +243,7 @@ test("şıklı soru: izleyici tek tıkla cevaplar ve sonucu görür; soru kapan�
     await expect(voterCard.locator(".chat-q__choice")).toHaveCount(4);
     await voterCard.locator('[data-choice="2"]').click();
     await expect(voterCard.locator(".chat-q__result .chat-q__share")).toHaveText(["%0", "%0", "%100", "%0"]);
+    await expectResultLayout(voter);
     expect(await windowHeight(watcher)).toBe(height);
 
     await expectNoHorizontalOverflow(voter.page);

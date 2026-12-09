@@ -2,6 +2,7 @@
 // veritabanındaki ve bağlantıdan gelen verinin denetimi, cevap çerçeveleri, hata açıklamaları ve panel metinleri.
 import { describe, expect, it } from "vitest";
 import { findPageForm } from "../../src/admin/settings-forms.ts";
+import { DEFAULT_KVKK_MD } from "../../src/content/kvkk.ts";
 import { toLiveQuestion } from "../../src/data/live-questions.ts";
 import { DEFAULT_SETTINGS } from "../../src/lib/settings.ts";
 import { questionLabel } from "../../src/services/live-questions.ts";
@@ -12,7 +13,7 @@ import {
   parseClientFrame,
   parseServerFrame,
 } from "../../src/shared/chat.ts";
-import { LIMITS } from "../../src/shared/limits.ts";
+import { CONSENT_VERSION, LIMITS } from "../../src/shared/limits.ts";
 import {
   choiceText,
   emptyTally,
@@ -390,5 +391,39 @@ describe("panelde düzenlenen canlı soru ayarları", () => {
   it("varsayılanlar depo sahibinin kararlarıyla aynı", () => {
     expect(DEFAULT_SETTINGS.liveQuestion.choicesInChat).toBe(false);
     expect(DEFAULT_SETTINGS.liveQuestion.revealCorrect).toBe(true);
+  });
+});
+
+describe("KVKK varsayılan metni", () => {
+  /** Metnin numaralı bölümü (## 2. … bir sonraki başlığa kadar). */
+  const section = (number: number) =>
+    DEFAULT_KVKK_MD.split(/\n## /).find((part) => part.startsWith(`${number}. `)) ?? "";
+
+  it("canlı yayında sorulan sorulara verilen cevapları ve saklama süresini anlatır", () => {
+    expect(section(2)).toContain("yayında sorulan sorulara verdiğiniz cevaplar");
+    expect(section(2)).toContain("şıklı bir soruyu cevaplamak için de takma ad istenmez");
+    expect(section(3)).toMatch(/Canlı yayında sorulan sorulara verdiğiniz cevapların alınması[^\n]*meşru menfaati/);
+    expect(section(4)).toContain("yayında sorulan soruları cevaplamanız");
+    expect(section(6)).toMatch(/yayında sorulan sorulara verilen cevaplar[^\n]*en geç 24 saat içinde silinir/);
+    expect(section(7)).toContain("tek oy ya da tek cevap");
+  });
+
+  it("onay sürümü ile sayfadaki güncelleme tarihi aynı günü gösterir", () => {
+    const months = [
+      "Ocak",
+      "Şubat",
+      "Mart",
+      "Nisan",
+      "Mayıs",
+      "Haziran",
+      "Temmuz",
+      "Ağustos",
+      "Eylül",
+      "Ekim",
+      "Kasım",
+      "Aralık",
+    ];
+    const [year, month, day] = CONSENT_VERSION.split("-").map(Number);
+    expect(DEFAULT_SETTINGS.kvkk.updatedOn).toBe(`${day} ${months[(month ?? 0) - 1]} ${year}`);
   });
 });

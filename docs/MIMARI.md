@@ -60,13 +60,14 @@ Bu belge sitenin nasıl çalıştığını ve hangi kurallara göre yazıldığ�
 | `question_votes`                                        | Ziyaretçi oyları: cihaz özeti başına tek oy (30 gün; sayılar sorudadır)      |
 | `announcements`, `social_links`                         | Duyuru şeridi, sosyal medya bağlantıları                                     |
 | `live_streams`                                          | Canlı yayınlar: başlık, YouTube kimliği, saat (UTC), durum, sohbet modu      |
+| `live_questions`                                        | Canlı sorular: soru, şıklar, doğru şık, durum, kapanınca toplu sonuç         |
 | `contact_messages`                                      | İletişim formu mesajları                                                     |
 | `email_outbox`                                          | Giden e-posta kuyruğu (alıcı ve içerik şifreli)                              |
 | `storage_trash`                                         | Depodan silinecek dosyalar (aşağıda: "Depo ile veritabanının tutarlılığı")   |
 
 Şema `migrations/` altındadır; değişiklik yeni bir göç dosyasıyla yapılır, eski göç dosyası değiştirilmez.
-Canlı sohbetin mesajları, takma adları ve engelleri D1'de değil, yayının sohbet odasında (Durable Object'in kendi
-SQLite deposunda) en çok 24 saat durur (aşağıda: "Canlı sohbet").
+Canlı sohbetin mesajları, takma adları ve engelleri ile canlı soruya verilen cevaplar D1'de değil, yayının sohbet
+odasında (Durable Object'in kendi SQLite deposunda) en çok 24 saat durur (aşağıda: "Canlı sohbet", "Canlı soru").
 
 ## Yönetim paneline giriş
 
@@ -237,6 +238,75 @@ seçildi: bin izleyicinin birkaç saniyede bir sorması ücretsiz planın günl�
 - **Önizleme:** statik önizleme kopyasında sohbet çalışmaz; sohbet bölümünün yerinde bunu söyleyen bir not
   görünür (`scripts/onizleme/`).
 
+### Canlı soru
+
+Yayın sırasında izleyicilere şıklı (2–5 şık) ya da açık uçlu soru sorulur. Soru yöneticinin içeriğidir ve D1'de
+durur (`live_questions`, göç `0004`). İzleyicilerin tek tek cevapları kişisel veridir: yayının sohbet odasında durur
+ve 24 saat dolmadan silinir. Sohbetin bağlantısı kullanılır, soru için ayrı bağlantı açılmaz.
+
+```text
+ Panel ──form (yaz, yayınla, kapat, sil)──▶ Worker ──▶ D1 (live_questions) ──refresh──▶ oda ──"q"──▶ herkes
+ Tarayıcı ──WebSocket: answer (soru, şık ya da yazı, bilet)──▶ oda: answers (SQLite, 24 saat), sayılar bellekte
+          ◀── answered (cevaplayan cihaz) · qres (saniyede en çok bir) · q (kapanınca sonuç ve doğru şık)
+ Tarayıcı ──POST /api/canli-yayin/soru/dogrula (Turnstile)──▶ Worker ──▶ imzalı bilet (5 dk) ve cihaz çerezi
+```
+
+- **Soru** (`src/routes/admin/live-questions.tsx`, `src/services/live-questions.ts`): yayının kaydında taslak olarak
+  yazılır ya da hemen yayınlanır; yayın başına en çok 50 soru. Durumlar: taslak, yayında, kapandı. Bir yayında aynı
+  anda tek soru yayındadır (veritabanında da tekil dizinle); yenisi yayınlanınca eskisi kapanır. Kapanan soru
+  yeniden açılmaz, yayınlanan soru değiştirilemez (silinebilir). Kayıtlar sürüm koşuluna bağlıdır (409) ve tek
+  `batch` içinde yazılır. İşlem kaydına sorunun ilk 80 karakteri ve yayın yazılır; cevap ya da takma ad yazılmaz.
+  Yayınlama, kapatma ve silme odayı uyarır (`refreshChatRooms`); oda soruyu ayarlarla birlikte D1'den okur ve bağlı
+  herkese bildirir. Soru sayfaya bağlantıdan gelir, sayfanın HTML'i değişmez; `purgePages` gerekmez. Bitmiş yayında
+  soru yayınlanmaz; yayın bitince yayındaki soru sonucuyla kapanır.
+- **Doğru şık sızmaz:** soru açıkken izleyiciye giden hiçbir çerçevede (`hello`, `q`) ve sayfanın HTML'inde doğru
+  şık ya da sonuç yoktur. Soru kapanınca sonuç ve, panelde "Soru kapanınca doğru şıkkı göster" açıksa, doğru şık
+  herkese gider. Yönetici ikisini her zaman görür. `hello` açık soruyu, bu cihazın cevabını ve cihazın doğrulanıp
+  doğrulanmadığını da taşır: sayfayı yenileyen izleyici "Cevabın alındı" durumunu görür.
+- **Cevap** (`answer` çerçevesi): oda sırayla denetler: yayın bitmemiş mi, soru açık mı, cihaz var mı, cihaz engelli
+  mi; şıklı soruda şık numarası, açık uçluda sohbet mesajının kuralları (uzunluk, bağlantı yasağı, içerik filtresi).
+  Cihaz başına bir cevap: `answers (question_id, device, …)` tablosunun birincil anahtarı ve
+  `INSERT … ON CONFLICT DO NOTHING`. Cevap ve, sohbete düşüyorsa, mesajı tek `transactionSync` içinde yazılır.
+- **Bot doğrulaması:** sohbete katılmamış izleyici şıklı soruyu takma adsız cevaplar. İlk cevaptan önce doğrulama
+  ucu Turnstile'ı denetler, cihaz çerezini yazar ve 5 dakikalık imzalı bir bilet verir (sohbet biletinin takma adsız
+  hâli). Oda bileti denetler ve cihazı o yayın için doğrulanmış sayar (`verified`, 24 saat); aynı yayının sonraki
+  sorularında bilet gerekmez. Sohbete katılmış izleyici zaten doğrulanmıştır.
+- **Açık uçlu cevap sohbetin moduna göre işlenir:** Herkese Açık modda mesaj olarak hemen yayınlanır, Onaylı modda
+  onay kuyruğuna düşer. İkisinde de takma adla göründüğü için önce sohbete katılmak gerekir. Mesaj `r: 1` alanıyla
+  gider ve sohbette "Soruya cevap" etiketiyle görünür. Sadece yönetici ve Yorum kapalı modlarında cevap sohbete
+  düşmez: yalnız yönetici bağlantılarına gider (`qanswer`) ve odada saklanır; sonradan bağlanan yönetici bunları
+  `qanswers` ile alır. Bu modlarda katılmamış izleyici de doğrulamayla cevaplar (panelde "Takma adsız izleyici").
+- **Şıklı cevaplar sohbette** (panel ayarı, varsayılan kapalı): açıkken sohbete katılmış izleyicinin şıklı cevabı
+  "B) …" biçiminde (şıklar yalnız harfse "B") mesaj olarak sohbete ya da onay kuyruğuna düşer. Katılmamış izleyicinin
+  cevabı yalnız sayılır.
+- **Sonuç yayını:** sayılar odanın belleğinde tutulur; her cevapta sorgu yapılmaz, oda uykudan uyanınca bir kez
+  yeniden hesaplanır. Cevap gelince yalnız "değişti" işareti konur. Güncel sonuç tek bir çerçeveyle (`qres`) gider:
+  şıklı soruda herkese (tarayıcı, cevaplamamış izleyiciye göstermez), açık uçluda yalnız yöneticiye. Sonraki sonuç,
+  önceki sonuç bütün bağlantılara gittikten en az bir saniye sonra gönderilir (`tallyIntervalMs`, `setTimeout`;
+  odanın tek `alarm`'ı silme içindir). Gönderim parçaları sırada bekleyen cevapların arkasında gecikse de bir
+  izleyiciye saniyede birden çok sonuç gitmez ve gönderimler kuyrukta birikmez. Cevaplayan, güncel sonucu kendi
+  cevabının onayıyla hemen alır (`answered`). Soru kapanınca son sonuç beklemeden gider ve D1'e yazılır (`result`):
+  kişi başı cevaplar silindikten sonra da panel sonucu gösterir.
+- **Yüzdeler** (`sharePercents`, `src/shared/live-question.ts`): en büyük kalan yöntemiyle, toplamları 100 olur.
+- **Yayın sayfası** (`src/client/live-question.ts`, sohbet betiğine katılır): soru kartı sohbet penceresinde,
+  mesajların altında durur. Pencerenin yüksekliği sabittir (`clamp(340px, 50vh, 460px)`): kart açılıp kapanırken ya
+  da değişirken sayfa kaymaz, telefonda içeriği kaplamaz. Odadan gelen bir değişiklikte kart, sayfadaki boş iskeletin
+  yeni bir kopyasıyla baştan çizilir; tarayıcı yeni öğeleri kayma saymaz. Kart pencereye sığmazsa (beş uzun şık, dar
+  ekran) kendi içinde kayar; durum ve toplam cevap sorunun hemen altında olduğu için görünür kalır. Sonuçta "Doğru
+  cevap" ve "Senin cevabın" etiketleri sığarsa şıkkın yanında durur. İzleyici kartı küçültebilir. Ekran okuyucu yeni
+  soruyu ve durumu duyurur; saniyelik sonuç güncellemelerini okumaz. Betik kapalıyken sohbetin `noscript` notu
+  görünür.
+- **Panel:** Canlı sohbet ekranındaki "Canlı soru" kartı (`src/client/moderation-question.ts`) yayındaki soruyu,
+  canlı sonucu, yalnız yöneticiye gelen açık uçlu cevapları ve hazır (taslak) soruları gösterir; soru buradan da
+  yayınlanır ve kapatılır.
+- **Saklama (KVKK):** cevaplar ve doğrulama kayıtları sohbetin 24 saat kuralına bağlıdır (odanın silme zamanlayıcısı);
+  silinmeden önce açık sorunun sonucu D1'e yazılır. Test: `test/integration/live-questions.test.ts` ("kişisel
+  verilerin saklanması").
+- **Yazma bütçesi** (SQLite `rowsWritten` ile ölçüldü): cevap 2 satır (24 saat sonra silinmesi +1), cihazın yayındaki
+  ilk doğrulaması 2 satır (+1), sohbete düşen cevap 7 satır (+2). Yük testinin "Canlı soru" senaryosu ve sonuçları
+  [YAYINA-ALMA.md](YAYINA-ALMA.md) belgesinin "İzleme ve sınırlar" bölümündedir.
+- **Önizleme:** statik önizleme kopyasında soru da çalışmaz; sohbetin yerindeki not ikisini birlikte anlatır.
+
 ## Tutarlılık kuralları
 
 **Toplu işlemler.** Birbirine bağlı yazmalar tek bir D1 toplu işleminde (`batch`) yapılır; toplu işlem tek bir
@@ -333,7 +403,8 @@ stillerde sabit renk yoktur.
   yalnız özet olarak ve 30 gün tutulur (soru oyları dahil; oy sayıları kimseyle ilişkilendirilmeden kalır). Cevapsız sorular (varsayılan 365 gün), reddedilenler (90 gün), iletişim
   mesajları (varsayılan 730 gün), giden e-posta kayıtları (30 gün) ve işlem kaydı (2 yıl) her gece silinir
   (`src/services/maintenance.ts`). Öğrenci sorusunu takip bağlantısından kendisi de kalıcı olarak silebilir.
-  Canlı sohbetin takma adları, mesajları, cihaz özetleri ve engelleri en çok 24 saat tutulur (yukarıda).
+  Canlı sohbetin takma adları, mesajları, cihaz özetleri ve engelleri ile canlı soruya verilen cevaplar en çok 24
+  saat tutulur (yukarıda).
 
 ## Zamanlanmış görevler
 
@@ -350,15 +421,18 @@ kalır. YouTube eşitlemesi 50 videoluk her sayfa için iki sorgu yapar ve bir t
 ## Testler
 
 - `test/unit`: saf işlevler (yapılandırma, şifreleme, CSRF, TOTP, görsel temizleme, Markdown, içerik filtresi,
-  tema renklerinin kontrastı, canlı yayının durumu ve geri sayımı…).
+  tema renklerinin kontrastı, canlı yayının durumu ve geri sayımı, canlı sorunun yüzdeleri ve denetimi…).
 - `test/integration`: gerçek Workers çalışma ortamında (Miniflare) uçtan uca istekler: soru gönderme, cevaplama,
   çakışma (409), depo tutarlılığı, saklama süreleri, YouTube eşitlemesinin sorgu ve istek sayıları, tema seçimi,
   önizleme ve önbellek, canlı yayın kayıtları ve dakikalık YouTube denetimi; canlı sohbet (gerçek WebSocket
   bağlantılarıyla: katılım, modlar, filtre ve sınırlar, moderasyon, yayının bitmesi, oda uykudan uyanınca
-  süreklilik, çok izleyicide parça parça gönderim, kişisel verilerin 24 saat dolmadan silinmesi).
+  süreklilik, çok izleyicide parça parça gönderim, kişisel verilerin 24 saat dolmadan silinmesi); canlı soru
+  (panelde soru kaydı ve sürüm koşulu, yayınlama ve kapatma, doğru şıkkın sızmaması, cevap kuralları ve bot
+  doğrulaması, sonucun saniyede en çok bir kez gitmesi, modlara göre açık uçlu cevaplar, 24 saat kuralı).
 - `test/e2e`: Playwright ile gerçek tarayıcıda masaüstü ve telefon boyutunda: menüler, kitap bağlantıları,
   video oynatıcı, fotoğraflı soru, takip ve silme, yönetici girişi (TOTP kurulumu dahil), cevaplama ve yayınlama,
   tema önizlemesi ve seçimi, canlı yayın penceresi (cihaz saati yanlışken geri sayım, küçültme, düzen kayması,
   betik kapalıyken görünüm), canlı sohbet (onaylı mod ve moderasyon, bağlantı kopunca yeniden bağlanma ve
-  kaçırılan mesajlar, yayın bitince sohbetin kapanması, betik kapalıyken görünüm).
-- `scripts/sohbet-yuk-testi.mjs`: canlı sohbetin yük testi; elle çalıştırılır (yukarıda).
+  kaçırılan mesajlar, yayın bitince sohbetin kapanması, betik kapalıyken görünüm), canlı soru (şıklı ve açık
+  uçlu soru, sonuçlar, soru kartı açılıp değişirken sayfa kaymasının ölçülmesi).
+- `scripts/sohbet-yuk-testi.mjs`: canlı sohbetin ve canlı sorunun yük testi; elle çalıştırılır (yukarıda).

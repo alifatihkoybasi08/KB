@@ -433,7 +433,7 @@ export const PAGE_FORMS: SettingsForm[] = [
         kind: "text",
         max: 40,
         required: true,
-        hint: "Sonuçların altında sayıyla birlikte görünür; örnek: “Toplam cevap: 128”.",
+        hint: "Sorunun altında, durum yazısının yanında sayıyla birlikte görünür; örnek: “Toplam cevap: 128”.",
       },
       {
         name: "placeholder",

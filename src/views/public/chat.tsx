@@ -78,12 +78,14 @@ function QuestionCard(props: { texts: QuestionTexts }) {
       </div>
       <div class="chat-q__body" id="canli-soru-icerik" data-chat-q-body>
         <p class="chat-q__text" data-chat-q-text />
-        {/* Durum ve hata sorunun hemen altında: uzun soruda da görünür kalır. Ekran okuyucuya kartın dışındaki
-            kalıcı bölgelerden duyurulur (ChatPanel). */}
-        <p class="chat-q__status" data-chat-q-status hidden />
+        {/* Durum, toplam cevap sayısı ve hata sorunun hemen altında: sonuç kartın içinde kaysa da (uzun soru, dar
+            ekran) görünür kalırlar. Durum ekran okuyucuya kartın dışındaki kalıcı bölgelerden duyurulur (ChatPanel). */}
+        <div class="chat-q__meta">
+          <p class="chat-q__status" data-chat-q-status hidden />
+          <p class="chat-q__total" data-chat-q-total hidden />
+        </div>
         <p class="field__error chat-q__error" id="canli-soru-hata" data-chat-q-error hidden />
         <ol class="chat-q__options" data-chat-q-options hidden />
-        <p class="chat-q__total" data-chat-q-total hidden />
         {/* Katılma formu kartın hemen altında (sohbetin alt bölümünde). */}
         <p class="chat-q__join" data-chat-q-join hidden>
           {texts.joinText}

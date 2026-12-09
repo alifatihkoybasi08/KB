@@ -3209,11 +3209,11 @@ p {
   display: grid;
   grid-template-areas:
     "letter option share"
-    "letter bar bar"
-    "letter tags tags";
-  /* Yüzde sütunu sabit genişlikte: sayılar değişince şıkların satır kırılması (kartın yüksekliği) değişmez. */
-  grid-template-columns: 26px minmax(0, 1fr) 3.2em;
-  grid-template-rows: minmax(26px, auto) auto auto;
+    "letter bar bar";
+  /* Yüzde sütunu sabit genişlikte ("%100" yazısı yaklaşık 2,2rem): sayılar değişince şıkların satır kırılması
+     (kartın yüksekliği) değişmez. */
+  grid-template-columns: 26px minmax(0, 1fr) 2.8rem;
+  grid-template-rows: minmax(26px, auto) auto;
   align-items: center;
   column-gap: 10px;
   margin: 0 -8px;
@@ -3235,8 +3235,20 @@ p {
   color: var(--ink);
 }
 
-.chat-q__result .chat-q__option {
+/* Şıkkın metni ve etiketleri: etiketler sığarsa metnin yanında, sığmazsa altında. İlk satır harfin ortasına
+   hizalanır (metin ya da etiketler alt satıra geçse de harf ve yüzde ilk satırla aynı hizada kalır). */
+.chat-q__label {
   grid-area: option;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  align-self: start;
+  gap: 0 10px;
+  min-width: 0;
+  padding-top: calc((26px - 0.93rem * 1.3) / 2);
+}
+
+.chat-q__result .chat-q__option {
   font-size: 0.93rem;
   font-weight: 600;
   line-height: 1.3;
@@ -3245,7 +3257,9 @@ p {
 
 .chat-q__share {
   grid-area: share;
+  align-self: start;
   font-size: 0.92rem;
+  line-height: 26px;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   text-align: right;
@@ -3307,13 +3321,18 @@ p {
 }
 
 .chat-q__tags {
-  grid-area: tags;
   display: flex;
   flex-wrap: wrap;
-  gap: 2px 12px;
-  margin-top: 4px;
+  gap: 0 12px;
   font-size: 0.8rem;
   font-weight: 800;
+  line-height: 1.3;
+}
+
+/* Yalnız harfli şıklarda etiketler çubuğun altında. */
+.chat-q__result > .chat-q__tags {
+  grid-area: tags;
+  margin-top: 4px;
 }
 
 .chat-q__tag {
@@ -3326,14 +3345,10 @@ p {
 
 .chat-q__total,
 .chat-q__private {
-  margin: 8px 0 0;
+  margin: 0 0 8px;
   color: var(--muted);
   font-size: 0.85rem;
   font-weight: 600;
-}
-
-.chat-q__private {
-  margin: 0 0 8px;
 }
 
 .chat-q__join {
@@ -3365,7 +3380,19 @@ p {
   justify-self: auto;
 }
 
-/* Durum ve hata sorunun altında, şıkların üstünde. */
+/* Durum (solda) ve toplam cevap (sağda) sorunun altında tek satırda; sığmazsa alt alta. Hata da şıkların üstünde. */
+.chat-q__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  column-gap: 12px;
+}
+
+.chat-q__meta .chat-q__total {
+  margin-top: -2px;
+}
+
 .chat-q__status {
   margin: -2px 0 8px;
   color: var(--muted);

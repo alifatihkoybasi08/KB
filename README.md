@@ -12,7 +12,9 @@ Türkçe öğretmeni Kadir Başar'ın kişisel sitesi. ALES ve DGS'ye hazırlana
 - **Canlı yayın:** hoca YouTube'da "Liste dışı" açtığı yayını panelden planlar; ana sayfada geri sayım penceresi
   açılır, öğrenciler yayını sitede izler. Yayının başladığı ve bittiği YouTube'dan kendiliğinden öğrenilir.
   Yayın sayfasında site içi sohbet vardır: öğrenciler takma adla katılır; sohbet kapalı, yalnız yönetici, yönetici
-  onaylı ya da herkese açık olur ve panelden canlı yönetilir. Sohbetin verisi en çok 24 saat tutulur.
+  onaylı ya da herkese açık olur ve panelden canlı yönetilir. Hoca yayın sırasında şıklı ya da açık uçlu soru
+  sorar: öğrenciler sohbet penceresindeki karttan cevaplar, şıklı sorunun sonucu saniyede bir güncellenir, soru
+  kapanınca doğru şık gösterilir. Sohbetin ve cevapların verisi en çok 24 saat tutulur.
 - **İletişim:** mesaj formu.
 - **Yönetim paneli:** hoca ve site yöneticisi Google hesabı + iki adımlı doğrulama ile girer. Sitenin yapısı
   dışında her şey panelden düzenlenir; sitenin renkleri de sekiz hazır pastel temadan biriyle değiştirilir.
@@ -67,19 +69,19 @@ npm run db:migrate
 
 ## Komutlar
 
-| Komut                               | Ne yapar                                                                              |
-| ----------------------------------- | ------------------------------------------------------------------------------------- |
-| `npm run setup`                     | İlk kurulum: `.dev.vars`, derleme, veritabanı, örnek içerik. Tekrar çalıştırılabilir. |
-| `npm run dev`                       | Yerel sunucu (<http://localhost:8787>).                                               |
-| `npm run db:migrate`                | Yeni veritabanı göçlerini yerel veritabanına uygular (içerik korunur).                |
-| `npm run db:reset`                  | Yerel veritabanını ve dosyaları silip örnek içerikle yeniden kurar.                   |
-| `npm test`                          | Birim ve entegrasyon testleri (gerçek Workers çalışma ortamında, Miniflare).          |
-| `npm run test:e2e`                  | Tarayıcı testleri (Playwright; masaüstü ve telefon boyutu).                           |
-| `npm run check`                     | Derleme + biçim/kalite denetimi (Biome) + tip denetimi + testler.                     |
-| `npm run format`                    | Biçimlendirme ve otomatik düzeltmeler.                                                |
-| `npm run blocklist`                 | Yasaklı kelime listesini koda işler (ayrıntı: `scripts/blocklist.mjs`).               |
-| `npm run deploy`                    | Elle yayın (yedek yol). Normalde `main` dalı Workers Builds ile yayınlanır.           |
-| `node scripts/sohbet-yuk-testi.mjs` | Canlı sohbetin yük testi; elle çalıştırılır, CI'da yoktur (bkz. docs/YAYINA-ALMA.md). |
+| Komut                               | Ne yapar                                                                                               |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `npm run setup`                     | İlk kurulum: `.dev.vars`, derleme, veritabanı, örnek içerik. Tekrar çalıştırılabilir.                  |
+| `npm run dev`                       | Yerel sunucu (<http://localhost:8787>).                                                                |
+| `npm run db:migrate`                | Yeni veritabanı göçlerini yerel veritabanına uygular (içerik korunur).                                 |
+| `npm run db:reset`                  | Yerel veritabanını ve dosyaları silip örnek içerikle yeniden kurar.                                    |
+| `npm test`                          | Birim ve entegrasyon testleri (gerçek Workers çalışma ortamında, Miniflare).                           |
+| `npm run test:e2e`                  | Tarayıcı testleri (Playwright; masaüstü ve telefon boyutu).                                            |
+| `npm run check`                     | Derleme + biçim/kalite denetimi (Biome) + tip denetimi + testler.                                      |
+| `npm run format`                    | Biçimlendirme ve otomatik düzeltmeler.                                                                 |
+| `npm run blocklist`                 | Yasaklı kelime listesini koda işler (ayrıntı: `scripts/blocklist.mjs`).                                |
+| `npm run deploy`                    | Elle yayın (yedek yol). Normalde `main` dalı Workers Builds ile yayınlanır.                            |
+| `node scripts/sohbet-yuk-testi.mjs` | Canlı sohbetin ve canlı sorunun yük testi; elle çalıştırılır, CI'da yoktur (bkz. docs/YAYINA-ALMA.md). |
 
 Tarayıcı testleri ilk kez çalıştırılmadan önce tarayıcıyı bir kez indirin:
 
@@ -96,11 +98,12 @@ src/
   config.ts         Ortam değişkenlerinin doğrulanması (eksik/hatalıysa site çalışmayı reddeder)
   routes/           Herkese açık sayfalar ve yönetim paneli rotaları
   services/         İş kuralları: soru gönderme, cevaplama, canlı yayının durumu, sohbet odalarının uyarılması, bakım
-  chat/             Canlı sohbet odası (Durable Object, WebSocket)
+  chat/             Canlı sohbet odası (Durable Object, WebSocket); canlı sorunun cevapları ve sonucu da burada
   lib/              Altyapı: veritabanı, depo, e-posta, şifreleme, CSRF, Turnstile, Access, TOTP, görseller
   views/            Sunucuda üretilen sayfalar (JSX)
   admin/            Panelde düzenlenen içerik türlerinin ve ayar formlarının tanımları
-  client/           Tarayıcıda çalışan küçük betikler (fotoğraf küçültme, video oynatıcı, menü, geri sayım, sohbet)
+  client/           Tarayıcıda çalışan küçük betikler (fotoğraf küçültme, video oynatıcı, menü, geri sayım, sohbet,
+                    canlı soru)
   styles/           Site ve panel stilleri
   shared/           Sunucu ve tarayıcının ortak kodu (metin işleme, sınırlar, içerik filtresi, renk temaları)
   generated/        Derlemenin ürettikleri (tema stilleri, derlenen dosyaların adları, kılavuz); depoya girmez

@@ -477,6 +477,10 @@ içerik (`seed/`) canlıya kendiliğinden aktarılmaz.
       Canlı sohbet** ekranında silinen mesaj iki cihazdan da kalkıyor; mod **Yönetici Onaylı Paylaşım**'a alınınca
       yeni mesaj onay kuyruğuna düşüyor ve yazan "Onay bekliyor" görüyor. Tarayıcının geliştirici araçlarında
       (Console) içerik güvenliği (CSP) hatası yok. Yayın bitince sohbet "Yayın sona erdi" notuyla kapanıyor.
+- [ ] Canlı soru (aynı deneme yayınında): **Canlı sohbet** ekranından şıklı bir soru yayınlanıyor; iki cihazda da
+      soru kartı sayfa kaymadan açılıyor. Takma adsız cihaz bot doğrulamasıyla cevaplıyor ve sonucu görüyor;
+      panelde sonuç ve **Toplam cevap** güncelleniyor. **Soruyu kapat**tan sonra iki cihazda sonuç ve doğru şık
+      görünüyor. Açık uçlu bir soruda **Herkese Açık** modda cevap sohbette "Soruya cevap" etiketiyle görünüyor.
 - [ ] Ertesi gün: **Workers & Pages → kadirbasar-production → Observability** kayıtlarında gece görevi
       (`daily_maintenance`) hatasız.
 - [ ] `HASH_SECRET` ve kurtarma kodları parola yöneticisinde.
@@ -490,7 +494,8 @@ içerik (`seed/`) canlıya kendiliğinden aktarılmaz.
 - **Şema değişikliği:** `migrations/` altına yeni bir göç dosyası eklenir ve kod gönderilmeden önce uygulanır
   (bölüm 8). Var olan göç dosyaları değiştirilmez. Sohbet odalarının tabloları odanın kendi kodunda kurulur
   (`src/chat/room.ts`); Durable Object sınıfının adı değişirse bölüm 3'teki Durable Object göçü gerekir.
-- **Sohbet verisi** yedeklenmez: odalardaki mesajlar, takma adlar ve engeller en çok 24 saat tutulur.
+- **Sohbet verisi** yedeklenmez: odalardaki mesajlar, takma adlar, engeller ve soru cevapları en çok 24 saat
+  tutulur. Kapanan soruların toplu sonucu veritabanındadır (D1).
 - **Veritabanı yedeği:** D1 her değişikliği kaydeder ve son 7 günün (Workers Paid ile 30 günün) herhangi bir anına
   dönülebilir (Time Travel). Elde ayrıca bir kopya tutmak için:
 
@@ -538,17 +543,17 @@ Sohbet odaları Durable Objects ile çalışır (MIMARI.md, "Canlı sohbet"). Gr
 Durable Objects** (eski arayüzde **Workers & Pages → Durable Objects**) sayfasındadır. Ücretsiz planın günlük
 sınırları UTC 00:00'da (TSİ 03:00) sıfırlanır; biri aşılırsa o türdeki işlemler sıfırlanana kadar hata verir.
 
-| Kaynak             | Ücretsiz sınır     | Sohbetin kullanımı                                                                                                                                                                                                            |
-| ------------------ | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| İstek              | Günde 100.000      | Her sohbet bağlantısı (sayfa açılışı, yeniden bağlanma) 1; izleyicilerden gelen her 20 WebSocket mesajı 1; 400'den çok izleyici varken oda her mesajı kendine yaptığı ek çağrılarla dağıtır (1000 izleyicide mesaj başına 2). |
-| Süre               | Günde 13.000 GB-sn | Oda yalnız iş yaparken çalışır; mesaj yokken uyur, bağlantılar açık kalır. Sürekli uyanık bir oda saatte 450 GB-sn harcar: günlük sınır yaklaşık 28 saatlik yoğun sohbete yeter.                                              |
-| SQLite satır yazma | Günde 100.000      | Bir mesaj 6 satır (24 saat sonra silinmesi +1), bir katılım 4 satır (+1). Günde yaklaşık 14.000 sohbet mesajı demektir.                                                                                                       |
-| SQLite satır okuma | Günde 5 milyon     | Bağlantı başına birkaç satır; son mesajlar odanın belleğinde tutulur.                                                                                                                                                         |
-| Depolama           | Toplam 5 GB        | Bir odada en çok 24 saatlik sohbet durur (birkaç MB); bu sınırın çok altındadır.                                                                                                                                              |
-| İşlemci            | Çağrı başına 10 ms | Oda bir çağrıda en çok 400 bağlantıya gönderir; yük testinde çağrı başına süre izleyici sayısıyla büyümedi (aşağıda). Aşan çağrı hata verir, oda yeniden başlar; tarayıcılar yeniden bağlanır.                                |
+| Kaynak             | Ücretsiz sınır     | Sohbetin kullanımı                                                                                                                                                                                                                                                                                                                                                                                |
+| ------------------ | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| İstek              | Günde 100.000      | Her sohbet bağlantısı (sayfa açılışı, yeniden bağlanma) 1; izleyicilerden gelen her 20 WebSocket mesajı 1; 400'den çok izleyici varken oda her mesajı kendine yaptığı ek çağrılarla dağıtır (1000 izleyicide mesaj başına 2). Canlı soruya verilen cevap da bir WebSocket mesajıdır; şıklı sorunun güncel sonucu saniyede en çok bir kez herkese gider (1000 izleyicide gönderim başına 3 çağrı). |
+| Süre               | Günde 13.000 GB-sn | Oda yalnız iş yaparken çalışır; mesaj yokken uyur, bağlantılar açık kalır. Sürekli uyanık bir oda saatte 450 GB-sn harcar: günlük sınır yaklaşık 28 saatlik yoğun sohbete yeter.                                                                                                                                                                                                                  |
+| SQLite satır yazma | Günde 100.000      | Bir mesaj 6 satır (24 saat sonra silinmesi +1), bir katılım 4 satır (+1). Günde yaklaşık 14.000 sohbet mesajı demektir. Canlı soru: bir cevap 2 satır (+1); takma adsız izleyicinin o yayındaki ilk bot doğrulaması 2 satır (+1); sohbete düşen cevap 7 satır (+2). 1000 kişinin cevapladığı şıklı soru, silinmesiyle birlikte yaklaşık 6.000 satırdır (aynı yayının sonraki sorularında 3.000).  |
+| SQLite satır okuma | Günde 5 milyon     | Bağlantı başına birkaç satır; son mesajlar odanın belleğinde tutulur. Canlı sorunun sonucu odanın belleğinde tutulur; cevaplar yalnız oda uykudan uyanınca bir kez sayılır.                                                                                                                                                                                                                       |
+| Depolama           | Toplam 5 GB        | Bir odada en çok 24 saatlik sohbet durur (birkaç MB); bu sınırın çok altındadır.                                                                                                                                                                                                                                                                                                                  |
+| İşlemci            | Çağrı başına 10 ms | Oda bir çağrıda en çok 400 bağlantıya gönderir; yük testinde çağrı başına süre izleyici sayısıyla büyümedi (aşağıda). Aşan çağrı hata verir, oda yeniden başlar; tarayıcılar yeniden bağlanır.                                                                                                                                                                                                    |
 
-Sınır aşılırsa: satır yazma dolduysa sohbet o gün mesaj ve yeni katılım almaz (yazan "Sohbet şu an mesaj
-alamıyor" uyarısını görür), mesajları okumak sürer. İstek sınırı dolduysa sohbet açılmaz; tarayıcı artan
+Sınır aşılırsa: satır yazma dolduysa sohbet o gün mesaj, yeni katılım ve soruya cevap almaz (yazan "Sohbet şu an
+mesaj alamıyor", cevaplayan "Cevap şu an alınamıyor" uyarısını görür), mesajları okumak sürer. İstek sınırı dolduysa sohbet açılmaz; tarayıcı artan
 aralıklarla yeniden dener. Yayın sayfası ve oynatıcı iki durumda da çalışır.
 
 **1000'i aşan kitle için öneri: Workers Paid** (aylık 5 ABD doları; kod değişmez). Ücretsiz plan 1000 izleyiciye
@@ -566,17 +571,18 @@ node scripts/sohbet-yuk-testi.mjs
 
 Betik kendi yerel sunucusunu kendi veri klasörüyle (`.wrangler/yuk-testi`, 8799 portu) açar; geliştirme verisine
 dokunmaz. Seçenekler: `--izleyici 2000`, `--yazan 20`, `--mesaj 5`, `--aralik 200` (iki mesaj arası, ms),
-`--json sonuc.json`. 9 Aralık 2026 ölçümleri (`wrangler dev`, 4 çekirdekli paylaşımlı bir bulut makinesi; yükü
+`--json sonuc.json`. 9-10 Aralık 2026 ölçümleri (`wrangler dev`, 4 çekirdekli paylaşımlı bir bulut makinesi; yükü
 üreten betik de aynı makinede çalıştı, bu yüzden gecikmeler gerçekte olduğundan uzundur):
 
-| Senaryo                           | Teslim (kayıp)        | Gecikme p50 / p95 / en çok | Odada çağrı başına süre p50 / p95 / p99 / en çok |
-| --------------------------------- | --------------------- | -------------------------- | ------------------------------------------------ |
-| 1000 izleyici bağlanıyor          | 1000 bağlantı, 3,4 sn | —                          | 0 / 0 / 1 / 3 ms (bağlantı başına)               |
-| 1000 izleyici, saniyede 5 mesaj   | 100.000 (0)           | 48 / 71 / 95 ms            | 3 / 5 / 8 / 34 ms                                |
-| 1000 izleyici, saniyede 20 mesaj  | 100.000 (0)           | 811 / 1351 / 1402 ms       | 3 / 4 / 6 / 26 ms                                |
-| 1000 izleyici, 20 mesaj aynı anda | 20.000 (0)            | 566 / 1039 / 1080 ms       | 3 / 4 / 5 / 5 ms                                 |
-| 2000 izleyici, saniyede 5 mesaj   | 200.000 (0)           | 78 / 128 / 155 ms          | 3 / 5 / 9 / 23 ms                                |
-| 2000 izleyici, 20 mesaj aynı anda | 40.000 (0)            | 1059 / 1915 / 1979 ms      | 2 / 4 / 4 / 4 ms                                 |
+| Senaryo                            | Teslim (kayıp)        | Gecikme p50 / p95 / en çok | Odada çağrı başına süre p50 / p95 / p99 / en çok |
+| ---------------------------------- | --------------------- | -------------------------- | ------------------------------------------------ |
+| 1000 izleyici bağlanıyor           | 1000 bağlantı, 3,4 sn | —                          | 0 / 0 / 1 / 3 ms (bağlantı başına)               |
+| 1000 izleyici, saniyede 5 mesaj    | 100.000 (0)           | 48 / 71 / 95 ms            | 3 / 5 / 8 / 34 ms                                |
+| 1000 izleyici, saniyede 20 mesaj   | 100.000 (0)           | 811 / 1351 / 1402 ms       | 3 / 4 / 6 / 26 ms                                |
+| 1000 izleyici, 20 mesaj aynı anda  | 20.000 (0)            | 566 / 1039 / 1080 ms       | 3 / 4 / 5 / 5 ms                                 |
+| 2000 izleyici, saniyede 5 mesaj    | 200.000 (0)           | 78 / 128 / 155 ms          | 3 / 5 / 9 / 23 ms                                |
+| 2000 izleyici, 20 mesaj aynı anda  | 40.000 (0)            | 1059 / 1915 / 1979 ms      | 2 / 4 / 4 / 4 ms                                 |
+| 1000 izleyici aynı anda cevaplıyor | 1000 cevap (0 hata)   | 420 / 892 / 926 ms         | 0 / 1 / 1 / 2 ms (cevap başına)                  |
 
 "Odada çağrı başına süre", odanın bir çağrıda (bir mesajın alınıp ilk 400 izleyiciye gönderilmesi ya da kalan
 izleyicilere gönderimin bir parçası) geçirdiği süredir; ücretsiz planın 10 ms sınırıyla karşılaştırılacak değer
@@ -586,6 +592,19 @@ bunlardandır; Cloudflare'in saydığı işlemci süresi beklemeyi içermez. San
 makinenin doymasındandır (bin izleyiciye saniyede 20.000 teslim; oda süreci mesaj başına yaklaşık 48 ms işlemci
 harcadı, bunun çoğu ağ yazımıdır). Gönderimi parçalara bölmeden önceki ölçümde 1000 izleyicide çağrı başına süre
 p99 36 ms idi; şimdi izleyici sayısı iki katına çıkınca da değişmiyor.
+
+**Canlı soru senaryosu:** betik, sunucuyu açmadan önce ilk yayına yayında olan bir şıklı soru yazar; izleyiciler
+bağlanırken bot doğrulamasından geçer ve sohbet ölçümlerinden sonra bin izleyici soruyu aynı anda cevaplar. Betik,
+bütün cevapların alınmasını, son sonucun (toplam bin) herkese ulaşmasını ve bir izleyiciye iki sonuç arasında en az
+900 ms geçmesini denetler; biri tutmazsa hata verir. 10 Aralık 2026'da iki kez çalıştırıldı. Tablodaki satır ikinci
+çalıştırmadır; gecikme sütunu cevabın alınma süresidir (gönderimden "cevabın alındı"ya). İki çalıştırmada:
+
+- Bin cevabın hepsi alındı, hata yok. Odada cevap başına süre en çok 2 ms; sonuç gönderiminin ilk parçası 4-7 ms,
+  sonraki parçalar en çok 4 ms. Bin cevap için 2 sonuç gönderimi ve 4 gönderim parçası çağrısı yapıldı.
+- Her izleyiciye 2 sonuç çerçevesi geldi; bir izleyiciye iki sonuç arası en az 1043 ms. Son sonuç, son cevaptan
+  0,8-1 saniye sonra herkesteydi (önceki sonuç herkese gittikten sonra bir saniye beklenir).
+- Odada 4000 satır yazıldı (cevap başına 4: cevap 2, doğrulama 2). Oda süreci cevap başına 1,1-1,2 ms işlemci
+  harcadı.
 
 ## Sorun giderme
 

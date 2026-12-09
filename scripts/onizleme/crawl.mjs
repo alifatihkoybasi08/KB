@@ -19,9 +19,10 @@
 //     adresleri (?tema=...) taranmaz, temayı sayfa çizilmeden önce _onizleme/tema.js uygular;
 //   * canlı yayın sayacının sunucudan okuduğu saat yanıtı tarayıcıda üretilir (_onizleme/onizleme.js); yayın
 //     saati geçtiyse yayın bir sonraki haftaya alınır ki geri sayım penceresi görünsün;
-//   * canlı sohbet sunucuyla canlı bağlantı (WebSocket) ister, burada çalışmaz: yayın sayfasında sohbetin
-//     başlığı ve kuralları kalır, mesaj penceresi ve formların yerine bunu anlatan bir not gelir, sohbet betiği
-//     yüklenmez; paneldeki Canlı sohbet ekranı bağlantı açmaz, durum satırında aynı bilgi görünür;
+//   * canlı sohbet ve canlı soru sunucuyla canlı bağlantı (WebSocket) ister, burada çalışmaz: yayın sayfasında
+//     sohbetin başlığı ve kuralları kalır, mesaj penceresi (soru kartı onun içindedir) ve formların yerine bunu
+//     anlatan bir not gelir, sohbet betiği yüklenmez; paneldeki Canlı sohbet ekranı bağlantı açmaz, durum
+//     satırında aynı bilgi görünür;
 //   * giriş, doğrulama, çıkış ve API adresleri taranmaz.
 import { createHash } from "node:crypto";
 import { mkdir, readdir, rm, stat, writeFile } from "node:fs/promises";
@@ -74,14 +75,17 @@ const SEEDS = [
   // Her temanın site simgesi (sayfalar yalnız kayıtlı temanınkini gösterir).
   ...Object.values(ASSETS.favicons),
 ];
-// Taranmayan adresler: giriş/doğrulama/çıkış ekranları, API, kaynak haritaları; canlı sohbetin betiği ve
-// yönetim ekranının bağlantı adresi (sohbet önizlemede çalışmaz; aşağıda, stubChat).
+// Taranmayan adresler: giriş/doğrulama/çıkış ekranları, API (canlı sorunun doğrulama ucu dahil), kaynak
+// haritaları; canlı sohbetin betiği, yönetim ekranının bağlantı adresi (sohbet önizlemede çalışmaz; aşağıda,
+// stubChat) ve Canlı sohbet ekranındaki soru kartının işlem adreslerinin kökü (data-mod-question-base; sayfa
+// değildir, yalnız formlar bu köke eklenen adreslere gönderilir).
 const NO_CRAWL = [
   /^\/yonetim\/(giris|dogrulama|cikis)(\/|$)/,
   /^\/api\//,
   /\.map$/,
   /^\/assets\/js\/chat-[A-Z0-9]+\.js$/,
   /^\/yonetim\/canli-sohbet\/\d+\/baglan$/,
+  /^\/yonetim\/icerik\/canli-yayinlar\/\d+\/sorular$/,
 ];
 // Açılınca durum değiştiren sayfalar (mesaj "okundu" olur): en sona bırakılır ki diğer sayfalardaki sayılar
 // tutarlı kalsın.
@@ -387,20 +391,22 @@ function rewriteHtml(html, pageUrl) {
   return output;
 }
 
-// Canlı sohbet sunucuyla canlı bağlantı (WebSocket) ister; statik kopyada çalışmaz. Sayfa, bağlantı adresleri
-// önek almadan (rewriteHtml'den önce) düzenlenir.
+// Canlı sohbet ve canlı soru sunucuyla canlı bağlantı (WebSocket) ister; statik kopyada çalışmaz. Sayfa, bağlantı
+// adresleri önek almadan (rewriteHtml'den önce) düzenlenir.
 const CHAT_NOTE =
-  "Sohbet bu önizleme kopyasında çalışmaz, çünkü sunucuyla canlı bağlantı gerektirir. Gerçek sitede izleyiciler " +
-  "takma adla katılıp yazar ve mesajlar herkese anında görünür; Kadir Hoca sohbeti yönetim panelindeki Canlı " +
-  "sohbet ekranından yönetir.";
+  "Sohbet ve canlı soru bu önizleme kopyasında çalışmaz, çünkü sunucuyla canlı bağlantı gerektirir. Gerçek " +
+  "sitede izleyiciler takma adla katılıp yazar ve mesajlar herkese anında görünür; Kadir Hoca'nın yayında sorduğu " +
+  "sorular sohbet penceresinde açılır, izleyiciler cevaplar ve sonucu görür. Kadir Hoca sohbeti ve soruları " +
+  "yönetim panelindeki Canlı sohbet ekranından yönetir.";
 const MOD_NOTE =
-  "Önizleme kopyası: canlı akış burada çalışmaz. Gerçek panelde mesajlar, onay kuyruğu ve bağlı izleyici sayısı " +
-  "sayfa yenilenmeden gelir.";
+  "Önizleme kopyası: canlı akış burada çalışmaz. Gerçek panelde mesajlar, onay kuyruğu, bağlı izleyici sayısı ve " +
+  "canlı sorunun sonucu sayfa yenilenmeden gelir.";
 
 function stubChat(html) {
   let output = html;
   if (output.includes("data-chat-stream=")) {
-    // Yayın sayfası: başlık ve kurallar kalır; mesaj penceresi, formlar ve betik kapalıyken görünen not gider.
+    // Yayın sayfası: başlık ve kurallar kalır; mesaj penceresi (içindeki soru kartıyla), formlar ve betik
+    // kapalıyken görünen not gider.
     const start = output.indexOf('<div class="chat__window">');
     const end = start === -1 ? -1 : output.indexOf("</noscript>", start);
     if (end === -1) throw new Error("Sohbet bölümü beklenen biçimde değil");

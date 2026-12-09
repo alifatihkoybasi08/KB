@@ -192,9 +192,45 @@ Silme, engelleme, engeli kaldırma, temizleme ve mod değişikliği **İşlem ka
 
 **Yasaklı kelimeler:** Site yaygın küfür ve hakaretleri zaten tanır. Kendi eklemek istediğiniz kelimeler **Ayarlar → Yasaklı kelimeler** bölümündedir (12. bölüm); eklediğiniz kelime açık sohbetlerde hemen geçerli olur.
 
+### Canlı soru
+
+Yayın sırasında öğrencilere soru sorabilirsiniz. Soru, yayın sayfasında sohbet penceresinin içinde, mesajların altında bir kart olarak açılır; öğrenciler cevabı oradan verir. Kart açılıp kapanırken sayfa kaymaz, telefonda da yayını kapatmaz. Öğrenci kartı **Gizle** ile küçültebilir.
+
+- **Şıklı soru** (2–5 şık, A–E): Öğrenci şıkkı seçer. Takma ad gerekmez; ilk cevaptan önce kısa bir bot doğrulaması yapılır (çoğu zaman kendiliğinden geçer). Cevaplayan öğrenci sonucu (her şıkkın yüzdesi ve toplam cevap sayısı) hemen görür; sonuç saniyede bir güncellenir. Cevaplamayan öğrenci sonucu soru kapanınca görür.
+- **Açık uçlu soru:** Öğrenci cevabını yazar. Sohbet mesajlarının kuralları geçerlidir: en çok 300 karakter, bağlantı ve yasaklı kelime yok. Cevabın nereye gideceği sohbetin moduna bağlıdır:
+
+| Sohbet modu                           | Açık uçlu cevap nereye gider?                                                                                                                          |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Herkese Açık**                      | Takma adla ve “Soruya cevap” etiketiyle hemen sohbette görünür. Öğrencinin önce sohbete katılması gerekir.                                             |
+| **Yönetici Onaylı Paylaşım**          | Onay kuyruğuna düşer; onaylarsanız “Soruya cevap” etiketiyle sohbette görünür. Öğrencinin önce sohbete katılması gerekir.                              |
+| **Sadece yönetici**, **Yorum kapalı** | Sohbete düşmez, yalnız siz görürsünüz (Canlı sohbet ekranında). Takma ad gerekmez; katılmamış öğrencinin cevabı “Takma adsız izleyici” adıyla görünür. |
+
+- Her öğrenci bir soruya bir kez cevap verir; cevap sonradan değiştirilemez.
+- Aynı anda tek soru yayında olur: yenisini yayınlarsanız yayındaki kapanır.
+- Doğru şık, soru yayındayken hiçbir yolla öğrencilere gitmez. Soruyu kapattığınızda sonuç herkese görünür; doğru şıkkı belirttiyseniz işaretli olarak gösterilir.
+
+**Soru hazırlamak:** **Canlı yayınlar** → yayın → **Canlı sorular** bölümünde **Yeni soru** (yayın sırasında Canlı sohbet ekranındaki **Yeni soru yaz** aynı formu açar). Sorunun türünü seçin, soruyu ve şıkları yazın. Şıkları A'dan başlayarak sırayla yazın; sondaki boş şıklar sayılmaz. İsterseniz **Doğru şık**kı seçin. **Taslak olarak kaydet** soruyu hazırda tutar, **Kaydet ve yayınla** hemen yayınlar. Soruları yayından önce taslak olarak hazırlarsanız yayında tek tıkla yayınlarsınız. Bir yayında en çok 50 soru olur.
+
+**Yayında: Canlı sohbet ekranındaki Canlı soru kartı**
+
+- Yayındaki soru, şıkların canlı sonucu (sayı ve yüzde) ve **Toplam cevap**. Sonuç sayfayı yenilemeden güncellenir.
+- **Soruyu kapat:** Cevap alımı durur; öğrenciler sonucu ve doğru şıkkı görür. Kapanan soru yeniden açılmaz.
+- **Yalnız size gelen cevaplar:** Açık uçlu soruda, sohbet **Sadece yönetici** ya da **Yorum kapalı** moddayken gelen cevaplar.
+- **Hazır sorular:** Taslaklarınız. **Yayınla** ile yayınlanır.
+
+Yayınlanmış soru değiştirilemez; yanlışsa kapatıp yenisini yayınlayın ya da silin. **Sil** soruyu ve öğrencilerin cevaplarını siler; soru öğrencilerin ekranından da kalkar. Yayın bitince yayındaki soru kendiliğinden kapanır. Kapanan soruların sonucu yayının kaydında (**Canlı sorular**) kalır.
+
+Soru yayınlama, kapatma ve silme **İşlem kaydı**na yazılır; kayda öğrencilerin cevapları ya da takma adları yazılmaz. Öğrencilerin tek tek cevapları en çok 24 saat saklanır, sonra kendiliğinden silinir; toplu sonuç kalır.
+
+**Ayarlar** (**Sayfa metinleri → Canlı soru**):
+
+- **Şıklı sorularda tek tek cevaplar sohbette de görünsün:** Kapalıyken (önerilen) şıklı cevaplar yalnız sayılır. Açıkken sohbete katılmış öğrencinin cevabı (ör. “B) …”) sohbetin moduna göre sohbete ya da onay kuyruğuna düşer. Kalabalık yayında sohbet cevaplarla dolar.
+- **Soru kapanınca doğru şıkkı göster:** Açıkken (ilk hâli) soruyu kapattığınızda doğru şık işaretli görünür.
+- Kartın yazıları: başlık, “Cevabın alındı.”, “Soru kapandı.”, “Doğru cevap”, “Senin cevabın”, “Toplam cevap”, açık uçlu soruda cevap kutusu ve düğmesi, katılmamış öğrencinin ve cevabı yalnız sizin gördüğünüz durumda öğrencinin gördüğü yazılar, sohbetteki “Soruya cevap” etiketi, **Gizle** ve **Göster** düğmeleri.
+
 ### Yayını bitirmek
 
-Yayın bitince ana sayfadaki pencere ve yayın sayfasındaki sayaç kalkar; sohbet “Yayın sona erdi” notuyla kapanır ve öğrenciler artık yazamaz. Canlı sohbet ekranı açık kalır. Sitenin YouTube anahtarı tanımlı değilse site yayının bittiğini öğrenemez: yayını açın ve **Yayının durumu** bölümündeki **Yayını bitir** düğmesine basın. Basmazsanız yayın, başlangıcından 12 saat sonra kendiliğinden biter.
+Yayın bitince ana sayfadaki pencere ve yayın sayfasındaki sayaç kalkar; sohbet “Yayın sona erdi” notuyla kapanır ve öğrenciler artık yazamaz. Yayındaki soru kapanır, sonucu herkese görünür. Canlı sohbet ekranı açık kalır. Sitenin YouTube anahtarı tanımlı değilse site yayının bittiğini öğrenemez: yayını açın ve **Yayının durumu** bölümündeki **Yayını bitir** düğmesine basın. Basmazsanız yayın, başlangıcından 12 saat sonra kendiliğinden biter.
 
 Başlangıcının üzerinden 12 saatten fazla geçmiş bir yayın **Planlandı** ya da **Canlı** olarak kaydedilemez, çünkü sitede görünmezdi. Saati düzeltin ya da durumu **Bitti** yapın.
 
@@ -212,6 +248,8 @@ Yayın bittikten sonra kaydının sitede görünmesi için yeni bir şey eklemen
 Penceredeki ve yayın sayfasındaki yazılar (“Yayına Kalan Süre”, “Canlı Yayına Gir”, “Şu an canlı”, “Yayın sona erdi.”, yayın yokken görünen yazı…) **Sayfa metinleri → Canlı yayın** bölümündedir.
 
 Sohbetin yazıları ve kuralları **Sayfa metinleri → Canlı sohbet** bölümündedir: bölümün başlığı, **Sohbet kuralları** (katılmadan önce ve sohbetin altında görünür), katılma düğmesi ve takma ad alanı, katılma formunun altındaki not, mesaj kutusu, modlara göre görünen yazılar, “Onay bekliyor” ve “Onaylanmadı” etiketleri, engellenen öğrencinin gördüğü yazı, yayın bitince görünen yazı, yönetici mesajlarında görünen ad ve rozet.
+
+Soru kartının yazıları ve canlı sorunun iki ayarı **Sayfa metinleri → Canlı soru** bölümündedir (yukarıda, “Canlı soru”).
 
 > **Kanalınızda yerleştirme açık olmalı.** YouTube’da yayının yerleştirme (başka sitelerde oynatma) izni kapalıysa oynatıcı sitede açılmaz; öğrenci “YouTube’da izle” bağlantısıyla YouTube’a gider. İlk gerçek yayından önce liste dışı bir deneme yayını planlayıp sitede oynatıcının açıldığını kontrol edin.
 
@@ -290,16 +328,17 @@ Sitenin alt bölümünde ve telefondaki menüde görünen hesaplarınız. Her he
 
 **Sayfa metinleri** bölümünden sitedeki yazıları değiştirirsiniz:
 
-| Sayfa                     | Neler var?                                                                     |
-| ------------------------- | ------------------------------------------------------------------------------ |
-| **Ana sayfa**             | Karşılama başlığı ve yazısı, fotoğrafınız, bölüm başlıkları ve yazıları        |
-| **Hakkımda**              | Biyografiniz ve fotoğrafınız                                                   |
-| **Soru sor**              | Soru formunun üstündeki açıklama, gönderimden sonraki mesaj                    |
-| **İletişim**              | Formun üstündeki açıklama                                                      |
-| **KVKK aydınlatma metni** | Formların altında bağlantısı verilen yasal metin                               |
-| **Genel bilgiler**        | Site adı, kısa tanıtım, Google’da görünen açıklama, alt bilgi notu             |
-| **Canlı yayın**           | Geri sayım penceresinin ve yayın sayfasının yazıları, geçmiş kayıtların serisi |
-| **Canlı sohbet**          | Sohbetin yazıları ve kuralları, yönetici mesajlarında görünen ad ve rozet      |
+| Sayfa                     | Neler var?                                                                               |
+| ------------------------- | ---------------------------------------------------------------------------------------- |
+| **Ana sayfa**             | Karşılama başlığı ve yazısı, fotoğrafınız, bölüm başlıkları ve yazıları                  |
+| **Hakkımda**              | Biyografiniz ve fotoğrafınız                                                             |
+| **Soru sor**              | Soru formunun üstündeki açıklama, gönderimden sonraki mesaj                              |
+| **İletişim**              | Formun üstündeki açıklama                                                                |
+| **KVKK aydınlatma metni** | Formların altında bağlantısı verilen yasal metin                                         |
+| **Genel bilgiler**        | Site adı, kısa tanıtım, Google’da görünen açıklama, alt bilgi notu                       |
+| **Canlı yayın**           | Geri sayım penceresinin ve yayın sayfasının yazıları, geçmiş kayıtların serisi           |
+| **Canlı sohbet**          | Sohbetin yazıları ve kuralları, yönetici mesajlarında görünen ad ve rozet                |
+| **Canlı soru**            | Soru kartının yazıları; şıklı cevapların sohbette görünmesi ve doğru şıkkın gösterilmesi |
 
 Her sayfada **Kaydet**ten sonra **Sitede gör** bağlantısıyla sonucu kontrol edin.
 
@@ -311,7 +350,7 @@ Her sayfada **Kaydet**ten sonra **Sitede gör** bağlantısıyla sonucu kontrol 
 
 **Fotoğrafınız:** Ana sayfaya fotoğraf yüklemezseniz karşılama bölümünde “Ana sayfada göster” işaretli ilk üç kitabın kapağı gösterilir. Dikey ya da kare, yüzünüzün net göründüğü bir portre en iyi sonucu verir.
 
-**KVKK metni** yasal bir metindir; değiştirirseniz bir hukukçuya kontrol ettirmeniz önerilir. Hazır metin, soru oylamasını (oy kayıtlarında cihaz ve bağlantı özeti, 30 gün) ve canlı yayın sohbetini (takma ad ve mesajlar, en çok 24 saat) da anlatır. KVKK metnini panelden daha önce değiştirip kaydettiyseniz bu paragraflar sizin metninize kendiliğinden eklenmez; metninizde oylamanın ve sohbetin anlatıldığından emin olun.
+**KVKK metni** yasal bir metindir; değiştirirseniz bir hukukçuya kontrol ettirmeniz önerilir. Hazır metin, soru oylamasını (oy kayıtlarında cihaz ve bağlantı özeti, 30 gün), canlı yayın sohbetini (takma ad ve mesajlar, en çok 24 saat) ve canlı yayında sorulan sorulara verilen cevapları (en çok 24 saat) da anlatır. KVKK metnini panelden daha önce değiştirip kaydettiyseniz bu paragraflar sizin metninize kendiliğinden eklenmez; metninizde oylamanın, sohbetin ve canlı sorunun anlatıldığından emin olun.
 
 ## 12. Ayarlar
 
