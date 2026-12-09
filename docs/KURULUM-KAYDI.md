@@ -224,11 +224,24 @@ panelden girilmiş gibidir: her biri için **İşlem kaydı**'nda bir "Kayıt ek
     `/apple-touch-icon.png` yönlendirmeleri çalışıyor; Chromium siteyi ana ekrana eklenebilir buluyor. Claude'un bulut
     ortamı istatistik sunucusuna erişemediği için ilk sayıların gelişi buradan denenemedi; gerçek ziyaretlerden sonra
     Web Analytics'te denetlenir.
+- **Canlı yayın sohbeti, 2. aşama (9 Aralık 2026 20.46, `6abaf8a`, derleme `32e8ed1a`):** diğer oturumun hazırladığı
+  site içi sohbet güncel `main` ile birleştirildi, bütün denetimler geçtikten sonra depo sahibinin onayıyla yayına
+  alındı. Panelde **Canlı yayın → Canlı sohbet** ekranı, sohbetin yazıları **Sayfa metinleri → Canlı sohbet**, yasaklı
+  kelimeler **Ayarlar → Yasaklı kelimeler**'dedir.
+  - Sohbet odaları için Durable Object yayınla birlikte kuruldu: `kadirbasar-production_ChatRoom`, SQLite depolamalı
+    (ücretsiz planda çalışan tür). Veritabanında (D1) göç gerekmedi.
+  - **KVKK (20.48):** canlıdaki metne sohbet paragrafları eklendi; son güncelleme tarihi 9 Aralık 2026. Başvuru adresi
+    canlıdaki gibi kaldı, metnin geri kalanı koddaki varsayılanla aynı. Panelden kaydedilmiş gibi yazıldı: sürüm koşullu
+    ve **İşlem kaydı**'nda "kurulum" adıyla.
+  - **Denetim:** sayfalar açılıyor, canlı KVKK sayfası yeni metni gösteriyor. Canlıda henüz yayın kaydı olmadığı için
+    sohbet bağlantısı canlıda denenmedi; 3. aşamanın tesliminde denenecek.
 - **Önizleme güncellenmedi:** aşağıda Kapanışta yapılacaklar.
 
 ## Diğer kayıtlar (gizli değil)
 
 - **D1:** `kadirbasar` (`d1b4ebf9-c6a8-4a3b-b015-812781c5f735`). Göçler 0001–0003 uygulandı (8 Aralık 2026).
+- **Durable Object:** `kadirbasar-production_ChatRoom` (sınıf `ChatRoom`, SQLite depolamalı, göç etiketi `v1`). Canlı
+  sohbetin odaları; 9 Aralık 2026 20.46'daki yayınla kuruldu.
 - **R2:** `kadirbasar-uploads`, `kadirbasar-media`. Herkese kapalı; r2.dev adresi ve özel alan adı yok.
 - **Access:** ekip adresi `kadirbasar.cloudflareaccess.com`. "Yönetim paneli" uygulaması (AUD `wrangler.jsonc`'de),
   giriş yalnız Google ile, oturum 24 saat. Google OAuth uygulaması "Testing" modunda; test kullanıcıları

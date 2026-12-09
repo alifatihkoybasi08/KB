@@ -141,8 +141,8 @@ Bu durumda ya `npm install -g npm@11` ile npm'i güncelleyin ya da araçları do
 - **KVKK metni** bir hukukçuya okutulmalı (yayından önce yapılamadı, bekleyen iş). Canlı veritabanında kayıtlıdır:
   başvuru adresi `info@` yerine hocanın Workspace adresi (panelden kaydedilmiş gibi; İşlem kaydında "kurulum"). Bu
   yüzden `src/content/kvkk.ts` içindeki varsayılan metinde yapılan değişiklikler canlıya kendiliğinden geçmez; canlıda
-  panelden yapılır (**Sayfa metinleri → KVKK aydınlatma metni**).
-  Canlı sohbetin paragrafları (2. aşama) bu yüzden canlıdaki metne panelden eklenmeli. Canlı sohbete katılım için
+  panelden yapılır (**Sayfa metinleri → KVKK aydınlatma metni**). Canlı sohbetin paragrafları (2. aşama) canlı metne
+  9 Aralık'ta aynı yolla eklendi (kurulum kaydında "Yayından sonraki değişiklikler"). Canlı sohbete katılım için
   hukuki dayanak olarak meşru menfaat yazıldı, katılım formunda onay kutusu yok. Hukukçu açık rıza gerektiğini
   söylerse katılım formuna onay kutusu eklenir.
 - **Canlı sohbet ve ücretsiz plan.** Ücretsiz planın günlük Durable Object sınırları yaklaşık 14.000 sohbet
