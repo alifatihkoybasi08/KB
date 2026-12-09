@@ -373,8 +373,9 @@ istatistik toplanmaz, her sayfada tarayıcı konsoluna hata düşer. Anahtar gir
 bu kez otomatik ekleme de açıksa betik iki kez yüklenir ve her ziyaret iki kez sayılır. Bu yüzden otomatik ekleme
 her zaman kapalı kalır. `kadirbasar.com`'da (9 Aralık 2026) API'de alan adının `rum` ayarı "off" görünüyordu ama
 betik ekleniyordu. Ayar API ile açıkça yeniden "off" yazılınca (`PATCH /zones/<alan adı kimliği>/settings/rum`,
-gövde `{"value":"off"}`) betik birkaç dakikada kalktı ve hesapta `kadirbasar.com` için bir Web Analytics sitesi
-oluştu (otomatik ekleme türünde, kapalı). Site bu kaydın anahtarını kullanır.
+gövde `{"value":"off"}`) betik birkaç dakikada kalktı. Sonra hesapta `kadirbasar.com` için bir Web Analytics sitesi
+göründü (otomatik ekleme türünde, kapalı). Kaydı Cloudflare kendisi açmıştı: oluşturulma saati alan adına geçişten
+öncedir ve eklenen betik bu kaydın anahtarını taşıyordu. Site bu kaydın anahtarını kullanır.
 
 Kurulum (yapıldı; başka bir alan adında ya da kayıt silinirse):
 
