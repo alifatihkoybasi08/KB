@@ -77,13 +77,11 @@
       // Worker adı "kadirbasar-production" olur. main dalına her gönderim Cloudflare Workers Builds ile
       // bu Worker'a yayınlanır (docs/YAYINA-ALMA.md bölüm 8).
       //
-      // YAYIN ÖNCESİ DÜZEN: kadirbasar.com henüz Cloudflare'de etkin değil. Site yalnız
-      // kadirbasar-production.kadirbasar.workers.dev adresinden açılır ve bu adresin tamamı Cloudflare
-      // Access ile korunur (yalnız yöneticiler girer). Alan adı etkin olunca (YAYINA-ALMA bölüm 8.1):
-      //   "routes": [{ "pattern": "kadirbasar.com", "custom_domain": true }] geri eklenir,
-      //   "workers_dev": false yapılır, SITE_URL "https://kadirbasar.com" olur.
-      // Önizleme adresleri her zaman kapalı: sürüm adresleri Access korumasının dışında kalırdı.
-      "workers_dev": true,
+      // Site kadirbasar.com adresinden açılır: Worker alan adına "custom domain" olarak bağlıdır (alan adının
+      // DNS kaydını ve sertifikasını Cloudflare yönetir). workers.dev ve sürüm önizleme adresleri kapalı:
+      // yönetim paneli Cloudflare Access'i atlayan ikinci bir adresten açılmaz (YAYINA-ALMA bölüm 8.1).
+      "routes": [{ "pattern": "kadirbasar.com", "custom_domain": true }],
+      "workers_dev": false,
       "preview_urls": false,
       "d1_databases": [
         {
@@ -102,8 +100,8 @@
       "vars": {
         "ENVIRONMENT": "production",
         // Sitenin sunulduğu adres: mutlak bağlantılar, e-postalar, önbellek silme ve Turnstile denetimi
-        // bunu kullanır. Yayın öncesi workers.dev adresidir; alan adı etkin olunca kadirbasar.com olur.
-        "SITE_URL": "https://kadirbasar-production.kadirbasar.workers.dev",
+        // bunu kullanır.
+        "SITE_URL": "https://kadirbasar.com",
         "ADMIN_AUTH_MODE": "access",
         "ACCESS_TEAM_DOMAIN": "kadirbasar.cloudflareaccess.com",
         "ACCESS_AUD": "61a35e31d7508c410dba48bc001bb9e8c61e4d23a09f610b1d1b790023e7bd42",
