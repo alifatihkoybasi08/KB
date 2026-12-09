@@ -23,6 +23,7 @@ import {
   roomRows,
   settle,
   type TestSocket,
+  waitFor,
 } from "./chat-support.ts";
 import { Browser, freshDatabase, hiddenValue, signedInAdmin } from "./helpers.ts";
 
@@ -430,6 +431,58 @@ describe("yayındaki soru", () => {
     expect(last).toEqual({ t: "qres", id: qid, r: { c: [2, 2, 1], n: 5 } });
     await settle(100);
     expect(observer.socket.raw.filter((raw) => raw.includes('"t":"qres"')).length).toBeLessThanOrEqual(2);
+  });
+
+  it("gönderim parçaları gecikse de bir izleyiciye iki sonuç arasında en az bir aralık geçer", async () => {
+    const id = await insertStream({ chat_mode: "open" });
+    const admin = await signedInAdmin();
+    const csrf = await csrfOf(admin, id);
+    const qid = await publishNew(admin, id, csrf);
+    const viewers = await Promise.all(
+      [0, 1, 2, 3, 4].map((index) => verifiedViewer(new Browser(`203.0.113.${140 + index}`), id)),
+    );
+    // Her izleyicinin sonuç çerçevelerinin geliş anları.
+    const arrivals = viewers.map((viewer) => {
+      const times: number[] = [];
+      viewer.socket.ws.addEventListener("message", (event) => {
+        if (typeof event.data === "string" && event.data.startsWith('{"t":"qres"')) times.push(Date.now());
+      });
+      return times;
+    });
+    const stub = chatRoom(env, id);
+    // Bir çağrıda en çok 2 bağlantı; ilk sonucun parçaları, sırada bekleyen cevapların arkasında kalmış gibi 300'er
+    // ms gecikir, sonrakiler gecikmez. Sonuç aralığı 200 ms. Aralık ilk sonucun gönderilmeye başladığı andan
+    // sayılsaydı ikinci sonuç ilk sonucun son parçasının hemen arkasından giderdi.
+    const slow = await runInDurableObject(stub, (instance: ChatRoom) => {
+      instance.fanoutPerCall = 2;
+      instance.tallyIntervalMs = 200;
+      const prototype = Object.getPrototypeOf(instance) as { drain: () => Promise<void> };
+      const original = prototype.drain;
+      let calls = 0;
+      prototype.drain = async function (this: ChatRoom) {
+        calls += 1;
+        if (calls <= 2) await new Promise((resolve) => setTimeout(resolve, 300));
+        return original.call(this);
+      };
+      return { restore: () => Object.assign(prototype, { drain: original }) };
+    });
+    try {
+      const [first, ...others] = viewers;
+      if (!first) throw new Error("izleyici yok");
+      await answer(first.socket, qid, { ch: 0 }, first.ticket);
+      await waitFor(() => arrivals.some((times) => times.length > 0));
+      // İlk sonuç gönderilirken gelen cevaplar sıradaki gönderime katılır.
+      const codes = others.map((viewer) => sendAnswer(viewer.socket, qid, { ch: 1 }, viewer.ticket));
+      await Promise.all(others.map((viewer, index) => viewer.socket.next("answered", (f) => f.c === codes[index])));
+      await Promise.all(viewers.map((viewer) => viewer.socket.next("qres", (frame) => frame.r.n === 5)));
+      await settle(300);
+      for (const times of arrivals) {
+        expect(times).toHaveLength(2);
+        expect((times[1] ?? 0) - (times[0] ?? 0)).toBeGreaterThanOrEqual(150);
+      }
+    } finally {
+      await runInDurableObject(stub, () => slow.restore());
+    }
   });
 
   it("kapanınca sonuç ve doğru şık herkese gider ve sonuç yazılır; ayar kapatılınca doğru şık izleyiciden kalkar", async () => {

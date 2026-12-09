@@ -1,7 +1,7 @@
 // Uçtan uca testlerin ortak yardımcıları.
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { type Cookie, expect, type Page, type TestInfo } from "@playwright/test";
+import { type Browser, type BrowserContext, type Cookie, expect, type Page, type TestInfo } from "@playwright/test";
 import { base32Decode, currentStep, totpCode } from "../../src/lib/totp.ts";
 import { JPEG_24x16 } from "../fixtures/images.ts";
 
@@ -136,4 +136,65 @@ async function readTotp(testInfo: TestInfo, email: string): Promise<TotpState | 
   } catch {
     return null;
   }
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Canlı yayın sayfasındaki sohbet ve paneldeki Canlı sohbet ekranı (sohbet ve canlı soru testleri)
+
+/** Proje başına ayrı ad (ör. "Ayşe Masa", "Ayşe Mobil"). */
+export function nick(name: string, testInfo: TestInfo): string {
+  return `${name} ${testInfo.project.name === "mobil" ? "Mobil" : "Masa"}`;
+}
+
+export interface Viewer {
+  context: BrowserContext;
+  page: Page;
+  errors: string[];
+}
+
+/** Ayrı bir tarayıcı oturumu (ayrı bir cihaz gibi). */
+export async function newViewer(browser: Browser): Promise<Viewer> {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  return { context, page, errors: watchErrors(page) };
+}
+
+/** Yayın sayfasını açar ve sohbetin bağlanmasını bekler. */
+export async function openChat(viewer: Viewer): Promise<void> {
+  await viewer.page.goto("/canli-yayin");
+  await expect(viewer.page.locator("[data-chat]")).toHaveAttribute("data-chat-open", "");
+  await expect(viewer.page.locator("[data-chat-status]")).toBeHidden();
+}
+
+export async function openViewer(browser: Browser): Promise<Viewer> {
+  const viewer = await newViewer(browser);
+  await openChat(viewer);
+  return viewer;
+}
+
+export async function join(viewer: Viewer, nickname: string): Promise<void> {
+  await viewer.page.getByLabel("Takma ad", { exact: true }).fill(nickname);
+  await viewer.page.getByRole("button", { name: "Sohbete katıl" }).click();
+  await expect(viewer.page.locator("[data-chat-compose]")).toBeVisible();
+  await expect(viewer.page.locator("[data-chat-me]")).toHaveText(nickname);
+}
+
+export function chatMessage(page: Page, text: string) {
+  return page.locator("[data-chat-list] .chat-msg", { hasText: text });
+}
+
+/** Paneldeki canlı sohbet ekranı (planlanmış yayının ekranına yönlenir). */
+export async function openModeration(page: Page): Promise<void> {
+  await page.goto("/yonetim/canli-sohbet");
+  await expect(page).toHaveURL(/\/yonetim\/canli-sohbet\/\d+$/);
+  await expect(page.locator("[data-mod-status]")).toHaveText(/^Bağlı izleyici: \d+$/);
+}
+
+export async function setMode(page: Page, mode: string, slow: number, label: string): Promise<void> {
+  const form = page.locator("[data-mod-settings]");
+  await form.locator(`input[name="mod"][value="${mode}"]`).check();
+  await form.getByLabel("Yavaş mod (saniye)").fill(String(slow));
+  await form.getByRole("button", { name: "Kaydet" }).click();
+  const slowText = slow > 0 ? `, yavaş mod ${slow} saniye` : "";
+  await expect(page.locator("[data-mod-notice]")).toHaveText(`Sohbet modu: ${label}${slowText}.`);
 }

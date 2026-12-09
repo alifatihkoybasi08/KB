@@ -122,6 +122,8 @@ interface Delivery {
   /** Sıradaki bağlantının yeri. */
   next: number;
   close?: { code: number; reason: string };
+  /** Çerçeve bütün bağlantılara gidince çağrılır. */
+  sent?: () => void;
 }
 
 /** Yayının güncel sorusu (yayındaki ya da en son kapanan). */
@@ -268,7 +270,12 @@ export class ChatRoom extends DurableObject<Bindings> {
   /** Son gönderimden sonra yeni cevap geldi mi. */
   private tallyDirty = false;
   private tallyTimer: ReturnType<typeof setTimeout> | null = null;
-  /** Son sonuç gönderiminin anı. */
+  /**
+   * Sonuç gönderimi sürüyor mu: odanın kendine yaptığı çağrı (results) yolda ya da sonuç çerçevesi henüz bütün
+   * bağlantılara gitmedi.
+   */
+  private tallyBusy = false;
+  /** Son sonucun bütün bağlantılara gittiği an. */
   private tallyAt = 0;
   /** Sonuç en sık bu aralıkla gönderilir (ms; testlerde küçültülür). */
   tallyIntervalMs = 1000;
@@ -1415,9 +1422,12 @@ export class ChatRoom extends DurableObject<Bindings> {
     this.sendTo(undefined, frame);
   }
 
-  /** Çerçeve bir kez JSON'a çevrilir; aynı metin etiketteki (yoksa bütün) bağlantılara gider. */
-  private sendTo(tag: string | undefined, frame: ServerFrame): void {
-    this.deliver({ text: JSON.stringify(frame), sockets: this.ctx.getWebSockets(tag), next: 0 });
+  /**
+   * Çerçeve bir kez JSON'a çevrilir; aynı metin etiketteki (yoksa bütün) bağlantılara gider. sent, çerçeve bütün
+   * bağlantılara gidince çağrılır.
+   */
+  private sendTo(tag: string | undefined, frame: ServerFrame, sent?: () => void): void {
+    this.deliver({ text: JSON.stringify(frame), sockets: this.ctx.getWebSockets(tag), next: 0, sent });
   }
 
   /**
@@ -1425,9 +1435,13 @@ export class ChatRoom extends DurableObject<Bindings> {
    * kuyruğa girer: bu çağrıda en çok fanoutPerCall bağlantıya gönderilir, kalanı sonraki çağrılarla gider.
    */
   private deliver(job: Delivery): void {
-    if (job.sockets.length === 0) return;
+    if (job.sockets.length === 0) {
+      job.sent?.();
+      return;
+    }
     if (this.outbox.length === 0 && job.sockets.length <= this.fanoutPerCall) {
       this.transmit(job, job.sockets.length);
+      job.sent?.();
       return;
     }
     this.outbox.push(job);
@@ -1444,7 +1458,10 @@ export class ChatRoom extends DurableObject<Bindings> {
       const count = Math.min(budget, job.sockets.length - job.next);
       this.transmit(job, count);
       budget -= count;
-      if (job.next >= job.sockets.length) this.outbox.shift();
+      if (job.next >= job.sockets.length) {
+        this.outbox.shift();
+        job.sent?.();
+      }
     }
     if (this.outbox.length === 0 || this.draining) return;
     this.draining = true;
@@ -1574,12 +1591,15 @@ export class ChatRoom extends DurableObject<Bindings> {
    */
   private scheduleTally(): void {
     this.tallyDirty = true;
-    if (this.tallyTimer !== null) return;
+    // Zamanlayıcı kuruluysa ya da gönderim sürüyorsa cevap sıradaki gönderime katılır (sayılar bellekte günceldir).
+    // Çağrı da gönderim parçaları da sırada bekleyen cevapların arkasında gecikebilir: aralık, önceki sonucun
+    // bütün bağlantılara gittiği andan sayılır. Böylece her izleyiciye saniyede en çok bir sonuç gider ve
+    // gönderimler kuyrukta birikmez.
+    if (this.tallyTimer !== null || this.tallyBusy) return;
     const wait = Math.max(0, this.tallyAt + this.tallyIntervalMs - Date.now());
     this.tallyTimer = setTimeout(() => {
       this.tallyTimer = null;
-      // Çağrı sürerken gelen cevap, sonraki gönderimi bir aralık sonraya kurar.
-      this.tallyAt = Date.now();
+      this.tallyBusy = true;
       this.env.CHAT_ROOMS.get(this.ctx.id)
         .results()
         .then(
@@ -1596,12 +1616,18 @@ export class ChatRoom extends DurableObject<Bindings> {
   private flushTally(): void {
     const tally = this.tally;
     const question = this.config?.question;
-    if (!this.tallyDirty || !tally || !question || question.id !== tally.id || question.status !== "open") return;
+    if (!this.tallyDirty || !tally || !question || question.id !== tally.id || question.status !== "open") {
+      this.tallyBusy = false;
+      return;
+    }
     this.tallyDirty = false;
-    this.tallyAt = Date.now();
     const frame: ServerFrame = { t: "qres", id: tally.id, r: tally.value };
-    if (question.kind === "choice") this.broadcast(frame);
-    else this.sendTo("admin", frame);
+    this.sendTo(question.kind === "choice" ? undefined : "admin", frame, () => {
+      this.tallyBusy = false;
+      this.tallyAt = Date.now();
+      // Gönderim sürerken gelen cevaplar sıradaki gönderimi bekliyor.
+      if (this.tallyDirty) this.scheduleTally();
+    });
   }
 
   private resetTally(): void {

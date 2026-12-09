@@ -7,82 +7,29 @@
 // yavaş mod). Her test değiştirdiğini geri alır: mod ve yavaş mod eski hâline döner, sohbet temizlenir, bitirilen
 // yayın yeniden planlanır. Böylece mobil proje (ve sonraki testler) aynı yayınla temiz başlar. Takma adlar proje
 // başına ayrıdır: bir takma ad aynı sohbette 24 saat başkasına verilmez. Testler YouTube'a bağlanmaz.
+import { expect, type Page, test, type WebSocketRoute } from "@playwright/test";
 import {
-  type Browser,
-  type BrowserContext,
-  expect,
-  type Page,
-  type TestInfo,
-  test,
-  type WebSocketRoute,
-} from "@playwright/test";
-import { expectNoHorizontalOverflow, signInAdmin, watchErrors } from "./support.ts";
+  chatMessage,
+  expectNoHorizontalOverflow,
+  join,
+  newViewer,
+  nick,
+  openChat,
+  openModeration,
+  openViewer,
+  setMode,
+  signInAdmin,
+  type Viewer,
+  watchErrors,
+} from "./support.ts";
 
 const SOCKET = /\/api\/canli-yayin\/sohbet\?/;
 const STATUS_API = /\/api\/canli-yayin\/durum\?/;
-
-/** Proje başına ayrı ad (ör. "Ayşe Masa", "Ayşe Mobil"). */
-function nick(name: string, testInfo: TestInfo): string {
-  return `${name} ${testInfo.project.name === "mobil" ? "Mobil" : "Masa"}`;
-}
-
-interface Viewer {
-  context: BrowserContext;
-  page: Page;
-  errors: string[];
-}
-
-/** Ayrı bir tarayıcı oturumu (ayrı bir cihaz gibi). */
-async function newViewer(browser: Browser): Promise<Viewer> {
-  const context = await browser.newContext();
-  const page = await context.newPage();
-  return { context, page, errors: watchErrors(page) };
-}
-
-/** Yayın sayfasını açar ve sohbetin bağlanmasını bekler. */
-async function openChat(viewer: Viewer): Promise<void> {
-  await viewer.page.goto("/canli-yayin");
-  await expect(viewer.page.locator("[data-chat]")).toHaveAttribute("data-chat-open", "");
-  await expect(viewer.page.locator("[data-chat-status]")).toBeHidden();
-}
-
-async function openViewer(browser: Browser): Promise<Viewer> {
-  const viewer = await newViewer(browser);
-  await openChat(viewer);
-  return viewer;
-}
-
-async function join(viewer: Viewer, nickname: string): Promise<void> {
-  await viewer.page.getByLabel("Takma ad", { exact: true }).fill(nickname);
-  await viewer.page.getByRole("button", { name: "Sohbete katıl" }).click();
-  await expect(viewer.page.locator("[data-chat-compose]")).toBeVisible();
-  await expect(viewer.page.locator("[data-chat-me]")).toHaveText(nickname);
-}
 
 async function write(viewer: Viewer, text: string): Promise<void> {
   await viewer.page.locator("#sohbet-mesaj").fill(text);
   await viewer.page.locator("[data-chat-compose]").getByRole("button", { name: "Gönder" }).click();
   await expect(viewer.page.locator("#sohbet-mesaj")).toHaveValue("");
-}
-
-function chatMessage(page: Page, text: string) {
-  return page.locator("[data-chat-list] .chat-msg", { hasText: text });
-}
-
-/** Paneldeki canlı sohbet ekranı (planlanmış yayının ekranına yönlenir). */
-async function openModeration(page: Page): Promise<void> {
-  await page.goto("/yonetim/canli-sohbet");
-  await expect(page).toHaveURL(/\/yonetim\/canli-sohbet\/\d+$/);
-  await expect(page.locator("[data-mod-status]")).toHaveText(/^Bağlı izleyici: \d+$/);
-}
-
-async function setMode(page: Page, mode: string, slow: number, label: string): Promise<void> {
-  const form = page.locator("[data-mod-settings]");
-  await form.locator(`input[name="mod"][value="${mode}"]`).check();
-  await form.getByLabel("Yavaş mod (saniye)").fill(String(slow));
-  await form.getByRole("button", { name: "Kaydet" }).click();
-  const slowText = slow > 0 ? `, yavaş mod ${slow} saniye` : "";
-  await expect(page.locator("[data-mod-notice]")).toHaveText(`Sohbet modu: ${label}${slowText}.`);
 }
 
 /** Sohbet bağlantısının arasına girer: bağlantı koparılabilir, yeniden bağlanma bir süre engellenebilir. */

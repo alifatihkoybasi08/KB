@@ -6,18 +6,24 @@
 //
 // Kendi yerel sunucusunu kendi veri klasörüyle açar (.wrangler/yuk-testi, 8799 portu): geliştirme verisine
 // (.wrangler/state) ve tarayıcı testlerinin verisine (.wrangler/e2e) dokunmaz. Bu klasörde örnek verideki yayının
-// sohbeti "Herkese Açık" moda alınır ve yavaş mod kapatılır.
+// sohbeti "Herkese Açık" moda alınır, yavaş mod kapatılır ve yayına dört şıklı bir canlı soru yayınlanır.
 //
 // Senaryo:
-//   1. İzleyiciler bağlanır. Her 50 bağlantı ayrı bir IP'den gelir (IP başına bağlantı sınırı 100'dür).
+//   1. İzleyiciler bağlanır. Her 50 bağlantı ayrı bir IP'den gelir (IP başına bağlantı sınırı 100'dür). Yayında
+//      şıklı soru varsa her izleyici önce bot doğrulamasından geçer (yerelde Turnstile kapalı): cihaz çerezi ve
+//      cevapla gönderilecek bilet alınır.
 //   2. Yazanlar takma adla katılır; her biri ayrı bir cihaz ve IP'dir.
 //   3. Boşta ölçüm: mesaj yokken sunucunun harcadığı işlemci süresi (sonraki ölçümlerden düşülür).
 //   4. Sürekli akış: yazanlar sırayla mesaj gönderir (varsayılan saniyede 20 mesaj).
 //   5. Patlama: bütün yazanlar aynı anda birer mesaj gönderir.
+//   6. Canlı soru: bütün izleyiciler şıklı soruyu aynı anda cevaplar (en kötü durum). Cevaplar sayılır, güncel
+//      sonuç herkese saniyede en çok bir kez gider. --sunucu ile açık bir sunucu kullanılırken yayında şıklı soru
+//      yoksa bu adım atlanır.
 //
 // Ölçülenler:
 //   * Gecikme: her mesajın gönderiminden her izleyiciye ulaşmasına kadar geçen süre. Yükü üreten bu betik de aynı
-//     makinede çalıştığı için gerçekte olduğundan biraz uzun çıkar.
+//     makinede çalıştığı için gerçekte olduğundan biraz uzun çıkar. Canlı soruda: cevabın gönderiminden "cevabın
+//     alındı" çerçevesine kadar geçen süre ve son sonucun bütün izleyicilere varışı.
 //   * Çağrı başına süre: sohbet odasının bir çağrıda harcadığı süre. Çağrılar: bir bağlantının kabulü, bir mesajın
 //     alınıp ilk izleyicilere gönderilmesi ve kalan izleyicilere gönderim parçaları (oda bir çağrıda en çok
 //     LIMITS.chat.fanoutPerCall bağlantıya gönderir, kalanı kendine yaptığı sonraki çağrılarla gider). Oda bunu
@@ -29,8 +35,8 @@
 //     Yerelde bağlantılar wrangler'ın önündeki ara süreçten (proxy) geçer; onun süresi ayrıca yazılır, canlıda bu
 //     ara adım yoktur.
 //
-// Yeni bir senaryo (ör. canlı soruya 1000 kişinin aynı anda cevap vermesi) aşağıdaki "Senaryolar" bölümüne
-// aynı biçimde eklenir: gönderim zamanı kaydedilir, izleyicideki varış zamanı onMessage içinde ölçülür.
+// Yeni bir senaryo aşağıdaki "Senaryolar" bölümüne aynı biçimde eklenir: gönderim zamanı kaydedilir, izleyicideki
+// varış zamanı onListenerFrame içinde ölçülür.
 import { spawn, spawnSync } from "node:child_process";
 import { closeSync, openSync, readdirSync, readFileSync } from "node:fs";
 import { rm, writeFile } from "node:fs/promises";
@@ -39,6 +45,7 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { CHAT_JOIN_PATH, CHAT_SOCKET_PATH } from "../src/shared/chat.ts";
 import { LIMITS } from "../src/shared/limits.ts";
+import { QUESTION_VERIFY_PATH } from "../src/shared/live-question.ts";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 process.chdir(root);
@@ -113,6 +120,20 @@ async function startServer() {
       ...["--command", "UPDATE live_streams SET chat_mode = 'open', slow_mode_seconds = 0"],
     ],
     "Sohbet modunun ayarlanması",
+  );
+  const now = "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')";
+  prepare(
+    [
+      WRANGLER,
+      ...["d1", "execute", "DB", "--local", "--persist-to", PERSIST],
+      ...[
+        "--command",
+        `INSERT INTO live_questions (stream_id, kind, body, options, correct, status, opened_at, created_at, updated_at)
+         SELECT id, 'choice', 'Yük testi sorusu', '["Birinci","İkinci","Üçüncü","Dördüncü"]', 1, 'open', ${now}, ${now}, ${now}
+           FROM live_streams ORDER BY id LIMIT 1`,
+      ],
+    ],
+    "Canlı sorunun yayınlanması",
   );
   const log = openSync(SERVER_LOG, "w");
   server = spawn(
@@ -230,7 +251,7 @@ let logOffset = 0;
 
 /** Sunucu günlüğünde son okumadan bu yana yazılan çağrı süreleri, türüne göre (bağlantı, mesaj, gönderim parçası). */
 async function readTimings() {
-  const timings = { connect: [], message: [], drain: [] };
+  const timings = { connect: [], message: [], drain: [], results: [] };
   if (args.sunucu) return timings;
   await sleep(300);
   const text = readFileSync(SERVER_LOG, "utf8");
@@ -294,34 +315,97 @@ function openSocket(streamId, ip, cookie, onFrame) {
   });
 }
 
-/** İzleyici: gelen mesajın kaçıncı mesaj olduğunu metinden okur ve gecikmeyi kaydeder. */
-function onListenerFrame(data) {
-  if (!data.startsWith('{"t":"msg"')) return;
+/**
+ * İzleyicinin aldığı çerçeveler. Mesajda: kaçıncı mesaj olduğu metinden okunur, gecikme kaydedilir. Canlı soruda:
+ * cevabın alınma süresi, gelen sonuç çerçeveleri ve odanın reddettiği cevaplar.
+ */
+function onListenerFrame(listener, data) {
   const now = performance.now();
-  const frame = JSON.parse(data);
-  const match = /^Yük testi (\d+)$/.exec(frame.m?.b ?? "");
-  const entry = match ? sent.get(Number(match[1])) : undefined;
-  if (!entry) return;
-  entry.received += 1;
-  entry.last = now;
-  latencies.push(now - entry.at);
+  if (data.startsWith('{"t":"msg"')) {
+    const frame = JSON.parse(data);
+    const match = /^Yük testi (\d+)$/.exec(frame.m?.b ?? "");
+    const entry = match ? sent.get(Number(match[1])) : undefined;
+    if (!entry) return;
+    entry.received += 1;
+    entry.last = now;
+    latencies.push(now - entry.at);
+  } else if (data.startsWith('{"t":"answered"')) {
+    if (listener.answeredAt === null && listener.sentAt !== null) listener.answeredAt = now;
+  } else if (data.startsWith('{"t":"qres"')) {
+    const frame = JSON.parse(data);
+    listener.results.push(now);
+    listener.total = Math.max(listener.total, frame.r?.n ?? 0);
+    if (listener.total >= LISTENERS && listener.finalAt === null) listener.finalAt = now;
+  } else if (data.startsWith('{"t":"error"')) {
+    const { code } = JSON.parse(data);
+    countAnswerError(code);
+  }
 }
 
-async function openListeners(streamId) {
-  const sockets = [];
+/**
+ * Bir izleyiciye iki sonuç çerçevesi arasında en az bu kadar süre geçmeli. Oda, önceki sonuç bütün bağlantılara
+ * gittikten en az bir saniye sonra yenisini gönderir; ölçümü bu sürecin meşguliyeti (aynı anda gelen yüzlerce
+ * çerçeve) birkaç on ms kaydırabilir.
+ */
+const RESULT_MIN_GAP_MS = 900;
+
+/** Canlı sorunun cevaplarında odanın gönderdiği hata kodları. */
+const answerErrors = new Map();
+
+function countAnswerError(code) {
+  answerErrors.set(code, (answerErrors.get(code) ?? 0) + 1);
+}
+
+/** Bot doğrulaması (yerelde Turnstile kapalı): cihaz çerezi ve cevapla gönderilecek bilet. */
+async function verifyListener(streamId, ip) {
+  const form = new FormData();
+  form.set("yayin", String(streamId));
+  const response = await fetch(new URL(QUESTION_VERIFY_PATH, base), {
+    method: "POST",
+    body: form,
+    headers: { Origin: base, "CF-Connecting-IP": ip, Accept: "application/json" },
+  });
+  if (!response.ok) fail(`Doğrulama reddedildi (${response.status}): ${await response.text()}`);
+  const { ticket } = await response.json();
+  const cookie = response.headers
+    .getSetCookie()
+    .map((line) => line.split(";")[0])
+    .join("; ");
+  return { ticket, cookie };
+}
+
+/** İzleyicileri bağlar; verify ise her biri önce doğrulanır (cihaz çerezi ve bilet). */
+async function openListeners(streamId, verify) {
+  const listeners = [];
   const batch = 100;
   for (let start = 0; start < LISTENERS; start += batch) {
     const count = Math.min(batch, LISTENERS - start);
     const opened = await Promise.all(
-      Array.from({ length: count }, (_, offset) => {
+      Array.from({ length: count }, async (_, offset) => {
         const index = start + offset;
         const ip = `10.100.${Math.floor(index / PER_IP / 250)}.${(Math.floor(index / PER_IP) % 250) + 1}`;
-        return openSocket(streamId, ip, null, onListenerFrame);
+        const listener = {
+          index,
+          ws: null,
+          ticket: "",
+          sentAt: null,
+          answeredAt: null,
+          /** Sonuç çerçevelerinin varış anları. */
+          results: [],
+          total: 0,
+          finalAt: null,
+        };
+        let cookie = null;
+        if (verify) ({ ticket: listener.ticket, cookie } = await verifyListener(streamId, ip));
+        const { ws, hello } = await openSocket(streamId, ip, cookie, (data) => onListenerFrame(listener, data));
+        if (verify && !hello.device) fail("İzleyicinin cihaz çerezi odaya ulaşmadı.");
+        listener.ws = ws;
+        return listener;
       }),
     );
-    sockets.push(...opened.map((item) => item.ws));
+    listeners.push(...opened);
   }
-  return sockets;
+  return listeners;
 }
 
 // Takma ad bir sohbette 24 saat başka cihaza verilmez: açık bir sunucuda betik yeniden çalışınca adlar çakışmasın.
@@ -469,6 +553,97 @@ function printPhase(result) {
   }
 }
 
+/**
+ * Canlı soru: bütün izleyiciler soruyu aynı anda cevaplar. Ölçülenler: cevabın alınma süresi, son sonucun (toplam
+ * = izleyici sayısı) bütün izleyicilere varışı, izleyici başına sonuç çerçevesi, odanın çağrı başına süresi.
+ */
+async function answerPhase(listeners, question, idle) {
+  await readTimings();
+  const before = cpuSnapshot();
+  const start = performance.now();
+  for (const listener of listeners) {
+    listener.sentAt = performance.now();
+    listener.ws.send(
+      JSON.stringify({
+        t: "answer",
+        q: question.id,
+        c: `s${listener.index}`,
+        ch: listener.index % question.o.length,
+        ticket: listener.ticket,
+      }),
+    );
+  }
+  const sentMs = performance.now() - start;
+  const deadline = performance.now() + 30_000;
+  const done = () =>
+    listeners.every((listener) => listener.answeredAt !== null && listener.finalAt !== null) ||
+    [...answerErrors.values()].reduce((sum, n) => sum + n, 0) > 0;
+  while (performance.now() < deadline && !done()) await sleep(20);
+  const complete = listeners.every((listener) => listener.finalAt !== null);
+  const after = cpuSnapshot();
+  // Son sonuçtan sonra başka sonuç gönderimi olmamalı (yeni cevap yok): bir aralık daha beklenir.
+  await sleep(1200);
+  const timings = await readTimings();
+  const answered = listeners.filter((listener) => listener.answeredAt !== null);
+  const lastAnswer = Math.max(...answered.map((listener) => listener.answeredAt));
+  const finals = listeners.filter((listener) => listener.finalAt !== null);
+  const counts = listeners.map((listener) => listener.results.length);
+  // Bir izleyiciye art arda gelen iki sonuç arasındaki en kısa süre (saniyede en çok bir sonuç).
+  const gaps = listeners.flatMap((listener) => listener.results.slice(1).map((at, i) => at - listener.results[i]));
+  const minGap = gaps.length > 0 ? Math.min(...gaps) : null;
+  return {
+    answers: listeners.length,
+    sendMs: round(sentMs),
+    answered: answered.length,
+    errors: [...answerErrors.values()].reduce((sum, n) => sum + n, 0),
+    errorCodes: Object.fromEntries(answerErrors),
+    complete,
+    answerMs: summary(answered.map((listener) => listener.answeredAt - listener.sentAt)),
+    finalResultMs: summary(finals.map((listener) => listener.finalAt - start)),
+    finalAfterLastAnswerMs: summary(finals.map((listener) => Math.max(0, listener.finalAt - lastAnswer))),
+    resultFramesPerListener: { min: Math.min(...counts), max: Math.max(...counts) },
+    minResultGapMs: minGap === null ? null : round(minGap),
+    resultRateOk: minGap === null || minGap >= RESULT_MIN_GAP_MS,
+    // Ölçüm (SQLite rowsWritten): cevap 2 satır, cihazın bu yayındaki ilk doğrulaması 2 satır.
+    roomRowsWritten: answered.length * 4,
+    callMs: timings.message.length > 0 ? summary(timings.message) : null,
+    resultCallMs: timings.results.length > 0 ? summary(timings.results) : null,
+    drainCallMs: timings.drain.length > 0 ? summary(timings.drain) : null,
+    calls: { answer: timings.message.length, results: timings.results.length, drain: timings.drain.length },
+    processCpuMsPerAnswer: cpuPer(before, after, idle, listeners.length),
+  };
+}
+
+function printAnswers(result) {
+  console.log(
+    `\nCanlı soru (${result.answers} izleyici aynı anda cevaplar; gönderim ${result.sendMs} ms): ${result.answered} cevap alındı, hata ${result.errors}`,
+  );
+  console.log(line("cevabın alınması (gönderim → alındı):", result.answerMs));
+  console.log(line("son sonucun izleyiciye varışı (ilk cevaptan):", result.finalResultMs));
+  console.log(line("son sonucun varışı (son cevaptan sonra):", result.finalAfterLastAnswerMs));
+  console.log(
+    `  izleyici başına sonuç çerçevesi:         en az ${result.resultFramesPerListener.min} · en çok ${result.resultFramesPerListener.max}; iki sonuç arası en az ${result.minResultGapMs ?? "—"} ms${result.resultRateOk ? "" : ` ✖ (saniyede birden çok; sınır ${RESULT_MIN_GAP_MS} ms)`}`,
+  );
+  console.log(
+    `  odada yazılan satır (SQLite):            ${result.roomRowsWritten} (cevap başına 4: cevap 2, doğrulama 2)`,
+  );
+  if (result.callMs) {
+    console.log(line("sohbet odasında cevap başına süre:", result.callMs));
+    if (result.resultCallMs) console.log(line("sonuç gönderimi (ilk parça):", result.resultCallMs));
+    if (result.drainCallMs) console.log(line("gönderim parçası:", result.drainCallMs));
+    console.log(
+      `  çağrılar:                                ${result.calls.answer} cevap · ${result.calls.results} sonuç gönderimi · ${result.calls.drain} gönderim parçası`,
+    );
+  }
+  if (processes) {
+    const cpu = result.processCpuMsPerAnswer;
+    console.log(
+      `  süreç işlemci süresi, cevap başına:      oda süreci ${cpu.worker} ms · yerel ara süreç ${cpu.proxy} ms`,
+    );
+  }
+  if (result.errors > 0) console.log(`  odanın reddettiği cevaplar: ${JSON.stringify(result.errorCodes)}`);
+}
+
 // ---------------------------------------------------------------------------------------------------
 // Senaryolar
 
@@ -484,15 +659,23 @@ async function main() {
   console.log(
     `Yayın ${streamId}: ${LISTENERS} izleyici, ${SENDERS} yazan, ${SENDERS * PER_SENDER} + ${SENDERS} mesaj.`,
   );
+  // Yayındaki soru (varsa): izleyiciler bağlanmadan önce doğrulanır, son adımda hepsi bu soruyu cevaplar.
+  const probe = await openSocket(streamId, "10.250.0.2", null, () => undefined);
+  const question = probe.hello.q?.st === "open" && probe.hello.q.k === "choice" ? probe.hello.q : null;
+  closeSocket(probe.ws);
+  if (!question) console.warn("! Yayında şıklı soru yok: canlı soru adımı atlanacak.");
 
   // 1. İzleyiciler
   await readTimings();
   const beforeConnect = cpuSnapshot();
-  const listeners = await openListeners(streamId);
+  const listenerList = await openListeners(streamId, question !== null);
+  const listeners = listenerList.map((listener) => listener.ws);
   const afterConnect = cpuSnapshot();
   const connectCalls = (await readTimings()).connect;
   const connectSeconds = (afterConnect.at - beforeConnect.at) / 1000;
-  console.log(`\nBağlanma: ${listeners.length} bağlantı ${round(connectSeconds)} sn'de açıldı.`);
+  console.log(
+    `\nBağlanma: ${listeners.length} bağlantı ${round(connectSeconds)} sn'de açıldı${question ? " (her biri önce doğrulandı)" : ""}.`,
+  );
   if (connectCalls.length > 0) console.log(line("sohbet odasında bağlantı başına süre:", summary(connectCalls)));
 
   // 2. Yazanlar
@@ -552,6 +735,14 @@ async function main() {
   );
   printPhase(burst);
 
+  // 6. Canlı soru
+  let answers = null;
+  if (question) {
+    await sleep(1000);
+    answers = await answerPhase(listenerList, question, idle);
+    printAnswers(answers);
+  }
+
   const errors = Object.fromEntries(stats.errors);
   if (stats.errors.size > 0) console.log(`\nOdanın reddettiği mesajlar: ${JSON.stringify(errors)}`);
   if (stats.closed > 0) console.log(`Beklenmedik biçimde kapanan bağlantı: ${stats.closed}`);
@@ -570,16 +761,23 @@ async function main() {
     workerRssMb: processes ? rssMb(processes.worker) : null,
     steady,
     burst,
+    answers,
     errors,
     unexpectedCloses: stats.closed,
   };
   if (args.json) await writeFile(args.json, `${JSON.stringify(result, null, 2)}\n`);
 
-  const ok = steady.lost === 0 && burst.lost === 0 && stats.errors.size === 0 && stats.closed === 0;
+  const answersOk =
+    !answers || (answers.answered === LISTENERS && answers.complete && answers.errors === 0 && answers.resultRateOk);
+  const ok = steady.lost === 0 && burst.lost === 0 && stats.errors.size === 0 && stats.closed === 0 && answersOk;
   for (const ws of [...listeners, ...writers]) closeSocket(ws);
   await sleep(300);
   stopServer();
-  console.log(ok ? "\n✔ Bütün mesajlar bütün izleyicilere ulaştı." : "\n✖ Kayıp ya da hata var (yukarıya bakın).");
+  console.log(
+    ok
+      ? `\n✔ Bütün mesajlar bütün izleyicilere ulaştı${answers ? "; bütün cevaplar alındı ve son sonuç herkese ulaştı" : ""}.`
+      : "\n✖ Kayıp ya da hata var (yukarıya bakın).",
+  );
   process.exit(ok ? 0 : 1);
 }
 
