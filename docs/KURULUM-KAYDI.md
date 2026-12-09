@@ -235,6 +235,22 @@ panelden girilmiş gibidir: her biri için **İşlem kaydı**'nda bir "Kayıt ek
     ve **İşlem kaydı**'nda "kurulum" adıyla.
   - **Denetim:** sayfalar açılıyor, canlı KVKK sayfası yeni metni gösteriyor. Canlıda henüz yayın kaydı olmadığı için
     sohbet bağlantısı canlıda denenmedi; 3. aşamanın tesliminde denenecek.
+- **Canlı soru, 3. aşama (10 Aralık 2026 02.32, `3e998ba`, derleme `5577b194`):** yayında izleyicilere şıklı ya da açık
+  uçlu soru sorulur. Şıklı soruda izleyici sonucu (her şıkkın yüzdesi) cevapladıktan sonra, herkes soru kapanınca görür.
+  Diğer oturumun başlattığı iş tamamlandı, depo sahibinin onayladığı tasarımla yayına alındı. Sorular panelde **Canlı
+  yayınlar → yayın → Canlı sorular**'da hazırlanır; yayında **Canlı sohbet** ekranından da yayınlanıp kapatılır. Ayarlar
+  ve yazılar **Sayfa metinleri → Canlı soru**'dadır.
+  - **Göç (02.30):** `0004_live_questions.sql` canlı veritabanına koddan önce uygulandı; tablo ve iki dizini denetlendi.
+    Sohbet odasının Durable Object sınıfı aynı kaldığı için yeni Durable Object göçü gerekmedi.
+  - **KVKK (02.33):** canlıdaki metne soru cevaplarının paragrafları eklendi: toplanan veri, amaç ve hukuki sebep
+    (meşru menfaat), 24 saat içinde silinme, toplu sonucun kimseyle ilişkilendirilmeden saklanması. Son güncelleme tarihi
+    10 Aralık 2026. Başvuru adresi canlıdaki gibi kaldı, metnin geri kalanı koddaki varsayılanla aynı. Panelden
+    kaydedilmiş gibi yazıldı: sürüm koşullu ve **İşlem kaydı**'nda "kurulum" adıyla. Sayfa önbelleği 2 dakika içinde
+    yenilendi; canlı KVKK sayfası yeni metni gösteriyor.
+  - **Denetim (02.34):** 8 sayfa gerçek tarayıcıda masaüstü ve telefon boyutunda açıldı. Sitenin kendi kodunda konsol
+    hatası yok; görülen hatalar yalnız Claude'un bulut ortamının engellediği istatistik ve Turnstile adresleri. Gönderim
+    sırasında canlıda yayın yoktu. Canlıda henüz yayın kaydı olmadığı için sohbet ve canlı soru canlıda denenmedi: ilk
+    liste dışı deneme yayınında denenir (YAYINA-ALMA, yayın sonrası kontrol listesi).
 - **Önizleme güncellenmedi:** aşağıda Kapanışta yapılacaklar.
 
 ## Diğer kayıtlar (gizli değil)

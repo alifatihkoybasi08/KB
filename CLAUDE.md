@@ -95,16 +95,13 @@ Bu durumda ya `npm install -g npm@11` ile npm'i güncelleyin ya da araçları do
 - **Önbellek.** İçeriği değiştiren her işlem, etkilenen sayfaları `purgePages` ile önbellekten siler
   (`src/lib/page-cache.ts`).
 - **Kişisel veri.** Veri en az tutulur: IP ve cihaz bilgisi yalnız özet olarak ve 30 gün saklanır. Canlı
-  sohbetteki kişisel veriler (takma ad, mesaj, onay kuyruğu, cihaz özeti, engel) 24 saat dolmadan silinir; IP
-  özeti hiç yazılmaz. Yeni bir kişisel veri toplanırsa KVKK metni ve kılavuz da güncellenir.
+  sohbetteki kişisel veriler (takma ad, mesaj, onay kuyruğu, cihaz özeti, engel, soru cevapları) 24 saat dolmadan
+  silinir; IP özeti hiç yazılmaz. Yeni bir kişisel veri toplanırsa KVKK metni ve kılavuz da güncellenir.
 - **Testler.** Her değişikliğe test eklenir: saf işlevler `test/unit`, istekler `test/integration`, tarayıcıdaki
   davranış ve ölçümler (hizalama gibi) `test/e2e` altında.
 
 ## Açık işler
 
-- **Canlı yayının 3. aşaması (canlı soru) yapılmadı.** Başka bir oturum yapacak. İstek, mevcut yapı, önerilen
-  tasarım ve depo sahibine sorulacaklar [docs/ASAMA-3-CANLI-SORU.md](docs/ASAMA-3-CANLI-SORU.md) dosyasında. Aşama
-  bitince o dosya silinir, bu madde kaldırılır.
 - **Kurulumun kalanı.** Site canlıda. Yapılanlar ve kullanılan değerler [docs/KURULUM-KAYDI.md](docs/KURULUM-KAYDI.md)
   dosyasına yazılır. Hazır olanlar (8–9 Aralık 2026): Cloudflare hesabı, D1 (`database_id` `wrangler.jsonc`'de, göçler
   canlı veritabanına uygulandı), iki kapalı R2 kovası, Turnstile, Zero Trust ve Google girişi, Access uygulaması
@@ -141,10 +138,11 @@ Bu durumda ya `npm install -g npm@11` ile npm'i güncelleyin ya da araçları do
 - **KVKK metni** bir hukukçuya okutulmalı (yayından önce yapılamadı, bekleyen iş). Canlı veritabanında kayıtlıdır:
   başvuru adresi `info@` yerine hocanın Workspace adresi (panelden kaydedilmiş gibi; İşlem kaydında "kurulum"). Bu
   yüzden `src/content/kvkk.ts` içindeki varsayılan metinde yapılan değişiklikler canlıya kendiliğinden geçmez; canlıda
-  panelden yapılır (**Sayfa metinleri → KVKK aydınlatma metni**). Canlı sohbetin paragrafları (2. aşama) canlı metne
-  9 Aralık'ta aynı yolla eklendi (kurulum kaydında "Yayından sonraki değişiklikler"). Canlı sohbete katılım için
-  hukuki dayanak olarak meşru menfaat yazıldı, katılım formunda onay kutusu yok. Hukukçu açık rıza gerektiğini
-  söylerse katılım formuna onay kutusu eklenir.
+  panelden yapılır (**Sayfa metinleri → KVKK aydınlatma metni**). Canlı sohbetin paragrafları (2. aşama) 9 Aralık'ta,
+  canlı sorunun paragrafları (3. aşama) 10 Aralık'ta canlı metne aynı yolla eklendi (kurulum kaydında "Yayından
+  sonraki değişiklikler"). Canlı sohbete katılım ve yayında sorulan soruların cevapları için hukuki dayanak olarak
+  meşru menfaat yazıldı; katılım formunda ve soru kartında onay kutusu yok. Hukukçu açık rıza gerektiğini söylerse
+  ilgili forma onay kutusu eklenir.
 - **Canlı sohbet ve ücretsiz plan.** Ücretsiz planın günlük Durable Object sınırları yaklaşık 14.000 sohbet
   mesajına yeter. Yayınları düzenli olarak 1000'den çok kişi izlerse Workers Paid önerilir (YAYINA-ALMA, "Canlı
   sohbet ve ücretsiz plan"). Karar depo sahibinindir.
@@ -153,7 +151,8 @@ Bu durumda ya `npm install -g npm@11` ile npm'i güncelleyin ya da araçları do
   diye soruldu, cevap gelmedi.
 - **Canlı yayında yerleştirme denenmeli.** Kadir Hoca'nın kanalında canlı yayınların başka sitelerde oynatılmasına
   (yerleştirme) izin verildiği, liste dışı bir deneme yayınıyla doğrulanmalı (YAYINA-ALMA, yayın sonrası kontrol
-  listesi). Örnek verideki yayın (`seed/canli-yayin.json`) yalnız yerel demo için bir yer tutucudur.
+  listesi). Sohbet ve canlı soru da canlıda ilk kez bu deneme yayınında denenir (canlıda henüz yayın kaydı yok). Örnek
+  verideki yayın (`seed/canli-yayin.json`) yalnız yerel demo için bir yer tutucudur.
 - **Önizleme geçicidir.** Site canlıya alındı; önizlemenin site deposundan kaldırılması önerildi, depo sahibinin onayı
   bekleniyor. Onay olmadan silinmez. Bulut oturumundan güncellenemiyor (video kapaklarının sunucusu `i.ytimg.com` ve
   alifatihkoybasi.com deposu erişilemez); imza logosundan (`5ebfb20`) beri eski hâliyle duruyor.
