@@ -235,7 +235,7 @@ workers.dev adresini korur (8.1).
 | `vars.TURNSTILE_SITE_KEY`      | Turnstile site key              | 5     |
 | `vars.ACCESS_TEAM_DOMAIN`      | `<takım>.cloudflareaccess.com`  | 6.1   |
 | `vars.ACCESS_AUD`              | Access uygulamasının AUD değeri | 6.3   |
-| `vars.WEB_ANALYTICS_TOKEN`     | İsteğe bağlı; boş kalabilir     | 9     |
+| `vars.WEB_ANALYTICS_TOKEN`     | Web Analytics anahtarı          | 9     |
 | `vars.MEDIA_BASE_URL`          | Boş bırakın                     | 10    |
 
 Bu değerler gizli değildir (tarayıcıya ve ziyaretçiye zaten görünürler); depoda durabilirler.
@@ -360,22 +360,32 @@ yapıldı; kaydı [KURULUM-KAYDI.md](KURULUM-KAYDI.md) dosyasında ("Siteye geç
 
 Yayından önce ve sonra DNS kayıtları karşılaştırılır; posta kayıtları değişmemelidir.
 
-## 9. Ziyaretçi istatistikleri (isteğe bağlı)
+## 9. Ziyaretçi istatistikleri
 
-Cloudflare Web Analytics çerez kullanmaz.
+Cloudflare Web Analytics ücretsizdir, çerez kullanmaz ve ziyaretçileri tek tek izlemez. `kadirbasar.com`'da 9 Aralık
+2026'dan beri açıktır: betiği site kendisi ekler (`WEB_ANALYTICS_TOKEN`), Cloudflare'in otomatik eklemesi kapalıdır.
+Sayılar **Analytics & Logs → Web Analytics → kadirbasar.com** altında görünür.
 
 **Cloudflare'in kendiliğinden açtığı istatistik:** Cloudflare, ücretsiz plandaki alan adlarında Web Analytics'i
 kendiliğinden açar (duyurusuna göre 15 Ekim 2025'ten beri) ve her sayfaya `static.cloudflareinsights.com` betiğini
-ekler. Sitenin güvenlik politikası (CSP) bu betiği engeller: istatistik toplanmaz, her sayfada tarayıcı konsoluna hata
-düşer. Bu yüzden kapatılır. `kadirbasar.com`'da (9 Aralık 2026) API'de alan adının `rum` ayarı "off" görünüyordu,
-hesapta Web Analytics sitesi de yoktu, ama betik ekleniyordu. Ayar API ile açıkça yeniden "off" yazılınca
-(`PATCH /zones/<alan adı kimliği>/settings/rum`, gövde `{"value":"off"}`) betik birkaç dakikada kalktı.
-İstatistik istenirse aşağıdaki yol izlenir; otomatik kurulum açılmaz.
+ekler. Site istatistik anahtarı olmadan yayındayken sitenin güvenlik politikası (CSP) bu betiği engeller:
+istatistik toplanmaz, her sayfada tarayıcı konsoluna hata düşer. Anahtar girildikten sonra CSP betiğe izin verir;
+bu kez otomatik ekleme de açıksa betik iki kez yüklenir ve her ziyaret iki kez sayılır. Bu yüzden otomatik ekleme
+her zaman kapalı kalır. `kadirbasar.com`'da (9 Aralık 2026) API'de alan adının `rum` ayarı "off" görünüyordu ama
+betik ekleniyordu. Ayar API ile açıkça yeniden "off" yazılınca (`PATCH /zones/<alan adı kimliği>/settings/rum`,
+gövde `{"value":"off"}`) betik birkaç dakikada kalktı ve hesapta `kadirbasar.com` için bir Web Analytics sitesi
+oluştu (otomatik ekleme türünde, kapalı). Site bu kaydın anahtarını kullanır.
 
-1. **Analytics & Logs → Web Analytics → Add a site:** `kadirbasar.com`. Otomatik kurulumu açmayın: istatistik
-   betiğini site kendisi ekler. İkisi birden açık olursa ziyaretler iki kez sayılır.
-2. Gösterilen JavaScript parçasındaki `"token": "…"` değerini (32 karakter) `wrangler.jsonc` →
-   `WEB_ANALYTICS_TOKEN` alanına yazın ve `main` dalına gönderin.
+Kurulum (yapıldı; başka bir alan adında ya da kayıt silinirse):
+
+1. **Analytics & Logs → Web Analytics:** `kadirbasar.com` listede yoksa **Add a site** ile ekleyin. Kurulum
+   seçeneklerinde otomatik eklemeyi açmayın (**Enable with JS Snippet installation**): istatistik betiğini site
+   kendisi ekler.
+2. Gösterilen JavaScript parçasındaki `"token": "…"` değerini (32 karakter) `wrangler.jsonc` → `env.production` →
+   `WEB_ANALYTICS_TOKEN` alanına yazın ve `main` dalına gönderin. Anahtar gizli değildir: sayfanın kaynağında herkese
+   görünür.
+3. Yayından sonra sayfa kaynağında betiğin bir kez geçtiğini (`cloudflareinsights` araması tek sonuç) ve birkaç
+   ziyaretten sonra Web Analytics'te sayıların göründüğünü denetleyin.
 
 ## 10. www yönlendirmesi ve diğer ayarlar
 
@@ -425,8 +435,8 @@ içerik (`seed/`) canlıya kendiliğinden aktarılmaz.
 - [ ] `https://kadirbasar.com` açılıyor; `http://` ve `www.` adresleri kök adrese yönleniyor.
 - [ ] `kadirbasar-production.kadirbasar.workers.dev` artık açılmıyor (workers.dev kapalı) ve Access uygulamasında
       yalnız `kadirbasar.com` yolları kaldı.
-- [ ] Sayfa kaynağında Cloudflare'in eklediği bir betik yok (`/cdn-cgi/` ya da `cloudflareinsights`) ve tarayıcı
-      konsolunda CSP hatası yok.
+- [ ] Sayfa kaynağında Cloudflare'in eklediği bir betik yok (`/cdn-cgi/`), `cloudflareinsights` yalnız bir kez
+      geçiyor (sitenin kendi istatistik betiği, bölüm 9) ve tarayıcı konsolunda CSP hatası yok.
 - [ ] `/yonetim`: Google girişi ve iki adımlı doğrulama her iki yönetici için çalışıyor; listede olmayan bir Google
       hesabı giremiyor.
 - [ ] Fotoğraflı bir deneme sorusu gönderildi; takip bağlantısı açılıyor; panelde cevaplanıp yayınlandı, sitede

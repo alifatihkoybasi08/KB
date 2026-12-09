@@ -63,6 +63,12 @@ describe("yapılandırma", () => {
     if (!result.ok) expect(result.errors.join(" ")).toContain("npm run setup");
   });
 
+  it("canlıda ziyaretçi istatistiği açık: Cloudflare'in verdiği 32 karakterlik anahtar, yerelde kapalı", () => {
+    // Anahtar gizli değildir (sayfada herkese görünür); biçimi bozuksa site bakım sayfasına düşer.
+    expect(wrangler.env.production.vars.WEB_ANALYTICS_TOKEN).toMatch(/^[0-9a-f]{32}$/);
+    expect(wrangler.vars.WEB_ANALYTICS_TOKEN).toBe("");
+  });
+
   it("canlıda gönderen adres alt alan adında: ana alan adının postası Google Workspace'te kalır", () => {
     // Email Routing gönderen adresin alan adında açılmalı; ana alan adında açılırsa MX değişir, Workspace postası durur.
     expect(wrangler.env.production.vars.EMAIL_FROM).toMatch(/^[a-z0-9.-]+@bildirim\.kadirbasar\.com$/);

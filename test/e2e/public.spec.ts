@@ -73,6 +73,85 @@ test("üst bölümde imza logosu: oranı korunur, menüyle çakışmaz, ana sayf
   expect(errors).toEqual([]);
 });
 
+/** PNG dosyasının genişliği ve yüksekliği (IHDR bölümünden). */
+function pngSize(body: Buffer): string {
+  expect(body.subarray(0, 8).toString("hex")).toBe("89504e470d0a1a0a");
+  return `${body.readUInt32BE(16)}x${body.readUInt32BE(20)}`;
+}
+
+test("alt bilgide kalem ucu işareti; sekme ve ana ekran simgeleri yüklenir, site ana ekrana eklenebilir", async ({
+  page,
+}) => {
+  const errors = watchErrors(page);
+  await page.goto("/");
+
+  const mark = page.locator(".site-footer .monogram");
+  await expect(page.locator(".site-footer").getByRole("link", { name: "Kadir Başar, ana sayfa" })).toBeVisible();
+  const box = await mark.boundingBox();
+  expect(box?.width).toBe(60);
+  expect(box?.height).toBe(60);
+  // Çizim ayrı bir dosyadan gelir (<use>): yüklenince ölçülebilir. Uç dairenin içinde boşlukla durur.
+  const use = mark.locator("use");
+  await expect
+    .poll(() => use.evaluate((element) => (element as SVGGraphicsElement).getBBox().width))
+    .toBeGreaterThan(40);
+  const drawn = await use.evaluate((element) => {
+    const { x, y, width, height } = (element as SVGGraphicsElement).getBBox();
+    return { x, y, right: x + width, bottom: y + height };
+  });
+  expect(Math.min(drawn.x, drawn.y)).toBeGreaterThan(10);
+  expect(Math.max(drawn.right, drawn.bottom)).toBeLessThan(90);
+
+  // Sayfanın bildirdiği simgeler: tema dosyaları, doğru türde ve boyutta.
+  const icons = await page.locator('head link[rel="icon"], head link[rel="apple-touch-icon"]').evaluateAll((links) =>
+    links.map((link) => ({
+      rel: link.getAttribute("rel"),
+      href: link.getAttribute("href") ?? "",
+      type: link.getAttribute("type"),
+      sizes: link.getAttribute("sizes"),
+    })),
+  );
+  expect(icons.map((icon) => icon.rel)).toEqual(["icon", "icon", "apple-touch-icon"]);
+  for (const icon of icons) {
+    const response = await page.request.get(icon.href);
+    expect(response.status(), icon.href).toBe(200);
+    if (icon.type === "image/svg+xml") {
+      expect(response.headers()["content-type"]).toContain("image/svg+xml");
+      continue;
+    }
+    expect(response.headers()["content-type"], icon.href).toBe("image/png");
+    expect(pngSize(await response.body()), icon.href).toBe(icon.sizes ?? "180x180");
+  }
+
+  // Ana ekran bilgisi: Chromium hatasız okur ve siteyi yüklenebilir bulur; simgeleri bildirdiği boyuttadır.
+  const client = await page.context().newCDPSession(page);
+  const manifest = await client.send("Page.getAppManifest");
+  expect(manifest.url).toMatch(/\/site\.webmanifest$/);
+  expect(manifest.errors).toEqual([]);
+  expect((await client.send("Page.getInstallabilityErrors")).installabilityErrors).toEqual([]);
+  const data = JSON.parse(manifest.data ?? "{}") as { icons: { src: string; sizes: string }[] };
+  expect(data.icons).toHaveLength(3);
+  for (const icon of data.icons) {
+    const response = await page.request.get(icon.src);
+    expect(response.headers()["content-type"], icon.src).toBe("image/png");
+    expect(pngSize(await response.body()), icon.src).toBe(icon.sizes);
+  }
+  // Chrome'un kendiliğinden açtığı "Uygulamayı yükle" çubuğu gösterilmez.
+  const prevented = await page.evaluate(() => {
+    const event = new Event("beforeinstallprompt", { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  });
+  expect(prevented).toBe(true);
+
+  // Sayfada belirtilmeden istenen /favicon.ico seçili temanın PNG simgesine gider.
+  const favicon = await page.request.get("/favicon.ico");
+  expect(favicon.status()).toBe(200);
+  expect(favicon.url()).toMatch(/\/assets\/img\/favicon-lacivert-32-[0-9a-f]{10}\.png$/);
+  expect(pngSize(await favicon.body())).toBe("32x32");
+  expect(errors).toEqual([]);
+});
+
 test("Hakkımda başlığı sayfanın ortasında durur", async ({ page }) => {
   await page.goto("/hakkimda");
   const title = page.locator(".page-head h1");

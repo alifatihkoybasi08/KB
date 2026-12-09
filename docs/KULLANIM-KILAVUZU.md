@@ -281,6 +281,7 @@ Her sayfada **Kaydet**ten sonra **Sitede gör** bağlantısıyla sonucu kontrol 
   2. Beğendiğiniz temayı seçip **Kaydet**e basın. Site artık bütün ziyaretçilere bu renklerle görünür. Yönetim paneli kendi renklerini korur; sitenin gönderdiği e-postalar da değişmez.
   3. Değişiklik genellikle hemen görünür; bazı sayfalar en çok 2 dakika eski renklerle görünebilir (17. bölüm).
   4. **Logo:** Sitenin sol üstünde imzanız görünür; rengi seçtiğiniz temanın yazı rengidir. İmzanın çizimi sitenin bir parçasıdır, panelden değiştirilmez. **Logo olarak imzamı göster** kutusunun işaretini kaldırıp **Kaydet**e basarsanız imzanın yerine site adı yazıyla, üstünde kavisli kısa tanıtım yazısıyla görünür (ikisi de **Sayfa metinleri → Genel bilgiler** bölümündedir). İmzaya dönmek için kutuyu yeniden işaretleyip kaydedin.
+  5. **Site simgesi:** Tarayıcı sekmesinde, sayfanın en altında ve siteyi telefonunun ana ekranına ekleyenlerde imzanızdaki dolma kalemin ucu görünür: temanın koyu renginde bir daire, içinde açık renkte kalem ucu. Renkleri temayla birlikte değişir; çizimi sitenin bir parçasıdır, panelden değiştirilmez. Tarayıcılar sekme simgesini bir süre hatırlar; tema değişince sekmedeki simge birkaç gün eski renklerde kalabilir.
 - **Soru alma:** Soru formunu geçici olarak kapatabilir (örnek: tatildeyken), kapalıyken gösterilecek mesajı yazabilir, öğrenci başına günlük soru sınırını değiştirebilir ve yeni soru gelince e-posta alıp almayacağınızı seçebilirsiniz.
 - **İletişim formu:** Aynı seçenekler iletişim formu için.
 - **Yasaklı kelimeler:** Site yaygın küfür ve hakaretleri zaten tanır ve bu sözcükleri içeren soruları kabul etmez. Buraya yalnız ek kelimeler yazın; her satıra bir kelime:
@@ -359,6 +360,12 @@ Takip bağlantısı yalnız öğrencide olan gizli bir anahtardır; sitede bir k
 
 **Uygunsuz bir soru geldi.**
 Soruyu açıp **İstenmeyen olarak işaretle** deyin. Fotoğrafları hemen silinir, soru hiçbir yerde görünmez.
+
+**Ziyaretçi sayılarını nereden görürüm?**
+Ziyaretçi istatistikleri Cloudflare'de tutulur, panelde değil. [dash.cloudflare.com](https://dash.cloudflare.com) adresinde Cloudflare hesabına girip **Analytics & Logs → Web Analytics → kadirbasar.com** yolunu izleyin. Orada günlük ziyaret ve sayfa görüntüleme sayıları, en çok okunan sayfalar, ziyaretçilerin hangi siteden geldiği, ülke ve cihaz türü görünür. İstatistik çerez kullanmaz ve ziyaretçileri tek tek izlemez; sayılar toplu tutulur (KVKK metninin 7. bölümü). Aynı sayfadaki **Automatic setup** (otomatik kurulum) seçeneğini açmayın: istatistik betiğini site kendisi ekler, ikisi birden açık olursa her ziyaret iki kez sayılır.
+
+**Öğrenciler siteyi telefonlarına uygulama gibi ekleyebilir mi?**
+Evet. Android'de Chrome menüsünden **Ana ekrana ekle** (ya da **Uygulamayı yükle**), iPhone'da Safari'de **Paylaş → Ana Ekrana Ekle**. Ana ekranda kalem ucu simgesi ve site adı (**Sayfa metinleri → Genel bilgiler → Site adı**) görünür; simgeye dokununca site açılır. Site bunu ziyaretçilere kendisi önermez, isteyen menüden ekler.
 
 **Bir şey ters gitti, ne yapayım?**
 Ekrandaki hata mesajının fotoğrafını çekin (sayfanın altında küçük bir “İstek no” varsa onu da) ve site yöneticisine gönderin. Sitede yapılan her işlem kayıt altında olduğu için sorun bulunabilir.

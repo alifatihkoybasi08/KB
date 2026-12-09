@@ -113,9 +113,11 @@ Bu durumda ya `npm install -g npm@11` ile npm'i güncelleyin ya da araçları do
   `custom_domain: true`), `workers_dev: false`, `preview_urls: false`, `SITE_URL` `https://kadirbasar.com`.
   `test/unit/config.test.ts` bu ayarların birbiriyle tutarlı kalmasını denetler. Kökteki AAAA kaydını Cloudflare
   Worker için kendisi tutar. `www` bir yönlendirme kuralıyla (Rules → Redirect Rules) köke 301 ile gider. "Yönetim
-  paneli" Access uygulaması yalnız `kadirbasar.com/yonetim` ve `/yonetim/*` yollarını korur. **Cloudflare'in istatistik
-  betiği kapalı kalmalı:** Cloudflare ücretsiz alan adlarında Web Analytics'i kendiliğinden açıp her sayfaya
-  `cloudflareinsights` betiği ekler; CSP bunu engeller ve konsola hata düşer. Kapatma yolu YAYINA-ALMA bölüm 9'da.
+  paneli" Access uygulaması yalnız `kadirbasar.com/yonetim` ve `/yonetim/*` yollarını korur. **İstatistik betiğini
+  site kendisi ekler** (Cloudflare Web Analytics, çerezsiz; anahtar `wrangler.jsonc` → `WEB_ANALYTICS_TOKEN`).
+  **Cloudflare'in otomatik eklemesi kapalı kalmalı:** Cloudflare ücretsiz alan adlarında Web Analytics'i kendiliğinden
+  açıp her sayfaya `cloudflareinsights` betiği ekler; açılırsa her ziyaret iki kez sayılır. Kapatma yolu ve
+  ayrıntılar YAYINA-ALMA bölüm 9'da. Kurulum token'ı Web Analytics kaydını okuyabilir, değiştiremez.
 - **Yayın Workers Builds ile.** `kadirbasar-production` Worker'ı GitHub'daki `main` dalına bağlıdır (9 Aralık): Build
   command boş, deploy komutu `npx wrangler deploy --env production`, Node 24 (`.nvmrc`, `NODE_VERSION`). Derleme bu
   oturumdan Workers Builds API'siyle başlatılıp izlenebilir (tetikleyici kurulum kaydında). Cloudflare API'si zaman

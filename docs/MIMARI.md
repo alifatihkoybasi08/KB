@@ -206,8 +206,18 @@ stillerde sabit renk yoktur.
   Böyle bir yanıt önbellekten okunmaz, önbelleğe yazılmaz (`no-store`), arama motorlarına kapalıdır (`noindex`)
   ve sayfanın üstünde önizleme şeridi görünür. Tarayıcı betiği site içi bağlantılara ve arama formlarına `tema`
   değerini ekler; önizlemede site içinde gezilir. Tanınmayan değer yok sayılır.
-- **Simgeler:** Derleme her tema için ayrı bir SVG site simgesi üretir. PNG simgeler (eski tarayıcılar, telefon
-  ana ekranı) varsayılan renklerde kalır.
+- **Simgeler:** Sitenin simgesi `public/favicon.svg`'dir: mürekkep renginde daire, içinde imzadaki dolma kalemin
+  ucu (varsayılan temanın renkleriyle). Derleme her tema için o temanın renklerinde SVG sekme simgesini ve
+  PNG kopyalarını (`sharp` ile) üretir: 32 piksel (SVG'yi göstermeyen tarayıcılar), 180 piksel kare zeminli
+  (iPhone ana ekranı), 192 ve 512 piksel ile 512 piksellik maskelenen simge (Android; kare zemin, uç güvenli
+  alanda küçültülmüş). Adresler `ASSETS.favicons` ve `ASSETS.appIcons` altındadır. Alt bilgideki yuvarlak işaret
+  aynı çizimden üretilen bir semboldür (`ASSETS.mark`, `currentColor`); renklerini CSS'ten alır. Sayfada
+  belirtilmeden istenen `/favicon.ico`, `/apple-touch-icon.png` gibi adresler seçili temanın PNG dosyasına geçici
+  yönlendirmeyle (302) gider (`src/routes/site.ts`).
+- **Ana ekran bilgisi:** `/site.webmanifest` (`src/lib/web-manifest.ts`) site adını, açıklamayı, temanın
+  renklerini ve simgelerini ayarlardan üretir; önbelleğe alınır, **Genel bilgiler** ya da **Görünüm** kaydedilince
+  silinir. Ana ekrandan açılan site tarayıcının sade penceresinde açılır (`minimal-ui`). Chrome'un kendiliğinden
+  gösterdiği yükleme çubuğu tarayıcı betiğinde kapatılır (`beforeinstallprompt`); isteyen menüden ekler.
 - **Logo:** Üst bölümdeki imza `src/assets/imza.svg` dosyasındaki tek bir SVG sembolüdür. Derleme onu içerik özetli
   adla yayınlar (`ASSETS.signature`), sayfa `<use>` ile çağırır. Çizim `currentColor` ile boyanır: rengi temanın
   yazı rengidir (`--ink`), her tema için ayrı dosya gerekmez. **Ayarlar → Görünüm**'deki kutu (`signatureLogo`)
@@ -227,6 +237,10 @@ stillerde sabit renk yoktur.
   sekmede `noopener noreferrer` ile açılır.
 - **Başlıklar:** Sıkı CSP (satır içi betik yok; YouTube yalnız `youtube-nocookie.com` çerçevesi, Turnstile ve
   Web Analytics dışında dış kaynak yok), HSTS, çerçeveleme yasağı.
+- **Ziyaretçi istatistiği:** Cloudflare Web Analytics, çerezsiz. `WEB_ANALYTICS_TOKEN` doluysa (canlıda dolu)
+  herkese açık sayfalar Cloudflare'in betiğini yükler ve CSP yalnız o zaman `static.cloudflareinsights.com`
+  (betik) ile `cloudflareinsights.com` (gönderim) adreslerine izin verir. Yönetim panelinde betik yoktur.
+  Cloudflare'in betiği kendiliğinden eklemesi (otomatik kurulum) kapalıdır; açılırsa ziyaretler iki kez sayılır.
 - **Kişisel veri en aza indirilir (KVKK):** öğrenci e-postası yalnız şifreli ve bildirim gidene kadar, IP/cihaz
   yalnız özet olarak ve 30 gün tutulur (soru oyları dahil; oy sayıları kimseyle ilişkilendirilmeden kalır). Cevapsız sorular (varsayılan 365 gün), reddedilenler (90 gün), iletişim
   mesajları (varsayılan 730 gün), giden e-posta kayıtları (30 gün) ve işlem kaydı (2 yıl) her gece silinir

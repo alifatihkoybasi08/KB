@@ -1,6 +1,7 @@
 // Renk teması önizlemesi: yönetim panelindeki "Önizle" bağlantısının açtığı sayfa (?tema=...) o temayla
 // çizilir, site içinde gezerken de önizleme sürer; "Önizlemeyi kapat" kayıtlı temaya döner.
 import { expect, type Page, test } from "@playwright/test";
+import { ASSETS } from "../../src/generated/assets.ts";
 import { THEMES, themeOrDefault } from "../../src/shared/themes.ts";
 import { watchErrors } from "./support.ts";
 
@@ -15,6 +16,9 @@ async function pageColors(page: Page) {
     background: getComputedStyle(document.body).backgroundColor,
     text: getComputedStyle(document.body).color,
     logo: getComputedStyle(document.querySelector(".logo") ?? document.body).color,
+    mark: getComputedStyle(document.querySelector(".monogram") ?? document.body).color,
+    markCircle: getComputedStyle(document.querySelector(".monogram") ?? document.body).backgroundColor,
+    favicon: document.querySelector('link[rel="icon"][type="image/svg+xml"]')?.getAttribute("href"),
   }));
 }
 
@@ -28,6 +32,10 @@ test("her tema sayfanın renklerini değiştirir", async ({ page }) => {
       text: rgb(theme.colors.ink),
       // İmza logosu temanın yazı rengiyle çizilir.
       logo: rgb(theme.colors.ink),
+      // Alt bilgideki işaret sekme simgesiyle aynı renklerde: mürekkep daire, pastel kalem ucu.
+      mark: rgb(theme.colors.highlight),
+      markCircle: rgb(theme.colors.ink),
+      favicon: ASSETS.favicons[theme.id],
     });
     await expect(page.locator(".theme-preview-bar")).toContainText(`“${theme.name}” teması`);
   }

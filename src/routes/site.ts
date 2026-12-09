@@ -1,11 +1,15 @@
-// Görseller, "Sorularım" durum sorgusu, robots.txt ve site haritası.
+// Görseller, "Sorularım" durum sorgusu, site simgeleri, ana ekran bilgisi, robots.txt ve site haritası.
 import { Hono } from "hono";
 import { sitemapEntries } from "../data/public.ts";
+import { ASSETS } from "../generated/assets.ts";
 import { HttpError } from "../lib/http.ts";
 import { serveMedia, serveUpload, verifyImageSignature } from "../lib/media.ts";
+import { loadSettings } from "../lib/settings.ts";
+import { WEB_MANIFEST_PATH, WEB_MANIFEST_TYPE, webManifest } from "../lib/web-manifest.ts";
 import { statusesForTokens } from "../services/questions.ts";
 import { LIVE_PATH } from "../shared/live.ts";
 import { STATUS_LABELS } from "../shared/status.ts";
+import { themeOrDefault } from "../shared/themes.ts";
 import type { AppEnv } from "../types.ts";
 
 export const siteRoutes = new Hono<AppEnv>();
@@ -52,8 +56,29 @@ siteRoutes.post("/api/sorular/durum", async (c) => {
   });
 });
 
-// Tarayıcılar ve arama motorları sayfada belirtilmese de /favicon.ico ister.
-siteRoutes.get("/favicon.ico", (c) => c.redirect("/favicon-32.png", 301));
+// Tarayıcılar ve arama motorları sayfada belirtilmese de /favicon.ico ister, iPhone da /apple-touch-icon.png.
+// Simgeler her tema için ayrı üretildiği için (scripts/build.mjs) bu adresler seçili temanın dosyasına
+// yönlendirilir. /favicon-32.png eski sayfaların çağırdığı adrestir.
+const ICON_REDIRECTS = {
+  "/favicon.ico": "png32",
+  "/favicon-32.png": "png32",
+  "/apple-touch-icon.png": "apple",
+  "/apple-touch-icon-precomposed.png": "apple",
+} as const;
+
+for (const [path, icon] of Object.entries(ICON_REDIRECTS)) {
+  siteRoutes.get(path, async (c) => {
+    const settings = await loadSettings(c.env.DB);
+    c.header("Cache-Control", "public, max-age=3600");
+    return c.redirect(ASSETS.appIcons[themeOrDefault(settings.appearance.theme).id][icon], 302);
+  });
+}
+
+siteRoutes.get(WEB_MANIFEST_PATH, async (c) => {
+  const settings = await loadSettings(c.env.DB);
+  c.set("cacheable", true);
+  return c.body(JSON.stringify(webManifest(settings)), 200, { "Content-Type": WEB_MANIFEST_TYPE });
+});
 
 siteRoutes.get("/robots.txt", (c) => {
   const config = c.var.config;
