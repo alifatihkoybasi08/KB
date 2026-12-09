@@ -1,8 +1,9 @@
 # Aşama 3: Canlı soru (devir belgesi)
 
 Bu belge, canlı yayın özelliğinin üçüncü aşamasını yapacak Claude Code oturumu içindir. Birinci aşama (yayın
-planlama, ana sayfa geri sayımı, yayın sayfası) ve ikinci aşama (site içi canlı sohbet) bitti ve `main`
-dalında. Üçüncü aşamayı başka bir oturum yapacak. Bu belge o oturumun bilmesi gerekenleri tek yerde toplar.
+planlama, ana sayfa geri sayımı, yayın sayfası) `main` dalında ve canlıda. İkinci aşama (site içi canlı sohbet)
+bitti; `main`'e gönderilip gönderilmediğinin nasıl denetleneceği 2. bölümün ilk maddesinde. Üçüncü aşamayı başka bir
+oturum yapacak. Bu belge o oturumun bilmesi gerekenleri tek yerde toplar.
 
 Aşama 3 bitince bu belge silinir. Kalıcı bilgiler o zamana kadar `docs/MIMARI.md`, `docs/KULLANIM-KILAVUZU.md`
 ve `docs/YAYINA-ALMA.md` dosyalarına geçmiş olmalıdır. `CLAUDE.md`'deki "Açık işler" bölümünde bu belgeyi
@@ -57,21 +58,46 @@ Bütün aşamalar için konan kurallar:
 > - Raporu Türkçe ve numaralı ver: yapılanlar, numaralı ekran görüntüleri (masaüstü ve telefon), yük testi
 >   rakamları ve varsayılan olarak verdiğin kararlar.
 
-Arka plandaki kararlar: Site Cloudflare Workers ücretsiz planında çalışacak. Sohbet bu yüzden Durable Objects ve
+**İstek yazıldıktan sonra değişenler.** İstek, site canlıya alınmadan önce yazıldı. O zamandan beri:
+
+- **`main` canlıdır.** Site 9 Aralık 2026'dan beri <https://kadirbasar.com>'da yayında. `main` dalına her gönderim
+  Workers Builds ile canlıya yayınlanır (`CLAUDE.md`, 7. kural). Bu yüzden istekteki "`main`'e gönder" kuralı ile
+  "Canlıya alma yapma" kuralı artık çelişir. Çözüm: `main`'e göndermeden önce depo sahibinden açık onay al, o zamana
+  kadar çalışma dalında kal. Başka dallar derlenmez; onlara gönderim güvenlidir. 2. aşamada da böyle yapıldı.
+- **D1 göçü canlıya elle ve koddan önce uygulanır.** Yayın, göç uygulamaz. Yeni göç, onu kullanan kod `main`'e
+  gönderilmeden önce canlı veritabanına uygulanır:
+  `npx wrangler d1 migrations apply DB --remote --env production`. Arada eski kod yeni şemayla çalışır, bu yüzden göç
+  eski kodu bozmamalı. Yeni tablo eklemek güvenlidir. Canlı veritabanına göç de canlıya yapılan bir değişikliktir ve
+  `main` gönderimiyle aynı onaya bağlıdır. Bu oturumda Cloudflare yetkisi yoksa komutu depo sahibi kendi terminalinde
+  çalıştırır.
+- **Canlıdaki KVKK metni panelden değişir.** Canlıdaki metin veritabanında durur; kurulumda kaydedildi.
+  `src/content/kvkk.ts`'teki varsayılan metne yapılan değişiklik canlıya geçmez. Ayrıntı 4.6'da.
+- **Önizleme geçicidir.** Önizlemenin kaldırılması önerildi; depo sahibinin onayı bekleniyor (`CLAUDE.md`, "Açık
+  işler"). Önizleme hâlâ yayındaysa güncellenir.
+
+Arka plandaki kararlar: Site Cloudflare Workers ücretsiz planında çalışıyor. Sohbet bu yüzden Durable Objects ve
 WebSocket ile kuruldu, sorgulama (polling) kullanılmadı. Ücretsiz planda yalnız SQLite tabanlı Durable Object
 sınıfları kullanılabilir. Gelen WebSocket mesajları 20'de 1 istek sayılır ve her çağrıya 10 ms işlemci süresi
 düşer. Ayrıntılar ve kaynaklar: `docs/YAYINA-ALMA.md`, "Canlı sohbet ve ücretsiz plan".
 
 ## 2. Başlamadan
 
-1. `CLAUDE.md`'yi, `README.md`'yi ve `docs/MIMARI.md`'nin "Canlı sohbet" bölümünü oku.
-2. Bütün denetimleri bir kez çalıştır (komutlar `CLAUDE.md`'de). npm 10 kuruluysa `npm run …` komutları
+1. **2. aşama nerede?** 2. aşama `claude/intelligent-cori-ilevox` dalında bitti. `main`'e gönderilmesi, yani
+   canlıya yayınlanması, depo sahibinin onayını bekliyordu. Denetim için önce `git fetch origin main` çalıştır, sonra
+   `git cat-file -e origin/main:src/chat/room.ts` komutuna bak. Komut hatasız biterse 2. aşama `main`'dedir ve oradan
+   başlanır. Hata verirse 3. aşamaya başlamadan depo sahibine sor: 3. aşama 2. aşama dalının üstüne mi kurulacak, yoksa
+   önce 2. aşama mı yayınlanacak? 3. aşama 2. aşamanın üstüne kurulur.
+2. `CLAUDE.md`'yi, `README.md`'yi ve `docs/MIMARI.md`'nin "Canlı sohbet" bölümünü oku. Canlı kurulumun ayarları
+   `docs/KURULUM-KAYDI.md`'dedir.
+3. Bütün denetimleri bir kez çalıştır (komutlar `CLAUDE.md`'de). npm 10 kuruluysa `npm run …` komutları
    `EBADDEVENGINES` ile durur; araçları doğrudan çalıştır ya da `npm install -g npm@11` yap. Kırık bir şey varsa
    raporla.
-3. Önizlemeyi güncellemek için site deposuna (alifatihkoybasi.com) da erişim gerekir. Erişim yoksa bunu
-   raporda yaz.
-4. Aşağıdaki 5. bölümdeki soruları işe başlarken depo sahibine tek seferde sor. Cevap beklerken sorulardan
-   etkilenmeyen işlere (göç, oda, yük testi) başlayabilirsin.
+4. **Önizleme.** Önizleme hâlâ yayındaysa onu güncellemek için site deposuna (alifatihkoybasi.com) da erişim gerekir.
+   Erişim yoksa bunu raporda yaz. Bazı bulut oturumları bu depoya ve video kapaklarının sunucusuna (`i.ytimg.com`)
+   erişemedi (`CLAUDE.md`, "Önizleme geçicidir").
+5. Aşağıdaki 5. bölümdeki soruları işe başlarken depo sahibine tek seferde sor. Cevap beklerken sorulardan
+   etkilenmeyen işlere (göç, oda, yük testi) başlayabilirsin. Canlıya dokunan iki iş teslimde, raporla birlikte
+   onaya sunulur: canlı veritabanına göç ve `main`'e gönderim.
 
 ## 3. Şu anki yapı
 
@@ -89,6 +115,7 @@ düşer. Ayrıntılar ve kaynaklar: `docs/YAYINA-ALMA.md`, "Canlı sohbet ve üc
 | Testler                       | `test/unit/chat.test.ts`, `test/integration/chat.test.ts` (`TestSocket` ve yardımcılar), `test/e2e/sohbet.spec.ts` (`newViewer`, `join`, `write`, `openModeration`, `setMode`) |
 | Yük testi                     | `scripts/sohbet-yuk-testi.mjs` (CI'ya girmez)                                                                                                                                  |
 | Önizleme                      | `scripts/onizleme/crawl.mjs` (`stubChat`: sohbetin yerine not), `scripts/onizleme/verify.mjs`                                                                                  |
+| Canlı ortamın ayarları        | `wrangler.jsonc` (bağlar ve Durable Object göçleri hem üst düzeyde hem `env.production` altında; tutarlılığını `test/unit/config.test.ts` denetler), `docs/KURULUM-KAYDI.md`   |
 
 Sohbet odasının bilinmesi gerekenleri (`src/chat/room.ts` başındaki açıklama daha ayrıntılıdır):
 
@@ -111,6 +138,11 @@ Sohbet odasının bilinmesi gerekenleri (`src/chat/room.ts` başındaki açıkla
 - **Saklama.** Kişisel veri yazılınca `ensureAlarm` silme zamanlayıcısını kurar. `purge` yaşı 23 saat 45 dakikayı
   geçenleri siler. Hiç veri ve bağlantı kalmayınca odanın bütün depolaması silinir. Yeni bir tablo eklenirse
   `purge` içindeki silmeye ve "en eski kayıt" sorgusuna da eklenmeli.
+- **Şema.** Odanın tabloları `ensureSchema` içinde `CREATE TABLE IF NOT EXISTS` ile kurulur. Odaya yeni tablo eklemek
+  için Durable Object göçü gerekmez; tabloyu `ensureSchema`'ya yazmak yeter. Var olan bir tabloya sütun eklemek ise
+  dikkat ister. Oda boşalana kadar eski tablo durur ve `CREATE TABLE IF NOT EXISTS` ona sütun eklemez. Bu durumda
+  sütun `PRAGMA table_info` ile denetlenir, yoksa `ALTER TABLE … ADD COLUMN` ile eklenir. Ya da veri yeni bir tabloya
+  yazılır.
 - **Bellek.** Sık okunanlar bellekte tutulur (son mesajlar ve hazır JSON'u, engeller, kuyruk uzunluğu). Oda
   uykudan uyanınca bunlar SQLite'tan yeniden kurulur.
 - **İzleyicinin kimliği.** Cihaz, rastgele cihaz çerezinin HMAC özetidir (soru oylarındakiyle aynı çerez,
@@ -138,6 +170,9 @@ nedenini raporda yaz.
   cevap sohbete mesaj olarak düşüyorsa mesaj zaten `messages` tablosundadır.
 - **Toplu sonuç kişisel veri değildir.** Soru kapanınca D1'e yazılabilir. Böylece kişi başı cevaplar silindikten
   sonra da panel sonucu gösterir.
+- **Göç canlıyla uyumlu olmalı.** `main`'deki son göç `0003_live_streams.sql`dir. 2. aşama göç eklemedi, yeni göç
+  `0004` olur. Göç canlıya koddan önce uygulanır (1. bölüm, "İstek yazıldıktan sonra değişenler"). Bu yüzden yalnız
+  ekleme yapar: yeni tablo kurar, var olan tabloları değiştirmez. Arada çalışan 2. aşama kodu yeni tabloyu görmez.
 
 ### 4.2 Oda
 
@@ -216,13 +251,21 @@ nedenini raporda yaz.
   - son cevaptan sonucun herkese ulaşmasına kadar geçen süre,
   - süreç işlemci süresi ve yazılan satır sayısı.
 - **Sonuçlar.** Rakamlar `docs/YAYINA-ALMA.md`'deki yük testi tablosuna eklenir. Aşama 2'nin rakamları da orada:
-  1000 izleyicide çağrı başına süre p99 6–9 ms, ücretsiz planda çağrı başına sınır 10 ms.
+  1000 izleyicide odada çağrı başına süre p99 5–8 ms, 2000 izleyicide 4–9 ms. Ücretsiz planda çağrı başına sınır
+  10 ms'dir.
 
 ### 4.6 KVKK ve belgeler
 
-- **KVKK.** `src/content/kvkk.ts` metninin "Canlı yayın sohbetinde" paragrafına soruya verilen cevaplar eklenir ve
-  24 saat kuralı yazılır. Metin değişince `src/shared/limits.ts`'teki `CONSENT_VERSION` ve `src/lib/settings.ts`'teki
-  KVKK güncelleme tarihi değişir. Sohbet katılımının hukuki dayanağı (meşru menfaat, onay kutusu yok) hukukçunun
+- **KVKK, varsayılan metin.** `src/content/kvkk.ts` metninde "Canlı yayın sohbetinde" paragrafına soruya verilen
+  cevaplar eklenir. Saklama bölümüne 24 saat kuralı yazılır. Metin değişince iki değer de değişir:
+  `src/shared/limits.ts`'teki `CONSENT_VERSION` ve `src/lib/settings.ts`'teki KVKK güncelleme tarihi (`updatedOn`).
+- **KVKK, canlıdaki metin.** Varsayılan metindeki değişiklik canlıya geçmez. Canlıdaki metin veritabanındaki
+  ayarlarda durur (`kvkk` ayarı; kurulumda kaydedildi, başvuru adresi de orada değiştirildi). Aynı ekleme canlıda
+  panelden yapılır: **Sayfa metinleri → KVKK aydınlatma metni**, "Güncelleme tarihi" alanıyla birlikte. Raporda depo
+  sahibine canlı metne eklenecek paragrafları ve yerlerini ver. 2. aşamanın sohbet paragraflarının da canlı metne aynı
+  yolla eklenmesi gerekiyordu (`CLAUDE.md`, "Açık işler", KVKK maddesi). 3. aşamaya başlarken canlı metinde olup
+  olmadıklarına bak (<https://kadirbasar.com/kvkk>, "Canlı yayın sohbetinde").
+- **Hukuki dayanak.** Sohbet katılımının hukuki dayanağı meşru menfaattir ve onay kutusu yoktur. Bu, hukukçunun
   okumasını bekliyor (`CLAUDE.md`, "Açık işler"). Cevaplar için de aynı dayanak kullanılırsa raporda belirt.
 - **Belgeler.**
   - `docs/MIMARI.md`: "Canlı sohbet" bölümünün altına "Canlı soru" (veri, çerçeveler, sonuç yayını, saklama).
@@ -274,8 +317,10 @@ Bu konular istekte açık değildir. `CLAUDE.md`'nin 5. kuralı gereği sorulur.
 - [ ] Denetimlerin hepsi geçti: derleme, Biome, üç tip denetimi, Vitest, Playwright (masaüstü ve telefon).
 - [ ] Görünüş gerçek tarayıcıda, masaüstü ve telefon boyutunda gözle kontrol edildi. Numaralı ekran görüntüleri
       `deviceScaleFactor: 2` ile alındı.
-- [ ] `main`'e gönderildi.
-- [ ] Önizleme `scripts/onizleme/README.md`'ye göre güncellendi ve GitHub Pages yayını tamamlandı.
+- [ ] Depo sahibinin onayı alındı. Önce D1 göçü canlı veritabanına uygulandı, sonra `main`'e gönderildi.
+- [ ] Workers Builds yayını başarıyla bitti; canlı sitede yayın sayfası açılıyor ve konsolda hata yok.
+- [ ] Canlıdaki KVKK metni panelden güncellendi ya da eklenecek paragraflar depo sahibine verildi.
+- [ ] Önizleme hâlâ yayındaysa `scripts/onizleme/README.md`'ye göre güncellendi ve GitHub Pages yayını tamamlandı.
 - [ ] Bu belge silindi; `CLAUDE.md` "Açık işler" güncellendi.
 - [ ] Türkçe, numaralı rapor verildi: yapılanlar, ekran görüntüleri, yük testi rakamları, varsayılan kararlar.
 
@@ -293,5 +338,13 @@ Bu konular istekte açık değildir. `CLAUDE.md`'nin 5. kuralı gereği sorulur.
   olur. Kullanıcıya `busy` hatası gider, oda çalışmayı sürdürür.
 - **Silme zamanlayıcısı.** `setAlarm` başarısız olursa bir sonraki yazmada yeniden denenmeli (`ensureAlarm`).
   Yoksa veri 24 saati aşabilir.
+- **Yayın sırasında kod güncellemesi.** Yeni kod yayınlanınca sohbet odaları da yeni koda geçer. Cloudflare, etkin
+  bir odanın eski kodla en çok 5 dakika daha çalışmasına izin verir. Oda bu sürede uykuya geçerse Hibernation API
+  bağlantıları kopmaz. Geçemezse güncelleme zorla yapılır ve bağlantılar kopar. Tarayıcı yeniden bağlanır ve kaçırdığı
+  mesajları alır. Bellekteki her şey (sayılar, zamanlayıcılar) kaybolur ve SQLite'tan yeniden kurulabilmelidir. Bu
+  yüzden canlı yayın sürerken `main`'e gönderim yapılmaz (`docs/YAYINA-ALMA.md`, bölüm 8 ve kaynakları).
+- **Geri dönüş.** Cloudflare, sohbet odalarının sınıfını kuran yayından (2. aşama) önceki sürümlere geri dönmeye izin
+  vermez (`docs/YAYINA-ALMA.md`, bölüm 8). 3. aşama yeni bir Durable Object göçü eklemezse 2. aşamanın sürümüne
+  dönülebilir. D1 göçü ise geri alınmaz: dönülen eski kod yeni şemayla çalışabilmelidir.
 - **Gizli bilgiler.** Önizleme klasörünün tam adı, gizli değerler ve kişisel veriler (e-posta adresleri dahil)
   depoya yazılmaz (`CLAUDE.md`, 9. kural).

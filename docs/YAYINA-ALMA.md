@@ -336,6 +336,10 @@ Workers Builds API'siyle başlatılır.
   elle bir şey yapılmaz. Cloudflare, sınıfı kuran yayından önceki sürümlere geri dönmeye izin vermez (**Deployments**
   sekmesi ve `wrangler rollback`). O yayından sonra çıkan bir sorun, düzeltmenin `main` dalına gönderilmesiyle
   giderilir.
+- **Canlı yayın sürerken `main` dalına gönderilmez.** Yeni kod yayınlanınca sohbet odaları da yeni koda geçer.
+  Etkin bir oda eski kodla en çok 5 dakika daha çalışır. Oda bu sürede uykuya geçemezse (sohbet hareketliyse)
+  bağlantılar kopar. İzleyicilerin tarayıcısı yeniden bağlanır ve kaçırdığı mesajları alır, ama sohbet birkaç saniye
+  kesilir. Gönderim yayın saatleri dışında yapılır.
 - Derleme ya da yayın başarısız olursa önceki sürüm yayında kalır. Derleme kayıtları Worker'ın **Deployments**
   sekmesindedir.
 - Gizli değerler (7.2) yayından bağımsızdır: bir kez girilir, sonraki yayınlarda korunur. İlk yayından sonra
@@ -608,6 +612,8 @@ sürmelidir; aksi halde yayınlar durur.
   [WebSocket Hibernation](https://developers.cloudflare.com/durable-objects/best-practices/websockets/)
 - [Durable Object göçleri (`migrations`)](https://developers.cloudflare.com/durable-objects/reference/durable-object-class-migrations-legacy/)
   ve [sürüme geri dönme](https://developers.cloudflare.com/workers/versions-and-deployments/rollbacks/)
+- [Durable Object'lerin kod güncellemesini erteleyişi](https://developers.cloudflare.com/changelog/post/2026-10-30-durable-objects-deferred-code-updates/)
+  ve [yaşam döngüsü](https://developers.cloudflare.com/durable-objects/concepts/durable-object-lifecycle/)
 - [Email Service fiyatlandırma](https://developers.cloudflare.com/email-service/platform/pricing/) ve
   [e-posta gönderimine başlama](https://developers.cloudflare.com/email-service/get-started/send-emails/)
 - [Access: Google ile giriş](https://developers.cloudflare.com/cloudflare-one/integrations/identity-providers/google/)

@@ -87,7 +87,8 @@ Bu durumda ya `npm install -g npm@11` ile npm'i güncelleyin ya da araçları do
   Durable Object göçlerini yayın (`wrangler deploy`) kendisi uygular. Var olan göç etiketleri değiştirilmez; sınıfın
   adı değişirse ya da sınıf kaldırılırsa yeni etiket eklenir (YAYINA-ALMA, bölüm 3). Odanın çağrı başına işlemci
   süresi izleyici sayısıyla büyümemeli: toplu gönderim `sendTo` ile yapılır (`src/chat/room.ts`). Ölçmek için yük
-  testi: `node scripts/sohbet-yuk-testi.mjs`.
+  testi: `node scripts/sohbet-yuk-testi.mjs`. Canlı yayın sürerken `main` dalına gönderilmez: odalar yeni koda
+  geçerken izleyicilerin bağlantısı kopabilir (YAYINA-ALMA, bölüm 8).
 - **Tutarlılık.** Birbirine bağlı yazmalar tek bir `batch` içinde yapılır. Panelde kaydetme sürüm koşuluna
   bağlıdır: arada değişiklik olduysa kayıt yazılmaz, 409 döner. R2 ile D1 arasındaki kurallar
   `src/lib/storage.ts` dosyasındadır.
