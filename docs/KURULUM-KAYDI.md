@@ -20,24 +20,25 @@ anılır: **iletişim adresi** (alan adının Google Workspace'teki adresi) ve *
 
 9 Aralık 2026'da bağlandı. `main` dalına her gönderim `kadirbasar-production` Worker'ına yayınlanır.
 
-| Ayar               | Değer                                                                             |
-| ------------------ | --------------------------------------------------------------------------------- |
-| Worker             | `kadirbasar-production`                                                           |
-| Yayın öncesi adres | `https://kadirbasar-production.kadirbasar.workers.dev` (tamamı Access korumalı)   |
-| Git deposu ve dal  | `alifatihkoybasi08/KB`, `main`                                                    |
-| Build command      | boş                                                                               |
-| Deploy command     | `npx wrangler deploy --env production`                                            |
-| Root directory     | `/`                                                                               |
-| Build variable     | `NODE_VERSION` = `24`                                                             |
-| Diğer dallar       | derlenmez (yalnız `main` için tetikleyici var)                                    |
-| Derleme token'ı    | Cloudflare'in bağlantıda oluşturduğu "Workers Builds - 2026-12-09 13:29"          |
-| Tetikleyici        | `1d2a20f4-c910-46ca-84d9-245977629876` (derleme API ile başlatılırken kullanılır) |
+| Ayar              | Değer                                                                              |
+| ----------------- | ---------------------------------------------------------------------------------- |
+| Worker            | `kadirbasar-production`                                                            |
+| Adres             | `https://kadirbasar.com` (özel alan adı). workers.dev ve önizleme adresleri kapalı |
+| Git deposu ve dal | `alifatihkoybasi08/KB`, `main`                                                     |
+| Build command     | boş                                                                                |
+| Deploy command    | `npx wrangler deploy --env production`                                             |
+| Root directory    | `/`                                                                                |
+| Build variable    | `NODE_VERSION` = `24`                                                              |
+| Diğer dallar      | derlenmez (yalnız `main` için tetikleyici var)                                     |
+| Derleme token'ı   | Cloudflare'in bağlantıda oluşturduğu "Workers Builds - 2026-12-09 13:29"           |
+| Tetikleyici       | `1d2a20f4-c910-46ca-84d9-245977629876` (derleme API ile başlatılırken kullanılır)  |
 
 - Worker, 8 Aralık'ta yarım kalan bir yüklemeden boş kalmıştı. Hiç sürümü olmayan Worker'da panel bağlantıya izin
   vermez. API ile internete kapalı geçici bir yer tutucu yüklendi (sürüm 1), sonra bağlantı kuruldu.
 - Bağlantı kurulunca derleme kendiliğinden başlamadı. İlk derleme API ile başlatıldı: commit `7d80f72`, 40 saniye,
   başarılı. Access koruması ve Google girişi tarayıcıda denendi.
 - `main` dalına ilk gönderim (`823caac`, 9 Aralık) derlemeyi kendiliğinden başlattı ve bir dakikada yayına çıktı.
+- Alan adına geçiş derlemesi önce başarısız oldu, ikinci denemede yayına çıktı (aşağıda "Siteye geçiş").
 
 ## Gizli değerler
 
@@ -63,32 +64,63 @@ Saatler Türkiye saatidir.
 | DNS                     | Cloudflare. Ad sunucuları `andy.ns.cloudflare.com` ve `liberty.ns.cloudflare.com`.                                                   |
 | Ad sunucusu değişikliği | 9 Aralık 2026 14.13, Squarespace'te **Alan Adları → kadirbasar.com → DNS → Alan Adı Ad Sunucuları → Özel ad sunucularını kullanın**. |
 | Cloudflare'de etkin     | 9 Aralık 2026 14.15 (etkinleştirme denetimi API ile istendi).                                                                        |
+| Site alan adında        | 9 Aralık 2026 15.23 (aşağıda "Siteye geçiş").                                                                                        |
 | DNSSEC                  | Kapalı: `.com`'da DS kaydı yok, Squarespace imza vermiyor. Açılması aşağıdaki listede.                                               |
 
-Cloudflare'deki kayıtlar (hepsi **DNS only**):
+Cloudflare'deki kayıtlar (ilk ikisi **Proxied**, diğerleri **DNS only**):
 
-| Ad                    | Tür          | Değer                                                                                       | Ne için                                                                               |
-| --------------------- | ------------ | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| `kadirbasar.com`      | A (4 kayıt)  | `198.185.159.144`, `198.185.159.145`, `198.49.23.144`, `198.49.23.145`                      | Squarespace'in "Yakında" sayfası. Site alan adına geçince Worker'ın kaydıyla değişir. |
-| `www`                 | CNAME        | `ext-sq.squarespace.com`                                                                    | Aynı sayfa. Siteye geçişte www yönlendirmesine çevrilir (YAYINA-ALMA bölüm 10).       |
-| `_domainconnect`      | CNAME        | `_domainconnect.domains.squarespace.com`                                                    | Squarespace'in Domain Connect kaydı.                                                  |
-| `kadirbasar.com`      | MX           | `1 smtp.google.com`                                                                         | Google Workspace postası. Dokunulmaz.                                                 |
-| `kadirbasar.com`      | TXT          | `v=spf1 include:_spf.google.com ~all`                                                       | SPF (Workspace). Dokunulmaz.                                                          |
-| `google._domainkey`   | TXT          | Workspace'in DKIM anahtarı (`v=DKIM1; k=rsa; p=…`)                                          | DKIM (Workspace). Dokunulmaz.                                                         |
-| `_dmarc`              | TXT          | `v=DMARC1; p=none`                                                                          | DMARC, yalnız izleme (aşağıda E-posta).                                               |
-| `bildirim`            | MX (3 kayıt) | `14 route1.mx.cloudflare.net`, `14 route2.mx.cloudflare.net`, `21 route3.mx.cloudflare.net` | Email Routing, yalnız bildirim alt alan adı. Cloudflare kilitli tutar.                |
-| `bildirim`            | TXT          | `v=spf1 include:_spf.mx.cloudflare.net ~all`                                                | Bildirim alt alan adının SPF'i.                                                       |
-| `cf2024-1._domainkey` | TXT          | Cloudflare'in DKIM anahtarı (`v=DKIM1; h=sha256; k=rsa; p=…`)                               | Email Routing'in imza anahtarı. Cloudflare kilitli tutar.                             |
+| Ad                    | Tür          | Değer                                                                                       | Ne için                                                                          |
+| --------------------- | ------------ | ------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `kadirbasar.com`      | AAAA         | `100::`                                                                                     | Site. Worker'ın özel alan adı kaydı; Cloudflare kendisi ekledi ve kilitli tutar. |
+| `www`                 | AAAA         | `100::`                                                                                     | Yalnız yönlendirme için: `www` adresleri kök adrese 301 ile yönlenir (aşağıda).  |
+| `_domainconnect`      | CNAME        | `_domainconnect.domains.squarespace.com`                                                    | Squarespace'in Domain Connect kaydı.                                             |
+| `kadirbasar.com`      | MX           | `1 smtp.google.com`                                                                         | Google Workspace postası. Dokunulmaz.                                            |
+| `kadirbasar.com`      | TXT          | `v=spf1 include:_spf.google.com ~all`                                                       | SPF (Workspace). Dokunulmaz.                                                     |
+| `google._domainkey`   | TXT          | Workspace'in DKIM anahtarı (`v=DKIM1; k=rsa; p=…`)                                          | DKIM (Workspace). Dokunulmaz.                                                    |
+| `_dmarc`              | TXT          | `v=DMARC1; p=none`                                                                          | DMARC, yalnız izleme (aşağıda E-posta).                                          |
+| `bildirim`            | MX (3 kayıt) | `14 route1.mx.cloudflare.net`, `14 route2.mx.cloudflare.net`, `21 route3.mx.cloudflare.net` | Email Routing, yalnız bildirim alt alan adı. Cloudflare kilitli tutar.           |
+| `bildirim`            | TXT          | `v=spf1 include:_spf.mx.cloudflare.net ~all`                                                | Bildirim alt alan adının SPF'i.                                                  |
+| `cf2024-1._domainkey` | TXT          | Cloudflare'in DKIM anahtarı (`v=DKIM1; h=sha256; k=rsa; p=…`)                               | Email Routing'in imza anahtarı. Cloudflare kilitli tutar.                        |
 
-- İlk altı satır (9 kayıt) Squarespace'ten aktarıldı. Geçişten önce Squarespace'in DNS listesiyle (panelden) ve
-  yayındaki kayıtlarla tek tek karşılaştırıldı; hepsi aynıydı. Son dört satır geçişten sonra eklendi (aşağıda E-posta).
+- Ad sunucusu değişikliğinde Squarespace'ten 9 kayıt aktarıldı: kökte dört A kaydı (`198.185.159.144`,
+  `198.185.159.145`, `198.49.23.144`, `198.49.23.145`) ve `www` CNAME'i (`ext-sq.squarespace.com`), ikisi de
+  Squarespace'in "Yakında" sayfası için; `_domainconnect` CNAME'i; Workspace'in MX, SPF ve DKIM kayıtları. Geçişten önce
+  Squarespace'in DNS listesiyle (panelden) ve yayındaki kayıtlarla tek tek karşılaştırıldı; hepsi aynıydı. A kayıtları
+  ve `www` CNAME'i siteye geçişte silindi (aşağıda). `bildirim` ve `_dmarc` kayıtları sonradan eklendi (aşağıda
+  E-posta).
 - Squarespace'in kendiliğinden eklediği kök adres **HTTPS** kaydı (`1 . alpn=h2,http/1.1 ipv4hint=…`, Squarespace'in
   dört IP'si) bilerek aktarılmadı. Yalnız Squarespace sayfası için tarayıcıya bir hız ipucudur; onsuz sayfa aynen
   açılır. Aktarılsaydı site alan adına geçince eski adresleri göstermeye devam ederdi.
 - Squarespace'teki kayıtlar silinmedi, artık kullanılmıyor. Geri dönmek gerekirse aynı sayfada **Squarespace ad
-  sunucularını kullanın**.
-- Etkinleşmeden sonra (14.16) kayıt listesi değişmedi; "Yakında" sayfası açılıyor, posta kayıtları Cloudflare'den aynı
-  değerlerle geliyor.
+  sunucularını kullanın** (site o zaman kapanır, "Yakında" sayfası geri gelir).
+
+### Siteye geçiş (9 Aralık 2026)
+
+Saatler Türkiye saatidir. Hepsini Claude, Cloudflare API'siyle yaptı.
+
+1. **15.12:** alan adı düzeni (`093096f`) `main` dalına gönderildi. Derleme (`a4b824c5`) yayının son adımında durdu:
+   Cloudflare, kök adreste başka kayıtlar (Squarespace'in A kayıtları) olduğu için Worker'ı alan adına bağlamadı
+   (`100117`: "Hostname 'kadirbasar.com' already has externally managed DNS records"). Kayıtlar yalnız panelde ya da
+   API ile silinir; Workers Builds onları kendisi silmez.
+2. **15.22:** kökteki dört A kaydı silindi (değerleri yukarıda). Derleme API ile yeniden başlatıldı (`9c554bea`, commit
+   `dc6a2ce`). **15.23'te** yayına çıktı: Worker `kadirbasar.com`'a özel alan adı olarak bağlandı, Cloudflare köke kendi
+   AAAA kaydını ekledi ve sertifikayı verdi, workers.dev adresi kapandı.
+3. **15.29: Cloudflare'in istatistik betiği kapatıldı.** Cloudflare, ücretsiz plandaki alan adlarında Web Analytics'i
+   kendiliğinden açıyor (duyurusuna göre 15 Ekim 2025'ten beri). Site alan adına geçince her sayfaya
+   `static.cloudflareinsights.com` betiği eklendi. Sitenin güvenlik politikası (CSP) betiği engelledi, her sayfada
+   tarayıcı konsolunda hata çıktı. API'de alan adının `rum` ayarı "off" görünüyordu ve hesapta Web Analytics sitesi
+   yoktu. Ayar API ile açıkça yeniden "off" yazılınca (`PATCH /zones/…/settings/rum`) betik birkaç dakikada kalktı.
+   İstatistik istenirse YAYINA-ALMA bölüm 9 izlenir; otomatik kurulum açılmaz.
+4. **15.32: www yönlendirmesi.** Önce **Rules → Redirect Rules**'a "www → kök adres" kuralı eklendi:
+   `www.kadirbasar.com` isteği `https://kadirbasar.com` + aynı yol adresine **301** ile yönlenir, sorgu korunur. Sonra
+   `www` CNAME'i silinip yerine `100::` AAAA kaydı (Proxied) eklendi.
+5. **15.33:** Access uygulamasından workers.dev hedefi çıkarıldı (aşağıda Diğer kayıtlar).
+
+**Denetim (15.35):** sitenin 15 genel sayfası gerçek tarayıcıda masaüstü ve telefon boyutunda açıldı. Kırık görsel,
+yatay taşma ve CSP hatası yok. Soru sorma ve iletişim sayfalarındaki tek hata, Claude'un bulut ortamının Turnstile'a
+(`challenges.cloudflare.com`) erişememesinden gelir, sitenin hatası değildir. `http://` ve `www.` adresleri
+`https://kadirbasar.com`'a yönlenir. `/yonetim` adresleri Google girişine (Access) yönlenir. Posta kayıtları
+değişmedi.
 
 ## E-posta
 
@@ -109,8 +141,8 @@ Cloudflare'deki kayıtlar (hepsi **DNS only**):
   panelden eklenir: **Email Routing → Routing rules**, `site` adresi → iletişim adresi.
 - **DMARC:** `_dmarc.kadirbasar.com` = `v=DMARC1; p=none` (9 Aralık 2026, API ile). Yalnız izler, hiçbir postayı
   engellemez. Rapor adresi (rua) yok; raporlar istenirse panelde **Email → DMARC Management** açılır.
-- **Deneme:** bildirim e-postası uçtan uca, site alan adına geçince iletişim formuyla denenir (workers.dev adresinde
-  formlar çalışmaz).
+- **Deneme:** bildirim e-postası uçtan uca iletişim formuyla denenecek. Form Turnstile denetimi ister ve Claude'un bulut
+  ortamı Turnstile'a erişemez; deneme bir tarayıcıdan elle yapılır, sonuç panelde **Giden posta**'da görünür.
 
 ## İlk içerik
 
@@ -137,8 +169,15 @@ panelden girilmiş gibidir: her biri için **İşlem kaydı**'nda bir "Kayıt ek
 - **Video kapakları** 8 Aralık'ta önizleme kopyası üretilirken YouTube'dan indirilmişti (bu ortamdan YouTube'un görsel
   sunucusuna erişilemiyor). Site kapakları aynı adla (içerik özetiyle) saklar; her dosyanın özeti adıyla karşılaştırıldı.
   2024 serisinin 22 videosu YouTube'da da aynı kapağı kullanır, bu yüzden 42 video için 21 görsel var.
-- **Panelden girilmiş kayıtlara dokunulmadı:** Görünüm (tema "Gökyüzü"), Ana sayfa metinleri, KVKK metni ve "Deneme"
-  canlı yayını.
+- **Panelden girilmiş kayıtlara aktarımda dokunulmadı:** Görünüm (tema "Gökyüzü"), Ana sayfa metinleri, KVKK metni ve
+  "Deneme" canlı yayını.
+- **Depo sahibinin denemeleri silindi (15.07):** "Deneme" canlı yayını silindi, Ana sayfa metinleri varsayılan
+  metinlere döndürüldü. Panelden yapılmış gibidir: **İşlem kaydı**'nda iki satır, yapan "kurulum". Görünüm ve KVKK
+  metni olduğu gibi kaldı.
+- **"Ana sayfada göster" düğmesi (`dc6a2ce`):** kitaplardaki bu işaret önceden işe yaramıyordu, ana sayfa bütün
+  kitapları gösteriyordu. Artık ana sayfada yalnız işaretli kitaplar görünür. İşaretli: 2027 ALES Türkçe Soru Bankası,
+  2026 ALES - DGS Türkçe Video Ders Notları, 2026 DGS Türkçe Soru Bankası. İşaretsiz: 2026 DGS 6'lı Deneme, 2026 ALES -
+  DGS Türkçe Seti; bunlar Yayınlar sayfasında görünür. Panelde **Kitaplar → kitap → Ana sayfada göster**.
 - **Denetim:** aktarım önce yerel bir kopyada denendi; sayfalar masaüstü ve telefon boyutunda açıldı, kırık görsel ve
   konsol hatası yoktu. Canlıda görseller (26 dosya) boyut ve sağlama toplamıyla, veritabanı kayıtları sayılarıyla
   doğrulandı.
@@ -149,11 +188,13 @@ panelden girilmiş gibidir: her biri için **İşlem kaydı**'nda bir "Kayıt ek
 - **R2:** `kadirbasar-uploads`, `kadirbasar-media`. Herkese kapalı; r2.dev adresi ve özel alan adı yok.
 - **Access:** ekip adresi `kadirbasar.cloudflareaccess.com`. "Yönetim paneli" uygulaması (AUD `wrangler.jsonc`'de),
   giriş yalnız Google ile, oturum 24 saat. Google OAuth uygulaması "Testing" modunda; test kullanıcıları
-  `ADMIN_EMAILS`'teki iki adres. Korunan adresler: `kadirbasar-production.kadirbasar.workers.dev` (tamamı) ile
-  `kadirbasar.com/yonetim` ve `kadirbasar.com/yonetim/*` (9 Aralık 2026 14.56'da API ile eklendi; kural ve AUD
-  değişmedi).
-- **Turnstile:** site key `0x4AAAAAAGmiFrAvNu-AkB3G`, yalnız `kadirbasar.com` için. workers.dev adresinde formlar bu
-  yüzden çalışmaz.
+  `ADMIN_EMAILS`'teki iki adres. Korunan adresler: `kadirbasar.com/yonetim` ve `kadirbasar.com/yonetim/*` (9 Aralık
+  2026 14.56'da API ile eklendi). Yayın öncesi korunan `kadirbasar-production.kadirbasar.workers.dev` adresi,
+  workers.dev kapandıktan sonra 15.33'te çıkarıldı. Kural ve AUD değişmedi.
+- **Turnstile:** site key `0x4AAAAAAGmiFrAvNu-AkB3G`, yalnız `kadirbasar.com` için.
+- **Yönlendirme kuralı:** **Rules → Redirect Rules → "www → kök adres"**: `www.kadirbasar.com` →
+  `https://kadirbasar.com` ve aynı yol, 301, sorgu korunur (9 Aralık 2026 15.32).
+- **Web Analytics:** kapalı (alan adının `rum` ayarı "off"; otomatik kurulum yok). Yukarıda "Siteye geçiş".
 
 ## Kapanışta yapılacaklar
 
@@ -163,6 +204,6 @@ panelden girilmiş gibidir: her biri için **İşlem kaydı**'nda bir "Kayıt ek
 - Depo gizliye alınır; Workers Builds'in depoya erişmeye devam ettiği denetlenir.
 - DNSSEC açılır: Cloudflare'de **DNS → Settings → DNSSEC**, verilen DS kaydı Squarespace'te **DNS → DNSSEC** sayfasına
   girilir.
-- Site alan adında açılınca Access uygulamasından workers.dev hedefi çıkarılır.
+- Bildirim e-postası iletişim formuyla denenir (yukarıda E-posta).
 - Önizleme kopyası (alifatihkoybasi.com) depo sahibinin onayıyla kaldırılır.
 - KVKK metni bir hukukçuya okutulur.

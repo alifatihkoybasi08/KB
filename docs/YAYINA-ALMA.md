@@ -340,22 +340,37 @@ alan adına geçince olduğu gibi kalır. Bu adreste formlar çalışmaz (Turnst
 öğrenci verisi girilmez. Sürüm önizleme adresleri (`preview_urls`) her zaman kapalıdır: Access korumasının dışında
 kalırlardı.
 
-Alan adına geçiş, alan adı Cloudflare'de etkin olduktan sonra (bölüm 1.2) sırasıyla yapılır:
+Alan adına geçiş, alan adı Cloudflare'de etkin olduktan sonra (bölüm 1.2) sırasıyla yapılır. Geçiş 9 Aralık 2026'da
+yapıldı; kaydı [KURULUM-KAYDI.md](KURULUM-KAYDI.md) dosyasında ("Siteye geçiş").
 
 1. Access uygulamasına `kadirbasar.com` alan adında `yonetim` ve `yonetim/*` yolları eklenir (6.3, adım 3). AUD
    değişmez.
-2. `wrangler.jsonc` → `env.production`: `"routes": [{ "pattern": "kadirbasar.com", "custom_domain": true }]`
+2. **DNS → Records:** `kadirbasar.com` adındaki A, AAAA ve CNAME kayıtları (Squarespace'ten kalan dört A kaydı)
+   silinir. MX ve TXT kayıtlarına dokunulmaz. Bu kayıtlar dururken Cloudflare Worker'ı alan adına bağlamaz; yayın son
+   adımında `100117` hatasıyla durur ("Hostname 'kadirbasar.com' already has externally managed DNS records"). Workers
+   Builds kayıtları kendisi silmez. Silmeyle yayın arasında kök adres açılmaz; 3. adım hemen ardından yapılır.
+3. `wrangler.jsonc` → `env.production`: `"routes": [{ "pattern": "kadirbasar.com", "custom_domain": true }]`
    eklenir, `"workers_dev": false` ve `SITE_URL` `"https://kadirbasar.com"` yapılır; `main` dalına gönderilir.
-   Yayınla birlikte alan adı ve sertifikası Worker'a bağlanır (birkaç dakika sürebilir).
-3. Site `https://kadirbasar.com` adresinde açılınca Access uygulamasından workers.dev hedefi çıkarılır.
+   Yayınla birlikte Cloudflare köke Worker'ın AAAA kaydını ekler ve sertifikayı verir (birkaç dakika sürebilir). Yayın
+   `100117` ile durduysa 2. adım yapılıp derleme yeniden başlatılır (panelde Worker'ın derleme geçmişinden ya da API
+   ile; tetikleyici kimliği KURULUM-KAYDI'nda).
+4. Site `https://kadirbasar.com` adresinde açılınca Access uygulamasından workers.dev hedefi çıkarılır.
+5. Sayfa kaynağında `cloudflareinsights` aranır. Cloudflare'in kendiliğinden eklediği istatistik betiği varsa
+   kapatılır (bölüm 9).
 
-Ana alan adında Squarespace'ten kalan A kayıtları varsa Wrangler onları Worker'ın kaydıyla değiştirir (Workers
-Builds'te sormadan). Yalnız `kadirbasar.com` adındaki A/AAAA/CNAME kayıtları değişir; MX ve TXT kayıtlarına
-dokunulmaz. Yine de yayından önce ve sonra DNS kayıtları karşılaştırılır.
+Yayından önce ve sonra DNS kayıtları karşılaştırılır; posta kayıtları değişmemelidir.
 
 ## 9. Ziyaretçi istatistikleri (isteğe bağlı)
 
 Cloudflare Web Analytics çerez kullanmaz.
+
+**Cloudflare'in kendiliğinden açtığı istatistik:** Cloudflare, ücretsiz plandaki alan adlarında Web Analytics'i
+kendiliğinden açar (duyurusuna göre 15 Ekim 2025'ten beri) ve her sayfaya `static.cloudflareinsights.com` betiğini
+ekler. Sitenin güvenlik politikası (CSP) bu betiği engeller: istatistik toplanmaz, her sayfada tarayıcı konsoluna hata
+düşer. Bu yüzden kapatılır. `kadirbasar.com`'da (9 Aralık 2026) API'de alan adının `rum` ayarı "off" görünüyordu,
+hesapta Web Analytics sitesi de yoktu, ama betik ekleniyordu. Ayar API ile açıkça yeniden "off" yazılınca
+(`PATCH /zones/<alan adı kimliği>/settings/rum`, gövde `{"value":"off"}`) betik birkaç dakikada kalktı.
+İstatistik istenirse aşağıdaki yol izlenir; otomatik kurulum açılmaz.
 
 1. **Analytics & Logs → Web Analytics → Add a site:** `kadirbasar.com`. Otomatik kurulumu açmayın: istatistik
    betiğini site kendisi ekler. İkisi birden açık olursa ziyaretler iki kez sayılır.
@@ -364,12 +379,14 @@ Cloudflare Web Analytics çerez kullanmaz.
 
 ## 10. www yönlendirmesi ve diğer ayarlar
 
-**www → kök adres:**
+**www → kök adres** (sırası önemli: kural önce kurulursa `www` hiçbir an hata sayfası göstermez):
 
-1. Squarespace'ten kalan `www` CNAME kaydı silinir. **DNS → Records → Add record:** tür `AAAA`, ad `www`, IPv6
+1. **Rules → Redirect Rules → Create rule:** **Redirect from WWW to root** şablonu; hedef
+   `https://kadirbasar.com`, durum kodu **301**, **Preserve query string** işaretli. (Canlıdaki kural API ile kuruldu,
+   etkisi aynı: ad "www → kök adres", koşul `http.host eq "www.kadirbasar.com"`, hedef
+   `concat("https://kadirbasar.com", http.request.uri.path)`.)
+2. Squarespace'ten kalan `www` CNAME kaydı silinir. **DNS → Records → Add record:** tür `AAAA`, ad `www`, IPv6
    adresi `100::`, **Proxied** (turuncu bulut açık).
-2. **Rules → Redirect Rules → Create rule:** **Redirect from WWW to root** şablonu; hedef
-   `https://kadirbasar.com`, durum kodu **301**, **Preserve query string** işaretli.
 
 **`MEDIA_BASE_URL`:** boş bırakın. Görseller sitenin kendi adresinden (`/medya/…`) sunulur ve önbelleğe alınır.
 

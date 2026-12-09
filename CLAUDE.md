@@ -8,8 +8,9 @@ Türkçe öğretmeni Kadir Başar'ın (ALES, DGS) kişisel sitesi. Cloudflare Wo
 Hono JSX sunucuda üretir, veriler D1'de, dosyalar R2'de durur. Arayüz, belgeler ve commit mesajları Türkçedir.
 
 - Depo sahibi siteyi Kadir Hoca için yapan kişidir ve istekler ondan gelir. alifatihkoybasi.com da ona aittir.
-- Site henüz canlıda değil. Göstermek için alifatihkoybasi.com'da gizli bir klasörde statik bir önizleme kopyası
-  yayında. Ayrıntısı [scripts/onizleme/README.md](scripts/onizleme/README.md) dosyasında.
+- Site 9 Aralık 2026'dan beri canlıda: <https://kadirbasar.com>. Canlıya almadan önce göstermek için
+  alifatihkoybasi.com'da gizli bir klasörde statik bir önizleme kopyası da yayında. Ayrıntısı
+  [scripts/onizleme/README.md](scripts/onizleme/README.md) dosyasında.
 - Belgeler:
   - [README.md](README.md): tanıtım, yerel demo, komutlar, klasörler.
   - [docs/MIMARI.md](docs/MIMARI.md): istek akışı, veri modeli, tutarlılık, önbellek, temalar, güvenlik.
@@ -93,27 +94,26 @@ Bu durumda ya `npm install -g npm@11` ile npm'i güncelleyin ya da araçları do
 
 ## Açık işler
 
-- **Canlıya alma sürüyor.** Yapılanlar ve kullanılan değerler [docs/KURULUM-KAYDI.md](docs/KURULUM-KAYDI.md) dosyasına
-  yazılır. Hazır olanlar: Cloudflare hesabı, D1 (`database_id` `wrangler.jsonc`'de, göçler canlı veritabanına
-  uygulandı), iki kapalı R2 kovası, Turnstile, Zero Trust ve Google girişi, Access uygulaması (`ACCESS_AUD`
-  `wrangler.jsonc`'de), doğrulanmış bildirim adresi, alan adı ayarları (YAYINA-ALMA bölüm 10), Workers Builds bağlantısı
-  ve ilk yayın, dört gizli değer (API ile; `HASH_SECRET`'in kopyası yok, depo sahibinin kararı), ad sunucularının
-  Cloudflare'e çevrilmesi (`kadirbasar.com` Cloudflare'de etkin, 9 DNS kaydı Squarespace'tekilerle birebir aynı,
-  Squarespace'in kök adres HTTPS kaydı bilerek aktarılmadı), `bildirim.kadirbasar.com`'da Email Routing ve DMARC
-  (`p=none`), ilk içerik (`seed/`'deki gerçek kitaplar, videolar, sınavlar ve konular; satın alma bağlantıları depo
-  sahibinin onayını bekliyor, kurulum kaydında "İlk içerik"), Access'e `kadirbasar.com/yonetim` yolları; hepsi 9 Aralık.
-  `STUDENT_EMAIL` `"off"` (Workers Paid'e geçilmeyecek). Sırada: alan adı düzenine geçiş (YAYINA-ALMA bölüm 8.1; site
-  alan adına geçince bildirim e-postası iletişim formuyla denenir), DNSSEC (DS kaydı Squarespace'e girilir). Kapanış işleri (Cloudflare girişindeki iki adımlı doğrulamanın hocaya devri dahil) kurulum
-  kaydındadır. **Ana alan adında Email Routing açılmaz:** posta Google Workspace'tedir
-  ([docs/YAYINA-ALMA.md](docs/YAYINA-ALMA.md) bölüm 4). Panel Email Routing'i ana alan adı için "misconfigured"
-  gösterir; bu beklenir, panelin önerdiği düzeltme yapılmaz.
-- **Yayın öncesi düzen: workers.dev.** Site alan adına geçirilene kadar `wrangler.jsonc` → `env.production` workers.dev
-  düzenindedir: route yok, `workers_dev: true`, `preview_urls: false`, `SITE_URL`
-  `https://kadirbasar-production.kadirbasar.workers.dev`. Bu adresin tamamını "Yönetim paneli" Access uygulaması korur;
-  formlar orada çalışmaz, gerçek öğrenci verisi girilmez. Alan adına geçişte: Access uygulamasına
-  `kadirbasar.com/yonetim` ve `kadirbasar.com/yonetim/*` eklenir (AUD değişmez), route geri eklenir, `workers_dev`
-  `false` ve `SITE_URL` `https://kadirbasar.com` yapılır, yayından sonra Access'ten workers.dev hedefi çıkarılır
-  (YAYINA-ALMA bölüm 8.1). `test/unit/config.test.ts` bu ayarların birbiriyle tutarlı kalmasını denetler.
+- **Kurulumun kalanı.** Site canlıda. Yapılanlar ve kullanılan değerler [docs/KURULUM-KAYDI.md](docs/KURULUM-KAYDI.md)
+  dosyasına yazılır. Hazır olanlar (8–9 Aralık 2026): Cloudflare hesabı, D1 (`database_id` `wrangler.jsonc`'de, göçler
+  canlı veritabanına uygulandı), iki kapalı R2 kovası, Turnstile, Zero Trust ve Google girişi, Access uygulaması
+  (`ACCESS_AUD` `wrangler.jsonc`'de), doğrulanmış bildirim adresi, alan adı ayarları (YAYINA-ALMA bölüm 10), Workers
+  Builds bağlantısı, dört gizli değer (API ile; `HASH_SECRET`'in kopyası yok, depo sahibinin kararı), ad sunucularının
+  Cloudflare'e çevrilmesi, `bildirim.kadirbasar.com`'da Email Routing ve DMARC (`p=none`), ilk içerik (`seed/`'deki
+  gerçek kitaplar, videolar, sınavlar ve konular; satın alma bağlantıları depo sahibinin onayını bekliyor, kurulum
+  kaydında "İlk içerik"), alan adına geçiş ve www yönlendirmesi (kurulum kaydında "Siteye geçiş"). `STUDENT_EMAIL`
+  `"off"` (Workers Paid'e geçilmeyecek). Sırada: bildirim e-postasının iletişim formuyla denenmesi (Turnstile bu
+  oturumdan yüklenmez; deneme tarayıcıdan elle yapılır), DNSSEC (DS kaydı Squarespace'e girilir). Kapanış işleri
+  (Cloudflare girişindeki iki adımlı doğrulamanın hocaya devri dahil) kurulum kaydındadır. **Ana alan adında Email
+  Routing açılmaz:** posta Google Workspace'tedir ([docs/YAYINA-ALMA.md](docs/YAYINA-ALMA.md) bölüm 4). Panel Email
+  Routing'i ana alan adı için "misconfigured" gösterir; bu beklenir, panelin önerdiği düzeltme yapılmaz.
+- **Alan adı düzeni.** `wrangler.jsonc` → `env.production`: `kadirbasar.com` özel alan adı (route,
+  `custom_domain: true`), `workers_dev: false`, `preview_urls: false`, `SITE_URL` `https://kadirbasar.com`.
+  `test/unit/config.test.ts` bu ayarların birbiriyle tutarlı kalmasını denetler. Kökteki AAAA kaydını Cloudflare
+  Worker için kendisi tutar. `www` bir yönlendirme kuralıyla (Rules → Redirect Rules) köke 301 ile gider. "Yönetim
+  paneli" Access uygulaması yalnız `kadirbasar.com/yonetim` ve `/yonetim/*` yollarını korur. **Cloudflare'in istatistik
+  betiği kapalı kalmalı:** Cloudflare ücretsiz alan adlarında Web Analytics'i kendiliğinden açıp her sayfaya
+  `cloudflareinsights` betiği ekler; CSP bunu engeller ve konsola hata düşer. Kapatma yolu YAYINA-ALMA bölüm 9'da.
 - **Yayın Workers Builds ile.** `kadirbasar-production` Worker'ı GitHub'daki `main` dalına bağlıdır (9 Aralık): Build
   command boş, deploy komutu `npx wrangler deploy --env production`, Node 24 (`.nvmrc`, `NODE_VERSION`). Derleme bu
   oturumdan Workers Builds API'siyle başlatılıp izlenebilir (tetikleyici kurulum kaydında). Cloudflare API'si zaman
@@ -123,15 +123,15 @@ Bu durumda ya `npm install -g npm@11` ile npm'i güncelleyin ya da araçları do
   alır. Depo sahibinin kararı: token ortam değişkenine taşınmaz, ortam ayarları değiştirilmez. Bu oturumdan D1 göçleri
   ve diğer API işleri yapılabilir; Wrangler'a sahte bir `CLOUDFLARE_API_TOKEN` değeri verilir, vekil gerçek token'ı
   kendisi ekler.
-- **KVKK metni** yayından önce bir hukukçuya okutulmalı. Canlı veritabanında kayıtlıdır: başvuru adresi `info@` yerine
-  hocanın Workspace adresi (panelden kaydedilmiş gibi; İşlem kaydında "kurulum"). Bu yüzden `src/content/kvkk.ts`
-  içindeki varsayılan metinde yapılan değişiklikler canlıya kendiliğinden geçmez; canlıda panelden yapılır
-  (**Sayfa metinleri → KVKK aydınlatma metni**).
+- **KVKK metni** bir hukukçuya okutulmalı (yayından önce yapılamadı, bekleyen iş). Canlı veritabanında kayıtlıdır:
+  başvuru adresi `info@` yerine hocanın Workspace adresi (panelden kaydedilmiş gibi; İşlem kaydında "kurulum"). Bu
+  yüzden `src/content/kvkk.ts` içindeki varsayılan metinde yapılan değişiklikler canlıya kendiliğinden geçmez; canlıda
+  panelden yapılır (**Sayfa metinleri → KVKK aydınlatma metni**).
 - **Cevap bekleyen soru.** Depo sahibi "YouTube ikonu olmasın ana barda" dedi ve simge masaüstü üst menüden
   kaldırıldı. Telefondaki açılır menünün altında sosyal medya simgeleri hâlâ duruyor. Oradan da kaldırılsın mı
   diye soruldu, cevap gelmedi.
 - **Canlı yayında yerleştirme denenmeli.** Kadir Hoca'nın kanalında canlı yayınların başka sitelerde oynatılmasına
   (yerleştirme) izin verildiği, liste dışı bir deneme yayınıyla doğrulanmalı (YAYINA-ALMA, yayın sonrası kontrol
   listesi). Örnek verideki yayın (`seed/canli-yayin.json`) yalnız yerel demo için bir yer tutucudur.
-- **Önizleme geçicidir.** Site canlıya alınınca site deposundan kaldırılması önerilir. Depo sahibinin onayı
-  olmadan silinmez.
+- **Önizleme geçicidir.** Site canlıya alındı; önizlemenin site deposundan kaldırılması önerildi, depo sahibinin onayı
+  bekleniyor. Onay olmadan silinmez.
