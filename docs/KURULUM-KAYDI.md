@@ -65,7 +65,7 @@ Saatler Türkiye saatidir.
 | Ad sunucusu değişikliği | 9 Aralık 2026 14.13, Squarespace'te **Alan Adları → kadirbasar.com → DNS → Alan Adı Ad Sunucuları → Özel ad sunucularını kullanın**. |
 | Cloudflare'de etkin     | 9 Aralık 2026 14.15 (etkinleştirme denetimi API ile istendi).                                                                        |
 | Site alan adında        | 9 Aralık 2026 15.23 (aşağıda "Siteye geçiş").                                                                                        |
-| DNSSEC                  | Kapalı: `.com`'da DS kaydı yok, Squarespace imza vermiyor. Açılması aşağıdaki listede.                                               |
+| DNSSEC                  | Cloudflare'de açık (9 Aralık 2026 16.33). DS kaydının Squarespace'e girilmesi bekleniyor (aşağıda "DNSSEC").                         |
 
 Cloudflare'deki kayıtlar (ilk ikisi **Proxied**, diğerleri **DNS only**):
 
@@ -122,6 +122,19 @@ yatay taşma ve CSP hatası yok. Soru sorma ve iletişim sayfalarındaki tek hat
 `https://kadirbasar.com`'a yönlenir. `/yonetim` adresleri Google girişine (Access) yönlenir. Posta kayıtları
 değişmedi.
 
+### DNSSEC
+
+- **9 Aralık 2026 16.33:** Claude, DNSSEC'i Cloudflare'de API ile açtı (`PATCH /zones/…/dnssec`). Öncesinde `.com`'da
+  eski bir DS kaydı olmadığı ve ad sunucularının Cloudflare'de olduğu denetlendi. Cloudflare bölgeyi imzalar; durum
+  "pending", yani DS kaydı bekleniyor. DS kaydı girilene kadar hiçbir şey değişmez.
+- **DS kaydı** (gizli değil, DNS'te herkese açıktır): Key tag `2371`, Algorithm `13` (ECDSA P-256 / SHA-256), Digest
+  type `2` (SHA-256), Digest `63205F24BE2A136E7E6A43FC610B904AA79E1E66BF4ABD29FEAFE134630FFB99`.
+- **Kalan adım:** depo sahibi DS kaydını Squarespace'te alan adının DNS ayarlarındaki **DNSSEC** bölümüne girer.
+  Squarespace, özel ad sunucusu kullanan alan adlarında DS kaydını bu bölümde alır. Kaydın `.com`'a yansıması birkaç
+  saat sürebilir; Cloudflare'de durum "active" olunca iş biter. Claude sonucu DNS'ten de denetler.
+- **Uyarı:** DS kaydı girildikten sonra ad sunucuları değiştirilecekse önce Squarespace'teki DS kaydı silinir ve en az
+  bir gün beklenir. Yoksa DNSSEC doğrulayan çözümleyicilerde site ve posta açılmaz.
+
 ## E-posta
 
 - **Ana alan adının postası Google Workspace'te.** MX, SPF ve `google._domainkey` kayıtlarına dokunulmaz. Ana alan
@@ -141,8 +154,10 @@ değişmedi.
   panelden eklenir: **Email Routing → Routing rules**, `site` adresi → iletişim adresi.
 - **DMARC:** `_dmarc.kadirbasar.com` = `v=DMARC1; p=none` (9 Aralık 2026, API ile). Yalnız izler, hiçbir postayı
   engellemez. Rapor adresi (rua) yok; raporlar istenirse panelde **Email → DMARC Management** açılır.
-- **Deneme:** bildirim e-postası uçtan uca iletişim formuyla denenecek. Form Turnstile denetimi ister ve Claude'un bulut
-  ortamı Turnstile'a erişemez; deneme bir tarayıcıdan elle yapılır, sonuç panelde **Giden posta**'da görünür.
+- **Deneme (9 Aralık 2026, başarılı):** depo sahibi 15.47'de iletişim formuyla bir mesaj gönderdi. Bildirim e-postası
+  3 saniyede gönderildi ("sent", tek denemede) ve iletişim adresine ulaştı. Deneme mesajını depo sahibi
+  15.49'da panelden sildi (**İşlem kaydı**'nda "message.delete"). Form Turnstile ister ve Claude'un bulut ortamı
+  Turnstile'a erişemediği için deneme tarayıcıdan elle yapıldı.
 
 ## İlk içerik
 
@@ -182,6 +197,18 @@ panelden girilmiş gibidir: her biri için **İşlem kaydı**'nda bir "Kayıt ek
   konsol hatası yoktu. Canlıda görseller (26 dosya) boyut ve sağlama toplamıyla, veritabanı kayıtları sayılarıyla
   doğrulandı.
 
+## Yayından sonraki değişiklikler
+
+- **İmza logosu (9 Aralık 2026 16.32, `5ebfb20`, derleme `aff1e832`):** depo sahibinin verdiği logodaki imza vektöre
+  çevrildi. Altındaki "Türkçe öğretmeni" yazısı ve kırmızı çizgiler istek üzerine alınmadı. İmza sitenin üst bölümünde
+  site adının yerinde durur; rengi temanın yazı rengidir. Panelde **Ayarlar → Görünüm → Logo olarak imzamı göster**;
+  işaret kaldırılırsa eski yazı logosu görünür. Canlı veritabanında değişiklik gerekmedi: logo seçimi olmayan eski
+  Görünüm kaydı imzayla açılır. Alt bilgideki "KB" yuvarlağı ve sekme simgesi değişmedi.
+- **Sayfa önbelleği yayına bağlandı (aynı teslim):** yeni bir yayından sonra önbellekteki sayfalar en çok 2 dakika
+  daha eski stil dosyasını çağırabiliyordu. O dosya yayında artık yoktur (canlıda denetlendi: 404), sayfa stilsiz
+  görünürdü. Önbellek anahtarına derlemenin kimliği eklendi; yeni yayın eski kopyaları okumaz.
+- **Önizleme güncellenmedi:** aşağıda Kapanışta yapılacaklar.
+
 ## Diğer kayıtlar (gizli değil)
 
 - **D1:** `kadirbasar` (`d1b4ebf9-c6a8-4a3b-b015-812781c5f735`). Göçler 0001–0003 uygulandı (8 Aralık 2026).
@@ -190,7 +217,8 @@ panelden girilmiş gibidir: her biri için **İşlem kaydı**'nda bir "Kayıt ek
   giriş yalnız Google ile, oturum 24 saat. Google OAuth uygulaması "Testing" modunda; test kullanıcıları
   `ADMIN_EMAILS`'teki iki adres. Korunan adresler: `kadirbasar.com/yonetim` ve `kadirbasar.com/yonetim/*` (9 Aralık
   2026 14.56'da API ile eklendi). Yayın öncesi korunan `kadirbasar-production.kadirbasar.workers.dev` adresi,
-  workers.dev kapandıktan sonra 15.33'te çıkarıldı. Kural ve AUD değişmedi.
+  workers.dev kapandıktan sonra 15.33'te çıkarıldı. Kural ve AUD değişmedi. Depo sahibi 9 Aralık'ta
+  `kadirbasar.com/yonetim` adresinden Google ile girip panele ulaştı (**İşlem kaydı**'nda "auth.login").
 - **Turnstile:** site key `0x4AAAAAAGmiFrAvNu-AkB3G`, yalnız `kadirbasar.com` için.
 - **Yönlendirme kuralı:** **Rules → Redirect Rules → "www → kök adres"**: `www.kadirbasar.com` →
   `https://kadirbasar.com` ve aynı yol, 301, sorgu korunur (9 Aralık 2026 15.32).
@@ -200,10 +228,23 @@ panelden girilmiş gibidir: her biri için **İşlem kaydı**'nda bir "Kayıt ek
 
 - Cloudflare girişinin iki adımlı doğrulaması hocanın telefonuna taşınır, yeni kurtarma kodları hocaya verilir. Depo
   sahibi kendi girişiyle hesaba üye olarak davet edilir (**Manage Account → Members**).
-- Kurulum token'ı silinir.
+- Kurulum token'ı silinir (7 Ocak 2027'de kendiliğinden de sona erer).
 - Depo gizliye alınır; Workers Builds'in depoya erişmeye devam ettiği denetlenir.
-- DNSSEC açılır: Cloudflare'de **DNS → Settings → DNSSEC**, verilen DS kaydı Squarespace'te **DNS → DNSSEC** sayfasına
-  girilir.
-- Bildirim e-postası iletişim formuyla denenir (yukarıda E-posta).
-- Önizleme kopyası (alifatihkoybasi.com) depo sahibinin onayıyla kaldırılır.
-- KVKK metni bir hukukçuya okutulur.
+- Bu üç iş depo sahibinin onayıyla kapanışa bırakıldı (9 Aralık 2026).
+- DNSSEC: Cloudflare'de açıldı; DS kaydı Squarespace'e girilir (yukarıda "DNSSEC").
+- Önizleme kopyası (alifatihkoybasi.com) depo sahibinin onayıyla kaldırılır. İmza logosundan (`5ebfb20`) beri
+  önizleme güncellenmiyor: Claude'un bulut ortamı video kapaklarının sunucusuna (`i.ytimg.com`) ve alifatihkoybasi.com
+  deposuna erişemiyor.
+- KVKK metni bir hukukçuya okutulur (aşağıda).
+
+## Sonraya kalanlar
+
+Depo sahibinin kararıyla (9 Aralık 2026):
+
+- **Google Search Console** ilerleyen günlerde eklenir. Site doğrulanır (DNS'e bir TXT kaydı), site haritası
+  `https://kadirbasar.com/sitemap.xml` gönderilir.
+- **Depo sahibinin bakacakları:**
+  - Kitapların satın alma bağlantıları: **Kitaplar → kitap → Satın alma bağlantıları**.
+  - KVKK metninin bir hukukçuya okutulması: **Sayfa metinleri → KVKK aydınlatma metni**.
+  - Hocanın fotoğrafı: **Sayfa metinleri → Ana sayfa → Fotoğrafınız** ve **Sayfa metinleri → Hakkımda → Fotoğraf**.
+    Fotoğraf yoksa ana sayfada kitap kapakları görünür.

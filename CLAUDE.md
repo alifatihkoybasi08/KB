@@ -101,9 +101,11 @@ Bu durumda ya `npm install -g npm@11` ile npm'i güncelleyin ya da araçları do
   Builds bağlantısı, dört gizli değer (API ile; `HASH_SECRET`'in kopyası yok, depo sahibinin kararı), ad sunucularının
   Cloudflare'e çevrilmesi, `bildirim.kadirbasar.com`'da Email Routing ve DMARC (`p=none`), ilk içerik (`seed/`'deki
   gerçek kitaplar, videolar, sınavlar ve konular; satın alma bağlantıları depo sahibinin onayını bekliyor, kurulum
-  kaydında "İlk içerik"), alan adına geçiş ve www yönlendirmesi (kurulum kaydında "Siteye geçiş"). `STUDENT_EMAIL`
-  `"off"` (Workers Paid'e geçilmeyecek). Sırada: bildirim e-postasının iletişim formuyla denenmesi (Turnstile bu
-  oturumdan yüklenmez; deneme tarayıcıdan elle yapılır), DNSSEC (DS kaydı Squarespace'e girilir). Kapanış işleri
+  kaydında "İlk içerik"), alan adına geçiş ve www yönlendirmesi (kurulum kaydında "Siteye geçiş"), bildirim
+  e-postasının iletişim formuyla denenmesi (başarılı). `STUDENT_EMAIL` `"off"` (Workers Paid'e geçilmeyecek). DNSSEC
+  Cloudflare'de açık; sırada DS kaydının Squarespace'e girilmesi (değerler kurulum kaydında "DNSSEC"; depo sahibi
+  girer, sonra DNS'ten denetlenir). Google Search Console ve depo sahibinin bakacakları kurulum kaydında "Sonraya
+  kalanlar" bölümündedir. Kapanış işleri
   (Cloudflare girişindeki iki adımlı doğrulamanın hocaya devri dahil) kurulum kaydındadır. **Ana alan adında Email
   Routing açılmaz:** posta Google Workspace'tedir ([docs/YAYINA-ALMA.md](docs/YAYINA-ALMA.md) bölüm 4). Panel Email
   Routing'i ana alan adı için "misconfigured" gösterir; bu beklenir, panelin önerdiği düzeltme yapılmaz.
@@ -134,4 +136,5 @@ Bu durumda ya `npm install -g npm@11` ile npm'i güncelleyin ya da araçları do
   (yerleştirme) izin verildiği, liste dışı bir deneme yayınıyla doğrulanmalı (YAYINA-ALMA, yayın sonrası kontrol
   listesi). Örnek verideki yayın (`seed/canli-yayin.json`) yalnız yerel demo için bir yer tutucudur.
 - **Önizleme geçicidir.** Site canlıya alındı; önizlemenin site deposundan kaldırılması önerildi, depo sahibinin onayı
-  bekleniyor. Onay olmadan silinmez.
+  bekleniyor. Onay olmadan silinmez. Bulut oturumundan güncellenemiyor (video kapaklarının sunucusu `i.ytimg.com` ve
+  alifatihkoybasi.com deposu erişilemez); imza logosundan (`5ebfb20`) beri eski hâliyle duruyor.
