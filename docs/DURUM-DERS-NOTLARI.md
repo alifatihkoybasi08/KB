@@ -95,8 +95,12 @@ Ayrıntıların kesinleşeni işlendikçe buraya yazılır.
 
 - [x] Depo sahibine sorular (4 karar yukarıda)
 - [x] Diğer Claude hesabı için devir talimatı (sohbette verildi)
-- [ ] Yazı tipi seçimi: Türkçe harfli, okunaklı el yazısı (Fontsource paketleri; örneklerle karar)
-- [ ] Göç `0007_ders_notlari.sql`, ortak kurallar (`src/shared/notes.ts`), HTML temizleyici ve birim testleri
+- [x] Yazı tipi: **Kalam** (`@fontsource/kalam`, 400 ve 700; latin ve latin-ext, toplam ~68 KB). Altı aday
+      (Playpen Sans, Caveat, Kalam, Patrick Hand, Shantell Sans, Mali) Türkçe örnek metinle karşılaştırıldı; kalem
+      yazısına en çok benzeyen ve uzun metinde okunaklı kalan Kalam.
+- [x] Göç `0007_ders_notlari.sql`, ortak kurallar (`src/shared/notes.ts`), HTML temizleyici ve birim testleri
+      (`test/unit/notes.test.ts`, 24 test). D1'in 300 KB'lık bağlı parametreyi kabul ettiği canlıda salt okunur bir
+      sorguyla denendi (`SELECT length(?)`); metin sınırı 300.000 karakter.
 - [ ] Veri sorguları (`src/data/notes.ts`), sayfalar (`/ders-notlari`, `/ders-notlari/<not>`), site haritası, `noindex`
 - [ ] Defter görünümü (CSS) ve sayfalama ile çevirme betiği (`src/client/notebook.ts`)
 - [ ] Kopyalama ve yazdırma koruması
@@ -115,7 +119,8 @@ Ayrıntıların kesinleşeni işlendikçe buraya yazılır.
 
 ## Nerede kaldım
 
-10 Aralık 2026: istek değerlendirildi, kararlar alındı, devir talimatı verildi. Kod yazılmadı.
+10 Aralık 2026: göç, ortak kurallar ve temizleyici yazıldı (testleri geçiyor). Sırada herkese açık sayfalar ve
+defter.
 
 ## Devam ederken
 
