@@ -274,12 +274,34 @@ panelden girilmiş gibidir: her biri için **İşlem kaydı**'nda bir "Kayıt ek
     bulut ortamının engellediği istatistik adresi). Canlı veritabanına yazmayı denemek için bir soru cevaplandı
     ("Doğru!", toplam cevap 1). Sonra sorunun istatistiği panelin **İstatistiği sıfırla** düğmesiyle aynı yoldan
     sıfırlandı (15.47, **İşlem kaydı**'nda "kurulum" adıyla). Gönderim sırasında canlıda yayın yoktu.
+- **Soru setleri (10 Aralık 2026 20.54, `d81c3d3`, derleme `97bfb005`):** hoca soruları yayından önce panelde set
+  olarak hazırlar (**Canlı yayın → Soru setleri** ve **Canlı yayın → Set soruları**). Yayında **Canlı sohbet**
+  ekranındaki **Canlı soru** kartından seti seçip **Sırayla ver** der. Sette soru süresi yoksa sıradaki soru **Sıradaki
+  soru** düğmesiyle gelir. Süre varsa soru süre dolunca kapanır, sonucu sonuç süresi kadar görünür, sonra sıradaki soru
+  gelir; izleyiciler kalan süreyi görür (yazısı **Sayfa metinleri → Canlı soru → Geri sayımın yazısı**). Aynı
+  gönderimle video cevabı araştırması da (`bd3f2d4`, yalnız belge) `main`'e geçti.
+  - **Göç (19.42):** `0006_soru_setleri.sql` canlı veritabanına koddan önce uygulandı; üç tablo (`question_sets`,
+    `question_set_items`, `live_question_runs`) ve bir dizin denetlendi, üçü de boş. Sohbet odasının Durable Object
+    sınıfı aynı kaldığı için Durable Object göçü gerekmedi. Kayıtlı ayarlar varsayılanlarla birleştiği için geri sayımın
+    yazısı canlıda varsayılanıyla ("Kalan süre") gelir.
+  - **KVKK:** yeni kişisel veri toplanmıyor (setler yöneticinin içeriğidir; cevaplar canlı sorudaki gibi en çok 24
+    saat tutulur). Metin değişmedi.
+  - **Gönderim:** canlıda depo sahibinin "Canlı Yayın" adlı deneme yayını açıktı (16.20'de başladı; sohbet, engelleme,
+    canlı soru ve açık uçlu cevap denenmişti). Depo sahibi gerçek yayın olmadığını söyledi, gönderim bu yüzden
+    beklemedi.
+  - **Denetim (20.56):** deneme yayınının sayfası gerçek tarayıcıda masaüstü ve telefon boyutunda açıldı. Sayfa yeni
+    derlemenin dosyalarını yüklüyor; sohbet odası yeni kodla bağlandı, açık soruyu ve sohbetteki mesajları gösterdi.
+    Set sürmediği için geri sayım görünmüyor. Konsol hatası yalnız Claude'un bulut ortamının engellediği istatistik
+    adresi. Yeni panel adresleri (`/yonetim/icerik/soru-setleri`, `/yonetim/icerik/set-sorulari`, `…/soru-seti/…`)
+    Access girişine yönleniyor. Panel Access arkasında olduğu için set canlıda bu oturumdan başlatılamadı; depo sahibi
+    ilk yayında (ya da bir deneme yayınında) dener. YouTube adresleri bu ortamdan kapalı olduğu için oynatıcının sitede
+    açılması (yerleştirme izni) buradan denetlenemedi.
 - **Önizleme güncellenmedi:** aşağıda Kapanışta yapılacaklar.
 
 ## Diğer kayıtlar (gizli değil)
 
 - **D1:** `kadirbasar` (`d1b4ebf9-c6a8-4a3b-b015-812781c5f735`). Göçler: 0001–0003 8 Aralık 2026'da, 0004 10 Aralık
-  02.30'da, 0005 10 Aralık 15.42'de uygulandı.
+  02.30'da, 0005 10 Aralık 15.42'de, 0006 10 Aralık 19.42'de uygulandı.
 - **Durable Object:** `kadirbasar-production_ChatRoom` (sınıf `ChatRoom`, SQLite depolamalı, göç etiketi `v1`). Canlı
   sohbetin odaları; 9 Aralık 2026 20.46'daki yayınla kuruldu.
 - **R2:** `kadirbasar-uploads`, `kadirbasar-media`. Herkese kapalı; r2.dev adresi ve özel alan adı yok.

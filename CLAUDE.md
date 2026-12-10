@@ -106,7 +106,8 @@ Bu durumda ya `npm install -g npm@11` ile npm'i güncelleyin ya da araçları do
   hazırlar (**Canlı yayın → Soru setleri**, **Set soruları**). Yayında Canlı sohbet ekranında seti seçip "Sırayla ver"
   der, sorular sırayla gelir: sette süre varsa kendiliğinden (izleyici kalan süreyi görür), yoksa "Sıradaki soru"
   düğmesiyle (depo sahibinin cevabı: ikisi de). Kurallar ve zamanlayıcı [docs/MIMARI.md](docs/MIMARI.md) "Soru
-  setleri" bölümünde. Göç `0006` canlıya 10 Aralık'ta koddan önce uygulandı. Canlıda henüz set yok; ilk yayında denenir.
+  setleri" bölümünde. 10 Aralık'ta canlıya alındı (göç `0006` koddan önce; kurulum kaydında "Yayından sonraki
+  değişiklikler"). Canlıda henüz set yok; panel Access arkasında olduğu için set canlıda depo sahibince denenir.
 - **Video ile cevap (5. aşama) depo sahibinin kararını bekliyor.** İstek ve araştırma
   [docs/ASAMA-5-VIDEO-CEVAP.md](docs/ASAMA-5-VIDEO-CEVAP.md) dosyasında. Depo sahibi videoyu YouTube'a elle yükleyip
   bağlantıyı panele yapıştırmayı hoca için külfetli buldu; panelde tek düğmeyle yükleme araştırıldı (bölüm 4). YouTube'a
@@ -164,8 +165,12 @@ Bu durumda ya `npm install -g npm@11` ile npm'i güncelleyin ya da araçları do
   diye soruldu, cevap gelmedi.
 - **Canlı yayında yerleştirme denenmeli.** Kadir Hoca'nın kanalında canlı yayınların başka sitelerde oynatılmasına
   (yerleştirme) izin verildiği, liste dışı bir deneme yayınıyla doğrulanmalı (YAYINA-ALMA, yayın sonrası kontrol
-  listesi). Sohbet ve canlı soru da canlıda ilk kez bu deneme yayınında denenir (canlıda henüz yayın kaydı yok). Örnek
-  verideki yayın (`seed/canli-yayin.json`) yalnız yerel demo için bir yer tutucudur.
+  listesi). Depo sahibi 10 Aralık'ta canlıda bir deneme yayını açtı ("Canlı Yayın", 16.20): sohbet, engelleme, canlı
+  soru ve açık uçlu cevap denendi (İşlem kaydı). Soru setleri teslim edilirken sohbet bağlantısı ve açık soru yeni kodla
+  canlıda doğrulandı. Oynatıcının sitede açılıp açılmadığı Claude'un ortamından denenemiyor (YouTube adresleri kapalı);
+  depo sahibine soruldu. `YOUTUBE_API_KEY` girilmediği için site yayının başladığını ve bittiğini YouTube'dan
+  öğrenemez: yayın panelde **Yayını bitir** ile ya da başlangıcından 12 saat sonra kendiliğinden biter. Örnek verideki
+  yayın (`seed/canli-yayin.json`) yalnız yerel demo için bir yer tutucudur.
 - **Önizleme geçicidir.** Site canlıya alındı; önizlemenin site deposundan kaldırılması önerildi, depo sahibinin onayı
   bekleniyor. Onay olmadan silinmez. Bulut oturumundan güncellenemiyor (video kapaklarının sunucusu `i.ytimg.com` ve
   alifatihkoybasi.com deposu erişilemez); imza logosundan (`5ebfb20`) beri eski hâliyle duruyor.
