@@ -167,6 +167,7 @@ publicRoutes.get("/", async (c) => {
         social={chrome.social}
         data={{ books, videos, questions: questions.items, series }}
         quizReady={chrome.quizReady === true}
+        notesReady={chrome.notesReady === true}
       />
     </>,
     {

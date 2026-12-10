@@ -174,6 +174,8 @@ export function PublicLayout(props: {
   const nav = NAV.filter(
     (item) => (item.key !== "quiz" || props.chrome.quizReady) && (item.key !== "notes" || props.chrome.notesReady),
   );
+  // Yedi bağlantı (Kendini Dene ve Ders Notları ikisi birden açık): menü dar masaüstünde açılır menüye geçer.
+  const crowded = nav.length > 6;
   const year = new Date().getUTCFullYear();
 
   return (
@@ -250,11 +252,19 @@ export function PublicLayout(props: {
             </button>
           </div>
         ) : null}
-        <header class="site-header">
+        <header class={crowded ? "site-header site-header--crowded" : "site-header"}>
           <div class="container site-header__inner">
             <Logo name={site.name} tagline={site.tagline} signature={settings.appearance.signatureLogo} />
             <nav class="site-nav" aria-label="Ana menü">
-              <ul class={nav.length > 5 ? "site-nav__list site-nav__list--long" : "site-nav__list"}>
+              <ul
+                class={
+                  crowded
+                    ? "site-nav__list site-nav__list--long site-nav__list--crowded"
+                    : nav.length > 5
+                      ? "site-nav__list site-nav__list--long"
+                      : "site-nav__list"
+                }
+              >
                 {nav.map((item) => (
                   <li>
                     <a class="site-nav__link" href={item.href} aria-current={item.key === current ? "page" : undefined}>

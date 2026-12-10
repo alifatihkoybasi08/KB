@@ -10,6 +10,7 @@ import { putPublicImage } from "../lib/media.ts";
 import { SETTINGS_SCHEMAS, type Settings, type SettingsKey, saveSettingStatement } from "../lib/settings.ts";
 import { WEB_MANIFEST_PATH } from "../lib/web-manifest.ts";
 import { LIVE_PATH } from "../shared/live.ts";
+import { NOTES_PATH } from "../shared/notes.ts";
 import { QUIZ_PATH } from "../shared/quiz.ts";
 import { cleanInput } from "../shared/text.ts";
 import { isThemeId } from "../shared/themes.ts";
@@ -75,6 +76,7 @@ const ALL_PAGES = [
   "/kvkk",
   LIVE_PATH,
   QUIZ_PATH,
+  NOTES_PATH,
   // Ana ekran bilgisi: site adını, açıklamayı ve temanın renklerini taşır.
   WEB_MANIFEST_PATH,
 ];
@@ -123,10 +125,20 @@ export const PAGE_FORMS: SettingsForm[] = [
         kind: "text",
         max: 80,
         required: true,
-        hint: "Kendini Dene'de görünür bir kategoride yayında soru varken ana sayfadaki vurgulu şeritte görünür. Soru yokken şerit görünmez.",
+        hint: "Kendini Dene'de görünür bir kategoride yayında soru varken ana sayfadaki vurgulu şeritte görünür; soru yokken görünmez. Ders notları da yayındaysa şerit ikiye bölünür: solda Kendini Dene, sağda Ders notları.",
       },
       { name: "quizBandText", label: "Kendini Dene şeridi yazısı", kind: "textarea", max: 400, full: true, rows: 2 },
       { name: "quizBandButton", label: "Kendini Dene şeridinin düğmesi", kind: "text", max: 30, required: true },
+      {
+        name: "notesBandTitle",
+        label: "Ders notları şeridi başlığı",
+        kind: "text",
+        max: 80,
+        required: true,
+        hint: "Görünür bir kategoride yayında ders notu varken vurgulu şeridin sağ yarısında (telefonda altta) görünür; not yokken görünmez.",
+      },
+      { name: "notesBandText", label: "Ders notları şeridi yazısı", kind: "textarea", max: 400, full: true, rows: 2 },
+      { name: "notesBandButton", label: "Ders notları şeridinin düğmesi", kind: "text", max: 30, required: true },
       { name: "videosBandTitle", label: "Videolar bölümü başlığı", kind: "text", max: 80 },
       {
         name: "videosBandText",
@@ -647,6 +659,79 @@ export const PAGE_FORMS: SettingsForm[] = [
       },
       { name: "restartLabel", label: "Baştan çöz düğmesi", kind: "text", max: 30, required: true },
       { name: "allLabel", label: "Kategorilere dönüş bağlantısı", kind: "text", max: 40, required: true },
+    ],
+  },
+  {
+    key: "notes",
+    slug: "ders-notlari",
+    title: "Ders notları",
+    lead: "Ders notları sayfalarındaki yazılar. Notları ve kategorileri Ders notları → Notlar ve Kategoriler bölümünde eklersiniz.",
+    publicPath: NOTES_PATH,
+    // Site haritası "Google'da görünsün" ayarına bağlıdır.
+    purge: [NOTES_PATH, "/sitemap.xml"],
+    purgeSql: `SELECT '${NOTES_PATH}/' || slug AS path FROM notes WHERE status = 'published' ORDER BY updated_at DESC`,
+    fields: [
+      { name: "title", label: "Sayfanın başlığı", kind: "text", max: 60, required: true },
+      {
+        name: "introMd",
+        label: "Giriş yazısı",
+        kind: "markdown",
+        max: 2000,
+        full: true,
+        rows: 4,
+        hint: "İçindekiler sayfasında başlığın altında, defterin üstünde görünür. Boş bırakılabilir.",
+      },
+      {
+        name: "contentsTitle",
+        label: "İçindekiler başlığı",
+        kind: "text",
+        max: 60,
+        required: true,
+        hint: "Defterin ilk sayfasındaki başlık. Not sayfalarındaki geri dönüş bağlantısında da görünür.",
+      },
+      { name: "emptyText", label: "Not yokken gösterilen yazı", kind: "text", max: 200, required: true, full: true },
+      { name: "previousLabel", label: "Önceki sayfa düğmesi", kind: "text", max: 30, required: true },
+      { name: "nextLabel", label: "Sonraki sayfa düğmesi", kind: "text", max: 30, required: true },
+      {
+        name: "pageLabel",
+        label: "Sayfa numarasının yazısı",
+        kind: "text",
+        max: 20,
+        required: true,
+        hint: "Defterin altında sayılarla birlikte görünür; örnek: “Sayfa 3 / 8”.",
+      },
+      {
+        name: "nextNoteLabel",
+        label: "Notun sonundaki sonraki not bağlantısı",
+        kind: "text",
+        max: 40,
+        required: true,
+        hint: "Sonraki notun adıyla birlikte görünür; örnek: “Sonraki not: Paragrafta ana düşünce”.",
+      },
+      {
+        name: "plainLabel",
+        label: "Düz yazıya geçiş düğmesi",
+        kind: "text",
+        max: 30,
+        required: true,
+        hint: "El yazısını okumakta zorlanan ziyaretçi notları düz yazıyla okuyabilir; seçimi tarayıcısında saklanır.",
+      },
+      { name: "handLabel", label: "El yazısına dönüş düğmesi", kind: "text", max: 30, required: true },
+      {
+        name: "printText",
+        label: "Yazdırılmak istendiğinde gösterilen yazı",
+        kind: "text",
+        max: 200,
+        required: true,
+        full: true,
+        hint: "Notlar yazdırılamaz: yazdırılan kâğıtta yalnız bu yazı çıkar.",
+      },
+      {
+        name: "indexable",
+        label: "Google'da görünsün",
+        kind: "bool",
+        hint: "Kapalıyken ders notu sayfaları arama motorlarında çıkmaz ve site haritasında yer almaz; sitede yine okunur.",
+      },
     ],
   },
   {

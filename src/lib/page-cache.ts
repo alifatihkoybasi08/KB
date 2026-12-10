@@ -78,8 +78,20 @@ function browserCopy(stored: Response, state: "HIT" | "STALE"): Response {
   return response;
 }
 
-/** Yönetim panelinde bir içerik değişince ilgili sayfaların bu veri merkezindeki kopyası silinir. */
-export async function purgePages(origin: string, paths: string[]): Promise<void> {
+/**
+ * Bir istekte önbellekten silinen en çok sayfa. Ücretsiz planda bir istek Cache API'yi en çok 50 kez çağırabilir
+ * (dış istekler ve Cloudflare hizmetlerine yapılan çağrılarla ortak sınır); fazlası hata verir. Liste önemli
+ * sayfalardan başlar; sınırın dışında kalan sayfalar PUBLIC_CACHE_SECONDS dolunca kendiliğinden yenilenir.
+ */
+export const PURGE_LIMIT = 30;
+
+/**
+ * Yönetim panelinde bir içerik değişince ilgili sayfaların bu veri merkezindeki kopyası silinir. Aynı adres bir kez
+ * silinir; en çok PURGE_LIMIT adres.
+ */
+export async function purgePages(origin: string, paths: string[]): Promise<string[]> {
   const cache = caches.default;
-  await Promise.all(paths.map((path) => cache.delete(cacheKey(`${origin}${path}`))));
+  const unique = [...new Set(paths)].slice(0, PURGE_LIMIT);
+  await Promise.all(unique.map((path) => cache.delete(cacheKey(`${origin}${path}`))));
+  return unique;
 }

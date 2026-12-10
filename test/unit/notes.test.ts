@@ -1,6 +1,8 @@
 // Ders notlarının saf kuralları: yapıştırılan metnin temizlenmesi (izin listesi, kaçışlama, yapı düzeltme),
-// görsel anahtarları, sayfada gösterim ve düz yazı.
+// görsel anahtarları, sayfada gösterim, düz yazı ve paneldeki yazıların formları.
 import { describe, expect, it } from "vitest";
+import { findPageForm } from "../../src/admin/settings-forms.ts";
+import { DEFAULT_SETTINGS, SETTINGS_SCHEMAS } from "../../src/lib/settings.ts";
 import {
   isNoteImageKey,
   NOTE_LIMITS,
@@ -202,5 +204,35 @@ describe("gösterim ve düz yazı", () => {
 
   it("notun adresi", () => {
     expect(notePath("paragraf-yapisi")).toBe("/ders-notlari/paragraf-yapisi");
+  });
+});
+
+describe("panelde düzenlenen Ders notları yazıları", () => {
+  it("her yazı Sayfa metinleri → Ders notları formunda bir kez yer alır; formun sınırları şemayla aynı", () => {
+    const form = findPageForm("ders-notlari");
+    expect(form?.key).toBe("notes");
+    expect(form?.publicPath).toBe("/ders-notlari");
+    const names = (form?.fields ?? []).map((field) => field.name);
+    expect([...names].sort()).toEqual(Object.keys(DEFAULT_SETTINGS.notes).sort());
+    expect(new Set(names).size).toBe(names.length);
+    expect(form?.fields.find((field) => field.name === "indexable")?.kind).toBe("bool");
+    // Formun izin verdiği en uzun yazı şemanın kabul ettiğiyle aynı (fazlası kaydedilemezdi).
+    for (const field of form?.fields ?? []) {
+      if (field.kind === "bool") continue;
+      const long = "a".repeat(field.max ?? 0);
+      const value = { ...DEFAULT_SETTINGS.notes, [field.name]: long };
+      expect(SETTINGS_SCHEMAS.notes.safeParse(value).success, field.name).toBe(true);
+      expect(SETTINGS_SCHEMAS.notes.safeParse({ ...value, [field.name]: `${long}a` }).success, field.name).toBe(false);
+    }
+  });
+
+  it("ana sayfa şeridinin yazıları Sayfa metinleri → Ana sayfa formunda", () => {
+    const fields = findPageForm("ana-sayfa")?.fields ?? [];
+    const names = fields.map((field) => field.name);
+    expect(names).toEqual(expect.arrayContaining(["notesBandTitle", "notesBandText", "notesBandButton"]));
+    // Kendini Dene'nin yazılarından hemen sonra gelir (şeridin iki yarısı formda yan yana durur).
+    expect(names.indexOf("notesBandTitle")).toBe(names.indexOf("quizBandButton") + 1);
+    expect(fields.find((field) => field.name === "notesBandTitle")?.required).toBe(true);
+    expect(fields.find((field) => field.name === "notesBandButton")?.required).toBe(true);
   });
 });

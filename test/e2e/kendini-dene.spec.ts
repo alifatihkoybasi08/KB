@@ -1,6 +1,6 @@
 // Kendini Dene: ana sayfa şeridi, soruların tek tek çözülmesi, sonuç ve istatistik, sonuç özeti, kaldığı yerden devam,
 // deneme kategorisi (yalnız doğru mu yanlış mı), betik kapalıyken kullanım, panelden görselli soru ekleme ve
-// masaüstünde altı bağlantılı menü.
+// masaüstünde altı bağlantılı menü (yedi bağlantılısı test/e2e/ders-notlari.spec.ts'te).
 //
 // Örnek veri (seed/kendini-dene.json): "Yazım yanlışları" (6 soru; doğru cevap, açıklama ve istatistik görünür) ve
 // "Yazım kuralları denemesi" (3 soru; yalnız doğru mu yanlış mı görünür). İki proje aynı veritabanını kullanır: sayılar
@@ -429,6 +429,13 @@ test("masaüstünde altı bağlantılı menü tek satıra sığar; imza logosu k
     await page.setViewportSize({ width, height: 800 });
     await page.goto("/kendini-dene");
     await page.evaluate(() => document.fonts.ready);
+    // Örnek veride ders notları da yayında (yedi bağlantı, test/e2e/ders-notlari.spec.ts). Altı bağlantılı menü,
+    // sunucunun Ders Notları yokken ürettiği hâline çevrilerek ölçülür.
+    await page.evaluate(() => {
+      document.querySelector(".site-header")?.classList.remove("site-header--crowded");
+      document.querySelector(".site-nav__list")?.classList.remove("site-nav__list--crowded");
+      document.querySelector('.site-nav__link[href="/ders-notlari"]')?.parentElement?.remove();
+    });
     const measured = await page.evaluate(() => {
       const box = (selector: string) => document.querySelector(selector)?.getBoundingClientRect();
       const logo = box(".site-header .logo__signature");

@@ -108,14 +108,22 @@ Ayrıntıların kesinleşeni işlendikçe buraya yazılır.
 - [x] Kopyalama ve yazdırma koruması (yerelde denendi: kopyalama, sağ tık, Ctrl+S engelli; yazdırınca yalnız uyarı)
 - [x] Menüde "Ders Notları" (yayında not varken), ayarların şeması (`src/lib/settings.ts`: `notes` ve `home`'daki üç
       şerit alanı)
-- [ ] Ana sayfada ikiye bölünmüş şerit; panelde **Sayfa metinleri → Ders notları** formu ve ana sayfa formundaki üç
-      alan (`src/admin/settings-forms.ts`)
+- [x] Ana sayfada ikiye bölünmüş şerit (masaüstünde yan yana, başlık, yazı ve düğme aynı hizada; telefonda alt alta);
+      panelde **Sayfa metinleri → Ders notları** formu ve ana sayfa formundaki üç alan (`src/admin/settings-forms.ts`)
+- [x] Yedi bağlantılı menü (Kendini Dene ve Ders Notları ikisi birden açık): 1121 px'ten genişte yazı biraz küçülür,
+      961–1120 px'te menü açılır menüdür (`site-header--crowded`). Önceden 1440 px'te bile "Soru sor" düğmesi iki
+      satıra kırılıyordu.
+- [x] Önbellek silmeye üst sınır: bir istekte en çok 30 sayfa (`PURGE_LIMIT`, ücretsiz planda istek başına 50 Cache API
+      çağrısı). Not sayısı çok olunca sınırı aşan sayfalar 120 sn içinde kendiliğinden yenilenir.
 - [ ] Panel: kategoriler, notlar, metin düzenleyici (Word'den yapıştırma), resim ekleme, önbellek silme
 - [x] Yerel demo verisi: `seed/ders-notlari.json` (3 kategori, 4 özgün not: tablo, liste, fosforlu kalem, alıntı,
       ara çizgi) ve `seed/media/ders-notlari/paragraf-yapisi.png` (demo için çizilen şema); `scripts/seed.mjs`
       `seedNotes`
 - [ ] Testler: birim (temizleyici, Word dönüştürücü), entegrasyon (sayfalar, panel, görsel), e2e (sayfalama,
-      çevirme, telefon, kopyalama, yazdırma, şerit hizası)
+      çevirme, telefon, kopyalama, yazdırma, şerit hizası). Yazılanlar: `test/unit/notes.test.ts` (temizleyici ve
+      formlar), `test/integration/notes.test.ts` (menü, şerit, sayfalar, 404, Google ayarı, site haritası, önbellek),
+      `test/integration/page-cache.test.ts` (silme sınırı), `test/e2e/ders-notlari.spec.ts` (şerit hizası, yedi
+      bağlantılı menü). Eksik: panel, Word dönüştürücü, defterin e2e'si (sayfalama, çevirme, kopyalama, yazdırma).
 - [ ] Belgeler: kılavuz (Ders notları bölümü), MIMARI, README, CLAUDE.md
 - [ ] Ekran görüntüleri (masaüstü ve telefon), denetimlerin hepsi, teslim:
   1. canlıya göç `0007`;
@@ -126,9 +134,10 @@ Ayrıntıların kesinleşeni işlendikçe buraya yazılır.
 
 ## Nerede kaldım
 
-10 Aralık 2026, akşam: herkese açık sayfalar ve defter çalışıyor (yerelde `npm run db:reset` sonrası
-`/ders-notlari`). Derleme, Biome, üç tip denetimi ve Vitest (395 test) geçiyor; yeni işlere henüz test yazılmadı.
-Sırada: ana sayfa şeridi ve ayar formları, sonra panel.
+10 Aralık 2026, gece: herkese açık sayfalar, defter, ana sayfa şeridi, menü ve Sayfa metinleri formları bitti
+(yerelde `npm run db:reset` sonrası `/` ve `/ders-notlari`). Derleme, Biome, üç tip denetimi ve Vitest (405 test)
+geçiyor; e2e'de yalnız yeni ve değişen menü/şerit testleri çalıştırıldı (geçti). Sırada: panel (kaynaklar, metin
+düzenleyicisi, resim ekleme).
 
 Defterin nasıl çalıştığı (kalıcı belgelere, MIMARI'ye geçecek):
 

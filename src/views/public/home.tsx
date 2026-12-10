@@ -3,6 +3,7 @@ import type { BookSummary, QuestionSummary, Series, SocialLink, VideoSummary } f
 import { formatDuration } from "../../lib/format.ts";
 import { mediaUrl } from "../../lib/media.ts";
 import type { Settings } from "../../lib/settings.ts";
+import { NOTES_PATH } from "../../shared/notes.ts";
 import { QUIZ_PATH } from "../../shared/quiz.ts";
 import { Icon } from "../icon.tsx";
 import { BookCard, ExternalLabel, Markdown, Player, QuestionCard, SectionHead, VideoCard } from "./components.tsx";
@@ -12,6 +13,15 @@ export interface HomeData {
   videos: VideoSummary[];
   questions: QuestionSummary[];
   series: Series[];
+}
+
+/** Vurgulu şeridin bir yarısı (Kendini Dene ya da Ders notları). */
+interface BandHalf {
+  id: string;
+  title: string;
+  text: string;
+  button: string;
+  href: string;
 }
 
 function BookStack(props: { config: AppConfig; books: BookSummary[]; badge: string }) {
@@ -41,12 +51,33 @@ export function HomePage(props: {
   data: HomeData;
   /** Kendini Dene'de yayında soru var: vurgulu şerit görünür (soru yokken şerit boş bir sayfaya götürmesin diye yoktur). */
   quizReady: boolean;
+  /** Yayında ders notu var: şeridin öbür yarısı görünür. İkisi birden varken şerit dikey olarak ikiye bölünür. */
+  notesReady: boolean;
 }) {
   const { config, settings, data } = props;
   const home = settings.home;
   const heroImage = mediaUrl(config, home.heroImageKey);
   const youtube = props.social.find((link) => link.platform === "youtube");
   const [featured, ...others] = data.videos;
+  const halves: BandHalf[] = [];
+  if (props.quizReady) {
+    halves.push({
+      id: "kendini-dene-bandi-baslik",
+      title: home.quizBandTitle,
+      text: home.quizBandText,
+      button: home.quizBandButton,
+      href: QUIZ_PATH,
+    });
+  }
+  if (props.notesReady) {
+    halves.push({
+      id: "ders-notlari-bandi-baslik",
+      title: home.notesBandTitle,
+      text: home.notesBandText,
+      button: home.notesBandButton,
+      href: NOTES_PATH,
+    });
+  }
   return (
     <>
       <section class="hero" aria-labelledby="giris-baslik">
@@ -84,16 +115,20 @@ export function HomePage(props: {
         </section>
       ) : null}
 
-      {props.quizReady ? (
-        <section class="band band--highlight" aria-labelledby="kendini-dene-bandi-baslik">
-          <div class="container band__center">
-            <h2 id="kendini-dene-bandi-baslik">{home.quizBandTitle}</h2>
-            {home.quizBandText ? <p>{home.quizBandText}</p> : null}
-            <a class="button button--ink" href={QUIZ_PATH}>
-              {home.quizBandButton}
-            </a>
+      {halves.length > 0 ? (
+        <div class="band band--highlight">
+          <div class={`container band__split${halves.length > 1 ? " band__split--two" : ""}`}>
+            {halves.map((half) => (
+              <section class="band__center band__half" aria-labelledby={half.id}>
+                <h2 id={half.id}>{half.title}</h2>
+                {half.text ? <p>{half.text}</p> : null}
+                <a class="button button--ink" href={half.href}>
+                  {half.button}
+                </a>
+              </section>
+            ))}
           </div>
-        </section>
+        </div>
       ) : null}
 
       {featured ? (

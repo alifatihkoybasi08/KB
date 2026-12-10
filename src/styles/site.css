@@ -347,6 +347,34 @@ p {
   }
 }
 
+/* Menüde yedi bağlantı varken (Kendini Dene ve Ders Notları ikisi birden açıkken) yazı biraz küçülür ve aralıklar
+   ekranla birlikte büyür; 1120 px'e kadar menü telefondaki gibi açılır menüdür. Logo boyunu korur, "Soru sor"
+   düğmesi iki satıra kırılmaz. */
+@media (min-width: 1121px) {
+  .site-nav__list--crowded {
+    gap: clamp(12px, 2vw - 10px, 28px);
+  }
+
+  .site-nav__list--crowded .site-nav__link {
+    font-size: 0.875rem;
+    letter-spacing: 0.02em;
+  }
+}
+
+@media (min-width: 961px) and (max-width: 1120px) {
+  .site-header--crowded .site-header__inner {
+    min-height: 92px;
+  }
+
+  .site-header--crowded .site-nav {
+    display: none;
+  }
+
+  .site-header--crowded .mobile-nav {
+    display: block;
+  }
+}
+
 .social-link {
   display: inline-grid;
   place-items: center;
@@ -627,6 +655,38 @@ p {
   margin: 0;
   font-size: 1.2rem;
   font-weight: 600;
+}
+
+/* Ana sayfanın vurgulu şeridi. Kendini Dene ile Ders notları ikisi birden yayındayken şerit dikey olarak ikiye
+   bölünür: başlıklar, yazılar ve düğmeler iki yarımda aynı satırlarda durur (subgrid), aralarında ince bir çizgi
+   vardır. Telefonda yarımlar alt alta gelir. Yalnız biri yayındayken şerit eskisi gibi tek parçadır. */
+.band__split--two {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(3, auto);
+  row-gap: 14px;
+}
+
+.band__split--two .band__half {
+  grid-row: span 3;
+  grid-template-rows: subgrid;
+  padding-inline: clamp(16px, 4vw, 56px);
+}
+
+.band__half p {
+  text-wrap: pretty;
+}
+
+.band__split--two .band__half > h2 {
+  align-self: end;
+}
+
+.band__split--two .band__half > .button {
+  grid-row: 3;
+}
+
+.band__split--two .band__half + .band__half {
+  border-inline-start: 2px solid rgb(var(--ink-rgb) / 0.22);
 }
 
 /* ---------- Ana sayfa: giriş ---------- */
@@ -4929,6 +4989,29 @@ p {
 
   .facts dd {
     margin-bottom: 10px;
+  }
+
+  .band__split--two {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+    row-gap: 0;
+  }
+
+  .band__split--two .band__half {
+    grid-row: auto;
+    grid-template-rows: none;
+    padding-inline: 0;
+  }
+
+  .band__split--two .band__half > .button {
+    grid-row: auto;
+  }
+
+  .band__split--two .band__half + .band__half {
+    margin-top: 36px;
+    padding-top: 36px;
+    border-inline-start: 0;
+    border-top: 2px solid rgb(var(--ink-rgb) / 0.22);
   }
 }
 
