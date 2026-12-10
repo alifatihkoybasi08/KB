@@ -295,7 +295,9 @@ panelden girilmiş gibidir: her biri için **İşlem kaydı**'nda bir "Kayıt ek
     adresi. Yeni panel adresleri (`/yonetim/icerik/soru-setleri`, `/yonetim/icerik/set-sorulari`, `…/soru-seti/…`)
     Access girişine yönleniyor. Panel Access arkasında olduğu için set canlıda bu oturumdan başlatılamadı; depo sahibi
     ilk yayında (ya da bir deneme yayınında) dener. YouTube adresleri bu ortamdan kapalı olduğu için oynatıcının sitede
-    açılması (yerleştirme izni) buradan denetlenemedi.
+    açılması (yerleştirme izni) buradan denetlenemedi. Depo sahibi aynı akşam deneme yayınına herkese açık bir YouTube
+    canlı yayınının bağlantısını verdi; oynatıcı sitede 4–5 saat sorunsuz oynadı. Hocanın kendi kanalındaki
+    yerleştirme izni ilk gerçek ya da liste dışı deneme yayınında görülür.
 - **Önizleme güncellenmedi:** aşağıda Kapanışta yapılacaklar.
 
 ## Diğer kayıtlar (gizli değil)

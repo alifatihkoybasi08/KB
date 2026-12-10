@@ -102,6 +102,11 @@ Bu durumda ya `npm install -g npm@11` ile npm'i güncelleyin ya da araçları do
 
 ## Açık işler
 
+- **Ders notları yapılıyor.** Depo sahibinin isteği (10 Aralık): hocanın ders notları sitede spiral defter görünümünde
+  okunur; indirme, kopyalama ve yazdırma kapalıdır. Bölüm menüde ve ana sayfada (Kendini Dene şeridinin yarısında) yer
+  alır. İş `claude/exciting-darwin-sqy5ln` dalında yürüyor. Kararlar, tasarım ve nerede kalındığı o daldaki
+  `docs/DURUM-DERS-NOTLARI.md` dosyasında. Bu işin göçü canlıda değil; `main`'de sıradaki göç numarası (`0007`)
+  kullanılırsa bu iş kendi göçünü yeniden numaralar.
 - **Soru setleri (canlı yayın) yapıldı.** Depo sahibinin isteği (10 Aralık): hoca yayından önce panelde soru setleri
   hazırlar (**Canlı yayın → Soru setleri**, **Set soruları**). Yayında Canlı sohbet ekranında seti seçip "Sırayla ver"
   der, sorular sırayla gelir: sette süre varsa kendiliğinden (izleyici kalan süreyi görür), yoksa "Sıradaki soru"
@@ -167,10 +172,11 @@ Bu durumda ya `npm install -g npm@11` ile npm'i güncelleyin ya da araçları do
   (yerleştirme) izin verildiği, liste dışı bir deneme yayınıyla doğrulanmalı (YAYINA-ALMA, yayın sonrası kontrol
   listesi). Depo sahibi 10 Aralık'ta canlıda bir deneme yayını açtı ("Canlı Yayın", 16.20): sohbet, engelleme, canlı
   soru ve açık uçlu cevap denendi (İşlem kaydı). Soru setleri teslim edilirken sohbet bağlantısı ve açık soru yeni kodla
-  canlıda doğrulandı. Oynatıcının sitede açılıp açılmadığı Claude'un ortamından denenemiyor (YouTube adresleri kapalı);
-  depo sahibine soruldu. `YOUTUBE_API_KEY` girilmediği için site yayının başladığını ve bittiğini YouTube'dan
-  öğrenemez: yayın panelde **Yayını bitir** ile ya da başlangıcından 12 saat sonra kendiliğinden biter. Örnek verideki
-  yayın (`seed/canli-yayin.json`) yalnız yerel demo için bir yer tutucudur.
+  canlıda doğrulandı. Depo sahibi aynı yayına herkese açık bir YouTube canlı yayınının bağlantısını verdi; sitenin
+  oynatıcısı 4–5 saat sorunsuz oynadı (depo sahibinin bildirimi; YouTube adresleri Claude'un ortamından kapalı). Hocanın
+  kendi kanalındaki izin henüz görülmedi. `YOUTUBE_API_KEY` girilmediği için site yayının başladığını ve bittiğini
+  YouTube'dan öğrenemez: yayın panelde **Yayını bitir** ile ya da başlangıcından 12 saat sonra kendiliğinden biter.
+  Örnek verideki yayın (`seed/canli-yayin.json`) yalnız yerel demo için bir yer tutucudur.
 - **Önizleme geçicidir.** Site canlıya alındı; önizlemenin site deposundan kaldırılması önerildi, depo sahibinin onayı
   bekleniyor. Onay olmadan silinmez. Bulut oturumundan güncellenemiyor (video kapaklarının sunucusu `i.ytimg.com` ve
   alifatihkoybasi.com deposu erişilemez); imza logosundan (`5ebfb20`) beri eski hâliyle duruyor.
