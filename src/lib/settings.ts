@@ -21,8 +21,6 @@ export const SETTINGS_SCHEMAS = {
     heroImageAlt: text(200),
     booksTitle: text(80),
     booksIntro: text(400),
-    askBandTitle: text(80),
-    askBandText: text(400),
     quizBandTitle: text(80).min(1),
     quizBandText: text(400),
     quizBandButton: text(30).min(1),
@@ -182,8 +180,6 @@ export const DEFAULT_SETTINGS: Settings = {
     heroImageAlt: "Kadir Başar",
     booksTitle: "Kitaplarım",
     booksIntro: "Konu anlatımı, soru bankası ve deneme: hepsi ÖSYM'nin soru tarzına göre hazırlandı.",
-    askBandTitle: "Takıldığın bir soru mu var?",
-    askBandText: "Üye olmadan sor, fotoğrafını ekle. Cevapladığımda burada yayınlarım.",
     quizBandTitle: "Yazım yanlışını bulabilir misin?",
     quizBandText:
       "Tabelalar, broşürler, ilanlar: günlük hayatta karşına çıkan yazım yanlışlarını yakala. Her sorudan sonra doğru cevabı ve açıklamasını gör.",

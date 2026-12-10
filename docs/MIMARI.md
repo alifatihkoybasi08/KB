@@ -331,8 +331,8 @@ cevaplanan, görselli ya da görselsiz. Sorular kategorilere ayrılır (`quiz_ca
   `/kendini-dene/<kategori>` kategorinin yayındaki bütün sorularını listeler. İkisi de herkese aynıdır ve önbelleğe
   alınır. Doğru şık, kabul edilen cevaplar, açıklama ve sayılar sayfada yoktur (`src/data/quiz.ts` onları okumaz);
   yalnız cevabın yanıtıyla gelir. Görselin genişliği ve yüksekliği sayfada yazılıdır: görsel yüklenirken sayfa
-  kaymaz. Menüdeki bağlantı ve ana sayfanın şeridi, görünür bir kategoride yayında soru varsa çizilir; yoksa ana
-  sayfada "Soru sor" şeridi kalır.
+  kaymaz. Menüdeki bağlantı ve ana sayfanın şeridi, görünür bir kategoride yayında soru varsa çizilir; yoksa ikisi
+  de çizilmez (boş bir sayfaya götürmezler). Ana sayfada "Soru sor" şeridi yoktur; Soru sor menüde ve üst çubuktadır.
 - **Tarayıcı** (`src/client/quiz.ts`, yalnız bu sayfalarda yüklenir): soruları tek tek gösterir ("Soru 3 / 12",
   adres `#soru-3`), cevabı sayfa yenilenmeden gönderir ve sonucu kartta açar. Cevaplar yalnız bu tarayıcıda
   saklanır (`localStorage`, sunucuya gitmez): dönen ziyaretçi kaldığı sorudan devam eder, son sorudan sonra sonuç

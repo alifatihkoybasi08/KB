@@ -225,13 +225,14 @@ const ASK_BAND = 'aria-labelledby="soru-bandi-baslik"';
 const NAV_LINK = 'href="/kendini-dene"';
 
 describe("Kendini Dene sayfaları", () => {
-  it("yayında sorusu yokken menüde ve ana sayfada görünmez; soru yayınlanınca Soru sor şeridinin yerini alır", async () => {
+  it("yayında sorusu yokken menüde ve ana sayfada görünmez; ana sayfada Soru sor şeridi hiç yoktur", async () => {
     const visitor = new Browser();
     const home = async () => (await visitor.get("/")).text();
 
     let html = await home();
-    expect(html).toContain(ASK_BAND);
+    expect(html).not.toContain(ASK_BAND);
     expect(html).not.toContain(QUIZ_BAND);
+    expect(html).not.toContain("band--highlight");
     expect(html).not.toContain(NAV_LINK);
     const empty = await visitor.get("/kendini-dene");
     expect(empty.status).toBe(200);

@@ -39,7 +39,7 @@ export function HomePage(props: {
   settings: Settings;
   social: SocialLink[];
   data: HomeData;
-  /** Kendini Dene'de yayında soru var: vurgulu şerit Kendini Dene'ye götürür (yoksa Soru sor'a). */
+  /** Kendini Dene'de yayında soru var: vurgulu şerit görünür (soru yokken şerit boş bir sayfaya götürmesin diye yoktur). */
   quizReady: boolean;
 }) {
   const { config, settings, data } = props;
@@ -94,18 +94,7 @@ export function HomePage(props: {
             </a>
           </div>
         </section>
-      ) : (
-        // "Soru sor" menüde ve üst çubukta da var; Kendini Dene'de soru yokken şerit boş bir sayfaya götürmesin.
-        <section class="band band--highlight" aria-labelledby="soru-bandi-baslik">
-          <div class="container band__center">
-            <h2 id="soru-bandi-baslik">{home.askBandTitle}</h2>
-            {home.askBandText ? <p>{home.askBandText}</p> : null}
-            <a class="button button--ink" href="/soru-sor">
-              Soru sor
-            </a>
-          </div>
-        </section>
-      )}
+      ) : null}
 
       {featured ? (
         <section class="band band--ink" aria-labelledby="videolar-baslik">

@@ -228,6 +228,6 @@ describe("sayfalardan kaldırılan yazılar ve düğmeler", () => {
     // Soru-Cevap: başlığın altında açıklama yazısı yok.
     const questions = await main("/sorular");
     expect(questions).not.toContain("page-head__lead");
-    expect(questions).not.toContain(DEFAULT_SETTINGS.home.askBandText);
+    expect(questions).not.toContain("Üye olmadan sor, fotoğrafını ekle.");
   });
 });

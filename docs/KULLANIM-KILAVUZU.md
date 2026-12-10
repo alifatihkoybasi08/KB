@@ -257,7 +257,7 @@ Soru kartının yazıları ve canlı sorunun iki ayarı **Sayfa metinleri → Ca
 
 Ziyaretçilerin kendini sınadığı bölümdür. Günlük hayattan bir görsel (tabela, broşür, ilan) ve “Görseldeki ifadenin doğru yazımı hangisidir?” gibi bir soru gösterirsiniz; ziyaretçi şıklardan birini seçer ya da cevabını yazar, sonra doğru cevabı, açıklamanızı ve hangi şıkkı kaç kişinin seçtiğini görür. Sorular kategorilere ayrılır (ör. “Yazım yanlışları”, ileride “KPSS deneme sınavı”).
 
-Ana sayfadaki vurgulu şerit ve üst menüdeki **Kendini Dene** bağlantısı, sitede görünen bir kategoride yayında en az bir soru varken görünür. Soru yokken şeritte soru sorma çağrısı durur.
+Ana sayfadaki vurgulu şerit ve üst menüdeki **Kendini Dene** bağlantısı, sitede görünen bir kategoride yayında en az bir soru varken görünür; soru yokken ikisi de görünmez. Ziyaretçiler size **Soru sor** sayfasından, menüdeki ve üst çubuktaki bağlantıyla ulaşır.
 
 ### Kategoriler
 
