@@ -913,6 +913,15 @@ p {
   margin-top: 0;
 }
 
+/* Kendini Dene sorusunun istatistiği (formun ardından; şık sonuçları canlı sorudaki listeyle aynı). */
+.quiz-stats {
+  margin-top: 28px;
+}
+
+.quiz-stats .meta-list {
+  margin-top: 0;
+}
+
 .badge--planned {
   background: var(--lime);
 }

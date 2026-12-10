@@ -369,6 +369,12 @@ test("öğretmen panelden kategori ve görselli soru ekler; görsel yüklenmeden
     .toBe("1600x1200");
   await expect(page.locator("#istatistik")).toContainText("Henüz cevap yok.");
   await expect(page.locator("#istatistik").getByRole("button", { name: "İstatistiği sıfırla" })).toBeDisabled();
+  // İstatistik bölümü kaydet düğmelerine yapışmaz: formdan sonraki diğer bölümler gibi araya boşluk girer.
+  const gap = await page.locator("#istatistik").evaluate((section) => {
+    const form = section.previousElementSibling;
+    return form ? section.getBoundingClientRect().top - form.getBoundingClientRect().bottom : null;
+  });
+  expect(gap).toBeGreaterThanOrEqual(24);
 
   // Sitede: kategori listelenir, soru kategorinin varsayılan soru metniyle ve küçültülmüş görselle görünür.
   const visitor = await browser.newContext();

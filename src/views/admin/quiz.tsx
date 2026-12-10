@@ -35,7 +35,7 @@ export function QuizStatsSection(props: {
   const percents = sharePercents(counts);
   const correct = isQuizLetter(row.correct) ? QUIZ_LETTERS.indexOf(row.correct) : -1;
   return (
-    <section class="form-section" id="istatistik" aria-labelledby="istatistik-baslik">
+    <section class="form-section quiz-stats" id="istatistik" aria-labelledby="istatistik-baslik">
       <h2 class="form-section__title" id="istatistik-baslik">
         İstatistik
       </h2>
