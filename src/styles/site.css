@@ -4136,6 +4136,734 @@ p {
   color: var(--muted);
 }
 
+/* ---------- Ders notları (src/views/public/notes.tsx, src/client/notebook.ts) ---------- */
+
+/* Defterin ölçüleri. Yazının satır aralığı kâğıdın çizgi aralığına eşittir; başlıklar, listeler, tablolar ve
+   görseller de bu aralığın katları kadar yer kaplar. Böylece yazı her sayfada çizgilerin üstüne oturur.
+   Sayfadaki çizgi sayısı ekranın yüksekliğinden çıkar (en az 12, en çok 22): defter ekrana sığar. */
+.notebook {
+  --nb-line: 30px;
+  --nb-size: 1.1875rem;
+  --nb-font: "Kalam", var(--font);
+  --nb-lines: 18;
+  --nb-h: calc(var(--nb-line) * var(--nb-lines));
+  /* Sayfanın üstünde iki, altında bir çizgilik boşluk; yazı kenar çizgisinin sağında başlar. */
+  --nb-head: calc(var(--nb-line) * 2);
+  --nb-foot: var(--nb-line);
+  --nb-margin: 54px;
+  --nb-margin-line: 40px;
+  --nb-end: 22px;
+  /* Spiralin delikleri için sırt tarafında bırakılan pay. */
+  --nb-spiral: 24px;
+  /* Çizginin, satırın üstünden uzaklığı: harfler çizgiye basar. */
+  --nb-rule-at: 21px;
+  --nb-rule: rgb(var(--ink-rgb) / 0.15);
+  /* Sayfa penceresinin yazının çevresinde bıraktığı pay (harflerin taşan uçları kesilmesin) ve sütun arası. */
+  --nb-bleed-top: 12px;
+  --nb-bleed-x: 6px;
+  --nb-gap: 48px;
+}
+
+@supports (height: round(down, 100px, 7px)) {
+  .notebook {
+    --nb-h: clamp(
+      calc(var(--nb-line) * 12),
+      round(down, calc(100svh - 220px), var(--nb-line)),
+      calc(var(--nb-line) * 22)
+    );
+  }
+}
+
+.notebook [hidden] {
+  display: none;
+}
+
+/* Metin seçilemez, sürüklenemez; telefonda basılı tutunca görsel kaydetme menüsü açılmaz. */
+.notebook__sheet,
+.notebook__book {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.notebook__tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 auto 18px;
+}
+
+.notebook--spread .notebook__tools,
+.notebook--spread .notebook__pager {
+  max-width: 1080px;
+}
+
+.notebook--single .notebook__tools,
+.notebook--single .notebook__pager,
+.notebook__sheet {
+  max-width: 720px;
+}
+
+.notebook__back {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45em;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.notebook__back:hover {
+  text-decoration: underline;
+}
+
+.notebook__font {
+  margin-left: auto;
+}
+
+/* Kâğıt: beyaz zemin, çizgiler (yazının başladığı yerden son satıra kadar) ve kenar çizgisi. */
+.notebook__paper {
+  position: relative;
+  isolation: isolate;
+  background: var(--paper);
+  box-shadow:
+    0 1px 2px rgb(var(--ink-rgb) / 0.12),
+    0 14px 30px rgb(var(--ink-rgb) / 0.1);
+}
+
+.notebook__paper::before {
+  content: "";
+  position: absolute;
+  inset: var(--nb-head) 0 var(--nb-foot);
+  z-index: -1;
+  background-image: linear-gradient(to bottom, transparent calc(100% - 1px), var(--nb-rule) calc(100% - 1px));
+  background-position: 0 calc(var(--nb-rule-at) - var(--nb-line) + 1px);
+  background-size: 100% var(--nb-line);
+  pointer-events: none;
+}
+
+.notebook__paper::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--nb-margin-line);
+  z-index: -1;
+  width: 2px;
+  background: var(--accent);
+  opacity: 0.32;
+  pointer-events: none;
+}
+
+/* Betik kapalıyken (ya da defter kurulana kadar) not tek uzun kâğıtta okunur. */
+.notebook__sheet {
+  margin-inline: auto;
+  padding: var(--nb-head) var(--nb-end) var(--nb-foot) var(--nb-margin);
+  border-radius: 6px;
+}
+
+/* Defter kurulurken uzun kâğıt bir sayfa boyunda kalır: sayfa önce uzayıp sonra kısalmaz. */
+.notebook--loading .notebook__sheet {
+  max-height: calc(var(--nb-head) + var(--nb-h) + var(--nb-foot));
+  overflow: hidden;
+}
+
+/* Defter kurulunca asıl metin görünmez olur ama sayfada kalır: ekran okuyucular onu okur. */
+.notebook--paged .notebook__sheet {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Yazı. Satır aralığı her yerde bir çizgidir; boşluklar da çizgi katlarıdır. */
+.notebook__text {
+  color: var(--ink);
+  font-family: var(--nb-font);
+  font-size: var(--nb-size);
+  font-weight: 400;
+  line-height: var(--nb-line);
+  overflow-wrap: anywhere;
+  orphans: 2;
+  widows: 2;
+}
+
+.notebook--plain .notebook__text {
+  --nb-font: var(--font);
+  font-size: calc(var(--nb-size) - 0.125rem);
+  font-weight: 500;
+}
+
+.notebook__text :is(p, ul, ol, li, blockquote, table, figure) {
+  margin: 0;
+}
+
+.notebook__text :is(h1, h2, h3, h4) {
+  margin: var(--nb-line) 0 0;
+  font-family: inherit;
+  font-weight: 700;
+  line-height: var(--nb-line);
+  letter-spacing: 0.01em;
+  text-wrap: pretty;
+  break-after: avoid;
+}
+
+.notebook__text h1,
+.notebook__text h2 {
+  font-size: 1.3em;
+}
+
+.notebook__text h3 {
+  font-size: 1.15em;
+}
+
+.notebook__text h4 {
+  font-size: 1em;
+}
+
+/* Notun ya da İçindekiler'in başlığı kırmızı kalemle, kategorisi üstünde küçük harflerle. */
+.notebook__text .notebook__title {
+  margin-top: 0;
+  color: var(--accent);
+  font-size: 1.45em;
+}
+
+.notebook__category {
+  color: var(--muted);
+  font-size: 0.9em;
+}
+
+.notebook__aside {
+  color: var(--muted);
+}
+
+.notebook__text strong {
+  font-weight: 700;
+}
+
+.notebook__text u {
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+}
+
+.notebook__text :is(sub, sup) {
+  font-size: 0.72em;
+  line-height: 0;
+}
+
+.notebook__text .vurgu {
+  color: var(--accent);
+}
+
+/* Fosforlu kalem. */
+.notebook__text mark {
+  padding-inline: 0.12em;
+  border-radius: 3px;
+  background: rgb(var(--highlight-rgb) / 0.7);
+  color: inherit;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+.notebook__text .orta {
+  text-align: center;
+}
+
+.notebook__text :is(ul, ol) {
+  padding-left: 1.5em;
+}
+
+.notebook__text li::marker {
+  color: var(--accent);
+}
+
+.notebook__text blockquote {
+  padding-left: 14px;
+  border-left: 3px solid rgb(var(--highlight-rgb) / 0.9);
+}
+
+/* Ara çizgi: bir satırlık boşluğun ortasında kısa bir kalem çizgisi. */
+.notebook__text hr {
+  height: var(--nb-line);
+  margin: 0;
+  border: 0;
+  background: linear-gradient(var(--ink), var(--ink)) center / 34% 2px no-repeat;
+  opacity: 0.45;
+}
+
+/* Tablo: satır çizgileri kâğıdın çizgileridir, satır yüksekliği çizgi aralığının katıdır. Kenarlar gölgeyle
+   çizilir (yer kaplamaz). */
+.notebook__text table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.92em;
+}
+
+.notebook__text :is(th, td) {
+  padding: 0 8px;
+  border: 0;
+  overflow-wrap: break-word;
+  box-shadow: inset 0 -2px 0 rgb(var(--ink-rgb) / 0.38);
+  text-align: left;
+  vertical-align: top;
+}
+
+.notebook__text :is(th, td) + :is(th, td) {
+  box-shadow:
+    inset 0 -2px 0 rgb(var(--ink-rgb) / 0.38),
+    inset 2px 0 0 rgb(var(--ink-rgb) / 0.38);
+}
+
+.notebook__text th {
+  font-weight: 700;
+}
+
+.notebook__text tr {
+  break-inside: avoid;
+}
+
+/* Sayfaya sığmayan geniş tablo (betik işaretler): yazı küçülür, uzun sözcükler bölünür. */
+.notebook__text table[data-sik] {
+  font-size: 0.78em;
+}
+
+.notebook__text table[data-sik] :is(th, td) {
+  padding: 0 4px;
+  overflow-wrap: anywhere;
+}
+
+/* Görsel ortada, yüksekliği çizgi aralığının katı (betik ölçer: data-satir); sığmazsa oranı korunarak küçülür. */
+.notebook__text img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin-inline: auto;
+  border-radius: 3px;
+  pointer-events: none;
+}
+
+/* Betik kapalıyken uzun kâğıttaki görsel en çok yarım ekran boyundadır. */
+.notebook__sheet img {
+  max-height: 50vh;
+  width: auto;
+  object-fit: contain;
+}
+
+.notebook__flow img[data-satir] {
+  width: auto;
+  object-fit: contain;
+}
+
+.notebook__flow img[data-satir="1"] {
+  height: calc(var(--nb-line) * 1);
+}
+
+.notebook__flow img[data-satir="2"] {
+  height: calc(var(--nb-line) * 2);
+}
+
+.notebook__flow img[data-satir="3"] {
+  height: calc(var(--nb-line) * 3);
+}
+
+.notebook__flow img[data-satir="4"] {
+  height: calc(var(--nb-line) * 4);
+}
+
+.notebook__flow img[data-satir="5"] {
+  height: calc(var(--nb-line) * 5);
+}
+
+.notebook__flow img[data-satir="6"] {
+  height: calc(var(--nb-line) * 6);
+}
+
+.notebook__flow img[data-satir="7"] {
+  height: calc(var(--nb-line) * 7);
+}
+
+.notebook__flow img[data-satir="8"] {
+  height: calc(var(--nb-line) * 8);
+}
+
+.notebook__flow img[data-satir="9"] {
+  height: calc(var(--nb-line) * 9);
+}
+
+.notebook__flow img[data-satir="10"] {
+  height: calc(var(--nb-line) * 10);
+}
+
+.notebook__flow img[data-satir="11"] {
+  height: calc(var(--nb-line) * 11);
+}
+
+.notebook__flow img[data-satir="12"] {
+  height: calc(var(--nb-line) * 12);
+}
+
+.notebook__flow img[data-satir="13"] {
+  height: calc(var(--nb-line) * 13);
+}
+
+.notebook__flow img[data-satir="14"] {
+  height: calc(var(--nb-line) * 14);
+}
+
+.notebook__flow img[data-satir="15"] {
+  height: calc(var(--nb-line) * 15);
+}
+
+.notebook__flow img[data-satir="16"] {
+  height: calc(var(--nb-line) * 16);
+}
+
+.notebook__flow img[data-satir="17"] {
+  height: calc(var(--nb-line) * 17);
+}
+
+.notebook__flow img[data-satir="18"] {
+  height: calc(var(--nb-line) * 18);
+}
+
+.notebook__flow img[data-satir="19"] {
+  height: calc(var(--nb-line) * 19);
+}
+
+.notebook__flow img[data-satir="20"] {
+  height: calc(var(--nb-line) * 20);
+}
+
+.notebook__flow img[data-satir="21"] {
+  height: calc(var(--nb-line) * 21);
+}
+
+.notebook__flow img[data-satir="22"] {
+  height: calc(var(--nb-line) * 22);
+}
+
+.notebook__flow img[data-satir="23"] {
+  height: calc(var(--nb-line) * 23);
+}
+
+.notebook__flow img[data-satir="24"] {
+  height: calc(var(--nb-line) * 24);
+}
+
+.notebook__flow img[data-satir="25"] {
+  height: calc(var(--nb-line) * 25);
+}
+
+.notebook__flow img[data-satir="26"] {
+  height: calc(var(--nb-line) * 26);
+}
+
+.notebook__flow img[data-satir="27"] {
+  height: calc(var(--nb-line) * 27);
+}
+
+.notebook__flow img[data-satir="28"] {
+  height: calc(var(--nb-line) * 28);
+}
+
+.notebook__flow img[data-satir="29"] {
+  height: calc(var(--nb-line) * 29);
+}
+
+.notebook__flow img[data-satir="30"] {
+  height: calc(var(--nb-line) * 30);
+}
+
+.notebook__text a {
+  color: inherit;
+  text-decoration-color: rgb(var(--ink-rgb) / 0.45);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 4px;
+}
+
+.notebook__text a:hover {
+  color: var(--accent);
+}
+
+/* Klavyeyle gelinen bağlantı defterde işaretlenir (asıl bağlantı görünmez metindedir). */
+.notebook__flow a.is-focused {
+  border-radius: 3px;
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.notebook__end {
+  margin-top: var(--nb-line);
+}
+
+/* İçindekiler. */
+.notebook-contents h3 {
+  color: var(--accent);
+}
+
+.notebook-contents__list {
+  padding-left: 2em;
+}
+
+.notebook-contents__list li::marker {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.notebook-contents__list a {
+  font-weight: 700;
+}
+
+.notebook-contents__summary {
+  display: block;
+  color: var(--muted);
+  font-size: 0.9em;
+}
+
+/* Defter: iki yana açılmış (masaüstü) ya da tek sayfa (dar ekran). Sayfalar betikle kurulur. */
+.notebook__book {
+  position: relative;
+  margin-inline: auto;
+}
+
+.notebook--spread .notebook__book {
+  max-width: 1080px;
+}
+
+.notebook--single .notebook__book {
+  max-width: 720px;
+  padding-left: 12px;
+}
+
+.notebook__spread {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  perspective: 2600px;
+}
+
+.notebook--single .notebook__spread {
+  grid-template-columns: minmax(0, 1fr);
+  perspective: 1600px;
+}
+
+.notebook__page {
+  padding: var(--nb-head) var(--nb-end) var(--nb-foot) var(--nb-margin);
+}
+
+/* Sırta doğru hafif bir gölge: defter ortadan kıvrılıyormuş gibi. */
+.notebook__page--left {
+  padding-right: calc(var(--nb-end) + var(--nb-spiral));
+  border-radius: 6px 0 0 6px;
+  box-shadow:
+    inset -18px 0 18px -18px rgb(var(--ink-rgb) / 0.22),
+    0 1px 2px rgb(var(--ink-rgb) / 0.12),
+    0 14px 30px rgb(var(--ink-rgb) / 0.1);
+}
+
+.notebook__page--right,
+.notebook__page--single {
+  padding-left: calc(var(--nb-spiral) + var(--nb-margin));
+  border-radius: 0 6px 6px 0;
+  box-shadow:
+    inset 18px 0 18px -18px rgb(var(--ink-rgb) / 0.22),
+    0 1px 2px rgb(var(--ink-rgb) / 0.12),
+    0 14px 30px rgb(var(--ink-rgb) / 0.1);
+}
+
+.notebook__page--right::after,
+.notebook__page--single::after {
+  left: calc(var(--nb-spiral) + var(--nb-margin-line));
+}
+
+/* Sayfa penceresi: notun bütün sayfaları yan yana sütunlardır, pencere yalnız birini gösterir. */
+.notebook__window {
+  height: calc(var(--nb-h) + var(--nb-bleed-top));
+  margin: calc(-1 * var(--nb-bleed-top)) calc(-1 * var(--nb-bleed-x)) 0;
+  overflow: hidden;
+}
+
+.notebook__flow {
+  height: 100%;
+  padding: var(--nb-bleed-top) var(--nb-bleed-x) 0;
+  column-count: 1;
+  column-gap: var(--nb-gap);
+  column-fill: auto;
+}
+
+/* Notun sonundaki işaret: kendinden sonra yeni bir sütun açar, sayfa sayısı onun yerinden okunur. */
+.notebook__tail {
+  height: 1px;
+  break-before: column;
+}
+
+.notebook__page--blank .notebook__window {
+  visibility: hidden;
+}
+
+.notebook__number {
+  position: absolute;
+  bottom: 4px;
+  right: var(--nb-end);
+  color: var(--muted);
+  font-family: var(--nb-font);
+  font-size: 0.95rem;
+}
+
+.notebook__page--left .notebook__number {
+  right: auto;
+  left: 14px;
+}
+
+/* Spiral: sırttaki halkalar ve sayfaların delikleri. */
+.notebook__spiral {
+  position: absolute;
+  top: 18px;
+  bottom: 18px;
+  left: 50%;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  width: 46px;
+  margin-left: -23px;
+  pointer-events: none;
+}
+
+.notebook--single .notebook__spiral {
+  left: 12px;
+  width: 30px;
+  margin-left: -16px;
+}
+
+/* Halka: iki sayfanın deliğinden geçen tel (deliklerin üstünde). */
+.notebook__ring {
+  position: relative;
+  height: 14px;
+  border: 3px solid rgb(var(--ink-deep-rgb) / 0.8);
+  border-radius: 7px;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.6);
+}
+
+.notebook__ring::before,
+.notebook__ring::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  z-index: -1;
+  width: 9px;
+  height: 9px;
+  margin-top: -4.5px;
+  border-radius: 50%;
+  background: rgb(var(--ink-deep-rgb) / 0.45);
+}
+
+.notebook__ring::before {
+  left: 1px;
+}
+
+.notebook__ring::after {
+  right: 1px;
+}
+
+.notebook--single .notebook__ring::before {
+  display: none;
+}
+
+/* Çevrilen yaprak: önünde ve arkasında birer sayfa. Boştayken görünmez ama yerini korur (betik sayfasını önceden
+   hazırlar). */
+.notebook__leaf {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 2;
+  transform-style: preserve-3d;
+  pointer-events: none;
+}
+
+.notebook__leaf--next {
+  left: 50%;
+  right: 0;
+  transform-origin: left center;
+}
+
+.notebook__leaf--prev {
+  left: 0;
+  right: 50%;
+  transform-origin: right center;
+}
+
+.notebook--single .notebook__leaf {
+  left: 12px;
+  right: 0;
+  transform-origin: left center;
+}
+
+.notebook__leaf--idle {
+  visibility: hidden;
+}
+
+.notebook__face {
+  position: absolute;
+  inset: 0;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+}
+
+.notebook__face--back {
+  transform: rotateY(180deg);
+}
+
+.notebook__pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 20px auto 0;
+}
+
+.notebook__status {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.95rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.notebook__turn:disabled {
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+.notes-intro {
+  margin-top: 18px;
+}
+
+.notes-intro p:last-child {
+  margin-bottom: 0;
+}
+
+/* Yalnız kırıntı yolu olan sayfa başı (notun başlığı defterin içindedir). */
+.page-head--slim {
+  padding-bottom: 0;
+}
+
+.section--notebook {
+  padding-top: 8px;
+}
+
+/* Yazdırma uyarısı yalnız kâğıtta görünür; ders notu sayfası yazdırılınca sayfanın yerine o çıkar. */
+.print-guard {
+  display: none;
+}
+
 /* ---------- Küçük ekranlar ---------- */
 
 @media (max-width: 960px) {
@@ -4204,6 +4932,28 @@ p {
   }
 }
 
+@media (max-width: 640px) {
+  .notebook {
+    --nb-line: 28px;
+    --nb-size: 1.0625rem;
+    --nb-margin: 34px;
+    --nb-margin-line: 24px;
+    --nb-end: 14px;
+    --nb-spiral: 16px;
+    --nb-head: 42px;
+    --nb-rule-at: 19px;
+  }
+
+  .notebook__turn-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -4215,6 +4965,18 @@ p {
 }
 
 @media print {
+  body[data-no-print] > :not(.print-guard) {
+    display: none !important;
+  }
+
+  body[data-no-print] > .print-guard {
+    display: block;
+    margin: 48px;
+    color: var(--ink);
+    font-size: 18pt;
+    font-weight: 700;
+  }
+
   .announcement,
   .live-pop,
   .site-header,

@@ -5,6 +5,7 @@ import type { Announcement, SocialLink } from "../../data/public.ts";
 import { ASSETS } from "../../generated/assets.ts";
 import type { Settings } from "../../lib/settings.ts";
 import { WEB_MANIFEST_PATH } from "../../lib/web-manifest.ts";
+import { NOTES_PATH } from "../../shared/notes.ts";
 import { QUIZ_PATH } from "../../shared/quiz.ts";
 import { type ThemeId, themeOrDefault } from "../../shared/themes.ts";
 import { Icon, type IconName } from "../icon.tsx";
@@ -21,9 +22,21 @@ export interface Chrome {
    * göre çizilir. Hata sayfasının yedek verisinde yoktur (menüde görünmez).
    */
   quizReady?: boolean;
+  /** Ders notlarında görünür bir kategoride yayında not var mı: menüdeki "Ders Notları" ve ana sayfa şeridi için. */
+  notesReady?: boolean;
 }
 
-export type NavKey = "home" | "about" | "books" | "videos" | "questions" | "quiz" | "ask" | "contact" | "none";
+export type NavKey =
+  | "home"
+  | "about"
+  | "books"
+  | "videos"
+  | "questions"
+  | "quiz"
+  | "notes"
+  | "ask"
+  | "contact"
+  | "none";
 
 export interface PageMeta {
   /** Sekme başlığı (site adı sona eklenir). Ana sayfada site adıyla başlar. */
@@ -40,6 +53,8 @@ export interface PageMeta {
   chat?: boolean;
   /** Kendini Dene sayfası: soruları tek tek gösteren betik yüklenir (src/client/quiz.ts). */
   quiz?: boolean;
+  /** Ders notları sayfası: defter betiği yüklenir (src/client/notebook.ts), sayfa yazdırılamaz. */
+  notebook?: boolean;
   nav?: NavKey;
 }
 
@@ -50,6 +65,8 @@ const NAV: { key: NavKey; href: string; label: string }[] = [
   { key: "questions", href: "/sorular", label: "Soru-Cevap" },
   // Yalnız yayında sorusu varken görünür (Chrome.quizReady): menü boş bir sayfaya götürmez.
   { key: "quiz", href: QUIZ_PATH, label: "Kendini Dene" },
+  // Yalnız yayında notu varken görünür (Chrome.notesReady).
+  { key: "notes", href: NOTES_PATH, label: "Ders Notları" },
   { key: "contact", href: "/iletisim", label: "İletişim" },
 ];
 
@@ -154,7 +171,9 @@ export function PublicLayout(props: {
   const canonical = absoluteUrl(config, meta.path);
   const image = meta.image ? absoluteUrl(config, meta.image) : null;
   const current = meta.nav ?? "none";
-  const nav = NAV.filter((item) => item.key !== "quiz" || props.chrome.quizReady);
+  const nav = NAV.filter(
+    (item) => (item.key !== "quiz" || props.chrome.quizReady) && (item.key !== "notes" || props.chrome.notesReady),
+  );
   const year = new Date().getUTCFullYear();
 
   return (
@@ -183,6 +202,7 @@ export function PublicLayout(props: {
         <script type="module" src={ASSETS.siteJs} />
         {meta.chat ? <script type="module" src={ASSETS.chatJs} /> : null}
         {meta.quiz ? <script type="module" src={ASSETS.quizJs} /> : null}
+        {meta.notebook ? <script type="module" src={ASSETS.notebookJs} /> : null}
         {meta.turnstile && config.turnstile.mode !== "off" ? (
           <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer />
         ) : null}
@@ -198,7 +218,7 @@ export function PublicLayout(props: {
           <script type="application/ld+json">{raw(jsonLdScript(data))}</script>
         ))}
       </head>
-      <body>
+      <body data-no-print={meta.notebook ? "" : undefined}>
         <a class="skip-link" href="#icerik">
           İçeriğe geç
         </a>

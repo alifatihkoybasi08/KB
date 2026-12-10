@@ -1,0 +1,50 @@
+{
+  "_kaynak": "ÖRNEK. Yalnız yerel demo içindir, canlıya taşınmaz. Notlar bu demo için yazıldı; şema (seed/media/ders-notlari) da demo için çizildi. Gerçek notlar panelden (Ders notları → Notlar) eklenir.",
+  "categories": [
+    {
+      "slug": "sozcukte-anlam",
+      "name": "Sözcükte anlam",
+      "description": "Gerçek, yan ve mecaz anlam; eş ve zıt anlamlı sözcükler.",
+      "notes": [
+        {
+          "slug": "gercek-yan-mecaz-anlam",
+          "title": "Gerçek, yan ve mecaz anlam",
+          "summary": "Bir sözcüğün cümlede kazandığı anlamları örneklerle ayırt etmek.",
+          "body": "<h2>Gerçek anlam</h2><p>Sözcüğün akla ilk gelen, sözlükteki ilk anlamıdır. Sözcük bu anlamda kullanıldığında cümleyi okuyan herkes aynı şeyi anlar.</p><ul><li><strong>Gözüne</strong> toz kaçtı, ovuşturup durdu.</li><li>Kışın <strong>soğuk</strong> sudan uzak dur.</li><li>Çocuk <strong>ağzını</strong> açıp dişlerini gösterdi.</li></ul><h2>Yan anlam</h2><p>Sözcüğün gerçek anlamıyla bağını koparmadan kazandığı yeni anlamdır. Çoğu zaman bir nesnenin parçası, insan ya da hayvan organlarına benzetilerek adlandırılır.</p><ul><li>Masanın <strong>ayağı</strong> kırılmış.</li><li>İğnenin <strong>gözüne</strong> ipliği geçiremedim.</li><li>Dağın <strong>eteğinde</strong> küçük bir köy var.</li></ul><h2>Mecaz anlam</h2><p>Sözcüğün gerçek anlamından tamamen uzaklaşıp benzetme yoluyla kazandığı anlamdır.</p><ul><li>Arkadaşına çok <strong>soğuk</strong> davrandı. (ilgisiz, sevimsiz)</li><li>Bu işte hiç <strong>gözü</strong> yok. (isteği)</li><li>Onun <strong>ağzı</strong> sıkıdır, sır vermez.</li></ul><p><mark>Mecaz anlamın gerçek anlamla bağı çoğu zaman bir benzetmedir.</mark> Soğuk havanın insanı üşütmesi gibi soğuk bir davranış da insanı uzaklaştırır.</p><h3>Karşılaştırma</h3><table><thead><tr><th>Sözcük</th><th>Gerçek</th><th>Yan</th><th>Mecaz</th></tr></thead><tbody><tr><td>ağız</td><td>Ağzını aç.</td><td>Şişenin ağzı</td><td>Ağzı sıkı biri</td></tr><tr><td>göz</td><td>Gözüne toz kaçtı.</td><td>Dolabın üst gözü</td><td>Bu işte gözü yok.</td></tr><tr><td>sıcak</td><td>Sıcak çorba</td><td>—</td><td>Sıcak bir karşılama</td></tr></tbody></table><p><span class=\"vurgu\">Dikkat:</span> \"Hangisinde altı çizili sözcük mecaz anlamda kullanılmıştır?\" sorusunda önce sözcüğün gerçek anlamını düşünün. Cümlede o anlam yoksa yan ya da mecaz anlama bakın.</p><h3>Kısa tekrar</h3><ol><li>Gerçek anlam: sözlükteki ilk anlam.</li><li>Yan anlam: gerçek anlamla bağı kopmayan yeni anlam.</li><li>Mecaz anlam: gerçek anlamdan uzaklaşan, benzetmeye dayanan anlam.</li></ol>"
+        },
+        {
+          "slug": "es-ve-zit-anlamli-sozcukler",
+          "title": "Eş ve zıt anlamlı sözcükler",
+          "summary": "Yazılışı farklı, anlamı aynı ya da karşıt olan sözcükler.",
+          "body": "<h2>Eş anlamlı sözcükler</h2><p>Yazılışları farklı, anlamları aynı olan sözcüklerdir. Cümlede birbirinin yerine kullanılabilirler; cümlenin anlamı değişmez.</p><ul><li>siyah – kara</li><li>yanıt – cevap</li><li>sınav – imtihan</li><li>doktor – hekim</li><li>okul – mektep</li></ul><p>Örnek: Sınavın <strong>yanıtlarını</strong> yarın açıklayacaklar. = Sınavın <strong>cevaplarını</strong> yarın açıklayacaklar.</p><h2>Zıt anlamlı sözcükler</h2><p>Anlamca birbirinin karşıtı olan sözcüklerdir.</p><ul><li>uzun – kısa</li><li>zengin – yoksul</li><li>girmek – çıkmak</li><li>erken – geç</li></ul><p><mark>Olumsuzluk eki almış sözcük zıt anlamlı sayılmaz.</mark> \"Gelmek – gelmemek\" ya da \"güzel – güzel değil\" çiftleri zıt anlamlı değildir; bunlar olumlu ve olumsuz biçimlerdir.</p><h2>Sesteş sözcükler</h2><p>Yazılışları aynı, anlamları farklı olan sözcüklerdir.</p><ul><li><strong>yüz</strong>: doksan dokuzdan sonra gelen sayı</li><li><strong>yüz</strong>: başın ön bölümü</li><li><strong>yüz</strong>: \"yüzmek\" eyleminin kökü</li></ul><p><span class=\"vurgu\">Not:</span> Sesteş sözcükler aynı kökten gelmez. Bir sözcüğün yan ve mecaz anlamlarını sesteşlikle karıştırmayın: \"masanın ayağı\" ile \"insanın ayağı\" aynı sözcüktür.</p>"
+        }
+      ]
+    },
+    {
+      "slug": "paragraf",
+      "name": "Paragraf",
+      "description": "Ana düşünce, yardımcı düşünceler ve paragrafın yapısı.",
+      "notes": [
+        {
+          "slug": "paragrafta-ana-dusunce",
+          "title": "Paragrafta ana düşünce",
+          "summary": "Yazarın okura asıl vermek istediği mesajı bulmanın yolları.",
+          "body": "<p>Her paragraf bir düşünceyi anlatmak için yazılır. Yazarın okura vermek istediği bu temel mesaja <strong>ana düşünce</strong> denir. Paragraftaki öbür cümleler ana düşünceyi açıklar, örneklendirir ya da destekler.</p><h2>Paragrafın yapısı</h2><p><img src=\"paragraf-yapisi.png\" alt=\"Paragrafın yapısı: giriş cümlesi, gelişme cümleleri ve sonuç cümlesi alt alta üç kutu.\"></p><ul><li><strong>Giriş cümlesi:</strong> Konuyu açar; genellikle \"bu yüzden, ama, çünkü\" gibi bağlayıcı sözlerle başlamaz.</li><li><strong>Gelişme cümleleri:</strong> Konuyu açıklar, örnekler verir.</li><li><strong>Sonuç cümlesi:</strong> Düşünceyi toparlar; ana düşünce çoğu zaman buradadır.</li></ul><h2>Ana düşünce nasıl bulunur?</h2><ol><li>Paragrafın konusunu bulun: \"Ne anlatılıyor?\"</li><li>Yazarın bu konudaki görüşünü bulun: \"Ne söylemek istiyor?\"</li><li>Seçenekleri paragrafın bütününe uygulayın. Yalnız bir cümleyi karşılayan seçenek ana düşünce olamaz.</li></ol><blockquote><p>Ana düşünce paragrafın bütününü kapsar. Yardımcı düşünceler ise ana düşünceyi destekleyen ayrıntılardır.</p></blockquote><h3>Örnek</h3><p>Kitap okumak yalnızca bilgi edinmenin değil, düşünmenin de yoludur. Okuduğumuz her satır, kendi yaşantımızla karşılaştırdığımız yeni bir bakış açısı sunar. Bu karşılaştırmalar zamanla bizi daha sorgulayıcı yapar. Demek ki okumak, insanın kendi aklını eğitmesidir.</p><p><span class=\"vurgu\">Ana düşünce:</span> <mark>Okumak, insanın düşünme becerisini geliştirir.</mark></p><p><span class=\"vurgu\">Yardımcı düşünceler:</span> Okuduklarımızı yaşantımızla karşılaştırırız; bu karşılaştırmalar bizi sorgulayıcı yapar.</p><h3>Sık yapılan hatalar</h3><ul><li>Paragraftaki en çarpıcı cümleyi ana düşünce sanmak.</li><li>Paragrafta geçmeyen ama doğru olan bir yargıyı seçmek.</li><li>Yalnızca giriş cümlesine bakıp karar vermek.</li></ul><p>Soruda \"yazarın asıl anlatmak istediği\", \"vurgulanmak istenen\" ya da \"paragraftan çıkarılabilecek en kapsamlı yargı\" gibi sözler geçiyorsa ana düşünce soruluyor demektir.</p><hr><p class=\"orta\"><strong>Unutma:</strong> Ana düşünce tek cümleyle söylenebilir.</p>"
+        }
+      ]
+    },
+    {
+      "slug": "yazim-kurallari",
+      "name": "Yazım kuralları",
+      "description": "Büyük harflerin kullanımı ve sık karıştırılan yazımlar.",
+      "notes": [
+        {
+          "slug": "buyuk-harflerin-kullanimi",
+          "title": "Büyük harflerin kullanımı",
+          "summary": "Cümle başı, özel adlar, unvanlar, kurum adları ve tarihler.",
+          "body": "<h2>Cümle büyük harfle başlar</h2><p>İki noktadan sonra cümle niteliğinde bir söz gelirse o da büyük harfle başlar: Annem bir kez daha söyledi: <mark>Y</mark>arın erken kalk.</p><h2>Özel adlar büyük harfle başlar</h2><ul><li>Kişi adları ve soyadları: Ayşe Yılmaz, Yunus Emre</li><li>Ülke, il ve ilçe adları: Türkiye, Eskişehir, Ürgüp</li><li>Kurum ve kuruluş adlarının her sözcüğü: Türk Dil Kurumu</li><li>Unvanlar ve saygı sözleri, özel adla kullanıldığında: Doktor Ali Bey, Ayşe Hanım</li></ul><h2>Tarihler</h2><p>Belirli bir tarih bildiren ay ve gün adları büyük harfle başlar: 29 Ekim 1923 Pazartesi.</p><p><span class=\"vurgu\">Ama</span> belirli bir tarih bildirmiyorsa küçük harfle yazılır: Her pazartesi toplantı yapılır.</p><h3>Yanlış ve doğru</h3><table><thead><tr><th>Yanlış</th><th>Doğru</th></tr></thead><tbody><tr><td>ankara'ya gittim.</td><td>Ankara'ya gittim.</td></tr><tr><td>Her Pazartesi kurs var.</td><td>Her pazartesi kurs var.</td></tr><tr><td>türk dil kurumu</td><td>Türk Dil Kurumu</td></tr><tr><td>ayşe hanım geldi.</td><td>Ayşe Hanım geldi.</td></tr></tbody></table><p><span class=\"vurgu\">Dikkat:</span> Dünya, Güneş ve Ay sözcükleri gök cismi olarak kullanıldığında büyük harfle başlar: Dünya, Güneş'in çevresinde döner. Başka anlamlarda küçük harfle yazılır: Bütün dünya bu haberi konuşuyor.</p>"
+        }
+      ]
+    }
+  ]
+}

@@ -4,6 +4,7 @@ import type { Context } from "hono";
 import { html } from "hono/html";
 import type { Child } from "hono/jsx";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
+import { notesReadyQuery } from "../data/notes.ts";
 import {
   type Announcement,
   announcementQuery,
@@ -32,11 +33,12 @@ export function sendHtml(
 
 export async function loadChrome(c: Ctx): Promise<Chrome> {
   const db = c.env.DB;
-  const [settingsRows, announcementRows, socialRows, quizRows] = await db.batch<unknown>([
+  const [settingsRows, announcementRows, socialRows, quizRows, notesRows] = await db.batch<unknown>([
     settingsQuery(db),
     announcementQuery(db, nowIso()),
     socialLinksQuery(db),
     quizReadyQuery(db),
+    notesReadyQuery(db),
   ]);
   return {
     config: c.var.config,
@@ -45,6 +47,7 @@ export async function loadChrome(c: Ctx): Promise<Chrome> {
     social: (socialRows?.results ?? []) as SocialLink[],
     previewTheme: previewThemeFromUrl(c.req.url),
     quizReady: ((quizRows?.results ?? [])[0] as { ready?: number } | undefined)?.ready === 1,
+    notesReady: ((notesRows?.results ?? [])[0] as { ready?: number } | undefined)?.ready === 1,
   };
 }
 

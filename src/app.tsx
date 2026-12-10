@@ -19,6 +19,7 @@ import { DEFAULT_SETTINGS } from "./lib/settings.ts";
 import { adminRoutes } from "./routes/admin.tsx";
 import { chatRoutes } from "./routes/chat.ts";
 import { liveRoutes } from "./routes/live.tsx";
+import { notesRoutes } from "./routes/notes.tsx";
 import { publicRoutes } from "./routes/public.tsx";
 import { quizRoutes } from "./routes/quiz.tsx";
 import { siteRoutes } from "./routes/site.ts";
@@ -156,6 +157,7 @@ export function createApp() {
   app.route("/", liveRoutes);
   app.route("/", chatRoutes);
   app.route("/", quizRoutes);
+  app.route("/", notesRoutes);
   app.route("/yonetim", adminRoutes);
   app.route("/", publicRoutes);
 

@@ -24,6 +24,9 @@ export const SETTINGS_SCHEMAS = {
     quizBandTitle: text(80).min(1),
     quizBandText: text(400),
     quizBandButton: text(30).min(1),
+    notesBandTitle: text(80).min(1),
+    notesBandText: text(400),
+    notesBandButton: text(30).min(1),
     videosBandTitle: text(80),
     videosBandText: text(600),
     questionsTitle: text(80),
@@ -158,6 +161,22 @@ export const SETTINGS_SCHEMAS = {
     restartLabel: text(30).min(1),
     allLabel: text(40).min(1),
   }),
+  notes: z.object({
+    /** Ders notları sayfasının başlığı (menüdeki ad sitenin yapısıdır, değişmez). */
+    title: text(60).min(1),
+    introMd: text(2000),
+    contentsTitle: text(60).min(1),
+    emptyText: text(200).min(1),
+    previousLabel: text(30).min(1),
+    nextLabel: text(30).min(1),
+    pageLabel: text(20).min(1),
+    nextNoteLabel: text(40).min(1),
+    plainLabel: text(30).min(1),
+    handLabel: text(30).min(1),
+    printText: text(200).min(1),
+    /** Kapalıyken ders notu sayfaları arama motorlarına kapalıdır ve site haritasında yer almaz. */
+    indexable: z.boolean(),
+  }),
 } as const;
 
 export type SettingsKey = keyof typeof SETTINGS_SCHEMAS;
@@ -186,6 +205,10 @@ export const DEFAULT_SETTINGS: Settings = {
     quizBandText:
       "Tabelalar, broşürler, ilanlar: günlük hayatta karşına çıkan yazım yanlışlarını yakala. Her sorudan sonra doğru cevabı ve açıklamasını gör.",
     quizBandButton: "Kendini Dene",
+    notesBandTitle: "Ders notlarım",
+    notesBandText:
+      "Derste tuttuğum notları defterimden olduğu gibi paylaşıyorum: konu özetleri, tablolar ve örneklerle sayfa sayfa.",
+    notesBandButton: "Ders Notları",
     videosBandTitle: "Derslerim",
     videosBandText:
       "ALES ve DGS Türkçe konularını baştan sona anlattığım ücretsiz ders serileri: sözcükte anlamdan sözel mantığa, her konu soru çözümüyle birlikte.",
@@ -329,6 +352,20 @@ export const DEFAULT_SETTINGS: Settings = {
     unansweredLabel: "Cevaplanmadı",
     restartLabel: "Baştan çöz",
     allLabel: "Bütün kategoriler",
+  },
+  notes: {
+    title: "Ders Notları",
+    introMd: "",
+    contentsTitle: "İçindekiler",
+    emptyText: "Henüz not eklenmedi. Yakında burada olacak.",
+    previousLabel: "Önceki sayfa",
+    nextLabel: "Sonraki sayfa",
+    pageLabel: "Sayfa",
+    nextNoteLabel: "Sonraki not",
+    plainLabel: "Düz yazı",
+    handLabel: "El yazısı",
+    printText: "Ders notları yazdırılamaz. Notları sitede okuyabilirsiniz.",
+    indexable: true,
   },
 };
 

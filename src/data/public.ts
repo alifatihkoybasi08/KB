@@ -1,5 +1,6 @@
 // Herkese açık sayfaların veritabanı sorguları. Yalnız yayında olan kayıtlar döner.
 import { likePattern } from "../lib/db.ts";
+import { notesSitemapQuery } from "./notes.ts";
 import { quizSitemapQuery } from "./quiz.ts";
 
 export interface Announcement {
@@ -425,8 +426,12 @@ export async function getPublishedQuestion(
   return { question, images: images.results };
 }
 
-export async function sitemapEntries(db: D1Database): Promise<{ path: string; lastmod: string | null }[]> {
-  const [books, videos, questions, quiz] = await db.batch<{ path: string; lastmod: string | null }>([
+/** Site haritasının kayıtlara bağlı adresleri. notes: ders notları dizinlensin mi (Sayfa metinleri → Ders notları). */
+export async function sitemapEntries(
+  db: D1Database,
+  options: { notes: boolean } = { notes: true },
+): Promise<{ path: string; lastmod: string | null }[]> {
+  const [books, videos, questions, quiz, notes] = await db.batch<{ path: string; lastmod: string | null }>([
     db.prepare("SELECT '/yayinlar/' || slug AS path, updated_at AS lastmod FROM books WHERE status = 'published'"),
     db.prepare("SELECT '/videolar/' || slug AS path, updated_at AS lastmod FROM videos WHERE status = 'published'"),
     db.prepare(
@@ -434,11 +439,14 @@ export async function sitemapEntries(db: D1Database): Promise<{ path: string; la
     ),
     // Kendini Dene: soru varsa giriş sayfası ve sorusu olan görünür kategoriler.
     quizSitemapQuery(db),
+    // Ders notları: not varsa İçindekiler ve yayındaki her not.
+    notesSitemapQuery(db),
   ]);
   return [
     ...(books?.results ?? []),
     ...(videos?.results ?? []),
     ...(questions?.results ?? []),
     ...(quiz?.results ?? []),
+    ...(options.notes ? (notes?.results ?? []) : []),
   ];
 }

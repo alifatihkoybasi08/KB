@@ -121,7 +121,9 @@ siteRoutes.get("/sitemap.xml", async (c) => {
     path,
     lastmod: null as string | null,
   }));
-  const entries = [...fixed, ...(await sitemapEntries(c.env.DB))];
+  // Ders notları "Google'da görünsün" kapalıyken site haritasında yer almaz (Sayfa metinleri → Ders notları).
+  const settings = await loadSettings(c.env.DB);
+  const entries = [...fixed, ...(await sitemapEntries(c.env.DB, { notes: settings.notes.indexable }))];
   const body = [
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',

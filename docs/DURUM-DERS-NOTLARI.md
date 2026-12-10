@@ -101,12 +101,19 @@ Ayrıntıların kesinleşeni işlendikçe buraya yazılır.
 - [x] Göç `0007_ders_notlari.sql`, ortak kurallar (`src/shared/notes.ts`), HTML temizleyici ve birim testleri
       (`test/unit/notes.test.ts`, 24 test). D1'in 300 KB'lık bağlı parametreyi kabul ettiği canlıda salt okunur bir
       sorguyla denendi (`SELECT length(?)`); metin sınırı 300.000 karakter.
-- [ ] Veri sorguları (`src/data/notes.ts`), sayfalar (`/ders-notlari`, `/ders-notlari/<not>`), site haritası, `noindex`
-- [ ] Defter görünümü (CSS) ve sayfalama ile çevirme betiği (`src/client/notebook.ts`)
-- [ ] Kopyalama ve yazdırma koruması
-- [ ] Menü, ana sayfada ikiye bölünmüş şerit, ayarlar ve sayfa metinleri
+- [x] Veri sorguları (`src/data/notes.ts`), sayfalar (`src/routes/notes.tsx`, `src/views/public/notes.tsx`), site
+      haritası, `noindex` (not yokken ya da "Google'da görünsün" kapalıyken)
+- [x] Defter görünümü (`src/styles/site.css`, "Ders notları") ve sayfalama ile çevirme betiği
+      (`src/client/notebook.ts`). Yerelde masaüstünde, telefonda, düz yazıda ve betik kapalıyken gözle denendi.
+- [x] Kopyalama ve yazdırma koruması (yerelde denendi: kopyalama, sağ tık, Ctrl+S engelli; yazdırınca yalnız uyarı)
+- [x] Menüde "Ders Notları" (yayında not varken), ayarların şeması (`src/lib/settings.ts`: `notes` ve `home`'daki üç
+      şerit alanı)
+- [ ] Ana sayfada ikiye bölünmüş şerit; panelde **Sayfa metinleri → Ders notları** formu ve ana sayfa formundaki üç
+      alan (`src/admin/settings-forms.ts`)
 - [ ] Panel: kategoriler, notlar, metin düzenleyici (Word'den yapıştırma), resim ekleme, önbellek silme
-- [ ] Yerel demo verisi (`seed/`): özgün örnek notlar (tablo, liste, fosforlu kalem, görsel)
+- [x] Yerel demo verisi: `seed/ders-notlari.json` (3 kategori, 4 özgün not: tablo, liste, fosforlu kalem, alıntı,
+      ara çizgi) ve `seed/media/ders-notlari/paragraf-yapisi.png` (demo için çizilen şema); `scripts/seed.mjs`
+      `seedNotes`
 - [ ] Testler: birim (temizleyici, Word dönüştürücü), entegrasyon (sayfalar, panel, görsel), e2e (sayfalama,
       çevirme, telefon, kopyalama, yazdırma, şerit hizası)
 - [ ] Belgeler: kılavuz (Ders notları bölümü), MIMARI, README, CLAUDE.md
@@ -119,8 +126,21 @@ Ayrıntıların kesinleşeni işlendikçe buraya yazılır.
 
 ## Nerede kaldım
 
-10 Aralık 2026: göç, ortak kurallar ve temizleyici yazıldı (testleri geçiyor). Sırada herkese açık sayfalar ve
-defter.
+10 Aralık 2026, akşam: herkese açık sayfalar ve defter çalışıyor (yerelde `npm run db:reset` sonrası
+`/ders-notlari`). Derleme, Biome, üç tip denetimi ve Vitest (395 test) geçiyor; yeni işlere henüz test yazılmadı.
+Sırada: ana sayfa şeridi ve ayar formları, sonra panel.
+
+Defterin nasıl çalıştığı (kalıcı belgelere, MIMARI'ye geçecek):
+
+- Sayfalama: `.notebook__flow` tek sütunlu, sayfa boyunda bir CSS çok sütun kutusudur; içerik sağa doğru yeni
+  sütunlara taşar, her sütun bir sayfadır. Her sayfa yuvası (sol, sağ, çevrilen yaprağın iki yüzü) metnin bir
+  kopyasını taşır ve `scrollLeft` ile kendi sütununu gösterir. Sayfa sayısı, metnin sonuna eklenen
+  `.notebook__tail` öğesinin (kendinden önce sütun kırar) konumundan okunur.
+- Çizgi hizası: satır aralığı (`--nb-line`) her yerde aynıdır; başlık, liste, tablo boşlukları çizgi katıdır. Tablo
+  kenarları gölgeyle çizilir (yer kaplamaz). Görselin yüksekliğini betik çizgi katına yuvarlar (`data-satir`, en çok
+  yarım sayfa); sığmayan geniş tabloyu sıkıştırır (`data-sik`). Satır içi stil yoktur.
+- Çevirme: Web Animations ile 3B yaprak (`.notebook__leaf`); masaüstünde sağ sayfa sola döner, telefonda sayfa
+  spiralden kalkıp gider. Hareketi azaltma ayarında animasyon yoktur.
 
 ## Devam ederken
 

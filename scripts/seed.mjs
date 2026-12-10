@@ -9,6 +9,8 @@
 //   * bir canlı yayın (seed/canli-yayin.json): YER TUTUCU, herkese açık ve 7/24 süren bir YouTube yayını
 //   * Kendini Dene: ÖRNEK kategoriler ve sorular (seed/kendini-dene.json). Görseller gerçek fotoğraf değildir, bu demo
 //     için çizilmiş tabelalardır (seed/media/kendini-dene); cevap sayıları da örnektir
+//   * Ders notları: ÖRNEK kategoriler ve notlar (seed/ders-notlari.json). Notlar bu demo için yazıldı, şema
+//     (seed/media/ders-notlari) da demo için çizildi
 //   * ÖRNEK soru-cevaplar ve bir ÖRNEK iletişim mesajı: yalnız demo içindir, canlıya taşınmaz
 //
 // Veritabanında zaten içerik varsa hiçbir şey yapmaz. Baştan kurmak için: npm run db:reset
@@ -34,6 +36,7 @@ import { DEFAULT_SETTINGS, saveSettingStatement } from "../src/lib/settings.ts";
 import { storeThumbnail } from "../src/lib/youtube.ts";
 import { notifyAad, trackingToken } from "../src/services/tracking.ts";
 import { CONSENT_VERSION } from "../src/shared/limits.ts";
+import { NOTE_IMAGE_PREFIX, NOTE_LIMITS, sanitizeNoteHtml } from "../src/shared/notes.ts";
 import { QUIZ_LETTERS, validateQuizQuestion } from "../src/shared/quiz.ts";
 import { excerpt, foldForSearch, slugify } from "../src/shared/text.ts";
 
@@ -584,6 +587,55 @@ async function seedQuiz(env, stamp) {
   return { categories: data.categories.length, questions };
 }
 
+// Ders notları: ÖRNEK kategoriler ve notlar. Notun metni panelde kaydedilen metinle aynı temizleyiciden geçer.
+// Metindeki <img src="dosya.png"> görseli, paneldeki yüklemeyle aynı düzende (ders-notlari/<içerik özeti>.png)
+// yazılır ve metinde anahtarıyla anılır.
+async function seedNotes(env, stamp) {
+  const db = env.DB;
+  const data = await readJson("seed/ders-notlari.json");
+  const uploaded = new Map();
+  const statements = [];
+  let notes = 0;
+  for (const [categoryIndex, category] of data.categories.entries()) {
+    statements.push(
+      db
+        .prepare(
+          `INSERT INTO note_categories (slug, name, description, sort_order, is_active, created_at, updated_at)
+           VALUES (?, ?, ?, ?, 1, ?, ?)`,
+        )
+        .bind(category.slug, category.name, category.description, categoryIndex, stamp, stamp),
+    );
+    for (const [index, note] of category.notes.entries()) {
+      let body = note.body;
+      for (const match of body.matchAll(/<img src="([^"]+)"/g)) {
+        const file = match[1];
+        if (uploaded.has(file)) continue;
+        const image = sanitizeImage(new Uint8Array(await readFile(`seed/media/ders-notlari/${file}`)));
+        const key = await putPublicImage(env.MEDIA, NOTE_IMAGE_PREFIX, image);
+        uploaded.set(file, `data-gorsel="${key}" width="${image.width}" height="${image.height}"`);
+      }
+      body = body.replace(/<img src="([^"]+)"/g, (_whole, file) => `<img ${uploaded.get(file)}`);
+      const clean = sanitizeNoteHtml(body);
+      if (clean.html.length > NOTE_LIMITS.bodyMax) throw new SeedError(`Ders notu çok uzun: ${note.slug}`);
+      if (clean.images.length !== (body.match(/<img /g) ?? []).length) {
+        throw new SeedError(`Ders notunun görseli temizleyiciden geçmedi: ${note.slug}`);
+      }
+      statements.push(
+        db
+          .prepare(
+            `INSERT INTO notes (category_id, slug, title, summary, body_html, status, sort_order, created_at,
+               updated_at)
+             VALUES ((SELECT id FROM note_categories WHERE slug = ?), ?, ?, ?, ?, 'published', ?, ?, ?)`,
+          )
+          .bind(category.slug, note.slug, note.title, note.summary, clean.html, index, stamp, stamp),
+      );
+      notes++;
+    }
+  }
+  await db.batch(statements);
+  return { categories: data.categories.length, notes };
+}
+
 async function seedQuestions(env, ids, now) {
   const db = env.DB;
   const hashSecret = env.HASH_SECRET;
@@ -710,6 +762,7 @@ async function main(env) {
   await seedChrome(env.DB, videos.channelUrl, books.publisher, stamp);
   const live = await seedLive(env.DB, now, stamp);
   const quiz = await seedQuiz(env, stamp);
+  const notes = await seedNotes(env, stamp);
   const questions = await seedQuestions(env, ids, now);
 
   console.log("✔ Örnek veriler yüklendi:");
@@ -722,6 +775,7 @@ async function main(env) {
   console.log(
     `  Kendini Dene: ${quiz.categories} kategori, ${quiz.questions} örnek soru (görseller demo için çizildi)`,
   );
+  console.log(`  Ders notları: ${notes.categories} kategori, ${notes.notes} örnek not (şema demo için çizildi)`);
   console.log(`  ${questions.published} yayında ve ${questions.pending} bekleyen örnek soru, 1 örnek iletişim mesajı`);
   console.log("  Bekleyen örnek soruların takip bağlantıları (öğrencinin göreceği sayfa):");
   for (const link of questions.pendingLinks) console.log(`    ${link}`);
