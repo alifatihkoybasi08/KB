@@ -520,6 +520,19 @@ function FieldFrame(props: FieldBase & { ids: ReturnType<typeof fieldIds>; child
   );
 }
 
+/**
+ * Ek veri öznitelikleri: { slugFrom: "…" } → data-slug-from="…" (betikteki dataset.slugFrom). Öznitelik adları büyük
+ * harf taşımaz; adı olduğu gibi yazmak data-slugfrom üretir ve betik alanı bulamaz.
+ */
+export function dataAttributes(data: Record<string, string> | undefined): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(data ?? {}).map(([key, value]) => [
+      `data-${key.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}`,
+      value,
+    ]),
+  );
+}
+
 export function TextField(
   props: FieldBase & {
     type?: "text" | "email" | "tel" | "search" | "url" | "number" | "date" | "datetime-local";
@@ -556,7 +569,7 @@ export function TextField(
         placeholder={props.placeholder}
         pattern={props.pattern}
         spellcheck={props.type === "email" || props.type === "url" ? false : undefined}
-        {...Object.fromEntries(Object.entries(props.data ?? {}).map(([key, value]) => [`data-${key}`, value]))}
+        {...dataAttributes(props.data)}
         aria-invalid={props.error ? "true" : undefined}
         aria-describedby={ids.describedBy}
       />

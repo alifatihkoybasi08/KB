@@ -2,6 +2,7 @@
 // videoyu sayfada oynatmak, fotoğrafları göndermeden önce küçültmek, takip bağlantısını açmak gibi.
 // Satır içi betik ya da stil kullanılmaz (sıkı İçerik Güvenliği Politikası).
 
+import { shrinkImage } from "./images.ts";
 import { initLive } from "./live.ts";
 
 const YOUTUBE_EMBED = "https://www.youtube-nocookie.com/embed/";
@@ -162,32 +163,6 @@ function initSubmitLabels(): void {
 
 // ---------------------------------------------------------------------------------------------------
 // Soru formu: fotoğrafları tarayıcıda küçültme ve önizleme
-
-async function shrinkImage(file: File, maxEdge: number): Promise<File> {
-  if (typeof createImageBitmap !== "function") return file;
-  const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
-  try {
-    const scale = Math.min(1, maxEdge / Math.max(bitmap.width, bitmap.height));
-    // Zaten küçük bir JPEG ise yeniden kodlanmaz (kalite kaybı olmasın).
-    if (scale === 1 && file.type === "image/jpeg" && file.size < 1.5 * 1024 * 1024) return file;
-    const width = Math.max(1, Math.round(bitmap.width * scale));
-    const height = Math.max(1, Math.round(bitmap.height * scale));
-    const canvas = document.createElement("canvas");
-    canvas.width = width;
-    canvas.height = height;
-    const context = canvas.getContext("2d");
-    if (!context) return file;
-    context.fillStyle = "#fff";
-    context.fillRect(0, 0, width, height);
-    context.drawImage(bitmap, 0, 0, width, height);
-    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.85));
-    if (!blob || blob.size >= file.size) return file;
-    const name = `${file.name.replace(/\.[^.]+$/, "") || "fotograf"}.jpg`;
-    return new File([blob], name, { type: "image/jpeg", lastModified: Date.now() });
-  } finally {
-    bitmap.close();
-  }
-}
 
 function initAskForm(): void {
   const form = document.querySelector<HTMLFormElement>("[data-ask-form]");

@@ -7,6 +7,8 @@
 //     videolar için sitede yedek kapak görünür)
 //   * sosyal medya bağlantıları ve bir duyuru
 //   * bir canlı yayın (seed/canli-yayin.json): YER TUTUCU, herkese açık ve 7/24 süren bir YouTube yayını
+//   * Kendini Dene: ÖRNEK kategoriler ve sorular (seed/kendini-dene.json). Görseller gerçek fotoğraf değildir, bu demo
+//     için çizilmiş tabelalardır (seed/media/kendini-dene); cevap sayıları da örnektir
 //   * ÖRNEK soru-cevaplar ve bir ÖRNEK iletişim mesajı: yalnız demo içindir, canlıya taşınmaz
 //
 // Veritabanında zaten içerik varsa hiçbir şey yapmaz. Baştan kurmak için: npm run db:reset
@@ -32,6 +34,7 @@ import { DEFAULT_SETTINGS, saveSettingStatement } from "../src/lib/settings.ts";
 import { storeThumbnail } from "../src/lib/youtube.ts";
 import { notifyAad, trackingToken } from "../src/services/tracking.ts";
 import { CONSENT_VERSION } from "../src/shared/limits.ts";
+import { QUIZ_LETTERS, validateQuizQuestion } from "../src/shared/quiz.ts";
 import { excerpt, foldForSearch, slugify } from "../src/shared/text.ts";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -490,6 +493,97 @@ async function seedLive(db, now, stamp) {
   return { count: data.streams.length };
 }
 
+// Kendini Dene: ÖRNEK kategoriler ve sorular. Her soru paneldeki kurallarla denetlenir; görseller paneldeki yüklemelerle
+// aynı düzende (kendini-dene/<rastgele klasör>/<içerik özeti>.jpg) yazılır. Sayılar örnektir: şıklı soruda toplam ve
+// doğru cevap sayısı şık sayılarından hesaplanır.
+async function seedQuiz(env, stamp) {
+  const db = env.DB;
+  const data = await readJson("seed/kendini-dene.json");
+  let questions = 0;
+  for (const [categoryIndex, category] of data.categories.entries()) {
+    const statements = [
+      db
+        .prepare(
+          `INSERT INTO quiz_categories (slug, name, description, default_prompt, reveal, show_stats, sort_order,
+             is_active, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
+        )
+        .bind(
+          category.slug,
+          category.name,
+          category.description,
+          category.defaultPrompt,
+          category.reveal,
+          category.showStats ? 1 : 0,
+          categoryIndex,
+          stamp,
+          stamp,
+        ),
+    ];
+    for (const [index, question] of category.questions.entries()) {
+      const options = QUIZ_LETTERS.map((_, i) => question.options?.[i] ?? "");
+      const accepted = (question.accepted ?? []).join("\n");
+      const errors = validateQuizQuestion({
+        kind: question.kind,
+        options,
+        correct: question.correct ?? "",
+        accepted,
+        explanation: question.explanation ?? "",
+      });
+      if (!question.prompt && !category.defaultPrompt) errors.prompt = "Soru metni boş.";
+      if (Object.keys(errors).length > 0) {
+        throw new SeedError(
+          `Kendini Dene sorusu geçersiz (${category.slug}, ${index + 1}): ${Object.values(errors)[0]}`,
+        );
+      }
+      let image = null;
+      let imageKey = null;
+      if (question.image) {
+        image = sanitizeImage(new Uint8Array(await readFile(`seed/media/kendini-dene/${question.image}`)));
+        imageKey = await putPublicImage(env.MEDIA, `kendini-dene/${toHex(randomBytes(6))}`, image);
+      }
+      const counts = QUIZ_LETTERS.map((_, i) => question.counts?.[i] ?? 0);
+      const choice = question.kind === "choice";
+      const answerCount = choice ? counts.reduce((sum, count) => sum + count, 0) : (question.answerCount ?? 0);
+      const correctCount = choice
+        ? (counts[QUIZ_LETTERS.indexOf(question.correct)] ?? 0)
+        : (question.correctCount ?? 0);
+      statements.push(
+        db
+          .prepare(
+            `INSERT INTO quiz_questions (category_id, kind, prompt, image_key, image_width, image_height, image_alt,
+               option_a, option_b, option_c, option_d, option_e, correct, accepted, explanation_md, status, sort_order,
+               answer_count, correct_count, count_a, count_b, count_c, count_d, count_e, created_at, updated_at)
+             VALUES ((SELECT id FROM quiz_categories WHERE slug = ?), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+               'published', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          )
+          .bind(
+            category.slug,
+            question.kind,
+            question.prompt ?? "",
+            imageKey,
+            image?.width ?? null,
+            image?.height ?? null,
+            question.imageAlt ?? "",
+            ...options,
+            choice ? question.correct : null,
+            accepted,
+            question.explanation ?? "",
+            index,
+            answerCount,
+            correctCount,
+            ...counts,
+            stamp,
+            stamp,
+          ),
+      );
+      questions++;
+    }
+    await db.batch(statements);
+  }
+  return { categories: data.categories.length, questions };
+}
+
 async function seedQuestions(env, ids, now) {
   const db = env.DB;
   const hashSecret = env.HASH_SECRET;
@@ -615,6 +709,7 @@ async function main(env) {
   const videos = await seedVideos(env, ids.topics, stamp);
   await seedChrome(env.DB, videos.channelUrl, books.publisher, stamp);
   const live = await seedLive(env.DB, now, stamp);
+  const quiz = await seedQuiz(env, stamp);
   const questions = await seedQuestions(env, ids, now);
 
   console.log("✔ Örnek veriler yüklendi:");
@@ -624,6 +719,9 @@ async function main(env) {
     console.log("  İndirilemeyen kapakların yerinde sitede yedek kapak görünür; internet bağlantısını denetleyin.");
   }
   console.log(`  ${live.count} planlanmış canlı yayın (yer tutucu: herkese açık, 7/24 süren bir YouTube yayını)`);
+  console.log(
+    `  Kendini Dene: ${quiz.categories} kategori, ${quiz.questions} örnek soru (görseller demo için çizildi)`,
+  );
   console.log(`  ${questions.published} yayında ve ${questions.pending} bekleyen örnek soru, 1 örnek iletişim mesajı`);
   console.log("  Bekleyen örnek soruların takip bağlantıları (öğrencinin göreceği sayfa):");
   for (const link of questions.pendingLinks) console.log(`    ${link}`);

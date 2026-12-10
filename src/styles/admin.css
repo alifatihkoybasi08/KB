@@ -1692,9 +1692,22 @@ p {
 
 .admin-search {
   display: flex;
+  flex-wrap: wrap;
   gap: 10px;
   max-width: 560px;
   margin-bottom: 18px;
+}
+
+/* Süzgeç (ör. kategori) ve arama kutusu yan yana; dar ekranda süzgeç tek başına bir satır olur, yazısı kesilmez. */
+.admin-search > .admin-search__filter,
+.admin-search > .input {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+/* Süzgeçli arama satırı daha geniştir: süzgeçteki ad (ör. "Yazım kuralları denemesi") masaüstünde kesilmez. */
+.admin-search--filter {
+  max-width: 760px;
 }
 
 .admin-pagination {

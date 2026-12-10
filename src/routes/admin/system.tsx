@@ -345,7 +345,8 @@ async function saveForm(c: AdminCtx, form: SettingsForm, kind: "page" | "setting
   if (Object.keys(errors).length > 0) return fail(errors, 422);
   const result = await saveSettingsForm(c.env, form, { value, images, version }, admin.email);
   if (!result.ok) return fail(result.errors, result.errors._ ? 409 : 422);
-  purge(c, form.purge);
+  const dynamic = form.purgeSql ? (await db.prepare(form.purgeSql).all<{ path: string }>()).results : [];
+  purge(c, [...form.purge, ...dynamic.map((row) => row.path)]);
   // Yasaklı kelimeler ve canlı soru ayarları sohbet odalarında da kullanılır: açık odalar yenisini hemen okur.
   if (form.key === "moderation" || form.key === "liveQuestion") await refreshOpenChatRooms(c.env);
   const location = kind === "page" ? `/yonetim/sayfalar/${form.slug}` : `/yonetim/ayarlar#form-${form.slug}`;

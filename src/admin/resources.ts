@@ -24,10 +24,23 @@ import {
 } from "../lib/format.ts";
 import { ImageError, type SanitizedImage, sanitizeImage } from "../lib/images.ts";
 import { LIVE_SOURCE } from "../lib/live-source.ts";
+import { markdownToText } from "../lib/markdown.ts";
 import { putPublicImage } from "../lib/media.ts";
 import { parseYouTubeId, storeThumbnail } from "../lib/youtube.ts";
 import { CHAT_MODE_LABELS, CHAT_MODES, LIVE_MAX_MS, LIVE_PATH } from "../shared/live.ts";
-import { cleanInput, slugify } from "../shared/text.ts";
+import {
+  OPTION_COLUMNS,
+  QUIZ_KIND_LABELS,
+  QUIZ_KINDS,
+  QUIZ_LETTERS,
+  QUIZ_LIMITS,
+  QUIZ_PATH,
+  QUIZ_REVEAL_LABELS,
+  QUIZ_REVEALS,
+  quizStatsSummary,
+  validateQuizQuestion,
+} from "../shared/quiz.ts";
+import { cleanInput, excerpt, slugify } from "../shared/text.ts";
 
 export type FieldKind =
   | "text"
@@ -70,7 +83,14 @@ export interface FieldDef {
   optionsSql?: string;
   slugSource?: string;
   relation?: { table: string; ownerColumn: string; targetColumn: string; optionsSql: string };
-  image?: { prefix: string; widthColumn?: string; heightColumn?: string; wide?: boolean };
+  image?: {
+    prefix: string;
+    widthColumn?: string;
+    heightColumn?: string;
+    wide?: boolean;
+    /** Panel görseli yüklemeden önce tarayıcıda küçültür: uzun kenar en çok bu kadar piksel (JPEG). */
+    maxEdge?: number;
+  };
   pattern?: RegExp;
   patternMessage?: string;
   /** Boş metin veritabanına NULL olarak yazılır (NULL'a izin veren benzersiz sütunlar için). */
@@ -83,6 +103,8 @@ export interface UsageCheck {
   /** Tek parametreli ("?" kaydın kimliği) sayım sorgusu: "SELECT COUNT(*) AS n ...". */
   sql: string;
   label: string;
+  /** Sayı sıfırdan büyükse kayıt silinemez; silme bölümünde bu açıklama görünür. */
+  blocking?: string;
 }
 
 export interface ResourceDef {
@@ -108,6 +130,23 @@ export interface ResourceDef {
   publicPath?: (row: Record<string, unknown>) => string | null;
   /** Kayıt değişince önbellekten silinecek sayfalar. */
   purgePaths: (row: Record<string, unknown>) => string[];
+  /** Kayıt değişince önbellekten silinecek, adresi başka kayıtlara bağlı sayfaları getiren sabit sorgu ("... AS path"). */
+  purgeSql?: string;
+  /** Kaydın panelde ve işlem kaydında görünen adı; verilmezse listedeki ilk alan. */
+  label?: (row: Record<string, unknown>) => string;
+  /** Liste sorgusuna eklenen, kayıttan hesaplanan sütunlar (sabit SQL ifadeleri: "(SELECT ...) AS ad"). */
+  listSelect?: string;
+  /** Listede alanlardan sonra gelen, kayıttan hesaplanan sütunlar. */
+  listColumns?: { label: string; value: (row: Record<string, unknown>) => string }[];
+  /** Listeyi bir seçim alanına göre süzme (ör. kategoriye göre sorular): adres parametresi, alan ve yazılar. */
+  listFilter?: { param: string; field: string; label: string; allLabel: string };
+  /** Arama kutusundaki silik yazı (varsayılan: "Başlıkta ara"). */
+  searchPlaceholder?: string;
+  /**
+   * Veritabanına bakan ek doğrulama (alan kurallarından sonra çalışır). Hata iletileri alan adına göre döner.
+   * id: düzenlenen kayıt (yeni kayıtta null).
+   */
+  check?: (db: D1Database, parsed: Parsed, id: number | null) => Promise<Record<string, string>>;
 }
 
 const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -130,7 +169,25 @@ const ALL_PAGES = [
   "/iletisim",
   "/kvkk",
   LIVE_PATH,
+  QUIZ_PATH,
 ];
+
+const QUIZ_CATEGORY_OPTIONS_SQL = "SELECT id AS value, name AS label FROM quiz_categories ORDER BY sort_order, id";
+/** Kendini Dene'de bir kayıt değişince: menü ve ana sayfa şeridi (soru var mı), kategoriler ve kategori sayfaları. */
+const QUIZ_PURGE_SQL = `SELECT '${QUIZ_PATH}/' || slug AS path FROM quiz_categories`;
+
+/** Kendini Dene sorusunun panelde görünen adı: kendi metni, görselin açıklaması ya da şıkları. */
+function quizQuestionLabel(row: Record<string, unknown>): string {
+  const text = (name: string) => (typeof row[name] === "string" ? (row[name] as string).trim() : "");
+  const prompt = markdownToText(text("prompt")).replace(/\s+/g, " ").trim();
+  if (prompt) return excerpt(prompt, 110);
+  const alt = text("image_alt");
+  if (alt) return excerpt(alt, 110);
+  const options = OPTION_COLUMNS.map(text).filter(Boolean);
+  if (options.length > 0) return excerpt(options.join(" · "), 110);
+  const accepted = text("accepted").split("\n")[0]?.trim();
+  return accepted ? excerpt(accepted, 110) : `Soru #${String(row.id ?? "")}`;
+}
 
 export const RESOURCES: ResourceDef[] = [
   {
@@ -612,16 +669,246 @@ export const RESOURCES: ResourceDef[] = [
       },
     ],
   },
+  {
+    key: "kendini-dene",
+    table: "quiz_questions",
+    title: "Kendini Dene soruları",
+    singular: "Soru",
+    lead: "Kendini Dene'deki sorular. Görsel isteğe bağlıdır. Şıklı soruda doğru şıkkı, yazarak cevaplanan soruda kabul edilen cevapları girersiniz. Ziyaretçi cevapladıktan sonra, kategorinin ayarına göre doğru cevabı, açıklamayı ve istatistiği görür.",
+    orderBy:
+      "(SELECT sort_order FROM quiz_categories c WHERE c.id = quiz_questions.category_id), category_id, sort_order, id",
+    perPage: 50,
+    searchColumns: ["prompt", "image_alt", ...OPTION_COLUMNS, "accepted"],
+    searchPlaceholder: "Soruda ara",
+    listImage: "image_key",
+    listFields: ["prompt", "category_id", "kind", "status", "sort_order"],
+    listFilter: { param: "kategori", field: "category_id", label: "Kategori", allLabel: "Bütün kategoriler" },
+    listColumns: [
+      {
+        label: "Cevap",
+        value: (row) => String(quizStatsSummary(row as unknown as Parameters<typeof quizStatsSummary>[0]).total),
+      },
+      {
+        label: "Doğru",
+        value: (row) => {
+          const rate = quizStatsSummary(row as unknown as Parameters<typeof quizStatsSummary>[0]).correctRate;
+          return rate === null ? "—" : `%${rate}`;
+        },
+      },
+    ],
+    label: quizQuestionLabel,
+    deleteHint:
+      "Soruyu geçici olarak gizlemek için silmek yerine durumunu “Taslak” yapabilirsiniz. Silinen sorunun istatistiği de silinir.",
+    purgePaths: () => ALL_PAGES,
+    purgeSql: QUIZ_PURGE_SQL,
+    check: async (db, parsed): Promise<Record<string, string>> => {
+      // Soru metni boşsa kategorinin varsayılan soru metni görünür; o da boşsa ziyaretçi soruyu göremez.
+      const prompt = parsed.columns.prompt;
+      if (typeof prompt === "string" && prompt.trim()) return {};
+      const category = await db
+        .prepare("SELECT default_prompt FROM quiz_categories WHERE id = ?")
+        .bind(parsed.columns.category_id ?? null)
+        .first<{ default_prompt: string }>();
+      if (!category || category.default_prompt.trim()) return {};
+      return {
+        prompt:
+          "Bu kategorinin varsayılan soru metni boş. Soru metnini yazın ya da kategoriye bir varsayılan soru metni girin.",
+      };
+    },
+    fields: [
+      {
+        name: "category_id",
+        label: "Kategori",
+        kind: "select",
+        required: true,
+        optionsSql: QUIZ_CATEGORY_OPTIONS_SQL,
+        hint: "Kategorileri Kendini Dene → Kategoriler bölümünde eklersiniz.",
+      },
+      {
+        name: "kind",
+        label: "Soru türü",
+        kind: "select",
+        required: true,
+        initial: "choice",
+        options: QUIZ_KINDS.map((kind) => ({ value: kind, label: QUIZ_KIND_LABELS[kind] })),
+        hint: "Şıklı: ziyaretçi şıklardan birini seçer. Yazarak cevap: ziyaretçi cevabı kendisi yazar (açık uçlu).",
+      },
+      {
+        name: "image_key",
+        label: "Görsel",
+        kind: "image",
+        image: {
+          prefix: "kendini-dene",
+          widthColumn: "image_width",
+          heightColumn: "image_height",
+          wide: true,
+          maxEdge: QUIZ_LIMITS.imageMaxEdge,
+        },
+        hint: "Tabela, broşür, ilan fotoğrafı (isteğe bağlı). JPEG, PNG ya da WebP. Telefonla çekilen fotoğraf yüklenmeden önce küçültülür (uzun kenarı en çok 1600 piksel); konum gibi bilgiler silinir.",
+      },
+      {
+        name: "image_alt",
+        label: "Görselin açıklaması",
+        kind: "text",
+        max: QUIZ_LIMITS.imageAltMax,
+        full: true,
+        hint: "Görme engelli ziyaretçiler için görselde ne olduğunu yazın; yazım yanlışını ve doğru cevabı ele vermeyin. Örnek: Bir mağazanın camındaki indirim afişi.",
+      },
+      {
+        name: "prompt",
+        label: "Soru metni",
+        kind: "markdown",
+        max: QUIZ_LIMITS.promptMax,
+        full: true,
+        hint: "Boş bırakırsanız kategorinin varsayılan soru metni görünür (ör. “Görseldeki ifadenin doğru yazımı hangisidir?”). Kalın yazı için **iki yıldız** kullanılabilir.",
+      },
+      ...OPTION_COLUMNS.map((name, index) => ({
+        name,
+        label: `${QUIZ_LETTERS[index]} şıkkı`,
+        kind: "text" as const,
+        max: QUIZ_LIMITS.optionMax,
+        full: true,
+        ...(index === 0
+          ? {
+              hint: "Şıklı soruda en az A ve B dolu olmalı; şıkları sırayla doldurun. Yazarak cevaplanan soruda şıkları boş bırakın.",
+            }
+          : {}),
+      })),
+      {
+        name: "correct",
+        label: "Doğru şık",
+        kind: "select",
+        options: QUIZ_LETTERS.map((letter) => ({ value: letter, label: `${letter} şıkkı` })),
+        hint: "Şıklı soruda zorunlu. Şıkları ya da doğru şıkkı, soru cevaplanmaya başladıktan sonra değiştirirseniz aşağıdan istatistiği sıfırlayın.",
+      },
+      {
+        name: "accepted",
+        label: "Kabul edilen cevaplar",
+        kind: "textarea",
+        max: QUIZ_LIMITS.acceptedMax,
+        full: true,
+        hint: "Yalnız yazarak cevaplanan soruda: her satıra bir doğru cevap (ilki ziyaretçiye doğru cevap olarak gösterilir). Baştaki ve sondaki boşluklar, sondaki nokta ve büyük/küçük harf önemsenmez; şapka (â) ve kesme işareti önemsenir. Boş bırakırsanız cevap denetlenmez, ziyaretçi açıklamaya bakıp kendini değerlendirir.",
+      },
+      {
+        name: "case_sensitive",
+        label: "Büyük/küçük harf ayrımı yap",
+        kind: "bool",
+        hint: "Yalnız yazarak cevaplanan soruda. Özel adların yazımı soruluyorsa işaretleyin (ör. “Ankara” doğru, “ankara” yanlış).",
+      },
+      {
+        name: "explanation_md",
+        label: "Açıklama",
+        kind: "markdown",
+        max: QUIZ_LIMITS.explanationMax,
+        full: true,
+        hint: "Cevaptan sonra gösterilir (kategoride “Doğru cevabı ve açıklamayı göster” seçiliyse). Örnek: “Herkes” sözcüğü s ile yazılır; yönelme eki alınca “herkese” olur.",
+      },
+      {
+        name: "status",
+        label: "Durum",
+        kind: "select",
+        required: true,
+        options: STATUS_OPTIONS,
+        initial: "published",
+      },
+      {
+        name: "sort_order",
+        label: "Sıra",
+        kind: "int",
+        min: -1000,
+        max: 1000,
+        initial: "0",
+        hint: "Kategorideki sırası: küçük sayı önce gelir.",
+      },
+    ],
+  },
+  {
+    key: "kendini-dene-kategoriler",
+    table: "quiz_categories",
+    title: "Kendini Dene kategorileri",
+    singular: "Kategori",
+    lead: "Soruların gruplandığı kategoriler (ör. Yazım yanlışları, KPSS deneme sınavı). Kategori, “Sitede göster” işaretliyse ve yayında en az bir sorusu varsa sitede görünür; Kendini Dene sayfasında sıra numarasına göre dizilir. Doğru cevabın ve istatistiğin gösterilmesi kategori başına ayarlanır.",
+    uniqueColumn: "slug",
+    orderBy: "sort_order, id",
+    perPage: 50,
+    listFields: ["name", "reveal", "show_stats", "is_active", "sort_order"],
+    listSelect: "(SELECT COUNT(*) FROM quiz_questions q WHERE q.category_id = quiz_categories.id) AS question_count",
+    listColumns: [{ label: "Soru", value: (row) => String(Number(row.question_count ?? 0)) }],
+    usage: [
+      {
+        sql: "SELECT COUNT(*) AS n FROM quiz_questions WHERE category_id = ?",
+        label: "soru",
+        blocking:
+          "Sorusu olan kategori silinemez: önce sorularını silin ya da başka bir kategoriye taşıyın. Kategoriyi sitede gizlemek için “Sitede göster” kutusunu kaldırmanız yeterli.",
+      },
+    ],
+    deleteHint: "Kategoriyi geçici olarak gizlemek için silmek yerine “Sitede göster” kutusunu kaldırabilirsiniz.",
+    publicPath: (row) => (row.is_active === 1 ? `${QUIZ_PATH}/${String(row.slug)}` : null),
+    purgePaths: (row) => [...ALL_PAGES, `${QUIZ_PATH}/${String(row.slug ?? "")}`],
+    purgeSql: QUIZ_PURGE_SQL,
+    fields: [
+      {
+        name: "name",
+        label: "Kategori adı",
+        kind: "text",
+        required: true,
+        max: QUIZ_LIMITS.nameMax,
+        hint: "Örnek: Yazım yanlışları. Sitede büyük harfle görünür.",
+      },
+      {
+        name: "slug",
+        label: "Adres (kısa ad)",
+        kind: "slug",
+        max: 80,
+        slugSource: "name",
+        hint: "Sayfanın adresi: /kendini-dene/kisa-ad. Boş bırakırsanız addan üretilir. Adresi değiştirirseniz eski bağlantılar çalışmaz.",
+      },
+      {
+        name: "description",
+        label: "Kısa açıklama",
+        kind: "textarea",
+        max: QUIZ_LIMITS.descriptionMax,
+        full: true,
+        hint: "Kendini Dene sayfasındaki kategori kartında ve kategorinin sayfasında başlığın altında görünür.",
+      },
+      {
+        name: "default_prompt",
+        label: "Varsayılan soru metni",
+        kind: "text",
+        max: QUIZ_LIMITS.defaultPromptMax,
+        full: true,
+        hint: "Soru metni boş bırakılan sorularda görünür. Örnek: Görseldeki ifadenin doğru yazımı hangisidir? Buradan değiştirince bu sorulardaki metin de değişir.",
+      },
+      {
+        name: "reveal",
+        label: "Cevaptan sonra",
+        kind: "select",
+        required: true,
+        initial: "answer",
+        options: QUIZ_REVEALS.map((reveal) => ({ value: reveal, label: QUIZ_REVEAL_LABELS[reveal] })),
+        hint: "Alıştırmada doğru cevap ve açıklama gösterilir. Deneme sınavı gibi kategorilerde yalnız doğru mu yanlış mı olduğunu ya da hiçbirini göstermeyebilirsiniz.",
+      },
+      {
+        name: "show_stats",
+        label: "Cevaptan sonra her şıkkı kaç kişinin seçtiğini göster",
+        listLabel: "İstatistik",
+        kind: "bool",
+        initial: "1",
+      },
+      { name: "sort_order", label: "Sıra", kind: "int", min: -1000, max: 1000, initial: "0" },
+      { name: "is_active", label: "Sitede göster", kind: "bool", initial: "1" },
+    ],
+  },
 ];
 
 export function findResource(key: string): ResourceDef | undefined {
   return RESOURCES.find((resource) => resource.key === key);
 }
 
-/** Kaydın panelde ve işlem kaydında görünen adı (listedeki ilk alan). */
+/** Kaydın panelde ve işlem kaydında görünen adı (tanımdaki label ya da listedeki ilk alan). */
 export function rowLabel(resource: ResourceDef, row: Record<string, unknown>): string {
   const first = resource.listFields[0];
-  const value = first ? row[first] : undefined;
+  const value = resource.label ? resource.label(row) : first ? row[first] : undefined;
   const label = typeof value === "string" && value ? value : `#${String(row.id ?? "")}`;
   return label.length > 80 ? `${label.slice(0, 79)}…` : label;
 }
@@ -661,15 +948,27 @@ export async function listRows(
   resource: ResourceDef,
   search: string,
   page: number,
+  /** Süzgeç (listFilter) seçildiyse değeri. */
+  filter: number | null = null,
 ): Promise<ListResult> {
   const columns = search && resource.searchColumns ? resource.searchColumns : [];
-  const where =
-    columns.length > 0 ? `WHERE ${columns.map((column) => `${column} LIKE ? ESCAPE '\\'`).join(" OR ")}` : "";
-  const params = columns.map(() => likePattern(search));
+  const conditions: string[] = [];
+  const params: (string | number)[] = [];
+  if (columns.length > 0) {
+    conditions.push(`(${columns.map((column) => `${column} LIKE ? ESCAPE '\\'`).join(" OR ")})`);
+    params.push(...columns.map(() => likePattern(search)));
+  }
+  const filterField = resource.listFilter?.field;
+  if (filterField && filter !== null) {
+    conditions.push(`${filterField} = ?`);
+    params.push(filter);
+  }
+  const where = conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
+  const select = resource.listSelect ? `*, ${resource.listSelect}` : "*";
   const [countResult, rowsResult] = await db.batch([
     db.prepare(`SELECT COUNT(*) AS n FROM ${resource.table} ${where}`).bind(...params),
     db
-      .prepare(`SELECT * FROM ${resource.table} ${where} ORDER BY ${resource.orderBy} LIMIT ? OFFSET ?`)
+      .prepare(`SELECT ${select} FROM ${resource.table} ${where} ORDER BY ${resource.orderBy} LIMIT ? OFFSET ?`)
       .bind(...params, resource.perPage, (page - 1) * resource.perPage),
   ]);
   const total = Number((countResult?.results[0] as { n?: number } | undefined)?.n ?? 0);
@@ -688,13 +987,19 @@ export function loadRow(db: D1Database, resource: ResourceDef, id: number): Prom
 export interface Usage {
   count: number;
   label: string;
+  /** Kayıt bu kullanım yüzünden silinemez (açıklama). */
+  blocking?: string;
 }
 
 export async function loadUsage(db: D1Database, resource: ResourceDef, id: number): Promise<Usage[]> {
   if (!resource.usage || resource.usage.length === 0) return [];
   const results = await db.batch<{ n: number }>(resource.usage.map((check) => db.prepare(check.sql).bind(id)));
   return resource.usage
-    .map((check, index) => ({ count: Number(results[index]?.results[0]?.n ?? 0), label: check.label }))
+    .map((check, index) => ({
+      count: Number(results[index]?.results[0]?.n ?? 0),
+      label: check.label,
+      ...(check.blocking ? { blocking: check.blocking } : {}),
+    }))
     .filter((usage) => usage.count > 0);
 }
 
@@ -998,6 +1303,26 @@ export function parseForm(
   }
   if (resource.table === "videos" && parsed.columns.series_position !== null && parsed.columns.series_id === null) {
     errors.series_position ??= "Sıra yalnız bir seri seçildiğinde kullanılır.";
+  }
+  if (resource.table === "quiz_questions") {
+    const column = (name: string) => {
+      const value = parsed.columns[name];
+      return typeof value === "string" ? value : "";
+    };
+    const kind = column("kind");
+    for (const [name, message] of Object.entries(
+      validateQuizQuestion({
+        kind,
+        options: OPTION_COLUMNS.map(column),
+        correct: column("correct"),
+        accepted: column("accepted"),
+        explanation: column("explanation_md"),
+      }),
+    )) {
+      errors[name] ??= message;
+    }
+    // Büyük/küçük harf ayrımı yalnız yazarak cevaplanan soruda anlamlıdır.
+    if (kind === "choice") parsed.columns.case_sensitive = 0;
   }
   return { parsed, values, errors };
 }

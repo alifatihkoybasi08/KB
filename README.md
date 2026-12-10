@@ -15,6 +15,10 @@ Türkçe öğretmeni Kadir Başar'ın kişisel sitesi. ALES ve DGS'ye hazırlana
   onaylı ya da herkese açık olur ve panelden canlı yönetilir. Hoca yayın sırasında şıklı ya da açık uçlu soru
   sorar: öğrenciler sohbet penceresindeki karttan cevaplar, şıklı sorunun sonucu saniyede bir güncellenir, soru
   kapanınca doğru şık gösterilir. Sohbetin ve cevapların verisi en çok 24 saat tutulur.
+- **Kendini Dene:** hocanın panelden eklediği sorular (ör. tabela ve broşürlerdeki yazım yanlışları); şıklı ya da
+  yazarak cevaplanan, görselli ya da görselsiz. Sorular kategorilere ayrılır; her kategori açılıp kapanır, sırası ve
+  cevaptan sonra ne gösterileceği (doğru cevap ve açıklama, her şıkkı kaç kişinin seçtiği) panelden ayarlanır.
+  Ziyaretçi soruları tek tek çözer, sonunda sonucunu görür; cevapları yalnız kendi tarayıcısında saklanır.
 - **İletişim:** mesaj formu.
 - **Yönetim paneli:** hoca ve site yöneticisi Google hesabı + iki adımlı doğrulama ile girer. Sitenin yapısı
   dışında her şey panelden düzenlenir; sitenin renkleri de sekiz hazır pastel temadan biriyle değiştirilir.
@@ -37,10 +41,10 @@ npm install
 npm run setup
 ```
 
-`setup`: gizli değerler dosyasını (`.dev.vars`, depoya girmez) rastgele bir anahtar ve deneme hesaplarıyla
-oluşturur, stilleri ve betikleri derler, veritabanını kurar ve örnek içeriği (gerçek kitaplar, YouTube videoları,
-örnek sorular) yükler. Video kapakları için internet bağlantısı varsa YouTube'dan indirilir, yoksa kapaksız devam
-edilir.
+`setup`: gizli değerler dosyasını (`.dev.vars`, depoya girmez) rastgele bir anahtar ve deneme hesaplarıyla oluşturur,
+stilleri ve betikleri derler, veritabanını kurar ve örnek içeriği (gerçek kitaplar, YouTube videoları, örnek sorular,
+demo için çizilmiş görselli Kendini Dene soruları) yükler. Video kapakları için internet bağlantısı varsa YouTube'dan
+indirilir, yoksa kapaksız devam edilir.
 
 ```bash
 npm run dev
@@ -97,18 +101,19 @@ src/
   app.tsx           Ara katmanlar, rotalar, hata yönetimi
   config.ts         Ortam değişkenlerinin doğrulanması (eksik/hatalıysa site çalışmayı reddeder)
   routes/           Herkese açık sayfalar ve yönetim paneli rotaları
-  services/         İş kuralları: soru gönderme, cevaplama, canlı yayının durumu, sohbet odalarının uyarılması, bakım
+  services/         İş kuralları: soru gönderme, cevaplama, oylar, Kendini Dene cevabı, canlı yayının durumu,
+                    sohbet odalarının uyarılması, bakım
   chat/             Canlı sohbet odası (Durable Object, WebSocket); canlı sorunun cevapları ve sonucu da burada
   lib/              Altyapı: veritabanı, depo, e-posta, şifreleme, CSRF, Turnstile, Access, TOTP, görseller
   views/            Sunucuda üretilen sayfalar (JSX)
   admin/            Panelde düzenlenen içerik türlerinin ve ayar formlarının tanımları
   client/           Tarayıcıda çalışan küçük betikler (fotoğraf küçültme, video oynatıcı, menü, geri sayım, sohbet,
-                    canlı soru)
+                    canlı soru, Kendini Dene)
   styles/           Site ve panel stilleri
   shared/           Sunucu ve tarayıcının ortak kodu (metin işleme, sınırlar, içerik filtresi, renk temaları)
   generated/        Derlemenin ürettikleri (tema stilleri, derlenen dosyaların adları, kılavuz); depoya girmez
 migrations/         Veritabanı şeması (D1)
-seed/               Örnek içerik (yalnız yerel demo için)
+seed/               Örnek içerik (yalnız yerel demo için); media/ altında örnek görseller
 scripts/            Kurulum, derleme, örnek içerik, test sunucusu, sohbet yük testi
   onizleme/         Geçici statik önizleme kopyasının üretimi ve denetimi
 test/               unit/, integration/ (Vitest), e2e/ (Playwright)

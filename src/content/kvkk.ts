@@ -1,7 +1,7 @@
 // KVKK aydınlatma metninin varsayılanı. Yönetim panelinden değiştirilebilir. Metin bir hukukçuya
 // gözden geçirtilmelidir (docs/YAYINA-ALMA.md). Metin değişirse src/shared/limits.ts içindeki
 // CONSENT_VERSION da güncellenir.
-export const DEFAULT_KVKK_MD = `Bu metin, 6698 sayılı Kişisel Verilerin Korunması Kanunu'nun ("KVKK") 10. maddesi ile Aydınlatma Yükümlülüğünün Yerine Getirilmesinde Uyulacak Usul ve Esaslar Hakkında Tebliğ uyarınca, kadirbasar.com internet sitesini ziyaret eden, sitede soru soran, canlı yayın sohbetine katılan, canlı yayında sorulan soruları cevaplayan veya iletişim formunu kullanan kişileri bilgilendirmek amacıyla hazırlanmıştır.
+export const DEFAULT_KVKK_MD = `Bu metin, 6698 sayılı Kişisel Verilerin Korunması Kanunu'nun ("KVKK") 10. maddesi ile Aydınlatma Yükümlülüğünün Yerine Getirilmesinde Uyulacak Usul ve Esaslar Hakkında Tebliğ uyarınca, kadirbasar.com internet sitesini ziyaret eden, sitede soru soran, canlı yayın sohbetine katılan, canlı yayında sorulan soruları cevaplayan, Kendini Dene bölümündeki soruları cevaplayan veya iletişim formunu kullanan kişileri bilgilendirmek amacıyla hazırlanmıştır.
 
 ## 1. Veri sorumlusu
 
@@ -23,7 +23,9 @@ Kişisel verileriniz, veri sorumlusu sıfatıyla Kadir Başar ("Veri Sorumlusu")
 
 **Canlı yayın sohbetinde:** sohbete yazmak için seçtiğiniz takma ad ve yazdığınız mesajlar; mesajınızın onay beklediği ya da onaylanmadığı bilgisi; kurallara uymadığınız için engellenmeniz hâlinde engel kaydı (takma adınızla birlikte); yayında sorulan sorulara verdiğiniz cevaplar (seçtiğiniz şık ya da yazdığınız cevap). Yazdığınız cevap, sohbetin o anki ayarına göre sohbette ya da yalnız yöneticiye gösterilir; sohbete katıldıysanız takma adınızla birlikte. Seçtiğiniz şık tek başına gösterilmez; izleyicilere yalnız toplu sonuç (her şıkkı kaç kişinin seçtiği) gösterilir. Yönetici şıkların sohbette de görünmesini açarsa, sohbete katılmış izleyicinin seçtiği şık takma adıyla sohbette görünür. Sohbeti yalnız okumak için hiçbir bilgi istenmez; şıklı bir soruyu cevaplamak için de takma ad istenmez. Adınız, soyadınız veya e-posta adresiniz istenmez; takma adınızda, mesajlarınızda ve cevaplarınızda kendinizi ya da başkalarını tanıtan bilgilere yer vermemeniz rica olunur.
 
-**İşlem güvenliği bilgisi:** formları gönderdiğinizde, canlı yayın sohbetine bağlandığınızda, yayında sorulan bir soruyu cevapladığınızda veya bir soruyu oyladığınızda, kötüye kullanımı önlemek için IP adresiniz ve tarayıcınıza verilen rastgele bir cihaz kimliği. Bu bilgiler açık hâliyle saklanmaz; yalnız geri çevrilemeyen bir özetleri (HMAC) tutulur.
+**Kendini Dene bölümünde:** sorulara verdiğiniz cevaplar. Şıklı sorularda seçtiğiniz şık kaydedilir. Yazarak cevapladığınız sorularda yazdığınız metin yalnız doğru olup olmadığını belirlemek için kullanılır ve saklanmaz; yalnız cevabın doğru ya da yanlış olduğu kaydedilir. Cevabınız kimseyle ilişkilendirilerek gösterilmez; ziyaretçilere yalnız toplu sonuç (her şıkkı kaç kişinin seçtiği, doğru cevap oranı) gösterilir. Soruları cevaplamak için adınız, e-posta adresiniz veya takma adınız istenmez.
+
+**İşlem güvenliği bilgisi:** formları gönderdiğinizde, canlı yayın sohbetine bağlandığınızda, yayında ya da Kendini Dene bölümünde sorulan bir soruyu cevapladığınızda veya bir soruyu oyladığınızda, kötüye kullanımı önlemek için IP adresiniz ve tarayıcınıza verilen rastgele bir cihaz kimliği. Bu bilgiler açık hâliyle saklanmaz; yalnız geri çevrilemeyen bir özetleri (HMAC) tutulur.
 
 Mesajınızda veya sorunuzda sağlık, din, siyasi düşünce gibi özel nitelikli kişisel verilerinize ve başkalarına ait kişisel verilere yer vermemeniz rica olunur.
 
@@ -37,18 +39,19 @@ Mesajınızda veya sorunuzda sağlık, din, siyasi düşünce gibi özel nitelik
 - **Soru-cevapların ziyaretçi oylarıyla değerlendirilmesi; bir soruya aynı cihazdan birden çok oy verilmesinin ve toplu sahte oyların önlenmesi.** Hukuki sebep: Veri Sorumlusunun meşru menfaati (KVKK m.5/2-f).
 - **Canlı yayın sohbetinin yürütülmesi: mesajlarınızın takma adınızla yayın sayfasındaki izleyicilere gösterilmesi, gerektiğinde yayından önce yöneticinin onayına sunulması, kurallara uymayan mesajların silinmesi ve yazanlarının engellenmesi, mesaj sınırlarının uygulanması.** Hukuki sebep: Veri Sorumlusunun meşru menfaati (KVKK m.5/2-f).
 - **Canlı yayında sorulan sorulara verdiğiniz cevapların alınması, bir soruya aynı cihazdan tek cevap verilmesinin sağlanması, toplu sonucun izleyicilere gösterilmesi, yazdığınız cevabın sohbetin ayarına göre sohbette ya da yalnız yöneticiye gösterilmesi.** Hukuki sebep: Veri Sorumlusunun meşru menfaati (KVKK m.5/2-f).
+- **Kendini Dene bölümündeki sorulara verdiğiniz cevapların değerlendirilmesi, bir soruya aynı cihazdan verilen cevabın istatistiğe bir kez sayılması, toplu sahte cevapların önlenmesi ve toplu sonucun ziyaretçilere gösterilmesi.** Hukuki sebep: Veri Sorumlusunun meşru menfaati (KVKK m.5/2-f).
 - **Olası uyuşmazlıklarda bir hakkın tesisi, kullanılması veya korunması.** Hukuki sebep: KVKK m.5/2-e.
 - **Yetkili kamu kurum ve kuruluşlarının hukuka uygun taleplerinin karşılanması.** Hukuki sebep: Veri Sorumlusunun hukuki yükümlülüğünü yerine getirebilmesi için zorunlu olması (KVKK m.5/2-ç).
 
 ## 4. Toplama yöntemi
 
-Kişisel verileriniz, sitedeki soru ve iletişim formlarını doldurup göndermeniz, canlı yayın sohbetine katılıp mesaj yazmanız, yayında sorulan soruları cevaplamanız ve soruları oylamanız yoluyla elektronik ortamda toplanır. İşlem güvenliği bilgileri, formu gönderdiğinizde, sohbete bağlandığınızda, yayındaki bir soruyu cevapladığınızda veya oy verdiğinizde otomatik yollarla toplanır.
+Kişisel verileriniz, sitedeki soru ve iletişim formlarını doldurup göndermeniz, canlı yayın sohbetine katılıp mesaj yazmanız, yayında sorulan soruları cevaplamanız, Kendini Dene bölümündeki soruları cevaplamanız ve soruları oylamanız yoluyla elektronik ortamda toplanır. İşlem güvenliği bilgileri, formu gönderdiğinizde, sohbete bağlandığınızda, yayındaki ya da Kendini Dene bölümündeki bir soruyu cevapladığınızda veya oy verdiğinizde otomatik yollarla toplanır.
 
 ## 5. Aktarım ve yurt dışına aktarım
 
 Site ve verileri, Cloudflare, Inc. (ABD) altyapısında barındırılır: sitenin sunulması, veritabanı ve dosya depolama, e-posta yönlendirme ve gönderimi, ziyaretçi istatistikleri ile formları otomatik gönderimlere karşı koruyan Cloudflare Turnstile hizmeti bu altyapı üzerinden çalışır. Size ve Veri Sorumlusuna gönderilen bildirim e-postaları, alıcının kullandığı e-posta hizmet sağlayıcısına (ör. Google) ulaşır. Bu hizmet sağlayıcıların sunucuları yurt dışındadır.
 
-Bu aktarım, formları gönderirken vereceğiniz açık rızaya dayanır (KVKK m.9/6-a). Açık rıza vermediğiniz sürece formlar gönderilmez. Soruları oylarken oluşan bilgiler (oy ve yalnız geri çevrilemeyen özetlerden ibaret işlem güvenliği bilgileri) ile canlı yayın sohbetindeki takma adınız, mesajlarınız ve sorulara verdiğiniz cevaplar da bu altyapıda işlenir ve saklanır.
+Bu aktarım, formları gönderirken vereceğiniz açık rızaya dayanır (KVKK m.9/6-a). Açık rıza vermediğiniz sürece formlar gönderilmez. Soruları oylarken oluşan bilgiler (oy ve yalnız geri çevrilemeyen özetlerden ibaret işlem güvenliği bilgileri), canlı yayın sohbetindeki takma adınız, mesajlarınız ve sorulara verdiğiniz cevaplar ile Kendini Dene bölümündeki cevaplarınız da bu altyapıda işlenir ve saklanır.
 
 Muhtemel riskler: Verilerinizin aktarıldığı ülkelerde Türkiye'dekiyle aynı düzeyde bir kişisel veri koruması bulunmayabilir; bu ülkelerin yetkili makamları kendi mevzuatları uyarınca verilere erişebilir ve haklarınızı bu ülkelerde kullanmanız güçleşebilir.
 
@@ -61,13 +64,14 @@ Kişisel verileriniz ayrıca, hukuki bir yükümlülük bulunması hâlinde ve t
 - Bildirim için verdiğiniz e-posta adresi şifreli olarak saklanır ve bildirim gönderildiği anda silinir.
 - İletişim formu mesajları en geç 2 yıl sonra silinir.
 - IP adresi ve cihaz kimliği özetleri, oy kayıtları dahil, 30 gün sonra silinir. Soruların toplam oy sayıları kimseyle ilişkilendirilmeden saklanır.
+- Kendini Dene bölümündeki cevap kayıtları (seçtiğiniz şık ya da cevabınızın doğru olup olmadığı, cihaz kimliği özetiyle birlikte) 30 gün sonra silinir. Aynı ağdan gelen cevapların günlük sayısı, IP adresi özetiyle yalnız o günün sınırı için tutulur ve ertesi gün silinir. Soruların toplu sonuçları (toplam cevap sayısı, her şıkkı kaç kişinin seçtiği, doğru cevap sayısı) kimseyle ilişkilendirilmeden saklanır.
 - Canlı yayın sohbetindeki takma adlar, mesajlar (onay bekleyenler dahil), engel kayıtları, yayında sorulan sorulara verilen cevaplar ve sohbete ait cihaz kimliği özetleri en geç 24 saat içinde silinir. Soruların toplu sonuçları (her şıkkı kaç kişinin seçtiği) kimseyle ilişkilendirilmeden saklanır. Sohbet bağlantısındaki IP adresi özeti hiç kaydedilmez; yalnız bağlantı açıkken kullanılır.
 
 Süresi dolan veriler otomatik görevlerle silinir.
 
 ## 7. Çerezler, istatistik ve dış içerikler
 
-Site, yalnız işleyiş için zorunlu çerezler kullanır: soru gönderdiğinizde, bir soruyu oyladığınızda, canlı yayın sohbetine katıldığınızda veya yayında sorulan bir soruyu cevapladığınızda, kişi başına soru sınırını uygulamak, bir soruya aynı cihazdan tek oy ya da tek cevap verilmesini sağlamak ve sohbette sizi takma adınızla tanımak için tarayıcınıza rastgele bir cihaz kimliği yazılır. Verdiğiniz oylar, düğmelerde gösterilebilmesi için ayrıca yalnız tarayıcınızda saklanır. Reklam veya izleme çerezi kullanılmaz.
+Site, yalnız işleyiş için zorunlu çerezler kullanır: soru gönderdiğinizde, bir soruyu oyladığınızda, canlı yayın sohbetine katıldığınızda veya yayında ya da Kendini Dene bölümünde sorulan bir soruyu cevapladığınızda, kişi başına soru sınırını uygulamak, bir soruya aynı cihazdan tek oy ya da tek cevap verilmesini (Kendini Dene'de istatistiğe tek cevap sayılmasını) sağlamak ve sohbette sizi takma adınızla tanımak için tarayıcınıza rastgele bir cihaz kimliği yazılır. Verdiğiniz oylar, düğmelerde gösterilebilmesi için ayrıca yalnız tarayıcınızda saklanır. Kendini Dene bölümündeki cevaplarınız da, kaldığınız yerden devam edebilmeniz ve sonucunuzu görebilmeniz için yalnız tarayıcınızda saklanır; bölümün sonundaki düğmeyle ya da tarayıcınızın site verilerini temizleyerek silebilirsiniz. Reklam veya izleme çerezi kullanılmaz.
 
 Ziyaretçi istatistikleri, çerez kullanmayan ve ziyaretçileri tek tek izlemeyen Cloudflare Web Analytics ile toplu olarak tutulur.
 

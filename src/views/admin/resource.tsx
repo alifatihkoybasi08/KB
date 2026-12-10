@@ -9,6 +9,7 @@ import {
   type LoadedOptions,
   MAX_LINKS,
   type ResourceDef,
+  rowLabel,
   type Usage,
 } from "../../admin/resources.ts";
 import { MARKDOWN_HINT } from "../../admin/settings-forms.ts";
@@ -84,6 +85,8 @@ export function ResourceListView(props: {
   list: ListResult;
   options: LoadedOptions;
   search: string;
+  /** Süzgecin (listFilter) seçili değeri. */
+  filter?: number | null;
   /** Duyurularda şu an sitede gösterilen kayıt. */
   liveId?: number | null;
 }) {
@@ -91,37 +94,65 @@ export function ResourceListView(props: {
   const fields = resource.listFields
     .map((name) => resource.fields.find((field) => field.name === name))
     .filter((field): field is FieldDef => Boolean(field));
+  const listFilter = resource.listFilter;
+  const filter = props.filter ?? null;
   const href = (page: number) => {
     const params = new URLSearchParams();
     if (props.search) params.set("ara", props.search);
+    if (listFilter && filter !== null) params.set(listFilter.param, String(filter));
     if (page > 1) params.set("sayfa", String(page));
     const query = params.toString();
     return resourcePath(resource) + (query ? `?${query}` : "");
   };
+  const filtered = Boolean(props.search) || filter !== null;
+  const columns = resource.listColumns ?? [];
   const imageField = resource.listImage
     ? resource.fields.find((field) => field.name === resource.listImage)
     : undefined;
 
   return (
     <>
-      {resource.searchColumns ? (
-        <form class="admin-search" method="get" action={resourcePath(resource)}>
-          <label class="visually-hidden" for="kayit-ara">
-            {resource.title} içinde ara
-          </label>
-          <input
-            class="input"
-            id="kayit-ara"
-            type="search"
-            name="ara"
-            value={props.search}
-            placeholder="Başlıkta ara"
-            maxlength={100}
-          />
+      {resource.searchColumns || listFilter ? (
+        <form
+          class={listFilter ? "admin-search admin-search--filter" : "admin-search"}
+          method="get"
+          action={resourcePath(resource)}
+        >
+          {listFilter ? (
+            <>
+              <label class="visually-hidden" for="kayit-suz">
+                {listFilter.label}
+              </label>
+              <select class="select admin-search__filter" id="kayit-suz" name={listFilter.param}>
+                <option value="">{listFilter.allLabel}</option>
+                {(props.options[listFilter.field] ?? []).map((option) => (
+                  <option value={option.value} selected={option.value === String(filter)}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </>
+          ) : null}
+          {resource.searchColumns ? (
+            <>
+              <label class="visually-hidden" for="kayit-ara">
+                {resource.title} içinde ara
+              </label>
+              <input
+                class="input"
+                id="kayit-ara"
+                type="search"
+                name="ara"
+                value={props.search}
+                placeholder={resource.searchPlaceholder ?? "Başlıkta ara"}
+                maxlength={100}
+              />
+            </>
+          ) : null}
           <button class="button button--navy button--small" type="submit">
-            Ara
+            {resource.searchColumns ? "Ara" : "Süz"}
           </button>
-          {props.search ? (
+          {filtered ? (
             <a class="button button--outline button--small" href={resourcePath(resource)}>
               Temizle
             </a>
@@ -131,11 +162,9 @@ export function ResourceListView(props: {
       {list.rows.length === 0 ? (
         <EmptyRow>
           <p>
-            {props.search
-              ? "Aramanıza uyan kayıt yok."
-              : `Henüz ${resource.singular.toLocaleLowerCase("tr")} eklenmemiş.`}
+            {filtered ? "Aramanıza uyan kayıt yok." : `Henüz ${resource.singular.toLocaleLowerCase("tr")} eklenmemiş.`}
           </p>
-          {props.search ? null : (
+          {filtered ? null : (
             <p>
               <a class="button button--small" href={resourcePath(resource, "/yeni")}>
                 Yeni {resource.singular.toLocaleLowerCase("tr")} ekle
@@ -155,6 +184,9 @@ export function ResourceListView(props: {
                 ) : null}
                 {fields.map((field) => (
                   <th scope="col">{field.listLabel ?? field.label}</th>
+                ))}
+                {columns.map((column) => (
+                  <th scope="col">{column.label}</th>
                 ))}
               </tr>
             </thead>
@@ -183,7 +215,11 @@ export function ResourceListView(props: {
                     {fields.map((field, index) =>
                       index === 0 ? (
                         <td class="table__primary">
-                          <a href={editHref}>{excerpt(String(row[field.name] ?? `#${String(row.id)}`), 110)}</a>
+                          <a href={editHref}>
+                            {resource.label
+                              ? rowLabel(resource, row)
+                              : excerpt(String(row[field.name] ?? `#${String(row.id)}`), 110)}
+                          </a>
                           {props.liveId !== undefined && props.liveId === row.id ? (
                             <>
                               {" "}
@@ -197,6 +233,9 @@ export function ResourceListView(props: {
                         </td>
                       ),
                     )}
+                    {columns.map((column) => (
+                      <td data-label={column.label}>{column.value(row)}</td>
+                    ))}
                   </tr>
                 );
               })}
@@ -272,6 +311,7 @@ function ImageInput(props: {
             type="file"
             accept="image/jpeg,image/png,image/webp"
             data-image-input
+            data-max-edge={field.image?.maxEdge ? String(field.image.maxEdge) : undefined}
             aria-invalid={props.error ? "true" : undefined}
             aria-describedby={
               [props.error ? `${id}-hata` : "", field.hint ? `${id}-ipucu` : ""].filter(Boolean).join(" ") || undefined
@@ -509,6 +549,7 @@ export function ResourceFormView(props: {
   const multipart = resource.fields.some((field) => field.kind === "image");
   const publicPath = row && resource.publicPath ? resource.publicPath(row) : null;
   const singular = resource.singular.toLocaleLowerCase("tr");
+  const blocked = props.usage?.find((usage) => usage.blocking);
   return (
     <>
       <form
@@ -558,23 +599,31 @@ export function ResourceFormView(props: {
           <h2 class="form-section__title" id="silme-baslik">
             {resource.singular} sil
           </h2>
-          {props.usage && props.usage.length > 0 ? (
+          {blocked ? (
             <p>
-              Bu {singular}: {props.usage.map((usage) => `${usage.count} ${usage.label}`).join(", ")}. Silinirse bu
-              bağlantılar kaldırılır.
+              Bu {singular}: {blocked.count} {blocked.label}. {blocked.blocking}
             </p>
-          ) : null}
-          {resource.deleteHint ? <p class="field__hint">{resource.deleteHint}</p> : null}
-          <form
-            method="post"
-            action={resourcePath(resource, `/${String(row.id)}/sil`)}
-            data-confirm={`Bu ${singular} kalıcı olarak silinecek. Emin misiniz?`}
-          >
-            <CsrfField token={props.csrf} />
-            <button class="button button--danger button--small" type="submit">
-              Kalıcı olarak sil
-            </button>
-          </form>
+          ) : (
+            <>
+              {props.usage && props.usage.length > 0 ? (
+                <p>
+                  Bu {singular}: {props.usage.map((usage) => `${usage.count} ${usage.label}`).join(", ")}. Silinirse bu
+                  bağlantılar kaldırılır.
+                </p>
+              ) : null}
+              {resource.deleteHint ? <p class="field__hint">{resource.deleteHint}</p> : null}
+              <form
+                method="post"
+                action={resourcePath(resource, `/${String(row.id)}/sil`)}
+                data-confirm={`Bu ${singular} kalıcı olarak silinecek. Emin misiniz?`}
+              >
+                <CsrfField token={props.csrf} />
+                <button class="button button--danger button--small" type="submit">
+                  Kalıcı olarak sil
+                </button>
+              </form>
+            </>
+          )}
         </section>
       ) : null}
     </>

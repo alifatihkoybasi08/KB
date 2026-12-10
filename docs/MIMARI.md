@@ -30,7 +30,8 @@ Bu belge sitenin nasıl çalıştığını ve hangi kurallara göre yazıldığ�
 - **Veritabanı:** D1 (SQLite). Bütün tablolar `STRICT`; kimlikler `AUTOINCREMENT` (silinen kaydın numarası
   başka kayda verilmez, eski bir sayfadan gelen istek yanlış kayda dokunamaz).
 - **Dosyalar:** R2. `UPLOADS` herkese kapalıdır (öğrenci fotoğraflarının ham kopyaları); `MEDIA` herkese açık
-  görselleri tutar (kitap kapakları, video kapakları, yayınlanmış soru ve çözüm fotoğrafları).
+  görselleri tutar (kitap kapakları, video kapakları, yayınlanmış soru ve çözüm fotoğrafları, Kendini Dene
+  görselleri).
 - **Yapılandırma:** `src/config.ts` her ortam değişkenini doğrular. Canlıda eksik, yer tutucu (`DOLDURULACAK`)
   ya da güvensiz bir değer varsa site çalışmayı reddeder ve bakım sayfası gösterir (fail-closed).
 
@@ -48,22 +49,25 @@ Bu belge sitenin nasıl çalıştığını ve hangi kurallara göre yazıldığ�
 
 ## Veri modeli
 
-| Tablo                                                   | İçerik                                                                       |
-| ------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| `settings`                                              | Sayfa metinleri ve site ayarları (anahtar → JSON)                            |
-| `admins`, `admin_recovery_codes`, `admin_sessions`      | Yöneticiler, iki adımlı doğrulama, kurtarma kodları (özet), oturumlar (özet) |
-| `audit_log`                                             | Panelde kim, ne zaman, ne yaptı (kişisel veri içermez; 2 yıl)                |
-| `exams`, `topics`                                       | Sınavlar (ALES, DGS) ve konular                                              |
-| `publishers`, `books`, `book_exams`, `book_links`       | Yayınevleri, kitaplar, satın alma bağlantıları                               |
-| `video_series`, `videos`, `video_exams`, `video_topics` | YouTube oynatma listeleri ve videolar                                        |
-| `questions`, `question_images`                          | Öğrenci soruları, cevaplar, soru/çözüm fotoğrafları                          |
-| `question_votes`                                        | Ziyaretçi oyları: cihaz özeti başına tek oy (30 gün; sayılar sorudadır)      |
-| `announcements`, `social_links`                         | Duyuru şeridi, sosyal medya bağlantıları                                     |
-| `live_streams`                                          | Canlı yayınlar: başlık, YouTube kimliği, saat (UTC), durum, sohbet modu      |
-| `live_questions`                                        | Canlı sorular: soru, şıklar, doğru şık, durum, kapanınca toplu sonuç         |
-| `contact_messages`                                      | İletişim formu mesajları                                                     |
-| `email_outbox`                                          | Giden e-posta kuyruğu (alıcı ve içerik şifreli)                              |
-| `storage_trash`                                         | Depodan silinecek dosyalar (aşağıda: "Depo ile veritabanının tutarlılığı")   |
+| Tablo                                                   | İçerik                                                                        |
+| ------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `settings`                                              | Sayfa metinleri ve site ayarları (anahtar → JSON)                             |
+| `admins`, `admin_recovery_codes`, `admin_sessions`      | Yöneticiler, iki adımlı doğrulama, kurtarma kodları (özet), oturumlar (özet)  |
+| `audit_log`                                             | Panelde kim, ne zaman, ne yaptı (kişisel veri içermez; 2 yıl)                 |
+| `exams`, `topics`                                       | Sınavlar (ALES, DGS) ve konular                                               |
+| `publishers`, `books`, `book_exams`, `book_links`       | Yayınevleri, kitaplar, satın alma bağlantıları                                |
+| `video_series`, `videos`, `video_exams`, `video_topics` | YouTube oynatma listeleri ve videolar                                         |
+| `questions`, `question_images`                          | Öğrenci soruları, cevaplar, soru/çözüm fotoğrafları                           |
+| `question_votes`                                        | Ziyaretçi oyları: cihaz özeti başına tek oy (30 gün; sayılar sorudadır)       |
+| `announcements`, `social_links`                         | Duyuru şeridi, sosyal medya bağlantıları                                      |
+| `live_streams`                                          | Canlı yayınlar: başlık, YouTube kimliği, saat (UTC), durum, sohbet modu       |
+| `live_questions`                                        | Canlı sorular: soru, şıklar, doğru şık, durum, kapanınca toplu sonuç          |
+| `quiz_categories`, `quiz_questions`                     | Kendini Dene: kategoriler (ayarlarıyla) ve sorular; sayılar sorudadır         |
+| `quiz_answers`                                          | Kendini Dene cevapları: cihaz özeti başına ilk cevap (30 gün)                 |
+| `quiz_ip_counts`, `quiz_day_counts`                     | Kendini Dene'nin günlük sayaçları: ağ (IP özeti) ve site (ertesi gün silinir) |
+| `contact_messages`                                      | İletişim formu mesajları                                                      |
+| `email_outbox`                                          | Giden e-posta kuyruğu (alıcı ve içerik şifreli)                               |
+| `storage_trash`                                         | Depodan silinecek dosyalar (aşağıda: "Depo ile veritabanının tutarlılığı")    |
 
 Şema `migrations/` altındadır; değişiklik yeni bir göç dosyasıyla yapılır, eski göç dosyası değiştirilmez.
 Canlı sohbetin mesajları, takma adları ve engelleri ile canlı soruya verilen cevaplar D1'de değil, yayının sohbet
@@ -307,6 +311,67 @@ ve 24 saat dolmadan silinir. Sohbetin bağlantısı kullanılır, soru için ayr
   [YAYINA-ALMA.md](YAYINA-ALMA.md) belgesinin "İzleme ve sınırlar" bölümündedir.
 - **Önizleme:** statik önizleme kopyasında soru da çalışmaz; sohbetin yerindeki not ikisini birlikte anlatır.
 
+## Kendini Dene
+
+Hocanın panelden eklediği sorular (ör. tabela ve broşürlerdeki yazım yanlışları): şıklı (2–5 şık) ya da yazarak
+cevaplanan, görselli ya da görselsiz. Sorular kategorilere ayrılır (`quiz_categories`, `quiz_questions`, göç `0005`).
+Üyelik yoktur; ziyaretçi cihaz çerezinin özetiyle tanınır (oylardaki gibi).
+
+```text
+ Tarayıcı ──GET /kendini-dene/<kategori> (önbellekten, herkese aynı; doğru şık ve sayılar yok)──▶ Worker ──▶ D1
+ Tarayıcı ──POST /kendini-dene/<kategori>/<soru>/cevap (JSON)──▶ Worker: değerlendirir, ilk cevapsa sayar (batch)
+          ◀── doğru mu · doğru cevap ve açıklama (ayara göre) · sayılar (ayara göre) · sayıldı mı, tekrar mı
+```
+
+- **Kategori:** ad, kısa ad (adres), açıklama, varsayılan soru metni (sorunun kendi metni boşsa), sıra, sitede
+  göster. Kategori başına iki ayar: **Cevaptan sonra** (doğru cevap ve açıklama, yalnız doğru mu yanlış mı, ya da
+  hiçbiri) ve **her şıkkı kaç kişinin seçtiği**. `mode` sütunu (alıştırma, deneme sınavı) sonraki faz için
+  ayrılmıştır; panelde görünmez. İçinde soru olan kategori silinemez.
+- **Sayfalar** (`src/routes/quiz.tsx`, `src/views/public/quiz.tsx`): `/kendini-dene` görünür kategorileri sırayla,
+  `/kendini-dene/<kategori>` kategorinin yayındaki bütün sorularını listeler. İkisi de herkese aynıdır ve önbelleğe
+  alınır. Doğru şık, kabul edilen cevaplar, açıklama ve sayılar sayfada yoktur (`src/data/quiz.ts` onları okumaz);
+  yalnız cevabın yanıtıyla gelir. Görselin genişliği ve yüksekliği sayfada yazılıdır: görsel yüklenirken sayfa
+  kaymaz. Menüdeki bağlantı ve ana sayfanın şeridi, görünür bir kategoride yayında soru varsa çizilir; yoksa ana
+  sayfada "Soru sor" şeridi kalır.
+- **Tarayıcı** (`src/client/quiz.ts`, yalnız bu sayfalarda yüklenir): soruları tek tek gösterir ("Soru 3 / 12",
+  adres `#soru-3`), cevabı sayfa yenilenmeden gönderir ve sonucu kartta açar. Cevaplar yalnız bu tarayıcıda
+  saklanır (`localStorage`, sunucuya gitmez): dönen ziyaretçi kaldığı sorudan devam eder, son sorudan sonra sonuç
+  özeti gelir; kategoriler sayfasında düğme "Devam et" ya da "Sonucu gör" olur. Betik kapalıyken sorular alt alta
+  görünür, cevap form olarak gider ve sonuç ayrı bir sayfada gelir (`…/<soru>/cevap`, ziyaretçiye özel,
+  `no-store`). Sonucun görünüşü iki yolda aynıdır: betik, sunucudaki `QuizResultView` ile aynı yapıyı kurar.
+- **Cevap** (`src/services/quiz.ts`): soru yayında, kategorisi görünür değilse 404. Yazarak verilen cevap
+  `normalizeAnswer` ile karşılaştırılır: baştaki ve sondaki boşluklar, aradaki fazla boşluklar, sondaki nokta, ünlem ve
+  soru işareti, cevabı saran tırnaklar yok sayılır, kesme işaretinin türleri eşitlenir; büyük/küçük harf, soruda ayar
+  açık değilse Türkçe kurala göre (İ/i, I/ı) yok sayılır; şapka ve kesme işaretinin varlığı korunur. Cevap her zaman
+  değerlendirilir; **istatistiğe cihazın bir soruya verdiği ilk cevap sayılır.** Cevap kaydı (`quiz_answers`; birincil
+  anahtar soru ve cihaz, `ON CONFLICT DO NOTHING`), sorunun sayıları ve günlük sayaçlar tek `batch` içinde yazılır; her
+  adım bir öncekinin gerçekten yazıldığına bağlıdır (`changes() > 0`). Aynı anda gelen iki istek sayıları bozamaz.
+  Tekrar cevap değerlendirilir ama sayılmaz; kartta "istatistiğe ilk cevabın sayıldı" notu çıkar. Sayılar sürüm
+  sayılmaz: `updated_at` değişmez, panelde açık form çakışmaya (409) düşmez. Yazılan cevabın metni saklanmaz, yalnız
+  doğru mu yanlış mı olduğu.
+- **Sınırlar** (`QUIZ_LIMITS`; gün UTC): aynı ağdan (IP özeti) bir soruya günde 200, bütün sorulara günde 3.000;
+  bütün siteden günde 10.000 cevap sayılır. Sınırı aşan cevap değerlendirilir ama sayılmaz ve hiçbir şey yazılmaz
+  (429 dönmez: aynı okul ağındaki öğrenciler çözmeyi sürdürür). Sayaçlar ayrı tablolardadır (`quiz_ip_counts`,
+  `quiz_day_counts`) ve birincil anahtardan okunur: denetimin maliyeti cevap sayısıyla büyümez. Veritabanı yazmayı
+  reddederse (ör. günlük yazma hakkı dolduysa) toplu işlemden hiçbir şey yazılmaz; cevap yine değerlendirilir,
+  sayılmaz ve hata loglanır (`quiz_answer_write_failed`).
+- **Maliyet** (D1'in `rows_read` ve `rows_written` değerleriyle, 20.000 cevap kaydı ve 5.000 sayaç varken
+  ölçüldü): sayılan cevap 7–10 satır okur, 6 satır yazar; tekrar cevap 6 satır okur, yazmaz. Ücretsiz planın günlük
+  100.000 satırlık yazma hakkından Kendini Dene en çok 60.000 satır kullanır (sitenin günlük sınırı); kalanı
+  sorulara, iletişime ve panele kalır. Worker isteği: 20 soruluk görselli bir çözüm yaklaşık 41 istektir (sayfa,
+  20 görsel, 20 cevap); görseller kenar önbelleğinden gelse de Worker'dan geçer ve sayılır.
+- **Panel** (`src/admin/resources.ts`): **Kendini Dene → Kategoriler** ve **Sorular** (kategoriye göre süzülen
+  liste; soru başına toplam cevap ve doğru oranı). Soru `validateQuizQuestion` ile denetlenir (şıklı soruda en az A
+  ve B, şıklar arada boş şık bırakmadan, doğru şık doldurulan şıklardan biri; yazarak cevaplanan soruda şık yok, en
+  az bir kabul edilen cevap ya da açıklama var).
+  Görsel panelde tarayıcıda küçültülür (uzun kenar en çok 1600 piksel, JPEG; `src/client/images.ts`); sunucu üst
+  veriyi siler, genişliği ve yüksekliği kaydeder. Düzenleme ekranında sorunun istatistiği ve **İstatistiği sıfırla**
+  vardır (`src/views/admin/quiz.tsx`): sayılar ve cevap kayıtları işlem kaydıyla birlikte tek `batch` içinde
+  sıfırlanır. Soru silinince cevap kayıtları da silinir (`ON DELETE CASCADE`). Kategori ya da soru kaydedilince menüyü
+  taşıyan ana sayfalar, Kendini Dene sayfası ve bütün kategori sayfaları önbellekten silinir.
+- **Saklama (KVKK):** cevap kayıtları (cihaz özeti) 30 gün sonra, günlük sayaçlar (ağınki IP özetiyle) ertesi gün
+  silinir (`src/services/maintenance.ts`); sorunun toplu sayıları kalır.
+
 ## Tutarlılık kuralları
 
 **Toplu işlemler.** Birbirine bağlı yazmalar tek bir D1 toplu işleminde (`batch`) yapılır; toplu işlem tek bir
@@ -339,7 +404,8 @@ Herkese açık sayfalar Cloudflare Cache API ile `PUBLIC_CACHE_SECONDS` (canlıd
 (`src/lib/page-cache.ts`). Panelde bir değişiklik yapılınca ilgili sayfalar o veri merkezinin önbelleğinden hemen
 silinir (Cache API veri merkezine özeldir); diğer veri merkezlerinde en geç bu süre dolunca yenilenir. Bir soruya
 oy verilince de o sorunun sayfası, Soru-Cevap ve ana sayfa silinir; süzülmüş ve sayfalanmış listeler (ör.
-`/sorular?konu=paragraf`) en geç bu süre dolunca yenilenir. Formlar,
+`/sorular?konu=paragraf`) en geç bu süre dolunca yenilenir. Kendini Dene'de cevap sayfaları silmez: sayılar sayfada
+değil, cevabın yanıtındadır. Formlar,
 takip sayfası ve panel hiç önbelleğe alınmaz. Sayfa yeniden üretilirken veritabanı hata verirse son başarılı
 kopya (en çok 7 gün eski) sunulur: D1'deki geçici bir aksaklıkta site açık kalır. Statik dosyaların adlarında
 içerik özeti vardır ve bir yıl önbellekte kalırlar. Önbellek anahtarında derlemenin kimliği de vardır
@@ -404,7 +470,8 @@ stillerde sabit renk yoktur.
   mesajları (varsayılan 730 gün), giden e-posta kayıtları (30 gün) ve işlem kaydı (2 yıl) her gece silinir
   (`src/services/maintenance.ts`). Öğrenci sorusunu takip bağlantısından kendisi de kalıcı olarak silebilir.
   Canlı sohbetin takma adları, mesajları, cihaz özetleri ve engelleri ile canlı soruya verilen cevaplar en çok 24
-  saat tutulur (yukarıda).
+  saat tutulur (yukarıda). Kendini Dene cevapları cihaz özetiyle 30 gün, ağların günlük sayaçları ertesi güne kadar
+  tutulur; yazılan cevabın metni hiç saklanmaz (yukarıda).
 
 ## Zamanlanmış görevler
 
@@ -421,18 +488,23 @@ kalır. YouTube eşitlemesi 50 videoluk her sayfa için iki sorgu yapar ve bir t
 ## Testler
 
 - `test/unit`: saf işlevler (yapılandırma, şifreleme, CSRF, TOTP, görsel temizleme, Markdown, içerik filtresi,
-  tema renklerinin kontrastı, canlı yayının durumu ve geri sayımı, canlı sorunun yüzdeleri ve denetimi…).
+  tema renklerinin kontrastı, canlı yayının durumu ve geri sayımı, canlı sorunun yüzdeleri ve denetimi, Kendini
+  Dene'de yazılan cevabın karşılaştırılması ve sorunun denetimi…).
 - `test/integration`: gerçek Workers çalışma ortamında (Miniflare) uçtan uca istekler: soru gönderme, cevaplama,
   çakışma (409), depo tutarlılığı, saklama süreleri, YouTube eşitlemesinin sorgu ve istek sayıları, tema seçimi,
   önizleme ve önbellek, canlı yayın kayıtları ve dakikalık YouTube denetimi; canlı sohbet (gerçek WebSocket
   bağlantılarıyla: katılım, modlar, filtre ve sınırlar, moderasyon, yayının bitmesi, oda uykudan uyanınca
   süreklilik, çok izleyicide parça parça gönderim, kişisel verilerin 24 saat dolmadan silinmesi); canlı soru
   (panelde soru kaydı ve sürüm koşulu, yayınlama ve kapatma, doğru şıkkın sızmaması, cevap kuralları ve bot
-  doğrulaması, sonucun saniyede en çok bir kez gitmesi, modlara göre açık uçlu cevaplar, 24 saat kuralı).
+  doğrulaması, sonucun saniyede en çok bir kez gitmesi, modlara göre açık uçlu cevaplar, 24 saat kuralı); Kendini
+  Dene (sayfalar ve menü, doğru cevabın sayfada olmaması, kategorinin ayarları, ilk cevabın sayılması, günlük
+  sınırlar ve sayaçlar, yazma hatasında sonuç, betik kapalıyken sonuç sayfası, panel, saklama süreleri).
 - `test/e2e`: Playwright ile gerçek tarayıcıda masaüstü ve telefon boyutunda: menüler, kitap bağlantıları,
   video oynatıcı, fotoğraflı soru, takip ve silme, yönetici girişi (TOTP kurulumu dahil), cevaplama ve yayınlama,
   tema önizlemesi ve seçimi, canlı yayın penceresi (cihaz saati yanlışken geri sayım, küçültme, düzen kayması,
   betik kapalıyken görünüm), canlı sohbet (onaylı mod ve moderasyon, bağlantı kopunca yeniden bağlanma ve
   kaçırılan mesajlar, yayın bitince sohbetin kapanması, betik kapalıyken görünüm), canlı soru (şıklı ve açık
-  uçlu soru, sonuçlar, soru kartı açılıp değişirken sayfa kaymasının ölçülmesi).
+  uçlu soru, sonuçlar, soru kartı açılıp değişirken sayfa kaymasının ölçülmesi), Kendini Dene (ana sayfa şeridi,
+  soruları tek tek çözme, sonuç özeti, kaldığı yerden devam, deneme kategorisi, betik kapalıyken çözme, panelde
+  görselli soru ve istatistik, masaüstü menüsünün tek satıra sığması).
 - `scripts/sohbet-yuk-testi.mjs`: canlı sohbetin ve canlı sorunun yük testi; elle çalıştırılır (yukarıda).

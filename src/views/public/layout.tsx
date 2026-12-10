@@ -5,6 +5,7 @@ import type { Announcement, SocialLink } from "../../data/public.ts";
 import { ASSETS } from "../../generated/assets.ts";
 import type { Settings } from "../../lib/settings.ts";
 import { WEB_MANIFEST_PATH } from "../../lib/web-manifest.ts";
+import { QUIZ_PATH } from "../../shared/quiz.ts";
 import { type ThemeId, themeOrDefault } from "../../shared/themes.ts";
 import { Icon, type IconName } from "../icon.tsx";
 
@@ -15,9 +16,14 @@ export interface Chrome {
   social: SocialLink[];
   /** Sayfa ?tema=<tema> ile açıldıysa önizlenen tema (kayıtlı temanın yerine çizilir). */
   previewTheme?: ThemeId | null;
+  /**
+   * Kendini Dene'de görünür bir kategoride yayında soru var mı: menüdeki "Kendini Dene" ve ana sayfa şeridi buna
+   * göre çizilir. Hata sayfasının yedek verisinde yoktur (menüde görünmez).
+   */
+  quizReady?: boolean;
 }
 
-export type NavKey = "home" | "about" | "books" | "videos" | "questions" | "ask" | "contact" | "none";
+export type NavKey = "home" | "about" | "books" | "videos" | "questions" | "quiz" | "ask" | "contact" | "none";
 
 export interface PageMeta {
   /** Sekme başlığı (site adı sona eklenir). Ana sayfada site adıyla başlar. */
@@ -32,6 +38,8 @@ export interface PageMeta {
   turnstile?: boolean;
   /** Sayfada canlı sohbet var: sohbet betiği yüklenir (bağlantı ve doğrulama izinleri: src/views/render.tsx). */
   chat?: boolean;
+  /** Kendini Dene sayfası: soruları tek tek gösteren betik yüklenir (src/client/quiz.ts). */
+  quiz?: boolean;
   nav?: NavKey;
 }
 
@@ -40,6 +48,8 @@ const NAV: { key: NavKey; href: string; label: string }[] = [
   { key: "books", href: "/yayinlar", label: "Yayınlar" },
   { key: "videos", href: "/videolar", label: "Videolar" },
   { key: "questions", href: "/sorular", label: "Soru-Cevap" },
+  // Yalnız yayında sorusu varken görünür (Chrome.quizReady): menü boş bir sayfaya götürmez.
+  { key: "quiz", href: QUIZ_PATH, label: "Kendini Dene" },
   { key: "contact", href: "/iletisim", label: "İletişim" },
 ];
 
@@ -144,6 +154,7 @@ export function PublicLayout(props: {
   const canonical = absoluteUrl(config, meta.path);
   const image = meta.image ? absoluteUrl(config, meta.image) : null;
   const current = meta.nav ?? "none";
+  const nav = NAV.filter((item) => item.key !== "quiz" || props.chrome.quizReady);
   const year = new Date().getUTCFullYear();
 
   return (
@@ -171,6 +182,7 @@ export function PublicLayout(props: {
         <link rel="stylesheet" href={ASSETS.siteCss} />
         <script type="module" src={ASSETS.siteJs} />
         {meta.chat ? <script type="module" src={ASSETS.chatJs} /> : null}
+        {meta.quiz ? <script type="module" src={ASSETS.quizJs} /> : null}
         {meta.turnstile && config.turnstile.mode !== "off" ? (
           <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer />
         ) : null}
@@ -222,8 +234,8 @@ export function PublicLayout(props: {
           <div class="container site-header__inner">
             <Logo name={site.name} tagline={site.tagline} signature={settings.appearance.signatureLogo} />
             <nav class="site-nav" aria-label="Ana menü">
-              <ul class="site-nav__list">
-                {NAV.map((item) => (
+              <ul class={nav.length > 5 ? "site-nav__list site-nav__list--long" : "site-nav__list"}>
+                {nav.map((item) => (
                   <li>
                     <a class="site-nav__link" href={item.href} aria-current={item.key === current ? "page" : undefined}>
                       {item.label}
@@ -247,7 +259,7 @@ export function PublicLayout(props: {
                       Ana sayfa
                     </a>
                   </li>
-                  {NAV.map((item) => (
+                  {nav.map((item) => (
                     <li>
                       <a href={item.href} aria-current={item.key === current ? "page" : undefined}>
                         {item.label}

@@ -1,7 +1,8 @@
 // Yönetim panelinin tarayıcı betiği: dar ekranda menü, onay soruları, kısa ad üretimi, kaydedilmemiş
-// değişiklik uyarısı, görsel önizleme, yazdırma ve canlı sohbet ekranı (moderation.ts). Panel betik olmadan da
-// kullanılabilir.
+// değişiklik uyarısı, görsel önizleme ve küçültme, yazdırma ve canlı sohbet ekranı (moderation.ts). Panel betik
+// olmadan da kullanılabilir.
 import { slugify } from "../shared/text.ts";
+import { shrinkImage } from "./images.ts";
 import { initModeration } from "./moderation.ts";
 
 function $all<T extends Element>(selector: string, root: ParentNode = document): T[] {
@@ -36,13 +37,16 @@ function initConfirm(): void {
   });
 }
 
-/** Kısa ad (slug) alanı boşsa ya da elle değiştirilmediyse başlıktan üretilir. */
+/**
+ * Kısa ad (slug) alanı, sayfa açıldığında boşsa (yeni kayıt) ve elle yazılmadıkça başlıktan üretilir. Kayıtlı bir
+ * kaydın kısa adı başlık düzeltilince değişmez: adres değişirse eski bağlantılar çalışmaz.
+ */
 function initSlugs(): void {
   for (const slug of $all<HTMLInputElement>("input[data-slug-from]")) {
     const source = document.getElementById(slug.dataset.slugFrom ?? "");
     if (!(source instanceof HTMLInputElement)) continue;
     const max = slug.maxLength > 0 ? slug.maxLength : 80;
-    let manual = slug.value !== "" && slug.value !== slugify(source.value, max);
+    let manual = slug.value !== "";
     slug.addEventListener("input", () => {
       manual = slug.value !== "";
     });
@@ -96,6 +100,43 @@ function initImagePreview(): void {
   }
 }
 
+/**
+ * Görsel alanında data-max-edge varsa seçilen görsel yüklenmeden önce tarayıcıda küçültülür (Kendini Dene). Küçültme
+ * bitmeden form gönderilirse gönderim küçültmenin sonunu bekler. Betik yoksa görsel olduğu gibi yüklenir.
+ */
+function initImageShrink(): void {
+  if (typeof DataTransfer !== "function") return;
+  for (const input of $all<HTMLInputElement>("input[data-image-input][data-max-edge]")) {
+    const maxEdge = Number(input.dataset.maxEdge ?? "0");
+    const form = input.form;
+    if (!maxEdge || !form) continue;
+    let pending: Promise<void> | null = null;
+    input.addEventListener("change", () => {
+      const file = input.files?.[0];
+      if (!file) return;
+      const job = shrinkImage(file, maxEdge)
+        .then((smaller) => {
+          // Bu arada başka bir dosya seçildiyse onunki geçerlidir.
+          if (smaller === file || input.files?.[0] !== file) return;
+          const transfer = new DataTransfer();
+          transfer.items.add(smaller);
+          input.files = transfer.files;
+        })
+        .catch(() => undefined)
+        .finally(() => {
+          if (pending === job) pending = null;
+        });
+      pending = job;
+    });
+    form.addEventListener("submit", (event) => {
+      if (!pending) return;
+      event.preventDefault();
+      const submitter = (event as SubmitEvent).submitter;
+      void pending.then(() => form.requestSubmit(submitter instanceof HTMLButtonElement ? submitter : undefined));
+    });
+  }
+}
+
 function initCounters(): void {
   for (const field of $all<HTMLTextAreaElement>("textarea[data-counter]")) {
     const max = Math.max(field.maxLength, 0);
@@ -129,6 +170,7 @@ initConfirm();
 initSlugs();
 initUnsavedWarning();
 initImagePreview();
+initImageShrink();
 initCounters();
 initPrint();
 focusErrors();

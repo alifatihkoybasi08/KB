@@ -1,0 +1,427 @@
+// Kendini Dene sayfaları: kategoriler, bir kategorinin soruları ve betik kapalıyken cevabın sonucu.
+//
+// Kategori sayfası herkese aynıdır ve önbelleğe alınır: bütün sorular sırayla listelenir, her sorunun kendi formu
+// vardır. Betik (src/client/quiz.ts) açıksa sorular tek tek gösterilir, cevap sayfa yenilenmeden gönderilir ve sonuç
+// kartın içinde açılır; ziyaretçinin cevapları tarayıcıda saklanır, sonunda sonuç özeti gösterilir. Betik kapalıyken
+// form gönderilir ve sonuç ayrı bir sayfada gelir (QuizAnswerPage). Sonucun görünüşü iki yolda da aynıdır: betik,
+// buradaki QuizResultView ile aynı yapıyı kurar.
+import type { AppConfig } from "../../config.ts";
+import type { QuizCategory, QuizCategorySummary, QuizQuestion } from "../../data/quiz.ts";
+import { ASSETS } from "../../generated/assets.ts";
+import { formatNumber } from "../../lib/format.ts";
+import { mediaUrl } from "../../lib/media.ts";
+import type { Settings } from "../../lib/settings.ts";
+import {
+  QUIZ_LETTERS,
+  QUIZ_LIMITS,
+  QUIZ_PATH,
+  type QuizResult,
+  questionAnchor,
+  quizClientTexts,
+  quizPath,
+  quizTotalLine,
+  quizVerdict,
+  sharePercents,
+} from "../../shared/quiz.ts";
+import { Icon } from "../icon.tsx";
+import { type Crumb, EmptyState, Markdown, PageHead, Prose } from "./components.tsx";
+
+export type QuizTexts = Settings["quiz"];
+
+function crumbs(texts: QuizTexts, category?: QuizCategory): Crumb[] {
+  return category
+    ? [{ href: "/", label: "Ana sayfa" }, { href: QUIZ_PATH, label: texts.title }, { label: category.name }]
+    : [{ href: "/", label: "Ana sayfa" }, { label: texts.title }];
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Kategoriler
+
+export function QuizIndexPage(props: { texts: QuizTexts; categories: QuizCategorySummary[] }) {
+  const { texts, categories } = props;
+  return (
+    <>
+      <PageHead title={texts.title} breadcrumb={crumbs(texts)}>
+        {texts.introMd ? <Markdown source={texts.introMd} class="quiz-intro" /> : null}
+      </PageHead>
+      <section class="section">
+        <div class="container">
+          {categories.length === 0 ? (
+            <EmptyState>
+              <p>{texts.emptyText}</p>
+            </EmptyState>
+          ) : (
+            <ul
+              class="quiz-categories"
+              data-quiz-index
+              data-continue-label={texts.continueLabel}
+              data-finish-label={texts.finishLabel}
+            >
+              {categories.map((category) => (
+                <li
+                  class="quiz-category"
+                  data-quiz-category={category.slug}
+                  data-quiz-count={String(category.question_count)}
+                >
+                  <h2 class="quiz-category__title">
+                    <a href={quizPath(category.slug)}>{category.name}</a>
+                  </h2>
+                  {category.description ? <p class="quiz-category__text">{category.description}</p> : null}
+                  <div class="quiz-category__foot">
+                    <span class="quiz-category__count">
+                      {formatNumber(category.question_count)} {texts.questionCountLabel}
+                    </span>
+                    <a class="button button--small" href={quizPath(category.slug)} data-quiz-category-start>
+                      {texts.startLabel}
+                    </a>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </section>
+    </>
+  );
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Soru kartı
+
+function QuizPrompt(props: { question: QuizQuestion; category: QuizCategory }) {
+  if (props.question.prompt.trim()) return <Markdown source={props.question.prompt} class="quiz-card__prompt" />;
+  const fallback = props.category.default_prompt.trim();
+  return fallback ? <p class="quiz-card__prompt">{fallback}</p> : null;
+}
+
+function QuizFigure(props: { config: AppConfig; question: QuizQuestion; eager: boolean }) {
+  const src = mediaUrl(props.config, props.question.image_key);
+  if (!src) return null;
+  const { question } = props;
+  return (
+    <figure class="quiz-card__figure">
+      {/* Görsel tam boyutunda yeni sekmede açılır: tabeladaki küçük yazılar için. */}
+      <a class="quiz-card__zoom" href={src} target="_blank" rel="noopener">
+        <img
+          src={src}
+          alt={question.image_alt}
+          width={question.image_width ?? 1200}
+          height={question.image_height ?? 800}
+          loading={props.eager ? undefined : "lazy"}
+          decoding="async"
+        />
+        <span class="visually-hidden">(görseli tam boyutunda yeni sekmede aç)</span>
+      </a>
+    </figure>
+  );
+}
+
+function QuizForm(props: { texts: QuizTexts; category: QuizCategory; question: QuizQuestion; label: string }) {
+  const { texts, question } = props;
+  const anchor = questionAnchor(question.id);
+  return (
+    <form
+      class="quiz-card__form"
+      method="post"
+      action={`${quizPath(props.category.slug)}/${question.id}/cevap`}
+      data-quiz-form
+    >
+      {question.kind === "choice" ? (
+        <fieldset class="quiz-card__fieldset">
+          <legend class="visually-hidden">{props.label}</legend>
+          <ol class="quiz-options">
+            {question.options.map((option, index) => (
+              <li>
+                <label class="quiz-option">
+                  <input class="quiz-option__input" type="radio" name="secim" value={QUIZ_LETTERS[index]} required />
+                  <span class="quiz-option__letter" aria-hidden="true">
+                    {QUIZ_LETTERS[index]}
+                  </span>
+                  <span class="quiz-option__text">{option}</span>
+                </label>
+              </li>
+            ))}
+          </ol>
+        </fieldset>
+      ) : (
+        <div class="quiz-card__field">
+          <label class="visually-hidden" for={`${anchor}-cevap`}>
+            {props.label}
+          </label>
+          {/* Yazım sorusunda tarayıcının yazım denetimi ve otomatik düzeltmesi cevabı ele verir: kapalıdır. */}
+          <input
+            class="input quiz-card__input"
+            id={`${anchor}-cevap`}
+            name="cevap"
+            type="text"
+            required
+            maxlength={QUIZ_LIMITS.textAnswerMax}
+            autocomplete="off"
+            autocapitalize="off"
+            autocorrect="off"
+            spellcheck={false}
+            placeholder={texts.textPlaceholder}
+          />
+        </div>
+      )}
+      <p class="field__error quiz-card__error" role="alert" data-quiz-error hidden />
+      <div class="quiz-card__actions">
+        <button class="button" type="submit">
+          {texts.answerLabel}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+/** Cevabın sonucu. Betik aynı yapıyı tarayıcıda kurar (src/client/quiz.ts, renderResult). */
+export function QuizResultView(props: {
+  texts: QuizTexts;
+  question: QuizQuestion;
+  result: QuizResult;
+  /** Yazarak cevaplanan soruda ziyaretçinin yazdığı. */
+  submittedText?: string;
+}) {
+  const { texts, question, result } = props;
+  const stats = result.stats;
+  const shares = stats ? sharePercents(stats.counts) : [];
+  const verdict = quizVerdict(texts, result);
+  return (
+    <div class="quiz-card__result">
+      <p class={`quiz-verdict quiz-verdict--${verdict.tone}`}>
+        {verdict.tone === "neutral" ? null : <Icon name={verdict.tone === "correct" ? "check" : "close"} />}
+        <span>{verdict.text}</span>
+      </p>
+      {result.kind === "choice" ? (
+        <ol class={result.answer ? "quiz-results quiz-results--revealed" : "quiz-results"}>
+          {question.options.map((option, index) => {
+            const letter = QUIZ_LETTERS[index];
+            const correct = letter === result.answer;
+            const mine = letter === result.choice;
+            const share = shares[index] ?? 0;
+            return (
+              <li
+                class={[
+                  "quiz-result",
+                  correct ? "quiz-result--correct" : "",
+                  mine ? "quiz-result--mine" : "",
+                  stats ? "" : "quiz-result--plain",
+                ]
+                  .filter(Boolean)
+                  .join(" ")}
+              >
+                <span class="quiz-result__letter" aria-hidden="true">
+                  {letter}
+                </span>
+                <span class="quiz-result__label">
+                  <span class="quiz-result__option">
+                    <span class="visually-hidden">{letter}) </span>
+                    {option}
+                  </span>
+                  {correct || mine ? (
+                    <span class="quiz-result__tags">
+                      {correct ? (
+                        <span class="quiz-result__tag quiz-result__tag--correct">{texts.correctLabel}</span>
+                      ) : null}
+                      {mine ? <span class="quiz-result__tag">{texts.mineLabel}</span> : null}
+                    </span>
+                  ) : null}
+                </span>
+                {stats ? (
+                  <>
+                    <span class="quiz-result__share">%{share}</span>
+                    <progress class="quiz-result__bar" max={100} value={share} aria-hidden="true">
+                      %{share}
+                    </progress>
+                  </>
+                ) : null}
+              </li>
+            );
+          })}
+        </ol>
+      ) : (
+        <dl class="quiz-text-result">
+          {props.submittedText ? (
+            <div>
+              <dt>{texts.mineLabel}</dt>
+              <dd>{props.submittedText}</dd>
+            </div>
+          ) : null}
+          {result.answerText ? (
+            <div>
+              <dt>{texts.correctLabel}</dt>
+              <dd>{result.answerText}</dd>
+            </div>
+          ) : null}
+        </dl>
+      )}
+      {stats ? <p class="quiz-total">{quizTotalLine(texts, stats)}</p> : null}
+      {result.repeat ? <p class="quiz-note">{texts.repeatText}</p> : null}
+      {result.explanation ? (
+        <div class="quiz-explanation">
+          <h3 class="quiz-explanation__title">{texts.explanationTitle}</h3>
+          <Prose html={result.explanation} />
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function QuizCard(props: {
+  config: AppConfig;
+  texts: QuizTexts;
+  category: QuizCategory;
+  question: QuizQuestion;
+  index: number;
+  total: number;
+  answered?: { result: QuizResult; submittedText?: string };
+}) {
+  const { texts, question } = props;
+  const anchor = questionAnchor(question.id);
+  const label = `${texts.questionLabel} ${props.index + 1} / ${props.total}`;
+  return (
+    <article class="quiz-card" aria-labelledby={`${anchor}-baslik`}>
+      <h2 class="quiz-card__count" id={`${anchor}-baslik`}>
+        {label}
+      </h2>
+      <QuizFigure config={props.config} question={question} eager={props.index === 0} />
+      <QuizPrompt question={question} category={props.category} />
+      {props.answered ? (
+        <QuizResultView
+          texts={texts}
+          question={question}
+          result={props.answered.result}
+          submittedText={props.answered.submittedText}
+        />
+      ) : (
+        <>
+          <QuizForm texts={texts} category={props.category} question={question} label={label} />
+          <div class="quiz-card__result" data-quiz-result hidden />
+          <div class="quiz-card__nav button-row" data-quiz-nav hidden />
+        </>
+      )}
+    </article>
+  );
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Kategori sayfası
+
+export function QuizCategoryPage(props: {
+  config: AppConfig;
+  texts: QuizTexts;
+  category: QuizCategory;
+  questions: QuizQuestion[];
+}) {
+  const { config, texts, category, questions } = props;
+  return (
+    <>
+      <PageHead
+        title={category.name}
+        breadcrumb={crumbs(texts, category)}
+        lead={category.description || undefined}
+        narrow
+      />
+      <section class="section section--tight">
+        <div class="container container--narrow">
+          {questions.length === 0 ? (
+            <EmptyState>
+              <p>{texts.emptyText}</p>
+            </EmptyState>
+          ) : (
+            <div
+              class="quiz"
+              data-quiz={category.slug}
+              data-quiz-reveal={category.reveal}
+              data-quiz-icons={ASSETS.icons}
+              data-quiz-texts={JSON.stringify(quizClientTexts(texts))}
+            >
+              <ol class="quiz__list">
+                {questions.map((question, index) => (
+                  <li
+                    class="quiz__item"
+                    id={questionAnchor(question.id)}
+                    data-quiz-question={String(question.id)}
+                    data-quiz-kind={question.kind}
+                  >
+                    <QuizCard
+                      config={config}
+                      texts={texts}
+                      category={category}
+                      question={question}
+                      index={index}
+                      total={questions.length}
+                    />
+                  </li>
+                ))}
+              </ol>
+              <section class="quiz-summary" id="sonuc" aria-labelledby="sonuc-baslik" data-quiz-summary hidden>
+                <h2 class="quiz-summary__title" id="sonuc-baslik">
+                  {texts.summaryTitle}
+                </h2>
+                <p class="quiz-summary__score" data-quiz-score />
+                <ol class="quiz-summary__list" data-quiz-marks />
+                <div class="button-row">
+                  <button class="button" type="button" data-quiz-restart>
+                    {texts.restartLabel}
+                  </button>
+                  <a class="button button--outline" href={QUIZ_PATH}>
+                    {texts.allLabel}
+                  </a>
+                </div>
+              </section>
+            </div>
+          )}
+        </div>
+      </section>
+    </>
+  );
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Betik kapalıyken cevabın sonucu
+
+export function QuizAnswerPage(props: {
+  config: AppConfig;
+  texts: QuizTexts;
+  category: QuizCategory;
+  question: QuizQuestion;
+  index: number;
+  total: number;
+  next: QuizQuestion | null;
+  result: QuizResult;
+  submittedText?: string;
+}) {
+  const { texts, category, next } = props;
+  return (
+    <>
+      <PageHead title={category.name} breadcrumb={crumbs(texts, category)} narrow />
+      <section class="section section--tight">
+        <div class="container container--narrow">
+          <QuizCard
+            config={props.config}
+            texts={texts}
+            category={category}
+            question={props.question}
+            index={props.index}
+            total={props.total}
+            answered={{ result: props.result, submittedText: props.submittedText }}
+          />
+          <div class="button-row quiz-card__links">
+            {next ? (
+              <a class="button" href={`${quizPath(category.slug)}#${questionAnchor(next.id)}`}>
+                {texts.nextLabel}
+              </a>
+            ) : null}
+            <a class={next ? "button button--outline" : "button"} href={quizPath(category.slug)}>
+              {category.name}
+            </a>
+            <a class="link-arrow" href={QUIZ_PATH}>
+              {texts.allLabel}
+            </a>
+          </div>
+        </div>
+      </section>
+    </>
+  );
+}

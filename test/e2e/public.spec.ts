@@ -22,6 +22,8 @@ test("ana sayfa açılır; menüden bütün bölümlere gidilir", async ({ page,
     ["Yayınlar", /\/yayinlar$/],
     ["Videolar", /\/videolar$/],
     ["Soru-Cevap", /\/sorular$/],
+    // Örnek veride Kendini Dene'de yayında soru var: menüde görünür.
+    ["Kendini Dene", /\/kendini-dene$/],
     ["İletişim", /\/iletisim$/],
   ];
   for (const [label, url] of sections) {

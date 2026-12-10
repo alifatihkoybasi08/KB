@@ -20,6 +20,7 @@ import { adminRoutes } from "./routes/admin.tsx";
 import { chatRoutes } from "./routes/chat.ts";
 import { liveRoutes } from "./routes/live.tsx";
 import { publicRoutes } from "./routes/public.tsx";
+import { quizRoutes } from "./routes/quiz.tsx";
 import { siteRoutes } from "./routes/site.ts";
 import type { AppEnv } from "./types.ts";
 import { ErrorPage } from "./views/public/pages.tsx";
@@ -154,6 +155,7 @@ export function createApp() {
   app.route("/", siteRoutes);
   app.route("/", liveRoutes);
   app.route("/", chatRoutes);
+  app.route("/", quizRoutes);
   app.route("/yonetim", adminRoutes);
   app.route("/", publicRoutes);
 

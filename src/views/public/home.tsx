@@ -3,6 +3,7 @@ import type { BookSummary, QuestionSummary, Series, SocialLink, VideoSummary } f
 import { formatDuration } from "../../lib/format.ts";
 import { mediaUrl } from "../../lib/media.ts";
 import type { Settings } from "../../lib/settings.ts";
+import { QUIZ_PATH } from "../../shared/quiz.ts";
 import { Icon } from "../icon.tsx";
 import { BookCard, ExternalLabel, Markdown, Player, QuestionCard, SectionHead, VideoCard } from "./components.tsx";
 
@@ -33,7 +34,14 @@ function BookStack(props: { config: AppConfig; books: BookSummary[]; badge: stri
   );
 }
 
-export function HomePage(props: { config: AppConfig; settings: Settings; social: SocialLink[]; data: HomeData }) {
+export function HomePage(props: {
+  config: AppConfig;
+  settings: Settings;
+  social: SocialLink[];
+  data: HomeData;
+  /** Kendini Dene'de yayında soru var: vurgulu şerit Kendini Dene'ye götürür (yoksa Soru sor'a). */
+  quizReady: boolean;
+}) {
   const { config, settings, data } = props;
   const home = settings.home;
   const heroImage = mediaUrl(config, home.heroImageKey);
@@ -76,15 +84,28 @@ export function HomePage(props: { config: AppConfig; settings: Settings; social:
         </section>
       ) : null}
 
-      <section class="band band--highlight" aria-labelledby="soru-bandi-baslik">
-        <div class="container band__center">
-          <h2 id="soru-bandi-baslik">{home.askBandTitle}</h2>
-          {home.askBandText ? <p>{home.askBandText}</p> : null}
-          <a class="button button--ink" href="/soru-sor">
-            Soru sor
-          </a>
-        </div>
-      </section>
+      {props.quizReady ? (
+        <section class="band band--highlight" aria-labelledby="kendini-dene-bandi-baslik">
+          <div class="container band__center">
+            <h2 id="kendini-dene-bandi-baslik">{home.quizBandTitle}</h2>
+            {home.quizBandText ? <p>{home.quizBandText}</p> : null}
+            <a class="button button--ink" href={QUIZ_PATH}>
+              {home.quizBandButton}
+            </a>
+          </div>
+        </section>
+      ) : (
+        // "Soru sor" menüde ve üst çubukta da var; Kendini Dene'de soru yokken şerit boş bir sayfaya götürmesin.
+        <section class="band band--highlight" aria-labelledby="soru-bandi-baslik">
+          <div class="container band__center">
+            <h2 id="soru-bandi-baslik">{home.askBandTitle}</h2>
+            {home.askBandText ? <p>{home.askBandText}</p> : null}
+            <a class="button button--ink" href="/soru-sor">
+              Soru sor
+            </a>
+          </div>
+        </section>
+      )}
 
       {featured ? (
         <section class="band band--ink" aria-labelledby="videolar-baslik">

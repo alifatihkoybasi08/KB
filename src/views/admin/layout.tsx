@@ -35,6 +35,13 @@ const NAV: { group?: string; items: { href: string; label: string; count?: keyof
     ],
   },
   {
+    group: "Kendini Dene",
+    items: [
+      { href: "/yonetim/icerik/kendini-dene", label: "Sorular" },
+      { href: "/yonetim/icerik/kendini-dene-kategoriler", label: "Kategoriler" },
+    ],
+  },
+  {
     group: "İçerik",
     items: [
       { href: "/yonetim/icerik/kitaplar", label: "Yayınlar" },

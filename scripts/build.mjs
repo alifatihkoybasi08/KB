@@ -39,7 +39,12 @@ const common = { bundle: true, minify: true, metafile: true, logLevel: "warning"
 
 const js = await esbuild.build({
   ...common,
-  entryPoints: { site: "src/client/site.ts", admin: "src/client/admin.ts", chat: "src/client/chat.ts" },
+  entryPoints: {
+    site: "src/client/site.ts",
+    admin: "src/client/admin.ts",
+    chat: "src/client/chat.ts",
+    quiz: "src/client/quiz.ts",
+  },
   outdir: `${outdir}/js`,
   entryNames: "[name]-[hash]",
   format: "esm",
@@ -115,6 +120,7 @@ const manifest = {
   siteJs: outputFor(js, "src/client/site.ts"),
   adminJs: outputFor(js, "src/client/admin.ts"),
   chatJs: outputFor(js, "src/client/chat.ts"),
+  quizJs: outputFor(js, "src/client/quiz.ts"),
   siteCss: outputFor(css, "src/styles/site.css"),
   adminCss: outputFor(css, "src/styles/admin.css"),
   icons: `/assets/img/${iconsName}`,

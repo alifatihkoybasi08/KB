@@ -19,6 +19,8 @@ export const AUDIT_ENTITY_LABELS = {
   email_outbox: "E-posta",
   live_streams: "Canlı yayın",
   live_questions: "Canlı soru",
+  quiz_categories: "Kendini Dene kategorisi",
+  quiz_questions: "Kendini Dene sorusu",
 } as const;
 
 export type AuditEntity = keyof typeof AUDIT_ENTITY_LABELS;
@@ -85,4 +87,5 @@ export const AUDIT_LABELS: Record<string, string> = {
   "live.question_publish": "Canlı soru yayınlandı",
   "live.question_close": "Canlı soru kapatıldı",
   "live.question_delete": "Canlı soru silindi",
+  "quiz.reset_stats": "Kendini Dene sorusunun istatistiği sıfırlandı",
 };

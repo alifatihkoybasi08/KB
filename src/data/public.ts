@@ -1,5 +1,6 @@
 // Herkese açık sayfaların veritabanı sorguları. Yalnız yayında olan kayıtlar döner.
 import { likePattern } from "../lib/db.ts";
+import { quizSitemapQuery } from "./quiz.ts";
 
 export interface Announcement {
   id: number;
@@ -425,12 +426,19 @@ export async function getPublishedQuestion(
 }
 
 export async function sitemapEntries(db: D1Database): Promise<{ path: string; lastmod: string | null }[]> {
-  const [books, videos, questions] = await db.batch<{ path: string; lastmod: string | null }>([
+  const [books, videos, questions, quiz] = await db.batch<{ path: string; lastmod: string | null }>([
     db.prepare("SELECT '/yayinlar/' || slug AS path, updated_at AS lastmod FROM books WHERE status = 'published'"),
     db.prepare("SELECT '/videolar/' || slug AS path, updated_at AS lastmod FROM videos WHERE status = 'published'"),
     db.prepare(
       "SELECT '/sorular/' || id || '-' || slug AS path, updated_at AS lastmod FROM questions WHERE status = 'published'",
     ),
+    // Kendini Dene: soru varsa giriş sayfası ve sorusu olan görünür kategoriler.
+    quizSitemapQuery(db),
   ]);
-  return [...(books?.results ?? []), ...(videos?.results ?? []), ...(questions?.results ?? [])];
+  return [
+    ...(books?.results ?? []),
+    ...(videos?.results ?? []),
+    ...(questions?.results ?? []),
+    ...(quiz?.results ?? []),
+  ];
 }

@@ -1,9 +1,11 @@
 # Aşama 4: Kendini Dene (tasarım belgesi)
 
-Depo sahibinin 10 Aralık 2026 tarihli isteği. Bu belge isteği, önerilen tasarımı, görsellerin depolanmasının
+Depo sahibinin 10 Aralık 2026 tarihli isteği. Bu belge isteği, uygulanan tasarımı, görsellerin depolanmasının
 değerlendirmesini ve sonraki faz için (Soru-Cevap'ta video ile cevap) yapılan araştırmayı içerir. Depo sahibine
-sorulanlar bölüm 7'dedir. Uygulama bu önerilerle oturum dalında başladı. Cevaplar gelince göç canlıya uygulanır ve
-`main`'e gönderilir. Aşama bitince bu belge silinir ve `CLAUDE.md`'deki madde kaldırılır.
+sorulanlar bölüm 7'dedir. 4a, bu önerilerle `claude/exciting-darwin-sqy5ln` dalında yapıldı; bütün denetimler geçiyor.
+Göç `0005` canlıya uygulanmadı, kod `main`'e gönderilmedi: cevaplar gelince teslim edilir (bölüm 8). Kalıcı teknik
+anlatım [MIMARI.md](MIMARI.md) belgesinin "Kendini Dene" bölümünde, hocanın anlatımı kılavuzun 6. bölümündedir. Aşama
+bitince bu belge silinir ve `CLAUDE.md`'deki madde kaldırılır.
 
 ## 1. İstek (özet)
 
@@ -33,86 +35,112 @@ sorulanlar bölüm 7'dedir. Uygulama bu önerilerle oturum dalında başladı. C
   (kategorinin türü ve ayarları, bölüm 3.1); 4b'de göç gerekirse yalnız sütun eklenir.
 - **5:** Soru-Cevap'ta video ile cevap. Yöntem önerisi bölüm 6'dadır.
 
-## 3. Önerilen tasarım
+## 3. Tasarım (uygulandığı gibi)
 
 ### 3.1 Veri (D1, yeni göç `0005_kendini_dene.sql`)
 
 Göç yalnız yeni tablo ekler. Canlıya koddan önce uygulanır; arada çalışan eski kod bu tabloları görmez.
 
-- **Kategori (`quiz_categories`):** ad, adres (kısa ad), kısa açıklama, görünür mü (aç/kapa), sıra, tür
-  (`practice` alıştırma, `exam` deneme sınavı; 4a'da panel yalnız alıştırmayı sunar). Ayarlar kategori başınadır:
-  - "Cevaptan sonra doğru cevabı ve açıklamayı göster"
-  - "Her şıkkı kaç kişinin seçtiğini göster"
+- **Kategori (`quiz_categories`):** ad, adres (kısa ad), kısa açıklama, varsayılan soru metni, sitede göster
+  (aç/kapa), sıra. Ayarlar kategori başınadır:
+  - **Cevaptan sonra:** "Doğru cevabı ve açıklamayı göster", "Yalnız doğru mu yanlış mı olduğunu göster" ya da
+    "Hiçbirini gösterme (yalnız “Cevabın alındı”)". Deneme sınavı gibi kategoriler için son ikisi vardır.
+  - **Cevaptan sonra her şıkkı kaç kişinin seçtiğini göster** (aç/kapa).
   - Varsayılan soru metni (ör. "Görseldeki ifadenin doğru yazımı hangisidir?"). Sorunun kendi metni boşsa bu
     kullanılır; hoca metni bir yerden değiştirince bütün sorular değişir.
+  - Tür sütunu (`mode`: `practice` alıştırma, `exam` deneme sınavı) 4b için ayrıldı; panelde henüz görünmez.
 - **Soru (`quiz_questions`):** kategori, tür (`choice` şıklı, `text` yazarak cevap), soru metni (boşsa
-  kategorinin varsayılanı), görsel (isteğe bağlı; genişlik ve yükseklikle), şıklar (2–5, A–E), doğru şık, yazarak
-  cevapta kabul edilen cevaplar (bir ya da birkaç) ve "büyük/küçük harf ayrımı yap" seçeneği, açıklama (Markdown,
-  isteğe bağlı), durum (yayında / taslak), sıra.
+  kategorinin varsayılanı), görsel (isteğe bağlı; genişlik ve yükseklikle), görselin açıklaması, şıklar (2–5, A–E),
+  doğru şık, yazarak cevapta kabul edilen cevaplar (satır satır) ve "büyük/küçük harf ayrımı yap" seçeneği,
+  açıklama (Markdown, isteğe bağlı), durum (yayında / taslak), sıra.
 - **Sayılar sorunun satırındadır:** toplam cevap, doğru cevap sayısı, şık başına sayılar. Sayfalar cevap tablosunu
   taramadan çizilir; sayılar, kişi başı kayıtlar silindikten sonra da kalır (oylardaki gibi).
-- **Kişi başı cevap (`quiz_answers`):** soru, cihaz özeti, seçilen şık ya da yalnız doğru/yanlış bilgisi, IP özeti,
-  zaman. Birincil anahtar (soru, cihaz): aynı cihazın bir soruya verdiği ilk cevap sayılır. 30 gün sonra silinir
-  (bakım görevi, oylarla aynı yol). **Yazarak verilen cevabın metni saklanmaz**, yalnız doğru mu yanlış mı olduğu
-  saklanır (bölüm 7, soru 4).
+- **Kişi başı cevap (`quiz_answers`):** soru, cihaz özeti, seçilen şık ya da yalnız doğru/yanlış bilgisi, zaman.
+  Birincil anahtar (soru, cihaz): aynı cihazın bir soruya verdiği ilk cevap sayılır. 30 gün sonra silinir.
+  **Yazarak verilen cevabın metni saklanmaz** (bölüm 7, soru 4). IP özeti bu kayıtta yoktur.
+- **Günlük sayaçlar:** `quiz_ip_counts` aynı ağdan (IP özeti) bir günde sayılan cevaplar (bütün sorular ve soru
+  başına), `quiz_day_counts` bütün siteden bir günde sayılan cevaplar. İkisi de ertesi gün silinir. İlk tasarımda
+  sınır, cevap kayıtları IP'ye göre sayılarak denetleniyordu; aynı IP'yi paylaşan bir okulda her cevap o ağın günlük
+  bütün cevaplarını okurdu. Sayaçla denetim, cevap sayısından bağımsız olarak birkaç satır okur.
 
 ### 3.2 Sayfalar
 
-- **`/kendini-dene`:** görünür kategoriler, paneldeki sırayla. Kartta ad, açıklama ve soru sayısı.
-- **`/kendini-dene/<kategori>`:** kategorinin tanıtımı ve "Başla" düğmesi. Ziyaretçi daha önce başladıysa
-  "Kaldığın yerden devam et".
-- **`/kendini-dene/<kategori>/<soru>`:** tek soru: "Soru 3 / 20", görsel, soru metni, şıklar ya da cevap kutusu,
-  "Cevapla" düğmesi. Görselin genişliği ve yüksekliği sayfada yazılıdır: görsel yüklenirken sayfa kaymaz. Görsele
-  dokunulunca tam boyutu açılır (tabeladaki küçük yazılar için).
-  - Cevaplanınca (betik açıksa sayfa yenilenmeden): ziyaretçinin şıkkı işaretlenir, "Doğru" ya da "Yanlış", ayar
-    açıksa doğru şık ve açıklama, ayar açıksa her şıkkın yüzdesi ve toplam cevap. Sonra "Sonraki soru".
+- **`/kendini-dene`:** görünür kategoriler, paneldeki sırayla. Kartta ad, açıklama ve soru sayısı. Düğme
+  "Başla"; ziyaretçi kategoriyi yarıda bıraktıysa "Devam et", bitirdiyse "Sonucu gör".
+- **`/kendini-dene/<kategori>`:** kategorinin yayındaki bütün soruları tek sayfada. Betik soruları tek tek gösterir:
+  "Soru 3 / 20", önceki ve sonraki soru; ziyaretçi istemediği soruyu atlayabilir. Adres `#soru-3` olur: yenilenen ya
+  da paylaşılan sayfa o sorudan açılır. Görselin genişliği ve yüksekliği sayfada yazılıdır: görsel yüklenirken sayfa
+  kaymaz. Görsele dokunulunca tam boyutu yeni sekmede açılır (tabeladaki küçük yazılar için).
+  - Cevaplanınca (sayfa yenilenmeden): "Doğru!" ya da "Yanlış.", kategorinin ayarına göre doğru şık, ziyaretçinin
+    şıkkı, açıklama, her şıkkın yüzdesi ve toplam cevap (yazarak cevaplanan soruda doğru cevap oranı). Sonra
+    "Sonraki soru".
   - Doğru şık ve açıklama cevaptan önce sayfada da bağlantıda da yoktur (canlı sorudaki kural).
-  - Betik kapalıyken form gönderilir, sonuç sayfası gelir.
-- **`/kendini-dene/<kategori>/sonuc`:** "20 sorudan 14'ünü doğru cevapladın" ve sorular tek tek (ayar açıksa doğru
-  cevaplarla). Cihaz çereziyle bulunur, önbelleğe alınmaz.
-- Soru sayfaları herkese aynı görünür ve sayfa önbelleğine alınır. Ziyaretçinin cevapları tarayıcıda da saklanır
-  (oylardaki gibi): daha önce cevaplanan soru, sunucuya sorulmadan sonucuyla açılır.
+  - Son sorudan sonra sonuç özeti: "14 / 20 doğru cevap" ve her sorunun durumu (doğru, yanlış, cevaplanmadı);
+    özetteki bir soruya dönülüp cevaplanabilir. "Baştan çöz" tarayıcıdaki kaydı siler.
+  - Ziyaretçinin cevapları yalnız tarayıcısında saklanır (sunucuya gönderilmez; özet de tarayıcıda kurulur). Ayrı bir
+    sonuç sayfası ve soru başına ayrı sayfa yoktur: kategori tek sayfa olduğu için soru başına istek sayısı azalır
+    (bölüm 4). Daha önce cevaplanan soruya dönülünce sonucu yeniden alınır, istatistiğe yeniden sayılmaz.
+  - Betik kapalıyken sorular alt alta görünür, cevap form olarak gönderilir ve sonuç ayrı bir sayfada gelir
+    (`/kendini-dene/<kategori>/<soru>/cevap`, ziyaretçiye özel, önbelleğe alınmaz); "Sonraki soru" kategori
+    sayfasındaki sonraki soruya döner.
+- Sayfalar herkese aynıdır ve sayfa önbelleğine alınır. Soru yokken sayfalar arama motorlarına kapalıdır.
 
 ### 3.3 Cevabın işlenmesi
 
-- Soru yayında ve kategorisi görünür olmalıdır; değilse 404.
-- Cihaz çerezi (`kb_cihaz`, oylarla aynı) ve IP özeti. IP başına günlük sınır cömert tutulur: bir sınıf aynı ağdan
-  çözer. Öneri: IP başına günde 3000 cevap, soru başına 300.
-- Aynı cihaz soruyu daha önce cevapladıysa sayı değişmez; ilk cevabın sonucu döner.
-- Yeni cevap: cevap satırı ve sorunun sayıları **tek `batch` içinde** yazılır (sayı yalnız cevap satırı gerçekten
-  eklendiyse artar).
-- Yazarak cevap sunucuda denetlenir: baştaki ve sondaki boşluklar atılır, aradaki boşluklar teke iner, sondaki nokta
-  atılır, kesme işaretinin türleri (’ ‘ `) tek türe çevrilir. Büyük/küçük harf, soruda ayar açık değilse Türkçe
-  kurala göre (İ/i, I/ı) yok sayılır. Şapka (â, î, û) ve kesme işareti yazım kuralının parçası olduğu için korunur.
+- Soru yayında ve kategorisi görünür olmalıdır; değilse 404 ("Bu soru yayından kaldırılmış olabilir…").
+- Cihaz çerezi (`kb_cihaz`, oylarla aynı). Aynı cihaz soruyu daha önce cevapladıysa cevap değerlendirilir ama sayılar
+  değişmez; kartta "Bu soruyu daha önce cevaplamıştın; istatistiğe ilk cevabın sayıldı." yazar.
+- Yeni cevap: cevap kaydı, sorunun sayıları ve günlük sayaçlar **tek `batch` içinde** yazılır; her adım bir öncekinin
+  gerçekten yazıldığına bağlıdır. Aynı anda gelen iki istek sayıları bozamaz.
+- **Sınırlar:** aynı ağdan bir soruya günde 200, bütün sorulara günde 3.000 cevap sayılır (bir sınıf aynı ağdan
+  çözer; ilk öneri soru başına 300'dü). Bütün siteden günde 10.000 cevap sayılır: sayılan cevap veritabanına 6 satır
+  yazar, bu sınırla Kendini Dene ücretsiz planın günlük yazma hakkının (100.000 satır) en çok %60'ını kullanır ve
+  sitenin geri kalanı (sorular, iletişim, panel) çalışmayı sürdürür. Sınırı aşan cevap değerlendirilir, sonucu ve
+  sayılar gösterilir; yalnız istatistiğe sayılmaz. Ziyaretçi hata görmez.
+- Veritabanı yazmayı reddederse (ör. günlük yazma hakkı dolduysa) cevap yine değerlendirilir, sayılmaz.
+- Yazarak cevap sunucuda denetlenir: baştaki ve sondaki boşluklar, aradaki fazla boşluklar, sondaki nokta (ünlem,
+  soru işareti) ve cevabı saran tırnaklar yok sayılır; kesme işaretinin türleri (’ ‘ ` ´) tek türe çevrilir.
+  Büyük/küçük harf, soruda ayar açık değilse Türkçe kurala göre (İ/i, I/ı) yok sayılır. Şapka (â, î, û) ve kesme
+  işaretinin varlığı yazım kuralının parçası olduğu için korunur.
 - Cevap sayfa HTML'ini değiştirmez (sayılar yalnız cevabın yanıtında gelir); önbellek temizliği gerekmez.
 
 ### 3.4 Panel
 
 - Yeni bölüm **Kendini Dene**:
-  - **Kategoriler:** ad, adres, açıklama, görünür, sıra, tür, iki ayar ve varsayılan soru metni.
-  - **Sorular:** kategoriye göre süzülen liste. Listede soru başına toplam cevap ve doğru oranı görünür. Form: kategori,
-    tür, soru metni (boşsa kategorinin varsayılanı yazılı görünür), görsel, şıklar ve doğru şık, kabul edilen
-    cevaplar, açıklama, durum, sıra.
+  - **Kategoriler:** ad, adres (boş bırakılırsa addan üretilir), açıklama, varsayılan soru metni, "Cevaptan sonra",
+    "her şıkkı kaç kişinin seçtiği", sıra, sitede göster. Listede kategorinin soru sayısı görünür. İçinde soru olan
+    kategori silinemez (önce sorular silinir ya da başka kategoriye taşınır).
+  - **Sorular:** kategoriye göre süzülen liste; soru başına toplam cevap ve doğru oranı. Form: kategori, tür, soru
+    metni (boşsa kategorinin varsayılanı kullanılır), görsel ve açıklaması, şıklar ve doğru şık, kabul edilen
+    cevaplar, açıklama, durum, sıra. Panel, türüne göre yanlış doldurulan alanı açıklayan bir hata gösterir.
+  - Sorunun düzenleme ekranında **İstatistik**: toplam cevap, doğru cevap oranı, şık başına sayılar ve yüzdeler,
+    **İstatistiği sıfırla** (şıklar ya da doğru cevap sonradan değişirse; işlem kaydına yazılır).
 - **Görsel yükleme:** panel, görseli yüklemeden önce tarayıcıda küçültür (uzun kenar en çok 1600 piksel, JPEG).
   Telefonla çekilen 3–5 MB'lık fotoğraf yaklaşık 200–500 KB'a iner. Sunucu bunun üstüne her görselin üst verisini
-  (konum vb.) siler. Bu temizliği bugün de bütün yüklemelerde yapıyor.
-- **Yazılar:** sitede görünen her yazı panelden değişir (çalışma kuralı 3). Ana sayfa bandının başlığı, yazısı ve
-  düğmesi **Ayarlar → Ana sayfa**'dadır. Kendini Dene sayfalarının yazıları ("Cevapla", "Sonraki soru", "Doğru cevap",
-  "Toplam cevap" vb.) **Sayfa metinleri → Kendini Dene**'dedir.
+  (konum vb.) siler.
+- **Yazılar:** sitede görünen her yazı panelden değişir (çalışma kuralı 3). Ana sayfa şeridinin başlığı, yazısı ve
+  düğmesi **Sayfa metinleri → Ana sayfa**'dadır. Kendini Dene sayfalarının yazıları ("Cevapla", "Sonraki soru",
+  "Doğru cevap", "Toplam cevap", sonuç özeti vb.) **Sayfa metinleri → Kendini Dene**'dedir. Menüdeki "Kendini Dene"
+  adı sitenin yapısının parçasıdır.
 - İşlem kaydı, sürüm koşulu (409) ve önbellek temizliği diğer içerik türleriyle aynıdır.
+- Uygulama sırasında panelde önceden var olan bir hata bulunup düzeltildi: adres (kısa ad) alanı addan hiç
+  doldurulmuyordu (`data-slugFrom` özniteliği HTML'de `data-slugfrom` olarak çıkıyordu). Artık yeni kayıtta ad
+  yazılırken adres doldurulur; var olan kaydın adresi ad değişince değişmez (eski bağlantılar bozulmasın).
 
 ### 3.5 Ana sayfa ve menü
 
-- Görünür bir kategoride yayında en az bir soru varsa ana sayfada **Kendini Dene** bandı görünür. Yoksa eski
-  "Soru sor" bandı kalır: ana sayfa boş bir sayfaya götürmez (bölüm 7, soru 1).
-- Menüye "Kendini Dene" eklenmesi önerilir (bölüm 7, soru 2).
+- Görünür bir kategoride yayında en az bir soru varsa ana sayfada **Kendini Dene** şeridi görünür. Yoksa eski
+  "Soru sor" şeridi kalır: ana sayfa boş bir sayfaya götürmez (bölüm 7, soru 1).
+- Menüde "Kendini Dene", Soru-Cevap'tan sonra; yalnız yayında soru varken (bölüm 7, soru 2). Menünün
+  masaüstü genişliklerinde (961 piksel ve üstü) tek satıra sığdığı tarayıcı testinde ölçülür.
 
 ### 3.6 Kişisel veri (KVKK)
 
-Yeni toplanan veri: soruya verilen cevap (seçilen şık ya da yalnız doğru/yanlış bilgisi), cihaz çerezinin özeti, IP
-adresinin özeti. Kayıtlar 30 gün sonra silinir; toplu sayılar kimseyle ilişkilendirilmeden saklanır. Bu, soru
-oylarıyla aynı yapıdır. KVKK metninin varsayılanı ve canlıdaki kopyası güncellenir (canlı kopyaya 2. ve 3. aşamadaki
-yolla eklenir). Kılavuz da güncellenir.
+Yeni toplanan veri: soruya verilen cevap (seçilen şık ya da yalnız doğru/yanlış bilgisi) ve cihaz çerezinin özeti
+(30 gün); aynı ağdan gelen cevapların günlük sayısı IP adresinin özetiyle (ertesi gün silinir). Toplu sayılar
+kimseyle ilişkilendirilmeden saklanır. KVKK metninin varsayılanı güncellendi (amaç, hukuki sebep: meşru menfaat,
+toplama yolu, aktarım, saklama, çerez); canlıdaki kopyaya teslimde 2. ve 3. aşamadaki yolla eklenir. Kılavuz
+güncellendi.
 
 ## 4. Görseller ve depolama (değerlendirme)
 
@@ -125,20 +153,26 @@ yolla eklenir). Kılavuz da güncellenir.
 | R2 yazma (A sınıfı) | 1 milyon / ay                  | Görsel başına bir yazma: önemsiz                                             |
 | R2 okuma (B sınıfı) | 10 milyon / ay                 | Görseller kenar önbelleğinden sunulur; R2'ye yalnız önbellekte yoksa gidilir |
 | R2 dışarı trafik    | Ücretsiz                       | Ücret yok                                                                    |
-| D1 yazma            | 100.000 satır / gün            | Cevap başına birkaç satır (dizinlerle); testte ölçülüp buraya yazılacak      |
-| **Worker isteği**   | **100.000 / gün (bütün site)** | **Soru başına yaklaşık 3 istek: sayfa, görsel, cevap**                       |
+| D1 yazma            | 100.000 satır / gün            | Sayılan cevap 6 satır (ölçüldü); site sınırıyla günde en çok 60.000 satır    |
+| D1 okuma            | 5 milyon satır / gün           | Cevap 6–10 satır (ölçüldü; tablo büyüdükçe artmaz)                           |
+| **Worker isteği**   | **100.000 / gün (bütün site)** | **Soru başına yaklaşık 2 istek: görsel ve cevap (sayfa kategori başına 1)**  |
 
 **Sonuç:** Depolama sorun değildir. Sınırlayıcı olan, ücretsiz plandaki **günlük 100.000 Worker isteğidir**. Bu sınır
 bütün site için ortaktır. Görseller de `/medya/` üzerinden Worker'dan sunulduğu için sayılır; kenar önbelleğinden
-gelse bile sayılır. 20 soruluk bir çözüm yaklaşık 60 istektir. Sitenin geri kalanı az kullanılırsa günde yaklaşık
-1.500 tam çözüme yeter. Sınır aşılırsa günün geri kalanında (Türkiye saatiyle 03.00'e kadar) **bütün site** hata
-verir.
+gelse bile sayılır. Kategori tek sayfa olduğu için 20 soruluk görselli bir çözüm yaklaşık 41 istektir (sayfa, 20
+görsel, 20 cevap; ilk tasarımda 60). Sitenin geri kalanı az kullanılırsa günde yaklaşık 2.400 tam çözüme yeter. Sınır
+aşılırsa günün geri kalanında (Türkiye saatiyle 03.00'e kadar) **bütün site** hata verir.
+
+D1'in günlük yazma hakkı da bütün site için ortaktır: dolarsa günün geri kalanında soru gönderme, iletişim formu ve
+panelde kaydetme de çalışmaz. Bu yüzden Kendini Dene'nin günlük sayılan cevabı 10.000 ile sınırlıdır (bölüm 3.3);
+sınırdan sonra istatistik o gün artmaz, çözme sürer.
 
 - **Bugünkü trafikte sorun yoktur.** Cloudflare panelinde **Workers → kadirbasar-production → Metrics** günlük istek
   sayısını gösterir; düzenli bakılması önerilir.
-- **Kendini Dene yayılırsa** (ör. okullarda topluca çözülürse) iki yol vardır. Birincisi Workers Paid'dir: ayda
-  5 dolar, ayda 10 milyon istek. İkincisi bir soruda isteği 3'ten 2'ye indirmektir: sonraki soru, cevabın yanıtıyla
-  birlikte gelir ve sayfa yenilenmez. İkincisi 4a'da gerekirse yapılır; karar depo sahibinindir.
+- **Kendini Dene yayılırsa** (ör. okullarda topluca çözülürse) yol Workers Paid'dir: ayda 5 dolar, ayda 10 milyon
+  istek; D1'in yazma hakkı da ayda 50 milyon satıra çıkar ve sitenin günlük sınırı yükseltilebilir. Karar depo
+  sahibinindir (bugünkü karar: ücretsiz planda kalınır). Bir soruda isteği 2'ye indirmek (kategori tek sayfa) 4a'da
+  yapıldı.
 - R2 kovaları kapalı kalır (depo sahibinin kuralı). Görselleri Worker'a uğratmadan sunmanın yolu kovayı herkese
   açmaktır; bu yüzden o yol kullanılmaz.
 
@@ -206,13 +240,23 @@ küçüktür.
 
 ## 8. Teslim listesi
 
-- [ ] Göç `0005_kendini_dene.sql`, canlıya koddan önce uygulanır.
-- [ ] Bütün denetimler (derleme, Biome, üç tip denetimi, Vitest, Playwright masaüstü ve telefon).
-- [ ] Testler:
-  - birim: yazarak cevabın denetimi, soru doğrulaması, yüzdeler;
-  - entegrasyon: cevap, tekrar cevap, sayılar, ayarlar kapalıyken doğru cevabın ve sayıların gönderilmemesi, taslak
-    soru ve kapalı kategori, IP sınırı;
-  - tarayıcı: ana sayfa bandı, cevaplama, sonuç, özet, sayfa kayması, panelde görselli soru.
-- [ ] Belgeler: kılavuz, mimari, README, kurulum kaydı; KVKK varsayılanı ve canlı kopyası.
-- [ ] Masaüstü ve telefonda numaralı ekran görüntüleri.
+- [ ] Depo sahibi bölüm 7'deki soruları cevaplar; farklı karar varsa uygulanır.
+- [ ] Göç `0005_kendini_dene.sql` canlıya koddan önce uygulanır
+      (`npx wrangler d1 migrations apply DB --remote --env production`).
+- [x] Bütün denetimler (derleme, Biome, üç tip denetimi, Vitest, Playwright masaüstü ve telefon) geçiyor.
+- [x] Testler:
+  - birim: yazarak cevabın karşılaştırılması, soru denetimi, yüzdeler, sonucun biçimi, KVKK metni;
+  - entegrasyon: sayfalar ve menü, doğru cevabın sayfada olmaması, kategorinin ayarları, cevap, tekrar cevap, sayılar,
+    taslak soru ve kapalı kategori, ağ ve site sınırları, yazma hatasında sonuç, betik kapalıyken sonuç sayfası,
+    önbellek, panel (kayıt, denetimler, süzgeç, istatistiği sıfırlama, silme), saklama süreleri;
+  - tarayıcı: ana sayfa şeridi, adım adım çözme, sonuç özeti, kaldığı yerden devam, deneme kategorisi, betik kapalıyken
+    çözme, panelde görselli soru ve istatistik, masaüstü menüsünün sığması.
+- [x] Belgeler: kılavuz, mimari, README; KVKK varsayılanı.
+- [ ] KVKK metninin canlıdaki kopyasına Kendini Dene paragrafları eklenir
+      (**Sayfa metinleri → KVKK aydınlatma metni**; 2. ve 3. aşamadaki yolla) ve kurulum kaydına yazılır. Teslim 10
+      Aralık'tan sonra olursa `CONSENT_VERSION` (`src/shared/limits.ts`) ve `DEFAULT_SETTINGS.kvkk.updatedOn` teslim
+      gününe birlikte çekilir; canlı metnin tarihi de.
+- [x] Masaüstü ve telefonda numaralı ekran görüntüleri.
+- [ ] `main`'e gönderim (canlı yayın yokken), yayının ve canlı sayfanın denetimi; kurulum kaydı.
+- [ ] Önizleme kopyası güncellenir (bulut oturumundan yapılamıyor; `CLAUDE.md`, "Önizleme geçicidir").
 - [ ] Bu belge silinir, `CLAUDE.md`'deki madde kaldırılır.

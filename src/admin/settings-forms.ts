@@ -10,6 +10,7 @@ import { putPublicImage } from "../lib/media.ts";
 import { SETTINGS_SCHEMAS, type Settings, type SettingsKey, saveSettingStatement } from "../lib/settings.ts";
 import { WEB_MANIFEST_PATH } from "../lib/web-manifest.ts";
 import { LIVE_PATH } from "../shared/live.ts";
+import { QUIZ_PATH } from "../shared/quiz.ts";
 import { cleanInput } from "../shared/text.ts";
 import { isThemeId } from "../shared/themes.ts";
 
@@ -57,6 +58,8 @@ export interface SettingsForm {
   fields: SettingField[];
   /** Değişince önbellekten silinecek sayfalar. */
   purge: string[];
+  /** Değişince önbellekten silinecek, adresi kayıtlara bağlı sayfaları getiren sabit sorgu ("SELECT ... AS path"). */
+  purgeSql?: string;
   /** Sitede ilgili sayfa (önizleme bağlantısı). */
   publicPath?: string;
 }
@@ -71,6 +74,7 @@ const ALL_PAGES = [
   "/iletisim",
   "/kvkk",
   LIVE_PATH,
+  QUIZ_PATH,
   // Ana ekran bilgisi: site adını, açıklamayı ve temanın renklerini taşır.
   WEB_MANIFEST_PATH,
 ];
@@ -113,7 +117,23 @@ export const PAGE_FORMS: SettingsForm[] = [
         rows: 2,
         hint: "Yayınlar sayfasının girişinde de bu yazı görünür. Sayfada bir sınav seçilince, sınavın kendi açıklaması varsa (Sınavlar bölümü) o görünür.",
       },
-      { name: "askBandTitle", label: "Soru şeridi başlığı", kind: "text", max: 80 },
+      {
+        name: "quizBandTitle",
+        label: "Kendini Dene şeridi başlığı",
+        kind: "text",
+        max: 80,
+        required: true,
+        hint: "Kendini Dene'de görünür bir kategoride yayında soru varken ana sayfadaki vurgulu şeritte görünür. Soru yokken şeritte soru sorma çağrısı (aşağıdaki iki alan) görünür.",
+      },
+      { name: "quizBandText", label: "Kendini Dene şeridi yazısı", kind: "textarea", max: 400, full: true, rows: 2 },
+      { name: "quizBandButton", label: "Kendini Dene şeridinin düğmesi", kind: "text", max: 30, required: true },
+      {
+        name: "askBandTitle",
+        label: "Soru şeridi başlığı",
+        kind: "text",
+        max: 80,
+        hint: "Kendini Dene'de henüz soru yokken şeritte görünür.",
+      },
       { name: "askBandText", label: "Soru şeridi yazısı", kind: "textarea", max: 400, full: true, rows: 2 },
       { name: "videosBandTitle", label: "Videolar bölümü başlığı", kind: "text", max: 80 },
       {
@@ -470,6 +490,163 @@ export const PAGE_FORMS: SettingsForm[] = [
       },
       { name: "hideLabel", label: "Soruyu küçültme düğmesi", kind: "text", max: 20, required: true },
       { name: "showLabel", label: "Soruyu açma düğmesi", kind: "text", max: 20, required: true },
+    ],
+  },
+  {
+    key: "quiz",
+    slug: "kendini-dene",
+    title: "Kendini Dene",
+    lead: "Kendini Dene sayfalarındaki yazılar. Soruları ve kategorileri Kendini Dene → Sorular ve Kategoriler bölümünde eklersiniz; doğru cevabın ve istatistiğin gösterilip gösterilmeyeceği kategori başına ayarlanır.",
+    publicPath: QUIZ_PATH,
+    purge: [QUIZ_PATH],
+    purgeSql: `SELECT '${QUIZ_PATH}/' || slug AS path FROM quiz_categories`,
+    fields: [
+      { name: "title", label: "Sayfanın başlığı", kind: "text", max: 60, required: true },
+      {
+        name: "introMd",
+        label: "Giriş yazısı",
+        kind: "markdown",
+        max: 2000,
+        full: true,
+        rows: 4,
+        hint: "Kategorilerin listelendiği sayfada başlığın altında görünür.",
+      },
+      {
+        name: "emptyText",
+        label: "Soru yokken gösterilen yazı",
+        kind: "text",
+        max: 200,
+        required: true,
+        full: true,
+      },
+      {
+        name: "questionCountLabel",
+        label: "Kategori kartında soru sayısının yazısı",
+        kind: "text",
+        max: 30,
+        required: true,
+        hint: "Sayıdan sonra gelir; örnek: “12 soru”.",
+      },
+      { name: "startLabel", label: "Başla düğmesi", kind: "text", max: 30, required: true },
+      {
+        name: "continueLabel",
+        label: "Devam et düğmesi",
+        kind: "text",
+        max: 30,
+        required: true,
+        hint: "Ziyaretçi kategoriyi yarıda bıraktıysa kategori kartında Başla yerine görünür.",
+      },
+      {
+        name: "questionLabel",
+        label: "Soru numarasının yazısı",
+        kind: "text",
+        max: 20,
+        required: true,
+        hint: "Örnek: “Soru 3 / 12”.",
+      },
+      { name: "answerLabel", label: "Cevapla düğmesi", kind: "text", max: 30, required: true },
+      {
+        name: "textPlaceholder",
+        label: "Yazarak cevaplanan soruda cevap kutusundaki silik yazı",
+        kind: "text",
+        max: 60,
+        required: true,
+      },
+      { name: "nextLabel", label: "Sonraki soru düğmesi", kind: "text", max: 30, required: true },
+      { name: "previousLabel", label: "Önceki soru düğmesi", kind: "text", max: 30, required: true },
+      {
+        name: "finishLabel",
+        label: "Son sorudan sonra sonuç düğmesi",
+        kind: "text",
+        max: 30,
+        required: true,
+      },
+      { name: "correctText", label: "Doğru cevapta gösterilen yazı", kind: "text", max: 80, required: true },
+      { name: "wrongText", label: "Yanlış cevapta gösterilen yazı", kind: "text", max: 80, required: true },
+      {
+        name: "receivedText",
+        label: "Sonuç gösterilmeyen kategoride cevaptan sonra gösterilen yazı",
+        kind: "text",
+        max: 120,
+        required: true,
+      },
+      {
+        name: "selfCheckText",
+        label: "Kabul edilen cevabı girilmemiş açık uçlu soruda cevaptan sonra gösterilen yazı",
+        kind: "text",
+        max: 200,
+        required: true,
+        full: true,
+        hint: "Bu sorularda cevap otomatik denetlenmez; ziyaretçi açıklamaya bakıp kendini değerlendirir.",
+      },
+      {
+        name: "correctLabel",
+        label: "Doğru şıkkın etiketi",
+        kind: "text",
+        max: 30,
+        required: true,
+        hint: "Cevaptan sonra doğru şıkkın yanında görünür.",
+      },
+      {
+        name: "mineLabel",
+        label: "Ziyaretçinin seçtiği şıkkın etiketi",
+        kind: "text",
+        max: 30,
+        required: true,
+      },
+      {
+        name: "totalLabel",
+        label: "Cevap sayısının yazısı",
+        kind: "text",
+        max: 40,
+        required: true,
+        hint: "Sayıyla birlikte görünür; örnek: “Toplam cevap: 128”.",
+      },
+      {
+        name: "correctRateLabel",
+        label: "Doğru cevap oranının yazısı",
+        kind: "text",
+        max: 40,
+        required: true,
+        hint: "Kabul edilen cevabı girilmiş açık uçlu soruda toplam cevabın yanında görünür; örnek: “Doğru cevap oranı: %62”.",
+      },
+      { name: "explanationTitle", label: "Açıklamanın başlığı", kind: "text", max: 40, required: true },
+      {
+        name: "repeatText",
+        label: "Soruyu ikinci kez cevaplayana gösterilen yazı",
+        kind: "text",
+        max: 200,
+        required: true,
+        full: true,
+        hint: "İstatistiğe bir cihazın bir soruya verdiği ilk cevap sayılır.",
+      },
+      { name: "summaryTitle", label: "Sonuç bölümünün başlığı", kind: "text", max: 60, required: true },
+      {
+        name: "scoreLabel",
+        label: "Sonuçta doğru sayısının yazısı",
+        kind: "text",
+        max: 60,
+        required: true,
+        hint: "Sayılardan sonra gelir; örnek: “9 / 12 doğru cevap”.",
+      },
+      {
+        name: "answeredLabel",
+        label: "Doğru cevap gösterilmeyen kategoride sonucun yazısı",
+        kind: "text",
+        max: 60,
+        required: true,
+        hint: "Örnek: “12 / 12 cevaplanan soru”.",
+      },
+      {
+        name: "unansweredLabel",
+        label: "Sonuçta cevaplanmayan sorunun yazısı",
+        kind: "text",
+        max: 40,
+        required: true,
+        hint: "Sonuçtaki soru numaralarında ekran okuyucuya söylenir; görmeyen ziyaretçiler için.",
+      },
+      { name: "restartLabel", label: "Baştan çöz düğmesi", kind: "text", max: 30, required: true },
+      { name: "allLabel", label: "Kategorilere dönüş bağlantısı", kind: "text", max: 40, required: true },
     ],
   },
   {

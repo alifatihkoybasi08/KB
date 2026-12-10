@@ -5,6 +5,8 @@
 //   * İletişim mesajları: ayardaki süre (varsayılan 730 gün) sonunda silinir.
 //   * IP ve cihaz özetleri (yalnız günlük sınır için): 30 gün sonra boşaltılır.
 //   * Soru oyu kayıtları (cihaz ve IP özetleri): 30 gün sonra silinir; sorunun oy sayıları korunur.
+//   * Kendini Dene cevap kayıtları (cihaz özeti): 30 gün sonra silinir; sorunun cevap sayıları korunur. Ağların ve
+//     sitenin günlük cevap sayaçları (ağınki IP özetiyle; yalnız günlük sınır için) gün bitince silinir.
 //   * Bildirim e-postası (şifreli): cevap verildiğinde silinir; unutulan kalırsa 365 gün sonra boşaltılır.
 //   * Giden e-posta kayıtları 30 gün, süresi dolan oturumlar hemen, işlem kaydı 2 yıl sonra silinir.
 //   * Silinen soruların fotoğrafları aynı işlemde "silinecek" diye işaretlenir; depodan kuyruk görevi siler.
@@ -12,6 +14,7 @@ import type { Bindings } from "../bindings.ts";
 import { addDays, nowIso } from "../lib/db.ts";
 import { loadSettings } from "../lib/settings.ts";
 import { discardImageFilesStatements } from "../lib/storage.ts";
+import { quizDay } from "./quiz.ts";
 
 const BATCH = 200;
 
@@ -58,6 +61,11 @@ export async function runRetention(env: Bindings, nowMs = Date.now()): Promise<R
       .prepare("UPDATE contact_messages SET ip_hash = NULL WHERE created_at < ? AND ip_hash IS NOT NULL")
       .bind(addDays(nowMs, -30)),
     db.prepare("DELETE FROM question_votes WHERE created_at < ?").bind(addDays(nowMs, -30)),
+    // Kendini Dene: kişi başı cevap kayıtları (cihaz özeti); sorunun toplu sayıları korunur.
+    db.prepare("DELETE FROM quiz_answers WHERE created_at < ?").bind(addDays(nowMs, -30)),
+    // Kendini Dene: ağların günlük sayaçları yalnız o günün sınırı içindir (görev her gece, UTC gün değiştikten sonra).
+    db.prepare("DELETE FROM quiz_ip_counts WHERE day < ?").bind(quizDay(nowMs)),
+    db.prepare("DELETE FROM quiz_day_counts WHERE day < ?").bind(quizDay(nowMs)),
     db
       .prepare("UPDATE questions SET notify_enc = NULL WHERE created_at < ? AND notify_enc IS NOT NULL")
       .bind(addDays(nowMs, -365)),
@@ -72,6 +80,9 @@ export async function runRetention(env: Bindings, nowMs = Date.now()): Promise<R
     "ipHashes",
     "contactIpHashes",
     "voteRecords",
+    "quizAnswers",
+    "quizIpCounts",
+    "quizDayCounts",
     "notifyAddresses",
     "outbox",
     "sessions",

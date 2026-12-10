@@ -1,4 +1,5 @@
-// /yonetim/icerik/*: kitap, yayınevi, video, seri, sınav, konu, duyuru, sosyal medya ve canlı yayın kayıtları.
+// /yonetim/icerik/*: kitap, yayınevi, video, seri, sınav, konu, duyuru, sosyal medya, canlı yayın ve Kendini Dene
+// (soru ve kategori) kayıtları.
 import { Hono } from "hono";
 import {
   deleteResource,
@@ -17,18 +18,21 @@ import {
 } from "../../admin/resources.ts";
 import { listStreamQuestions } from "../../data/live-questions.ts";
 import { announcementQuery } from "../../data/public.ts";
-import { nowIso, pagination } from "../../lib/db.ts";
+import { errorText, nowIso, pagination } from "../../lib/db.ts";
 import { HttpError } from "../../lib/http.ts";
 import { LIVE_SOURCE } from "../../lib/live-source.ts";
 import { purgePages } from "../../lib/page-cache.ts";
 import { syncYouTube } from "../../lib/youtube.ts";
 import { refreshChatRooms } from "../../services/chat.ts";
 import { endLiveStream, LIVE_PAGES } from "../../services/live.ts";
+import { resetQuizStats } from "../../services/quiz.ts";
 import { effectiveStatus, isLiveStatus } from "../../shared/live.ts";
+import { questionAnchor, quizPath } from "../../shared/quiz.ts";
 import type { AppEnv } from "../../types.ts";
 import { CsrfField } from "../../views/admin/layout.tsx";
 import { LiveStreamActions } from "../../views/admin/live.tsx";
 import { StreamQuestionsSection } from "../../views/admin/live-questions.tsx";
+import { QuizStatsSection } from "../../views/admin/quiz.tsx";
 import { ResourceFormView, ResourceListView, resourcePath } from "../../views/admin/resource.tsx";
 import { type AdminCtx, adminForm, idParam, redirectWith, renderAdmin, requireAdmin } from "./support.tsx";
 
@@ -43,6 +47,33 @@ function resourceParam(c: AdminCtx): ResourceDef {
 function purge(c: AdminCtx, paths: string[]): void {
   const unique = [...new Set(paths)];
   c.executionCtx.waitUntil(purgePages(c.var.config.origin, unique).catch(() => undefined));
+}
+
+/** Kayıt (ve varsa önceki hâli) değişince önbellekten silinecek sayfalar; adresi başka kayıtlara bağlı olanlar dahil. */
+async function purgeResource(c: AdminCtx, resource: ResourceDef, rows: Record<string, unknown>[]): Promise<void> {
+  const paths = rows.flatMap((row) => resource.purgePaths(row));
+  if (resource.purgeSql) {
+    const extra = await c.env.DB.prepare(resource.purgeSql).all<{ path: string }>();
+    paths.push(...extra.results.map((row) => row.path));
+  }
+  purge(c, paths);
+}
+
+/** Listedeki süzgecin (ör. kategori) seçili değeri. */
+function filterParam(c: AdminCtx, resource: ResourceDef): number | null {
+  const param = resource.listFilter?.param;
+  const value = param ? (c.req.query(param) ?? "") : "";
+  return /^[0-9]{1,12}$/.test(value) ? Number(value) : null;
+}
+
+/** Kendini Dene sorusunun sitedeki yeri: soru yayında ve kategorisi görünürse kategori sayfasındaki yeri. */
+async function quizQuestionUrl(db: D1Database, row: Record<string, unknown>): Promise<string | null> {
+  if (row.status !== "published") return null;
+  const category = await db
+    .prepare("SELECT slug FROM quiz_categories WHERE id = ? AND is_active = 1")
+    .bind(row.category_id ?? null)
+    .first<{ slug: string }>();
+  return category ? `${quizPath(category.slug)}#${questionAnchor(Number(row.id))}` : null;
 }
 
 contentRoutes.get("/", (c) => c.redirect(resourcePath(findResource("kitaplar") as ResourceDef), 302));
@@ -100,13 +131,33 @@ contentRoutes.post("/canli-yayinlar/:id{[0-9]+}/bitir", async (c) => {
   });
 });
 
+// Kendini Dene sorusunun istatistiğini sıfırlar (şıklar ya da doğru cevap sonradan değiştiyse).
+contentRoutes.post("/kendini-dene/:id{[0-9]+}/istatistigi-sifirla", async (c) => {
+  const admin = requireAdmin(c);
+  const id = idParam(c);
+  const resource = findResource("kendini-dene") as ResourceDef;
+  const row = await loadRow(c.env.DB, resource, id);
+  const reset = row ? await resetQuizStats(c.env.DB, id, admin.email, rowLabel(resource, row)) : false;
+  if (!reset) {
+    return redirectWith(c, resourcePath(resource), {
+      kind: "error",
+      message: "Kayıt bulunamadı; başka bir oturumda silinmiş olabilir.",
+    });
+  }
+  return redirectWith(c, resourcePath(resource, `/${id}#istatistik`), {
+    kind: "success",
+    message: "İstatistik sıfırlandı. Ziyaretçilerin bundan sonraki cevapları yeniden sayılır.",
+  });
+});
+
 contentRoutes.get("/:resource", async (c) => {
   const resource = resourceParam(c);
   const search = (c.req.query("ara") ?? "").trim().slice(0, 100);
+  const filter = filterParam(c, resource);
   const { page } = pagination(c.req.query("sayfa"), resource.perPage);
   const db = c.env.DB;
   const [list, options, live] = await Promise.all([
-    listRows(db, resource, search, page),
+    listRows(db, resource, search, page, filter),
     loadOptions(db, resource),
     resource.table === "announcements"
       ? announcementQuery(db, nowIso()).first<{ id: number }>()
@@ -137,6 +188,7 @@ contentRoutes.get("/:resource", async (c) => {
       list={list}
       options={options}
       search={search}
+      filter={filter}
       liveId={resource.table === "announcements" ? (live?.id ?? null) : undefined}
     />,
   );
@@ -159,6 +211,8 @@ async function renderForm(
   const title = state.row ? rowLabel(resource, state.row) : `Yeni ${resource.singular.toLocaleLowerCase("tr")}`;
   const streamId = resource.table === "live_streams" && state.row ? Number(state.row.id) : null;
   const questions = streamId === null ? [] : await listStreamQuestions(c.env.DB, streamId);
+  const quizRow = resource.table === "quiz_questions" ? state.row : null;
+  const quizUrl = quizRow ? await quizQuestionUrl(c.env.DB, quizRow) : null;
   const streamStatus = state.row?.status;
   const streamEnded =
     effectiveStatus(
@@ -194,6 +248,8 @@ async function renderForm(
             <LiveStreamActions csrf={admin.csrf} row={state.row} canCheck={LIVE_SOURCE.canCheck(c.var.config)} />
             <StreamQuestionsSection csrf={admin.csrf} streamId={streamId} questions={questions} ended={streamEnded} />
           </>
+        ) : quizRow ? (
+          <QuizStatsSection csrf={admin.csrf} row={quizRow} publicUrl={quizUrl} />
         ) : null
       }
     />,
@@ -233,6 +289,9 @@ async function save(c: AdminCtx, resource: ResourceDef, id: number | null): Prom
   }
   const options = await loadOptions(db, resource);
   const { parsed, values, errors } = parseForm(resource, form, options);
+  if (resource.check) {
+    for (const [name, message] of Object.entries(await resource.check(db, parsed, id))) errors[name] ??= message;
+  }
   const imageName = parsed.image?.field.name;
 
   const fail = async (failErrors: Record<string, string>, status: 409 | 422) => {
@@ -256,10 +315,7 @@ async function save(c: AdminCtx, resource: ResourceDef, id: number | null): Prom
   const result = await saveResource(c.env, resource, id, parsed, admin.email);
   if (!result.ok) return fail(result.errors, result.errors._ ? 409 : 422);
 
-  purge(c, [
-    ...resource.purgePaths(result.row),
-    ...(result.previousRow ? resource.purgePaths(result.previousRow) : []),
-  ]);
+  await purgeResource(c, resource, result.previousRow ? [result.row, result.previousRow] : [result.row]);
   // Yayının sohbet modu, yavaş modu, saati ya da durumu değişmiş olabilir: bağlı izleyicilere hemen yansır.
   if (resource.table === "live_streams") await refreshChatRooms(c.env, [result.id]);
   const singular = resource.singular;
@@ -277,9 +333,23 @@ contentRoutes.post("/:resource/:id{[0-9]+}/sil", async (c) => {
   const resource = resourceParam(c);
   const id = idParam(c);
   const admin = requireAdmin(c);
-  const row = await deleteResource(c.env, resource, id, admin.email);
+  const location = resourcePath(resource, `/${id}`);
+  // Bazı kayıtlar kullanılırken silinemez (ör. sorusu olan Kendini Dene kategorisi).
+  const blocked = (await loadUsage(c.env.DB, resource, id)).find((usage) => usage.blocking);
+  if (blocked?.blocking) return redirectWith(c, location, { kind: "error", message: blocked.blocking });
+  let row: Record<string, unknown> | null;
+  try {
+    row = await deleteResource(c.env, resource, id, admin.email);
+  } catch (error) {
+    // Denetimle silme arasında kayda bağlı yeni bir kayıt eklendiyse veritabanı silmeyi reddeder.
+    if (!/FOREIGN KEY constraint failed/.test(errorText(error))) throw error;
+    return redirectWith(c, location, {
+      kind: "error",
+      message: "Bu kayıt başka kayıtlarda kullanıldığı için silinemedi. Sayfayı yenileyip tekrar deneyin.",
+    });
+  }
   if (!row) return redirectWith(c, resourcePath(resource), { kind: "warning", message: "Kayıt zaten silinmiş." });
-  purge(c, resource.purgePaths(row));
+  await purgeResource(c, resource, [row]);
   // Silinen yayının sohbeti kapanır ve odadaki bütün veriler silinir.
   if (resource.table === "live_streams") await refreshChatRooms(c.env, [id]);
   return redirectWith(c, resourcePath(resource), { kind: "success", message: `“${rowLabel(resource, row)}” silindi.` });

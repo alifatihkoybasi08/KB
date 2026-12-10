@@ -1,0 +1,124 @@
+{
+  "_kaynak": "ÖRNEK. Yalnız yerel demo içindir, canlıya taşınmaz. Görseller gerçek fotoğraf değildir: bu demo için çizilmiş basit tabelalardır (seed/media/kendini-dene). Cevap sayıları da örnektir. Gerçek sorular panelden (Kendini Dene → Sorular) eklenir.",
+  "categories": [
+    {
+      "slug": "yazim-yanlislari",
+      "name": "Yazım yanlışları",
+      "description": "Tabelalarda, broşürlerde ve ilanlarda gördüğümüz yazım yanlışları. Doğrusunu bulabilecek misin?",
+      "defaultPrompt": "Görseldeki ifadenin doğru yazımı hangisidir?",
+      "reveal": "answer",
+      "showStats": true,
+      "questions": [
+        {
+          "kind": "choice",
+          "image": "herkeze-indirim.jpg",
+          "imageAlt": "Bir mağazanın camına bantlanmış kırmızı indirim afişi.",
+          "options": ["Herkeze %50 indirim", "Herkese %50 indirim", "Herkes'e %50 indirim", "Herkesse %50 indirim"],
+          "correct": "B",
+          "explanation": "**Herkes** sözcüğü *s* ile yazılır; yönelme ekini alınca *herkese* olur. *Herkez* biçimi yanlıştır. Herkes özel ad olmadığı için ekten önce kesme işareti de konmaz.",
+          "counts": [46, 212, 31, 9]
+        },
+        {
+          "kind": "choice",
+          "image": "yalnis-park.jpg",
+          "imageAlt": "Bir duvara vidalanmış kırmızı çerçeveli uyarı levhası.",
+          "options": [
+            "Yalnış park edilen araçlar çekilir.",
+            "Yanlış park edilen araçlar çekilir.",
+            "Yanlış park edilen araçlar, çekilir.",
+            "Yanlış parkedilen araçlar çekilir."
+          ],
+          "correct": "B",
+          "explanation": "Doğrusu **yanlış**tır: sözcük *yanılmak* fiilinden türemiştir. *Yalnış* biçimi, *yalnız* sözcüğüyle karıştırılmaktan doğan bir yanlıştır. *Park etmek* birleşik fiili de ayrı yazılır.",
+          "counts": [58, 187, 12, 41]
+        },
+        {
+          "kind": "choice",
+          "image": "orjinal-yedek-parca.jpg",
+          "imageAlt": "Bir dükkânın lacivert tabelası; üzerinde sarı harflerle yazı var.",
+          "options": ["Orjinal yedek parça", "Orijinal yedek parça", "Orijinal yedekparça"],
+          "correct": "B",
+          "explanation": "Sözcük Fransızca *original*den gelir ve **orijinal** biçiminde yazılır. *Yedek parça* ayrı yazılır.",
+          "counts": [64, 171, 37]
+        },
+        {
+          "kind": "text",
+          "image": "bir-kac-gun.jpg",
+          "imageAlt": "Mantar panoya iğneyle tutturulmuş bir kargo broşürü.",
+          "prompt": "Broşürde yazımı yanlış olan sözcüğü doğru biçimiyle yaz.",
+          "accepted": ["birkaç"],
+          "explanation": "**Birkaç** her zaman bitişik yazılır. *Birçok* ve *birtakım* da bitişik yazılır.",
+          "answerCount": 143,
+          "correctCount": 88
+        },
+        {
+          "kind": "choice",
+          "image": "yanliz-personel.jpg",
+          "imageAlt": "Gri bir kapının üzerinde sarı uyarı levhası.",
+          "prompt": "Kapıdaki uyarının doğru yazımı hangisidir?",
+          "options": [
+            "Yanlız personel girebilir.",
+            "Yalnız personel girebilir.",
+            "Yalınız personel girebilir.",
+            "Yalnız personel gire bilir.",
+            "Yanlız personel gire bilir."
+          ],
+          "correct": "B",
+          "explanation": "Doğru yazım **yalnız**dır; *yanlız* biçimi yanlıştır. Yeterlilik bildiren *-ebilmek* de fiile bitişik yazılır: *girebilir*.",
+          "counts": [39, 151, 8, 22, 5]
+        },
+        {
+          "kind": "text",
+          "prompt": "Cümlede yazımı yanlış olan sözcüğü doğru biçimiyle yaz: *Hiç bir öğrenci sınava geç kalmadı.*",
+          "accepted": ["hiçbir"],
+          "explanation": "**Hiçbir** bitişik yazılır. *Hiç kimse* ise ayrı yazılır.",
+          "answerCount": 96,
+          "correctCount": 70
+        }
+      ]
+    },
+    {
+      "slug": "yazim-kurallari-denemesi",
+      "name": "Yazım kuralları denemesi",
+      "description": "Deneme sınavı biçiminde: cevaptan sonra yalnız doğru mu yanlış mı olduğu görünür, istatistik gösterilmez.",
+      "defaultPrompt": "",
+      "reveal": "result",
+      "showStats": false,
+      "questions": [
+        {
+          "kind": "choice",
+          "prompt": "Aşağıdaki cümlelerin hangisinde yazım yanlışı vardır?",
+          "options": [
+            "Bu konuyu yarın yeniden konuşalım.",
+            "Toplantı saat on beşte başlayacak.",
+            "Herkez sınav sonucunu merak ediyordu.",
+            "Kitabı birkaç gün içinde bitirdim.",
+            "Hiçbir soruyu boş bırakmadı."
+          ],
+          "correct": "C",
+          "explanation": "*Herkez* değil **herkes** yazılır."
+        },
+        {
+          "kind": "choice",
+          "prompt": "Aşağıdaki sözcüklerden hangisinin yazımı doğrudur?",
+          "options": ["yanlız", "orjinal", "şoför", "eşortman", "herkez"],
+          "correct": "C",
+          "explanation": "Doğru yazımlar: *yalnız*, *orijinal*, **şoför**, *eşofman*, *herkes*."
+        },
+        {
+          "kind": "choice",
+          "prompt": "Aşağıdaki cümlelerin hangisinde “de” bağlacı yanlış yazılmıştır?",
+          "options": [
+            "Sen de bizimle gel.",
+            "Ben de oradaydım.",
+            "Kardeşim de çok sevindi.",
+            "O'da bizimle gelecek.",
+            "Bu kitap da güzelmiş."
+          ],
+          "correct": "D",
+          "explanation": "Bağlaç olan *de* her zaman ayrı yazılır ve kesme işaretiyle ayrılmaz: **O da** bizimle gelecek."
+        }
+      ]
+    }
+  ]
+}

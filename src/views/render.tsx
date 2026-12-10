@@ -11,6 +11,7 @@ import {
   settingsQuery,
   socialLinksQuery,
 } from "../data/public.ts";
+import { quizReadyQuery } from "../data/quiz.ts";
 import { nowIso } from "../lib/db.ts";
 import { settingsFromRows } from "../lib/settings.ts";
 import { previewThemeFromUrl } from "../shared/themes.ts";
@@ -31,10 +32,11 @@ export function sendHtml(
 
 export async function loadChrome(c: Ctx): Promise<Chrome> {
   const db = c.env.DB;
-  const [settingsRows, announcementRows, socialRows] = await db.batch<unknown>([
+  const [settingsRows, announcementRows, socialRows, quizRows] = await db.batch<unknown>([
     settingsQuery(db),
     announcementQuery(db, nowIso()),
     socialLinksQuery(db),
+    quizReadyQuery(db),
   ]);
   return {
     config: c.var.config,
@@ -42,6 +44,7 @@ export async function loadChrome(c: Ctx): Promise<Chrome> {
     announcement: ((announcementRows?.results ?? [])[0] as Announcement | undefined) ?? null,
     social: (socialRows?.results ?? []) as SocialLink[],
     previewTheme: previewThemeFromUrl(c.req.url),
+    quizReady: ((quizRows?.results ?? [])[0] as { ready?: number } | undefined)?.ready === 1,
   };
 }
 
