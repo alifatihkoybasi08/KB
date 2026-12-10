@@ -102,11 +102,16 @@ Bu durumda ya `npm install -g npm@11` ile npm'i güncelleyin ya da araçları do
 
 ## Açık işler
 
-- **Kendini Dene (4. aşama) teslim bekliyor.** İstek, uygulanan tasarım, görsellerin depolanmasının değerlendirmesi,
-  sonraki fazın (Soru-Cevap'ta video ile cevap) araştırması, depo sahibine sorulanlar ve teslim listesi
-  [docs/ASAMA-4-KENDINI-DENE.md](docs/ASAMA-4-KENDINI-DENE.md) dosyasında. 4a `claude/exciting-darwin-sqy5ln` dalında
-  bitti, bütün denetimler geçiyor; `0005` göçü canlıya uygulanmadı, özellik `main`'e gönderilmedi. Cevaplar gelince
-  o dosyanın 8. bölümündeki listeyle teslim edilir. Aşama bitince o dosya silinir, bu madde kaldırılır.
+- **Soru setleri (canlı yayın) yapılıyor.** Depo sahibinin isteği (10 Aralık): hoca yayından önce panelde soru setleri
+  hazırlar. Yayında seti seçip "Sırayla ver" der, sorular sohbete sırayla gelir: sette süre varsa kendiliğinden, yoksa
+  "Sıradaki soru" düğmesiyle (depo sahibinin cevabı: ikisi de). Yeni göç gerekir; göç canlıya koddan önce uygulanır.
+- **Video ile cevap (5. aşama) araştırılıyor.** İstek ve araştırma
+  [docs/ASAMA-5-VIDEO-CEVAP.md](docs/ASAMA-5-VIDEO-CEVAP.md) dosyasında. Depo sahibi videoyu YouTube'a elle yükleyip
+  bağlantıyı panele yapıştırmayı hoca için külfetli buldu; panelde tek düğmeyle yükleme (YouTube'a da) araştırılıyor.
+  Yöntemi depo sahibi seçer.
+- **Kendini Dene.** 4. aşama 10 Aralık'ta canlıya alındı (kurulum kaydında "Yayından sonraki değişiklikler"). Canlıdaki
+  örnek soruları depo sahibi kendi soruları gelince silecek; onaysız silinmez. Deneme sınavı türü (süre, puan ve
+  cevaplar sınav sonunda, karışık sıra; `quiz_categories.mode` sütunu bunun için ayrıldı) depo sahibi isteyince yapılır.
 - **Kurulumun kalanı.** Site canlıda. Yapılanlar ve kullanılan değerler [docs/KURULUM-KAYDI.md](docs/KURULUM-KAYDI.md)
   dosyasına yazılır. Hazır olanlar (8–9 Aralık 2026): Cloudflare hesabı, D1 (`database_id` `wrangler.jsonc`'de, göçler
   canlı veritabanına uygulandı), iki kapalı R2 kovası, Turnstile, Zero Trust ve Google girişi, Access uygulaması
@@ -144,10 +149,10 @@ Bu durumda ya `npm install -g npm@11` ile npm'i güncelleyin ya da araçları do
   başvuru adresi `info@` yerine hocanın Workspace adresi (panelden kaydedilmiş gibi; İşlem kaydında "kurulum"). Bu
   yüzden `src/content/kvkk.ts` içindeki varsayılan metinde yapılan değişiklikler canlıya kendiliğinden geçmez; canlıda
   panelden yapılır (**Sayfa metinleri → KVKK aydınlatma metni**). Canlı sohbetin paragrafları (2. aşama) 9 Aralık'ta,
-  canlı sorunun paragrafları (3. aşama) 10 Aralık'ta canlı metne aynı yolla eklendi (kurulum kaydında "Yayından
-  sonraki değişiklikler"). Canlı sohbete katılım ve yayında sorulan soruların cevapları için hukuki dayanak olarak
-  meşru menfaat yazıldı; katılım formunda ve soru kartında onay kutusu yok. Hukukçu açık rıza gerektiğini söylerse
-  ilgili forma onay kutusu eklenir.
+  canlı sorunun (3. aşama) ve Kendini Dene'nin (4. aşama) paragrafları 10 Aralık'ta canlı metne aynı yolla eklendi
+  (kurulum kaydında "Yayından sonraki değişiklikler"). Canlı sohbete katılım, yayında sorulan soruların cevapları ve
+  Kendini Dene cevapları için hukuki dayanak olarak meşru menfaat yazıldı; katılım formunda, soru kartında ve Kendini
+  Dene'de onay kutusu yok. Hukukçu açık rıza gerektiğini söylerse ilgili forma onay kutusu eklenir.
 - **Canlı sohbet ve ücretsiz plan.** Ücretsiz planın günlük Durable Object sınırları yaklaşık 14.000 sohbet
   mesajına yeter. Yayınları düzenli olarak 1000'den çok kişi izlerse Workers Paid önerilir (YAYINA-ALMA, "Canlı
   sohbet ve ücretsiz plan"). Karar depo sahibinindir.

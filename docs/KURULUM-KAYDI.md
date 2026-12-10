@@ -251,11 +251,35 @@ panelden girilmiş gibidir: her biri için **İşlem kaydı**'nda bir "Kayıt ek
     hatası yok; görülen hatalar yalnız Claude'un bulut ortamının engellediği istatistik ve Turnstile adresleri. Gönderim
     sırasında canlıda yayın yoktu. Canlıda henüz yayın kaydı olmadığı için sohbet ve canlı soru canlıda denenmedi: ilk
     liste dışı deneme yayınında denenir (YAYINA-ALMA, yayın sonrası kontrol listesi).
+- **Kendini Dene, 4. aşama (10 Aralık 2026 15.43, `c85624a`, derleme `17264439`):** ziyaretçiler kategorilere ayrılmış
+  soruları (şıklı ya da yazarak cevaplanan, görselli ya da görselsiz) üye olmadan çözer. Her sorudan sonra doğru
+  cevabı, açıklamayı ve her şıkkı kaç kişinin seçtiğini görür; bunlar kategori başına ayarlanır. Sorular ve kategoriler
+  panelde **Kendini Dene → Sorular** ve **Kendini Dene → Kategoriler**'de, yazılar **Sayfa metinleri → Kendini
+  Dene**'dedir. Depo sahibinin isteğiyle ana sayfadaki "Soru sor" şeridi kaldırıldı. Ana sayfadaki Kendini Dene şeridi
+  ve menüdeki bağlantı, sitede görünen bir kategoride yayında soru varken görünür.
+  - **Göç (15.42):** `0005_kendini_dene.sql` canlı veritabanına koddan önce uygulandı; beş tablo ve iki dizin
+    denetlendi.
+  - **Örnek içerik (15.42):** depo sahibinin isteğiyle yerel demodaki örnekler (`seed/kendini-dene.json`) canlıya
+    aktarıldı: "Yazım yanlışları" (6 soru) ve "Yazım kuralları denemesi" (3 soru) kategorileri, 5 görsel
+    (`kadirbasar-media` kovasında `kendini-dene/` altında). Sayılar sıfırdan başlar. Kayıtlar panelden girilmiş
+    gibidir: **İşlem kaydı**'nda "kurulum" adıyla 11 satır. Depo sahibi kendi sorularını ekleyince örnekleri panelden
+    silecek (aşağıda "Sonraya kalanlar").
+  - **KVKK (15.43):** canlıdaki metne Kendini Dene paragrafları eklendi: toplanan veri (cihaz özeti 30 gün; aynı
+    ağdan gelen cevapların günlük sayısı bağlantı özetiyle, ertesi gün silinir), amaç ve hukuki sebep (meşru
+    menfaat), toplu sayıların kimseyle ilişkilendirilmeden saklanması. Son güncelleme tarihi 10 Aralık 2026 olarak
+    kaldı. Başvuru adresi canlıdaki gibi kaldı, metnin geri kalanı koddaki varsayılanla aynı. Panelden kaydedilmiş gibi
+    yazıldı: sürüm koşullu ve **İşlem kaydı**'nda "kurulum" adıyla.
+  - **Denetim (15.46):** ana sayfa, Kendini Dene sayfası ve bir kategori gerçek tarayıcıda masaüstü ve telefon
+    boyutunda açıldı. Görseller yükleniyor; sitenin kendi kodunda konsol hatası yok (görülen hata yalnız Claude'un
+    bulut ortamının engellediği istatistik adresi). Canlı veritabanına yazmayı denemek için bir soru cevaplandı
+    ("Doğru!", toplam cevap 1). Sonra sorunun istatistiği panelin **İstatistiği sıfırla** düğmesiyle aynı yoldan
+    sıfırlandı (15.47, **İşlem kaydı**'nda "kurulum" adıyla). Gönderim sırasında canlıda yayın yoktu.
 - **Önizleme güncellenmedi:** aşağıda Kapanışta yapılacaklar.
 
 ## Diğer kayıtlar (gizli değil)
 
-- **D1:** `kadirbasar` (`d1b4ebf9-c6a8-4a3b-b015-812781c5f735`). Göçler 0001–0003 uygulandı (8 Aralık 2026).
+- **D1:** `kadirbasar` (`d1b4ebf9-c6a8-4a3b-b015-812781c5f735`). Göçler: 0001–0003 8 Aralık 2026'da, 0004 10 Aralık
+  02.30'da, 0005 10 Aralık 15.42'de uygulandı.
 - **Durable Object:** `kadirbasar-production_ChatRoom` (sınıf `ChatRoom`, SQLite depolamalı, göç etiketi `v1`). Canlı
   sohbetin odaları; 9 Aralık 2026 20.46'daki yayınla kuruldu.
 - **R2:** `kadirbasar-uploads`, `kadirbasar-media`. Herkese kapalı; r2.dev adresi ve özel alan adı yok.
@@ -298,3 +322,6 @@ Depo sahibinin kararıyla (9 Aralık 2026):
   - KVKK metninin bir hukukçuya okutulması: **Sayfa metinleri → KVKK aydınlatma metni**.
   - Hocanın fotoğrafı: **Sayfa metinleri → Ana sayfa → Fotoğrafınız** ve **Sayfa metinleri → Hakkımda → Fotoğraf**.
     Fotoğraf yoksa ana sayfada kitap kapakları görünür.
+  - Kendini Dene'deki örnek sorular ve kategoriler (10 Aralık 2026'da eklendi): kendi sorular eklendikten sonra
+    **Kendini Dene → Sorular** ve **Kendini Dene → Kategoriler**'den silinir. Sorusu olan kategori silinemez; önce
+    sorular silinir.
