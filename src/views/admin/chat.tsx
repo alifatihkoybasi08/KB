@@ -7,12 +7,14 @@
 import type { RoomSnapshot } from "../../chat/room.ts";
 import type { LiveStream } from "../../data/live.ts";
 import type { LiveQuestion } from "../../data/live-questions.ts";
+import type { SetSummary } from "../../data/question-sets.ts";
 import { formatLongDateTime, formatTime } from "../../lib/format.ts";
 import type { ChatBlock, ChatMessage } from "../../shared/chat.ts";
 import { LIMITS } from "../../shared/limits.ts";
 import { CHAT_MODE_LABELS, CHAT_MODES, type ChatMode, LIVE_PATH, LIVE_STATUS_LABELS } from "../../shared/live.ts";
 import { CsrfField, StatusBadge } from "./layout.tsx";
 import { ChatQuestionCard } from "./live-questions.tsx";
+import { RunBlock } from "./question-sets.tsx";
 
 const STATUS_LABELS: Record<string, string> = LIVE_STATUS_LABELS;
 const ENDED_TEXT = "Yayın bitti; sohbet kapandı. Mesajlar ve engeller en çok 24 saat sonra kendiliğinden silinir.";
@@ -213,6 +215,8 @@ export function ChatModerationPage(props: {
   answerLabel: string;
   /** Yayının taslak soruları (Canlı soru kartında "Yayınla"). */
   drafts: LiveQuestion[];
+  /** Sırayla verilebilecek soru setleri (Canlı soru kartında "Sırayla ver"). */
+  sets: SetSummary[];
   ended: boolean;
 }) {
   const { stream, snapshot, csrf } = props;
@@ -292,6 +296,17 @@ export function ChatModerationPage(props: {
             answers={snapshot.answers}
             drafts={props.drafts}
             ended={props.ended}
+            running={snapshot.run !== null}
+            runBlock={
+              <RunBlock
+                csrf={csrf}
+                streamId={stream.id}
+                run={snapshot.run}
+                sets={props.sets}
+                ended={props.ended}
+                anyOpen={snapshot.question?.st === "open"}
+              />
+            }
           />
 
           <section class="card mod-queue" aria-labelledby="mod-kuyruk-baslik">

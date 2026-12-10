@@ -209,14 +209,15 @@ Yayın sırasında öğrencilere soru sorabilirsiniz. Soru, yayın sayfasında s
 - Aynı anda tek soru yayında olur: yenisini yayınlarsanız yayındaki kapanır.
 - Doğru şık, soru yayındayken hiçbir yolla öğrencilere gitmez. Soruyu kapattığınızda sonuç herkese görünür; doğru şıkkı belirttiyseniz işaretli olarak gösterilir.
 
-**Soru hazırlamak:** **Canlı yayınlar** → yayın → **Canlı sorular** bölümünde **Yeni soru** (yayın sırasında Canlı sohbet ekranındaki **Yeni soru yaz** aynı formu açar). Sorunun türünü seçin, soruyu ve şıkları yazın. Şıkları A'dan başlayarak sırayla yazın; sondaki boş şıklar sayılmaz. İsterseniz **Doğru şık**kı seçin. **Taslak olarak kaydet** soruyu hazırda tutar, **Kaydet ve yayınla** hemen yayınlar. Soruları yayından önce taslak olarak hazırlarsanız yayında tek tıkla yayınlarsınız. Bir yayında en çok 50 soru olur.
+**Soru hazırlamak:** **Canlı yayınlar** → yayın → **Canlı sorular** bölümünde **Yeni soru** (yayın sırasında Canlı sohbet ekranındaki **Yeni soru yaz** aynı formu açar). Sorunun türünü seçin, soruyu ve şıkları yazın. Şıkları A'dan başlayarak sırayla yazın; sondaki boş şıklar sayılmaz. İsterseniz **Doğru şık**kı seçin. **Taslak olarak kaydet** soruyu hazırda tutar, **Kaydet ve yayınla** hemen yayınlar. Soruları yayından önce taslak olarak hazırlarsanız yayında tek tıkla yayınlarsınız. Birçok soruyu sırayla vermek için bir **soru seti** hazırlayın (aşağıda, “Soru setleri”). Bir yayında en çok 50 soru olur.
 
 **Yayında: Canlı sohbet ekranındaki Canlı soru kartı**
 
 - Yayındaki soru, şıkların canlı sonucu (sayı ve yüzde) ve **Toplam cevap**. Sonuç sayfayı yenilemeden güncellenir.
 - **Soruyu kapat:** Cevap alımı durur; öğrenciler sonucu ve doğru şıkkı görür. Kapanan soru yeniden açılmaz.
 - **Yalnız size gelen cevaplar:** Açık uçlu soruda, sohbet **Sadece yönetici** ya da **Yorum kapalı** moddayken gelen cevaplar.
-- **Hazır sorular:** Taslaklarınız. **Yayınla** ile yayınlanır.
+- **Soru seti:** Hazırladığınız seti seçip **Sırayla ver**: sorular sırayla gelir (aşağıda, “Soru setleri”).
+- **Hazır sorular:** Taslaklarınız. **Yayınla** ile yayınlanır. Soru seti sürerken yayınlanamaz.
 
 Yayınlanmış soru değiştirilemez; yanlışsa kapatıp yenisini yayınlayın ya da silin. **Sil** soruyu ve öğrencilerin cevaplarını siler; soru öğrencilerin ekranından da kalkar. Yayın bitince yayındaki soru kendiliğinden kapanır. Kapanan soruların sonucu yayının kaydında (**Canlı sorular**) kalır.
 
@@ -226,11 +227,41 @@ Soru yayınlama, kapatma ve silme **İşlem kaydı**na yazılır; kayda öğrenc
 
 - **Şıklı sorularda tek tek cevaplar sohbette de görünsün:** Kapalıyken (önerilen) şıklı cevaplar yalnız sayılır. Açıkken sohbete katılmış öğrencinin cevabı (ör. “B) …”) sohbetin moduna göre sohbete ya da onay kuyruğuna düşer. Kalabalık yayında sohbet cevaplarla dolar.
 - **Soru kapanınca doğru şıkkı göster:** Açıkken (ilk hâli) soruyu kapattığınızda doğru şık işaretli görünür.
-- Kartın yazıları: başlık, “Cevabın alındı.”, “Soru kapandı.”, “Doğru cevap”, “Senin cevabın”, “Toplam cevap”, açık uçlu soruda cevap kutusu ve düğmesi, katılmamış öğrencinin ve cevabı yalnız sizin gördüğünüz durumda öğrencinin gördüğü yazılar, sohbetteki “Soruya cevap” etiketi, **Gizle** ve **Göster** düğmeleri.
+- Kartın yazıları: başlık, “Cevabın alındı.”, “Soru kapandı.”, “Doğru cevap”, “Senin cevabın”, “Toplam cevap”, süreli soru setinde geri sayımın yazısı (“Kalan süre”), açık uçlu soruda cevap kutusu ve düğmesi, katılmamış öğrencinin ve cevabı yalnız sizin gördüğünüz durumda öğrencinin gördüğü yazılar, sohbetteki “Soruya cevap” etiketi, **Gizle** ve **Göster** düğmeleri.
+
+### Soru setleri
+
+Soruları yayından önce hazırlayıp yayında sırayla verebilirsiniz; yayın sırasında soru yazmakla uğraşmazsınız. Setin her sorusu öğrencilere sıradan bir canlı soru gibi gider: cevaplar, sonuç ve doğru şık yukarıdaki “Canlı soru” kurallarıyla çalışır.
+
+**Seti hazırlamak (yayından önce)**
+
+1. Sol menüde **Canlı yayın → Soru setleri → Yeni soru seti**:
+   - **Setin adı:** Yalnız panelde görünür (örnek: Paragraf soruları 1).
+   - **Soru süresi (saniye):** Boş bırakırsanız sıradaki soruyu siz verirsiniz (**Sıradaki soru** düğmesi). Süre yazarsanız (10–600 saniye) her soru bu süre dolunca kendiliğinden kapanır, sonucu görünür ve sıradaki soru kendiliğinden gelir. Öğrenciler soru kartında kalan süreyi görür.
+   - **Sonucun ekranda kalma süresi (saniye):** Yalnız süreli sette: soru kapandıktan sonra sonuç bu kadar görünür, sonra sıradaki soru gelir. İlk hâli 10; 0 yazarsanız sıradaki soru hemen gelir.
+   - **Sıra:** Canlı sohbet ekranındaki set listesinde sırası (küçük sayı önce).
+2. **Soru seti ekle**ye basın. Setin sayfasının altındaki **Setin soruları** bölümünde **Bu sete soru ekle**ye basın ve soruyu canlı soru gibi yazın: tür, soru, şıklar, isterseniz doğru şık. Kaydettikten sonra **Aynı sete yeni soru ekle** ile sıradaki soruya geçin.
+3. Setin sayfasında sorular yayında verilecekleri sırayla listelenir. Sırayı her sorunun **Sıra** alanı belirler; hepsi 0 ise sorular eklendikleri sırayla verilir. “Eksik: yayında atlanır” etiketli soru (örneğin tek şıkkı yazılmış) yayında verilmez; düzeltin.
+
+Bir sette en çok 50 soru olur. Bütün setlerin soruları **Canlı yayın → Set soruları** sayfasında da listelenir; oradan sete göre süzebilirsiniz. Set silinince soruları da silinir; yayında daha önce verilmiş sorular ve sonuçları silinmez.
+
+**Yayında: seti sırayla vermek**
+
+1. **Canlı sohbet** ekranında, **Canlı soru** kartının **Soru seti** bölümünde seti seçip **Sırayla ver**e basın. Setin ilk sorusu hemen öğrencilere gider. Yayında açık bir soru varsa site önce sorar; onaylarsanız o soru kapanır.
+2. Kartta setin adı, kaçıncı soruda olduğunuz (“Soru 2/10”) ve ne olacağı görünür:
+   - **Süresiz sette** sıradaki soruyu **Sıradaki soru** ile verirsiniz: yayındaki soru kapanır, sonucu görünür ve sıradaki soru gelir. Sonucu konuşmak isterseniz önce **Soruyu kapat**a, sonra **Sıradaki soru**ya basın.
+   - **Süreli sette** sorular kendiliğinden ilerler; kart kalan süreyi gösterir (“Soru 0:42 sonra kapanacak.”, “Sonuç gösteriliyor; sıradaki soru 0:08 sonra.”). **Duraklat** sayacı durdurur, **Devam et** kaldığı yerden sürdürür. Beklemeden geçmek için **Sıradaki soru**ya basın. **Soruyu kapat** soruyu erken kapatır; sonuç süresi o anda başlar.
+3. Setin son sorusu kapanınca set biter. **Seti bitir** seti hemen bitirir: sıradaki sorular verilmez, yayındaki soru açık kalır (isterseniz kapatırsınız).
+
+**Öğrenci ne görür?** Sorular soru kartında birbiri ardına açılır; sayfa kaymaz. Süreli sette kartın başlığının yanında kalan süre görünür (“Kalan süre 0:42”). Süre dolunca soru kapanır, sonuç ve doğru şık (ayar açıksa) görünür, sonra sıradaki soru gelir. Set duraklatılınca süre kartta görünmez.
+
+Set sürerken hazır (taslak) sorular yayınlanamaz; önce seti bitirin. Yayın bitince set de biter. Bir yayında en çok 50 soru verilebildiği için setin soruları bu sınıra sığmıyorsa set başlamaz. Set başladıktan sonra sete eklenen sorular ve sıra değişiklikleri o yayındaki seti etkilemez; henüz verilmemiş bir soruyu düzeltirseniz düzeltilmiş hâli verilir, silerseniz atlanır.
+
+Verilen set soruları yayının kaydında (**Canlı sorular**) sonuçlarıyla kalır. Setin başlaması, soruları ve bitmesi **İşlem kaydı**na yazılır; süreli setin kendiliğinden attığı adımlar “soru seti zamanlayıcısı” adıyla görünür.
 
 ### Yayını bitirmek
 
-Yayın bitince ana sayfadaki pencere ve yayın sayfasındaki sayaç kalkar; sohbet “Yayın sona erdi” notuyla kapanır ve öğrenciler artık yazamaz. Yayındaki soru kapanır, sonucu herkese görünür. Canlı sohbet ekranı açık kalır. Sitenin YouTube anahtarı tanımlı değilse site yayının bittiğini öğrenemez: yayını açın ve **Yayının durumu** bölümündeki **Yayını bitir** düğmesine basın. Basmazsanız yayın, başlangıcından 12 saat sonra kendiliğinden biter.
+Yayın bitince ana sayfadaki pencere ve yayın sayfasındaki sayaç kalkar; sohbet “Yayın sona erdi” notuyla kapanır ve öğrenciler artık yazamaz. Yayındaki soru kapanır, sonucu herkese görünür; süren soru seti de biter. Canlı sohbet ekranı açık kalır. Sitenin YouTube anahtarı tanımlı değilse site yayının bittiğini öğrenemez: yayını açın ve **Yayının durumu** bölümündeki **Yayını bitir** düğmesine basın. Basmazsanız yayın, başlangıcından 12 saat sonra kendiliğinden biter.
 
 Başlangıcının üzerinden 12 saatten fazla geçmiş bir yayın **Planlandı** ya da **Canlı** olarak kaydedilemez, çünkü sitede görünmezdi. Saati düzeltin ya da durumu **Bitti** yapın.
 
@@ -249,7 +280,7 @@ Penceredeki ve yayın sayfasındaki yazılar (“Yayına Kalan Süre”, “Canl
 
 Sohbetin yazıları ve kuralları **Sayfa metinleri → Canlı sohbet** bölümündedir: bölümün başlığı, **Sohbet kuralları** (katılmadan önce ve sohbetin altında görünür), katılma düğmesi ve takma ad alanı, katılma formunun altındaki not, mesaj kutusu, modlara göre görünen yazılar, “Onay bekliyor” ve “Onaylanmadı” etiketleri, engellenen öğrencinin gördüğü yazı, yayın bitince görünen yazı, yönetici mesajlarında görünen ad ve rozet.
 
-Soru kartının yazıları ve canlı sorunun iki ayarı **Sayfa metinleri → Canlı soru** bölümündedir (yukarıda, “Canlı soru”).
+Soru kartının yazıları (süreli soru setinin “Kalan süre” yazısı dahil) ve canlı sorunun iki ayarı **Sayfa metinleri → Canlı soru** bölümündedir (yukarıda, “Canlı soru”).
 
 > **Kanalınızda yerleştirme açık olmalı.** YouTube’da yayının yerleştirme (başka sitelerde oynatma) izni kapalıysa oynatıcı sitede açılmaz; öğrenci “YouTube’da izle” bağlantısıyla YouTube’a gider. İlk gerçek yayından önce liste dışı bir deneme yayını planlayıp sitede oynatıcının açıldığını kontrol edin.
 

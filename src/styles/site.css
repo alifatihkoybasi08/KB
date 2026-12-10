@@ -3121,6 +3121,35 @@ p {
   text-decoration-thickness: 2px;
 }
 
+/* Geri sayım (süreli soru setinde, soru açıkken): başlığın hemen yanında, başlıkla düğme arasındaki boşluğu alır.
+   Rakamlar eşit genişlikte (sayı azalınca yazı titremez). Dar ekranda önce yazı kısalır (sonu "…"); süre görünür
+   kalır, başlık ve düğme yerinden oynamaz. */
+.chat-q__timer {
+  display: flex;
+  flex: 1 1 0;
+  align-items: baseline;
+  gap: 0.35em;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.chat-q__timer-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chat-q__clock {
+  flex: none;
+  color: var(--ink);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
 .chat-q__text {
   margin: 2px 0 8px;
   font-size: 0.98rem;

@@ -56,7 +56,8 @@ export interface QuestionTally {
 /**
  * Sorunun bağlantıdan giden hâli. Kısa alan adları bilinçlidir: aynı metin bin bağlantıya gider.
  * r: sonuç (izleyiciye yalnız soru kapanınca; yöneticiye her zaman). x: doğru şık (izleyiciye yalnız soru kapanınca
- * ve "Kapanınca doğru şıkkı göster" açıksa; yöneticiye her zaman).
+ * ve "Kapanınca doğru şıkkı göster" açıksa; yöneticiye her zaman). e: sorunun kendiliğinden kapanmasına kalan süre
+ * (ms, çerçevenin gönderildiği an; yalnız süreli soru setinin yayındaki sorusunda, set duraklatılmamışken).
  */
 export interface QuestionView {
   id: number;
@@ -66,6 +67,7 @@ export interface QuestionView {
   st: "open" | "closed";
   r?: QuestionTally;
   x?: number;
+  e?: number;
 }
 
 /** Bu cihazın cevabı: hangi soru ve (şıklıda) hangi şık. */
@@ -247,7 +249,8 @@ export function isQuestionView(value: unknown): value is QuestionView {
     q.o.every((option) => typeof option === "string") &&
     (q.st === "open" || q.st === "closed") &&
     (q.r === undefined || isTally(q.r)) &&
-    (q.x === undefined || (Number.isSafeInteger(q.x) && (q.x as number) >= 0 && (q.x as number) < q.o.length))
+    (q.x === undefined || (Number.isSafeInteger(q.x) && (q.x as number) >= 0 && (q.x as number) < q.o.length)) &&
+    (q.e === undefined || (typeof q.e === "number" && Number.isFinite(q.e) && q.e >= 0))
   );
 }
 

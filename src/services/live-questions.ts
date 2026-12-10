@@ -4,13 +4,27 @@
 // durumu okur, izleyicilere bildirir ve kapanan sorunun sonucunu yazar.
 //
 // Bir yayında aynı anda tek soru yayında olur (veritabanında benzersiz dizin de var): soru yayınlanırken yayındaki
-// soru aynı toplu işlemde kapanır.
+// soru aynı toplu işlemde kapanır. Yayında soru seti sürerken (src/services/question-runs.ts) başka soru yayınlanamaz;
+// setin yayındaki sorusu kapatılınca set de buna göre ilerler (closeLiveQuestion).
 import { QUESTIONS_PER_STREAM } from "../data/live-questions.ts";
 import { auditStatement, PREVIOUS_CHANGED } from "../lib/audit.ts";
 import { nextVersion, nowIso } from "../lib/db.ts";
 import type { QuestionValue } from "../shared/live-question.ts";
 
-export type QuestionWrite = { ok: true; id: number; version: string } | { ok: false; reason: "limit" | "conflict" };
+export type QuestionWrite =
+  | { ok: true; id: number; version: string }
+  | { ok: false; reason: "limit" | "conflict" | "running" };
+
+/** Yayında süren soru seti yokken doğru olan koşul (set sürerken başka soru yayınlanamaz). */
+function noRun(streamId: number): { sql: string; params: (string | number)[] } {
+  return { sql: "NOT EXISTS (SELECT 1 FROM live_question_runs WHERE stream_id = ?)", params: [streamId] };
+}
+
+/** Yayınlama yapılamadıysa: yayında soru seti mi sürüyor. */
+async function runExists(db: D1Database, streamId: number): Promise<boolean> {
+  const row = await db.prepare("SELECT 1 AS x FROM live_question_runs WHERE stream_id = ?").bind(streamId).first();
+  return row !== null;
+}
 
 /** İşlem kaydında sorunun kısa hâli (soru yöneticinin içeriğidir, kişisel veri değildir). */
 export function questionLabel(body: string): string {
@@ -47,10 +61,14 @@ export async function createLiveQuestion(
 ): Promise<QuestionWrite> {
   const { streamId, value, actor, publish } = input;
   const at = nowIso(nowMs);
-  const underLimit = {
+  const limit = {
     sql: "(SELECT COUNT(*) FROM live_questions WHERE stream_id = ?) < ?",
     params: [streamId, QUESTIONS_PER_STREAM],
   };
+  // Yayınlanacaksa soru seti de sürmemeli; taslak set sürerken de yazılabilir.
+  const underLimit = publish
+    ? { sql: `${limit.sql} AND ${noRun(streamId).sql}`, params: [...limit.params, ...noRun(streamId).params] }
+    : limit;
   const statements: D1PreparedStatement[] = [];
   if (publish) statements.push(closeOpenStatement(db, streamId, 0, at, underLimit));
   statements.push(
@@ -87,7 +105,7 @@ export async function createLiveQuestion(
   );
   const results = await db.batch<{ id: number }>(statements);
   const inserted = results[publish ? 1 : 0]?.results[0];
-  if (!inserted) return { ok: false, reason: "limit" };
+  if (!inserted) return { ok: false, reason: publish && (await runExists(db, streamId)) ? "running" : "limit" };
   return { ok: true, id: Number(inserted.id), version: at };
 }
 
@@ -100,13 +118,25 @@ export async function updateLiveQuestion(
   const { streamId, id, version, value, actor, publish } = input;
   const saved = nextVersion(version, nowMs);
   const at = nowIso(nowMs);
+  // "Kaydet ve yayınla" soru seti sürerken hiçbir şey yazmaz (taslak da kaydedilmez: hoca yeniden dener).
+  const running = publish ? noRun(streamId) : { sql: "1", params: [] };
   const statements: D1PreparedStatement[] = [
     db
       .prepare(
         `UPDATE live_questions SET kind = ?, body = ?, options = ?, correct = ?, updated_at = ?
-          WHERE id = ? AND stream_id = ? AND status = 'draft' AND updated_at = ?`,
+          WHERE id = ? AND stream_id = ? AND status = 'draft' AND updated_at = ? AND ${running.sql}`,
       )
-      .bind(value.kind, value.body, JSON.stringify(value.options), value.correct, saved, id, streamId, version),
+      .bind(
+        value.kind,
+        value.body,
+        JSON.stringify(value.options),
+        value.correct,
+        saved,
+        id,
+        streamId,
+        version,
+        ...running.params,
+      ),
   ];
   let final = saved;
   if (publish) {
@@ -139,7 +169,8 @@ export async function updateLiveQuestion(
   );
   const results = await db.batch(statements);
   const changed = results[publish ? 2 : 0]?.meta.changes ?? 0;
-  return changed > 0 ? { ok: true, id, version: final } : { ok: false, reason: "conflict" };
+  if (changed > 0) return { ok: true, id, version: final };
+  return { ok: false, reason: publish && (await runExists(db, streamId)) ? "running" : "conflict" };
 }
 
 /** Taslağı yayınlar; yayındaki soru aynı işlemde kapanır. Taslak bu arada değiştiyse yayınlanmaz. */
@@ -152,17 +183,18 @@ export async function publishLiveQuestion(
   const at = nowIso(nowMs);
   const final = nextVersion(version, nowMs);
   const isDraft = {
-    sql: "EXISTS (SELECT 1 FROM live_questions WHERE id = ? AND stream_id = ? AND status = 'draft' AND updated_at = ?)",
-    params: [id, streamId, version],
+    sql: `EXISTS (SELECT 1 FROM live_questions WHERE id = ? AND stream_id = ? AND status = 'draft' AND updated_at = ?)
+          AND ${noRun(streamId).sql}`,
+    params: [id, streamId, version, ...noRun(streamId).params],
   };
   const results = await db.batch([
     closeOpenStatement(db, streamId, id, at, isDraft),
     db
       .prepare(
         `UPDATE live_questions SET status = 'open', opened_at = ?, updated_at = ?
-          WHERE id = ? AND stream_id = ? AND status = 'draft' AND updated_at = ?`,
+          WHERE id = ? AND stream_id = ? AND status = 'draft' AND updated_at = ? AND ${noRun(streamId).sql}`,
       )
-      .bind(at, final, id, streamId, version),
+      .bind(at, final, id, streamId, version, ...noRun(streamId).params),
     auditStatement(
       db,
       actor,
@@ -173,16 +205,28 @@ export async function publishLiveQuestion(
       PREVIOUS_CHANGED,
     ),
   ]);
-  return (results[1]?.meta.changes ?? 0) > 0 ? { ok: true, id, version: final } : { ok: false, reason: "conflict" };
+  if ((results[1]?.meta.changes ?? 0) > 0) return { ok: true, id, version: final };
+  return { ok: false, reason: (await runExists(db, streamId)) ? "running" : "conflict" };
 }
 
-/** Yayındaki soruyu kapatır; sonucu sohbet odası sayıp yazar. Soru zaten kapandıysa false döner. */
+/**
+ * Yayındaki soruyu kapatır; sonucu sohbet odası sayıp yazar. Soru zaten kapandıysa false döner.
+ *
+ * Kapanan soru, süren soru setinin yayındaki sorusuysa set de aynı toplu işlemde ilerler: setin son sorusuysa set
+ * biter; süreli sette sonuç süresi başlar (set duraklatılmışsa sonuç süresi duraklatılmış olarak bekler). Süresiz
+ * sette set değişmez: sıradaki soruyu hoca "Sıradaki soru" ile verir.
+ */
 export async function closeLiveQuestion(
   db: D1Database,
   input: { streamId: number; id: number; label: string; actor: string },
   nowMs: number = Date.now(),
 ): Promise<boolean> {
   const at = nowIso(nowMs);
+  const { streamId, id } = input;
+  // Bu toplu işlemde kapanan soru (closed_at bu işlemin anıdır).
+  const closedNow = "EXISTS (SELECT 1 FROM live_questions WHERE id = ? AND status = 'closed' AND closed_at = ?)";
+  const lastOfRun = `stream_id = ? AND question_id = ? AND phase = 'asking'
+    AND position >= json_array_length(items) - 1 AND ${closedNow}`;
   const [result] = await db.batch([
     db
       .prepare(
@@ -191,16 +235,39 @@ export async function closeLiveQuestion(
                 updated_at = max(?, strftime('%Y-%m-%dT%H:%M:%fZ', updated_at, '+0.001 seconds'))
           WHERE id = ? AND stream_id = ? AND status = 'open'`,
       )
-      .bind(at, at, input.id, input.streamId),
+      .bind(at, at, id, streamId),
     auditStatement(
       db,
       input.actor,
       "live.question_close",
       "live_questions",
-      input.id,
-      { label: input.label, stream: input.streamId },
+      id,
+      { label: input.label, stream: streamId },
       PREVIOUS_CHANGED,
     ),
+    // Setin son sorusu: set biter (önce işlem kaydı, aynı koşulla).
+    db
+      .prepare(
+        `INSERT INTO audit_log (at, actor, action, entity, entity_id, detail)
+         SELECT ?, ?, 'live.set_end', 'question_sets', COALESCE(CAST(set_id AS TEXT), ''),
+                json_object('label', set_name, 'stream', stream_id, 'reason', 'last')
+           FROM live_question_runs WHERE ${lastOfRun}`,
+      )
+      .bind(at, input.actor, streamId, id, id, at),
+    db.prepare(`DELETE FROM live_question_runs WHERE ${lastOfRun}`).bind(streamId, id, id, at),
+    // Süreli setin başka bir sorusu: sonuç süresi başlar.
+    db
+      .prepare(
+        `UPDATE live_question_runs
+            SET phase = 'showing',
+                due_at = CASE WHEN paused_ms IS NULL
+                  THEN strftime('%Y-%m-%dT%H:%M:%fZ', ?, '+' || result_seconds || ' seconds') END,
+                paused_ms = CASE WHEN paused_ms IS NULL THEN NULL ELSE result_seconds * 1000 END,
+                updated_at = max(?, strftime('%Y-%m-%dT%H:%M:%fZ', updated_at, '+0.001 seconds'))
+          WHERE stream_id = ? AND question_id = ? AND phase = 'asking' AND question_seconds IS NOT NULL
+            AND ${closedNow}`,
+      )
+      .bind(at, at, streamId, id, id, at),
   ]);
   return (result?.meta.changes ?? 0) > 0;
 }

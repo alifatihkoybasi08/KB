@@ -564,7 +564,8 @@ describe("panelden moderasyon", () => {
     const admin = await signedInAdmin();
     const page = await (await admin.get(`/yonetim/canli-sohbet/${id}`)).text();
     const csrf = hiddenValue(page, "_csrf");
-    const version = hiddenValue(page, "surum");
+    // Sohbet ayarları formunun sürümü (ekranda soru setinin düğmelerinin de bir sürüm alanı var).
+    const version = /name="surum" value="([^"]+)" data-mod-version/.exec(page)?.[1] ?? "";
     const mod = await adminSocket(admin, id);
     expect(mod.hello.version).toBe(version);
     const reader = await connect(new Browser("203.0.113.88"), id);

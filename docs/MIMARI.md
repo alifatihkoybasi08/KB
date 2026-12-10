@@ -62,6 +62,8 @@ Bu belge sitenin nasıl çalıştığını ve hangi kurallara göre yazıldığ�
 | `announcements`, `social_links`                         | Duyuru şeridi, sosyal medya bağlantıları                                      |
 | `live_streams`                                          | Canlı yayınlar: başlık, YouTube kimliği, saat (UTC), durum, sohbet modu       |
 | `live_questions`                                        | Canlı sorular: soru, şıklar, doğru şık, durum, kapanınca toplu sonuç          |
+| `question_sets`, `question_set_items`                   | Soru setleri (süreleriyle) ve setlerin soruları                               |
+| `live_question_runs`                                    | Yayında sırayla verilen set: sorular, güncel soru, evre, sıradaki adımın anı  |
 | `quiz_categories`, `quiz_questions`                     | Kendini Dene: kategoriler (ayarlarıyla) ve sorular; sayılar sorudadır         |
 | `quiz_answers`                                          | Kendini Dene cevapları: cihaz özeti başına ilk cevap (30 gün)                 |
 | `quiz_ip_counts`, `quiz_day_counts`                     | Kendini Dene'nin günlük sayaçları: ağ (IP özeti) ve site (ertesi gün silinir) |
@@ -220,13 +222,13 @@ seçildi: bin izleyicinin birkaç saniyede bir sorması ücretsiz planın günl�
   yeniden açılır. Gelen son mesajlarla ekran birleştirilir: arada gelenler eklenir, arada silinenler kalkar.
   Bağlantı açıkken yayın sayfası durum sorgusunu (yukarıda, geri sayım) yapmaz; saati ve durumu bağlantıdan
   alır. Bağlantı koparsa sorgu kaldığı yerden sürer.
-- **Saklama (KVKK):** sohbetle ilgili hiçbir kişisel veri 24 saatten uzun tutulmaz. Mesajlar, onay kuyruğu, takma
-  adlar, cihaz özetleri ve engeller yazıldıkları andan 23 saat 45 dakika sonra odanın zamanlayıcısıyla (alarm)
-  silinir; zamanlayıcı her zaman en eski kaydın silinme anına kurulur. Oda boşalınca ve kişisel veri kalmayınca
-  bütün depolama silinir. IP özeti hiç yazılmaz, yalnız bağlantı açıkken bağlantının etiketinde durur.
-  Bağlantıların ekleri de bu süreyi aşmasın diye o kadar eski bağlantılar kapatılır (tarayıcı yeniden
-  bağlanır). İşlem kaydı ve D1'de sohbete ait kişisel veri yoktur. Test: `test/integration/chat.test.ts`
-  ("kişisel verilerin saklanması").
+- **Saklama (KVKK):** sohbetle ilgili hiçbir kişisel veri 24 saatten uzun tutulmaz. Mesajlar, onay kuyruğu, takma adlar,
+  cihaz özetleri ve engeller yazıldıkları andan 23 saat 45 dakika sonra odanın zamanlayıcısıyla (alarm) silinir;
+  zamanlayıcı her zaman en eski kaydın silinme anına kurulur (süreli soru seti sürerken setin sıradaki adımı daha
+  önceyse ona; aşağıda: "Soru setleri"). Oda boşalınca ve kişisel veri kalmayınca bütün depolama silinir. IP özeti hiç
+  yazılmaz, yalnız bağlantı açıkken bağlantının etiketinde durur. Bağlantıların ekleri de bu süreyi aşmasın diye o kadar
+  eski bağlantılar kapatılır (tarayıcı yeniden bağlanır). İşlem kaydı ve D1'de sohbete ait kişisel veri yoktur. Test:
+  `test/integration/chat.test.ts` ("kişisel verilerin saklanması").
 - **Performans:** bir mesaj bir kez JSON'a çevrilir; aynı metin bütün bağlantılara gider. Sık okunanlar (son
   mesajlar, engeller, kuyruk uzunluğu, yayının ayarları) bellekte tutulur. Ücretsiz planda bir çağrının işlemci
   süresi 10 ms ile sınırlıdır ve sınır izleyici sayısıyla büyümez; bu yüzden oda bir çağrıda en çok 400
@@ -283,14 +285,14 @@ ve 24 saat dolmadan silinir. Sohbetin bağlantısı kullanılır, soru için ayr
 - **Şıklı cevaplar sohbette** (panel ayarı, varsayılan kapalı): açıkken sohbete katılmış izleyicinin şıklı cevabı
   "B) …" biçiminde (şıklar yalnız harfse "B") mesaj olarak sohbete ya da onay kuyruğuna düşer. Katılmamış izleyicinin
   cevabı yalnız sayılır.
-- **Sonuç yayını:** sayılar odanın belleğinde tutulur; her cevapta sorgu yapılmaz, oda uykudan uyanınca bir kez
-  yeniden hesaplanır. Cevap gelince yalnız "değişti" işareti konur. Güncel sonuç tek bir çerçeveyle (`qres`) gider:
-  şıklı soruda herkese (tarayıcı, cevaplamamış izleyiciye göstermez), açık uçluda yalnız yöneticiye. Sonraki sonuç,
-  önceki sonuç bütün bağlantılara gittikten en az bir saniye sonra gönderilir (`tallyIntervalMs`, `setTimeout`;
-  odanın tek `alarm`'ı silme içindir). Gönderim parçaları sırada bekleyen cevapların arkasında gecikse de bir
+- **Sonuç yayını:** sayılar odanın belleğinde tutulur; her cevapta sorgu yapılmaz, oda uykudan uyanınca bir kez yeniden
+  hesaplanır. Cevap gelince yalnız "değişti" işareti konur. Güncel sonuç tek bir çerçeveyle (`qres`) gider: şıklı soruda
+  herkese (tarayıcı, cevaplamamış izleyiciye göstermez), açık uçluda yalnız yöneticiye. Sonraki sonuç, önceki sonuç
+  bütün bağlantılara gittikten en az bir saniye sonra gönderilir (`tallyIntervalMs`, `setTimeout`; odanın tek `alarm`'ı
+  silme ve soru setinin adımları içindir). Gönderim parçaları sırada bekleyen cevapların arkasında gecikse de bir
   izleyiciye saniyede birden çok sonuç gitmez ve gönderimler kuyrukta birikmez. Cevaplayan, güncel sonucu kendi
-  cevabının onayıyla hemen alır (`answered`). Soru kapanınca son sonuç beklemeden gider ve D1'e yazılır (`result`):
-  kişi başı cevaplar silindikten sonra da panel sonucu gösterir.
+  cevabının onayıyla hemen alır (`answered`). Soru kapanınca son sonuç beklemeden gider ve D1'e yazılır (`result`): kişi
+  başı cevaplar silindikten sonra da panel sonucu gösterir.
 - **Yüzdeler** (`sharePercents`, `src/shared/live-question.ts`): en büyük kalan yöntemiyle, toplamları 100 olur.
 - **Yayın sayfası** (`src/client/live-question.ts`, sohbet betiğine katılır): soru kartı sohbet penceresinde,
   mesajların altında durur. Pencerenin yüksekliği sabittir (`clamp(340px, 50vh, 460px)`): kart açılıp kapanırken ya
@@ -310,6 +312,51 @@ ve 24 saat dolmadan silinir. Sohbetin bağlantısı kullanılır, soru için ayr
   ilk doğrulaması 2 satır (+1), sohbete düşen cevap 7 satır (+2). Yük testinin "Canlı soru" senaryosu ve sonuçları
   [YAYINA-ALMA.md](YAYINA-ALMA.md) belgesinin "İzleme ve sınırlar" bölümündedir.
 - **Önizleme:** statik önizleme kopyasında soru da çalışmaz; sohbetin yerindeki not ikisini birlikte anlatır.
+
+### Soru setleri
+
+Hoca soruları yayından önce panelde set olarak hazırlar, yayında Canlı sohbet ekranında seti seçip "Sırayla ver" der.
+Setler ve soruları yöneticinin içeriğidir, kişisel veri içermez (göç `0006`). Setin sorusu yayınlanırken sıradan bir
+canlı soruya kopyalanır: cevap, sonuç, saklama ve doğru şıkkın sızmaması yukarıdaki "Canlı soru" kurallarıyla aynıdır.
+
+```text
+ Panel ──Sırayla ver, Sıradaki soru, Duraklat, Devam et, Seti bitir──▶ Worker ──▶ D1 (live_question_runs,
+                                                                                    live_questions) ──refresh──▶ oda
+ Oda ──alarm (süreli sette soru ya da sonuç süresi doldu)──▶ tickRun ──▶ D1
+ Oda ──"q" (süreli setin sorusunda kalan süre e)──▶ herkes · "run" (setin durumu)──▶ yönetim ekranları
+```
+
+- **Set** (`question_sets`, `question_set_items`; panel kaynakları `src/admin/resources.ts`): adı (yalnız panelde),
+  soru süresi ve sonuç süresi. Soru süresi boşsa sıradaki soru hocanın "Sıradaki soru" düğmesiyle gelir; doluysa
+  (10–600 sn) her soru o kadar sonra kendiliğinden kapanır, sonucu sonuç süresi (0–120 sn) kadar görünür, sonra
+  sıradaki soru gelir. Setin soruları canlı soruyla aynı denetimden geçer (`validateQuestion`); sette en çok 50 soru
+  olur. Setin kaydında soruları sırasıyla listelenir; eksik soru (ör. tek şıklı) işaretlenir ve yayında atlanır.
+- **Süren set** (`live_question_runs`, yayın başına en çok bir satır; `src/services/question-runs.ts`): başlarken
+  setin soru numaraları sırasıyla yazılır (`items`). Sorunun metni yayınlandığı anda okunur (`itemToQuestion`):
+  sonradan değişen set sorusu yayınlanmış soruyu değiştirmez, silinen set sorusu atlanır. Her adım (başlatma,
+  sıradaki soru, duraklatma, devam, bitirme, zamanlayıcının adımı) tek `batch` içinde yazılır ve süren setin
+  sürümüne (`updated_at`) bağlıdır: panelden basılan düğme ile zamanlayıcı aynı adımı aynı anda atmaya kalksa da
+  yalnız biri yazar; eski sürümle basılan "Sıradaki soru" 409 alır ve bir soru daha atlanmaz. İşlem kaydına setin
+  adı, yayın ve sorunun ilk 80 karakteri yazılır; zamanlayıcının adımları "soru seti zamanlayıcısı" adıyla.
+- **Kurallar:** set sürerken başka soru yayınlanmaz (taslak yazılabilir); önce set bitirilir. Setin son sorusu
+  kapanınca (süre dolunca ya da hoca kapatınca, `closeLiveQuestion`) set biter. "Seti bitir" seti hemen bitirir;
+  yayındaki soru açık kalır. Süreli sette hoca soruyu elle kapatırsa sonuç süresi başlar. Set, yayının 50 soru
+  sınırına sığmıyorsa başlamaz; arada eklenen sorularla sınır dolarsa sıradaki soruyu vermeden biter. Yayın bitince
+  set de biter.
+- **Zamanlayıcı** (`src/chat/room.ts`): süreli setin sıradaki adımının anı (`due_at`) D1'dedir; adımı yayının sohbet
+  odası atar (`tickRun`). Odanın tek alarmı vardır: kişisel verinin silinme anı ile setin sıradaki adımından hangisi
+  önceyse ona kurulur. Oda bellekten çıksa da alarm çalışır; hangi yayının setini ilerleteceğini depolamadaki
+  `soru-seti` anahtarından okur (set sürdükçe yayının numarası orada durur). Adım D1'e yazılamazsa 5 saniye sonra
+  yeniden denenir. Duraklatılan sette evrenin kalan süresi saklanır (`paused_ms`) ve `due_at` boşalır; "Devam et"
+  kalan süreyi o andan başlatır.
+- **Kalan süre:** süreli setin yayındaki sorusunun çerçevesi (`q`, `hello`) kapanmaya kalan süreyi milisaniye olarak
+  taşır (`e`). Tarayıcı bunu kendi tekdüze saatine (`performance.now`) ekleyip geri sayar; cihazın saati yanlış olsa
+  da sayım doğrudur. Geri sayım soru kartının başlığının yanında durur ("Kalan süre 0:42"; yazısı panelden). Süre
+  dolunca soruyu oda kapatır, tarayıcı kendiliğinden kapatmaz. Set duraklatılınca `e` gönderilmez, sayım kaybolur.
+- **Panel:** Canlı sohbet ekranındaki "Canlı soru" kartının "Soru seti" bölümü (`src/client/moderation-question.ts`)
+  seti seçtirir; süren setin sırasını, durumunu ve kalan süresini gösterir. Setin durumu odadan `run` çerçevesiyle
+  gelir (bağlanınca ve set her değiştiğinde); düğmelerin cevabı da setin yeni hâlini taşır. Set sürerken hazır
+  soruların "Yayınla" düğmeleri gizlenir.
 
 ## Kendini Dene
 
@@ -487,24 +534,28 @@ kalır. YouTube eşitlemesi 50 videoluk her sayfa için iki sorgu yapar ve bir t
 
 ## Testler
 
-- `test/unit`: saf işlevler (yapılandırma, şifreleme, CSRF, TOTP, görsel temizleme, Markdown, içerik filtresi,
-  tema renklerinin kontrastı, canlı yayının durumu ve geri sayımı, canlı sorunun yüzdeleri ve denetimi, Kendini
-  Dene'de yazılan cevabın karşılaştırılması ve sorunun denetimi…).
-- `test/integration`: gerçek Workers çalışma ortamında (Miniflare) uçtan uca istekler: soru gönderme, cevaplama,
-  çakışma (409), depo tutarlılığı, saklama süreleri, YouTube eşitlemesinin sorgu ve istek sayıları, tema seçimi,
-  önizleme ve önbellek, canlı yayın kayıtları ve dakikalık YouTube denetimi; canlı sohbet (gerçek WebSocket
-  bağlantılarıyla: katılım, modlar, filtre ve sınırlar, moderasyon, yayının bitmesi, oda uykudan uyanınca
-  süreklilik, çok izleyicide parça parça gönderim, kişisel verilerin 24 saat dolmadan silinmesi); canlı soru
-  (panelde soru kaydı ve sürüm koşulu, yayınlama ve kapatma, doğru şıkkın sızmaması, cevap kuralları ve bot
-  doğrulaması, sonucun saniyede en çok bir kez gitmesi, modlara göre açık uçlu cevaplar, 24 saat kuralı); Kendini
-  Dene (sayfalar ve menü, doğru cevabın sayfada olmaması, kategorinin ayarları, ilk cevabın sayılması, günlük
-  sınırlar ve sayaçlar, yazma hatasında sonuç, betik kapalıyken sonuç sayfası, panel, saklama süreleri).
-- `test/e2e`: Playwright ile gerçek tarayıcıda masaüstü ve telefon boyutunda: menüler, kitap bağlantıları,
-  video oynatıcı, fotoğraflı soru, takip ve silme, yönetici girişi (TOTP kurulumu dahil), cevaplama ve yayınlama,
-  tema önizlemesi ve seçimi, canlı yayın penceresi (cihaz saati yanlışken geri sayım, küçültme, düzen kayması,
-  betik kapalıyken görünüm), canlı sohbet (onaylı mod ve moderasyon, bağlantı kopunca yeniden bağlanma ve
-  kaçırılan mesajlar, yayın bitince sohbetin kapanması, betik kapalıyken görünüm), canlı soru (şıklı ve açık
-  uçlu soru, sonuçlar, soru kartı açılıp değişirken sayfa kaymasının ölçülmesi), Kendini Dene (ana sayfa şeridi,
-  soruları tek tek çözme, sonuç özeti, kaldığı yerden devam, deneme kategorisi, betik kapalıyken çözme, panelde
-  görselli soru ve istatistik, masaüstü menüsünün tek satıra sığması).
+- `test/unit`: saf işlevler (yapılandırma, şifreleme, CSRF, TOTP, görsel temizleme, Markdown, içerik filtresi, tema
+  renklerinin kontrastı, canlı yayının durumu ve geri sayımı, canlı sorunun yüzdeleri ve denetimi, soru setinin
+  sorusunun canlı soruya dönüşmesi ve geri sayımın yazısı, Kendini Dene'de yazılan cevabın karşılaştırılması ve sorunun
+  denetimi…).
+- `test/integration`: gerçek Workers çalışma ortamında (Miniflare) uçtan uca istekler: soru gönderme, cevaplama, çakışma
+  (409), depo tutarlılığı, saklama süreleri, YouTube eşitlemesinin sorgu ve istek sayıları, tema seçimi, önizleme ve
+  önbellek, canlı yayın kayıtları ve dakikalık YouTube denetimi; canlı sohbet (gerçek WebSocket bağlantılarıyla:
+  katılım, modlar, filtre ve sınırlar, moderasyon, yayının bitmesi, oda uykudan uyanınca süreklilik, çok izleyicide
+  parça parça gönderim, kişisel verilerin 24 saat dolmadan silinmesi); canlı soru (panelde soru kaydı ve sürüm koşulu,
+  yayınlama ve kapatma, doğru şıkkın sızmaması, cevap kuralları ve bot doğrulaması, sonucun saniyede en çok bir kez
+  gitmesi, modlara göre açık uçlu cevaplar, 24 saat kuralı); soru setleri (panelde set ve soruları, sırayla verme ve
+  sürüm koşulu, set sürerken soru yayınlanamaması, süreli sette odanın zamanlayıcısıyla ilerleme, duraklatma, yayın
+  bitince setin bitmesi, işlem kaydı); Kendini Dene (sayfalar ve menü, doğru cevabın sayfada olmaması, kategorinin
+  ayarları, ilk cevabın sayılması, günlük sınırlar ve sayaçlar, yazma hatasında sonuç, betik kapalıyken sonuç sayfası,
+  panel, saklama süreleri).
+- `test/e2e`: Playwright ile gerçek tarayıcıda masaüstü ve telefon boyutunda: menüler, kitap bağlantıları, video
+  oynatıcı, fotoğraflı soru, takip ve silme, yönetici girişi (TOTP kurulumu dahil), cevaplama ve yayınlama, tema
+  önizlemesi ve seçimi, canlı yayın penceresi (cihaz saati yanlışken geri sayım, küçültme, düzen kayması, betik
+  kapalıyken görünüm), canlı sohbet (onaylı mod ve moderasyon, bağlantı kopunca yeniden bağlanma ve kaçırılan mesajlar,
+  yayın bitince sohbetin kapanması, betik kapalıyken görünüm), canlı soru (şıklı ve açık uçlu soru, sonuçlar, soru kartı
+  açılıp değişirken sayfa kaymasının ölçülmesi), soru seti (düğmeyle ve süreyle sırayla verme, izleyicinin geri sayımı
+  ve başlığa sığması, duraklatma, kendiliğinden geçişte sayfanın kaymaması), Kendini Dene (ana sayfa şeridi, soruları
+  tek tek çözme, sonuç özeti, kaldığı yerden devam, deneme kategorisi, betik kapalıyken çözme, panelde görselli soru ve
+  istatistik, masaüstü menüsünün tek satıra sığması).
 - `scripts/sohbet-yuk-testi.mjs`: canlı sohbetin ve canlı sorunun yük testi; elle çalıştırılır (yukarıda).

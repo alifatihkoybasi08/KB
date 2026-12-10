@@ -37,6 +37,14 @@
 //     SQLite'tan sayılır ve D1'e yazılır (result); kişi başı cevaplar silindikten sonra da panel sonucu gösterir.
 //     Yayın biterken yayında kalan soru da böyle kapanır. Silmeden önce sonucu yazılmamış sorunun sonucu yazılır.
 //
+// Soru seti (D1, live_question_runs; src/services/question-runs.ts)
+//   * Ayarlarla birlikte yayında süren set de okunur. Yönetim ekranına setin durumu (run), izleyicilere süreli setin
+//     sorusunda kalan süre (soru çerçevesinde e) gider.
+//   * Süreli setin sıradaki adımı (soru süresi ya da sonuç süresi dolunca) odanın zamanlayıcısıyla atılır. Odanın tek
+//     alarmı vardır: kişisel verinin silinme zamanı ile setin sıradaki adımından hangisi önceyse ona kurulur. Oda
+//     bellekten çıksa da alarm çalışır; yayının numarası bunun için depolamada saklanır (soru-seti). Adım D1'e
+//     yazılamazsa birkaç saniye sonra yeniden denenir. Yayın bitince set de biter.
+//
 // Performans: bir mesaj bir kez JSON'a çevrilir ve aynı metin bütün bağlantılara gönderilir. Bir çağrıda en çok
 // LIMITS.chat.fanoutPerCall bağlantıya gönderilir; izleyici daha çoksa kalanı odanın kendine yaptığı sonraki
 // çağrılarla (drain) gider. Her çağrının kendi işlemci süresi vardır: çağrı başına süre izleyici sayısıyla
@@ -46,8 +54,10 @@
 import { DurableObject } from "cloudflare:workers";
 import type { Bindings } from "../bindings.ts";
 import { loadConfig } from "../config.ts";
+import { RUN_COLUMNS } from "../data/question-sets.ts";
 import { readChatTicket } from "../lib/chat-ticket.ts";
 import { settingsFromRows } from "../lib/settings.ts";
+import { tickRun } from "../services/question-runs.ts";
 import {
   type AnswerFrame,
   CHAT_CLOSE_ENDED,
@@ -82,6 +92,7 @@ import {
   type QuestionTally,
   type QuestionView,
 } from "../shared/live-question.ts";
+import { type QuestionRun, questionTimeLeft, type RunView, runView, toQuestionRun } from "../shared/question-sets.ts";
 
 /** Worker'ın odaya bağlantı açarken gönderdiği başlıklar. */
 export const ROOM_HEADERS = {
@@ -101,6 +112,10 @@ const CONFIG_TTL_MS = MINUTE;
 const PURGE_GAP_MS = 5 * MINUTE;
 /** Kişisel verinin yazıldıktan sonra silindiği yaş. */
 const PURGE_AGE_MS = CHAT_RETENTION_MS - CHAT_PURGE_EARLY_MS;
+/** Süreli soru setinin yayın numarasının depolamadaki anahtarı (alarm, oda bellekten çıktıktan sonra da çalışır). */
+const RUN_KEY = "soru-seti";
+/** Setin adımı D1'e yazılamazsa bu kadar sonra yeniden denenir. */
+const RUN_RETRY_MS = 5000;
 const FRAME_WINDOW_MS = 10_000;
 /** Yönetim ekranında gösterilen son mesaj sayısı. */
 const ADMIN_HISTORY = 200;
@@ -167,6 +182,8 @@ interface RoomConfig {
   /** Canlı soru ayarları (Sayfa metinleri → Canlı soru). */
   choicesInChat: boolean;
   revealCorrect: boolean;
+  /** Yayında süren soru seti. */
+  run: QuestionRun | null;
 }
 
 interface MessageRow extends Record<string, SqlStorageValue> {
@@ -205,6 +222,8 @@ export interface RoomSnapshot {
   question: QuestionView | null;
   /** Güncel açık uçlu soruya yalnız yöneticiye gelen cevaplar (en yenisi önde). */
   answers: QuestionAnswer[];
+  /** Yayında süren soru seti. */
+  run: RunView | null;
 }
 
 export type AdminPostResult = { ok: true; id: number } | { ok: false; code: ChatErrorCode | "missing" };
@@ -255,6 +274,10 @@ export class ChatRoom extends DurableObject<Bindings> {
   private blocked: Set<string> | null = null;
   private pendingCount: number | null = null;
   private alarmAt: number | null | undefined = undefined;
+  /** Süreli setin yayın numarası depolamada saklı mı (bilinmiyorsa undefined). */
+  private runKey: boolean | undefined = undefined;
+  /** Setin adımı yazılamadıysa yeniden deneme zamanı. */
+  private runRetryAt: number | null = null;
   private readonly frames = new WeakMap<WebSocket, { start: number; count: number }>();
   private schemaReady = false;
   /** Yük testinde açılır (CHAT_TIMING=1): her çağrının süresi günlüğe yazılır. Canlıda kapalıdır. */
@@ -393,6 +416,7 @@ export class ChatRoom extends DurableObject<Bindings> {
       ws.send(JSON.stringify({ t: "queue", messages: this.queue() } satisfies ServerFrame));
       ws.send(JSON.stringify({ t: "blocks", blocks: this.blockList() } satisfies ServerFrame));
       ws.send(JSON.stringify({ t: "viewers", n: this.viewerCount() } satisfies ServerFrame));
+      ws.send(JSON.stringify({ t: "run", run: config.run ? runView(config.run, now) : null } satisfies ServerFrame));
       if (question?.kind === "open") {
         ws.send(
           JSON.stringify({
@@ -753,6 +777,7 @@ export class ChatRoom extends DurableObject<Bindings> {
         viewers: 0,
         question: null,
         answers: [],
+        run: null,
       };
     }
     this.ensureSchema();
@@ -776,6 +801,7 @@ export class ChatRoom extends DurableObject<Bindings> {
       viewers: this.viewerCount(),
       question: config.question ? this.questionView(config.question, config, "admin") : null,
       answers: config.question?.kind === "open" ? this.adminAnswers(config.question.id) : [],
+      run: config.run ? runView(config.run, Date.now()) : null,
     };
   }
 
@@ -941,6 +967,9 @@ export class ChatRoom extends DurableObject<Bindings> {
   // Saklama
 
   override async alarm(): Promise<void> {
+    // Çalışan alarm tükendi: aşağıdaki adımlar sıradakini kurar.
+    this.alarmAt = null;
+    await this.tickRunAlarm(Date.now());
     await this.purge(Date.now());
   }
 
@@ -999,7 +1028,9 @@ export class ChatRoom extends DurableObject<Bindings> {
            UNION ALL SELECT MIN(created_at) FROM verified)`,
       )
       .one().at;
-    if (oldest === null) {
+    // Süreli setin sıradaki adımı silme zamanından önceyse alarm ona kurulur.
+    const runDue = this.runDue(this.config);
+    if (oldest === null && runDue === null) {
       this.alarmAt = null;
       await this.ctx.storage.deleteAlarm();
       if (this.ctx.getWebSockets().length === 0) {
@@ -1008,7 +1039,8 @@ export class ChatRoom extends DurableObject<Bindings> {
         this.resetMemory();
       }
     } else {
-      const next = Math.max(oldest + PURGE_AGE_MS, nowMs + PURGE_GAP_MS);
+      const purgeAt = oldest === null ? null : Math.max(oldest + PURGE_AGE_MS, nowMs + PURGE_GAP_MS);
+      const next = Math.min(purgeAt ?? Number.POSITIVE_INFINITY, runDue ?? Number.POSITIVE_INFINITY);
       this.alarmAt = next;
       await this.ctx.storage.setAlarm(next);
     }
@@ -1026,6 +1058,76 @@ export class ChatRoom extends DurableObject<Bindings> {
       // Kurulamadı: bir sonraki yazmada yeniden denenir (yoksa veri 24 saati aşabilirdi).
       this.alarmAt = undefined;
       throw error;
+    }
+  }
+
+  // -------------------------------------------------------------------------------------------------
+  // Soru seti
+
+  /** Süreli setin sıradaki adımının zamanı (duraklatılmışsa ya da set yoksa null). */
+  private runDue(config: RoomConfig | null): number | null {
+    const dueAt = config?.run?.dueAt;
+    if (dueAt === null || dueAt === undefined) return null;
+    return Math.max(dueAt, this.runRetryAt ?? 0);
+  }
+
+  /**
+   * Alarm setin sıradaki adımından sonraya kuruluysa öne alınır. Set sürdükçe yayının numarası depolamada durur:
+   * oda bellekten çıksa da alarm hangi yayının setini ilerleteceğini bilir.
+   */
+  private async syncRunAlarm(config: RoomConfig): Promise<void> {
+    if (this.runKey === undefined) this.runKey = (await this.ctx.storage.get<number>(RUN_KEY)) !== undefined;
+    if (!config.run) {
+      if (this.runKey) {
+        await this.ctx.storage.delete(RUN_KEY);
+        this.runKey = false;
+      }
+      return;
+    }
+    if (!this.runKey) {
+      await this.ctx.storage.put(RUN_KEY, config.streamId);
+      this.runKey = true;
+    }
+    const due = this.runDue(config);
+    if (due === null) return;
+    if (this.alarmAt === undefined) this.alarmAt = await this.ctx.storage.getAlarm();
+    if (this.alarmAt !== null && this.alarmAt <= due) return;
+    this.alarmAt = due;
+    await this.ctx.storage.setAlarm(due);
+  }
+
+  /**
+   * Süreli setin zamanı gelen adımı (alarmdan). Ardından ayarlar yeniden okunur: değişen ne varsa bağlantılara gider
+   * ve alarm sıradaki adıma kurulur. D1'e ulaşılamazsa adım birkaç saniye sonra yeniden denenir.
+   */
+  private async tickRunAlarm(nowMs: number): Promise<void> {
+    const streamId = await this.ctx.storage.get<number>(RUN_KEY);
+    this.runKey = streamId !== undefined;
+    if (streamId === undefined) return;
+    let changed = false;
+    try {
+      changed = (await tickRun(this.env.DB, streamId, nowMs)) === "changed";
+      this.runRetryAt = null;
+    } catch (error) {
+      console.error(JSON.stringify({ msg: "chat_run_failed", op: "tick", stream: streamId, error: String(error) }));
+      this.runRetryAt = nowMs + RUN_RETRY_MS;
+    }
+    try {
+      await this.reload(streamId, changed);
+    } catch (error) {
+      console.error(JSON.stringify({ msg: "chat_run_failed", op: "reload", stream: streamId, error: String(error) }));
+      this.runRetryAt ??= nowMs + RUN_RETRY_MS;
+    }
+  }
+
+  /** Yayın bitti: süren set de biter (yayındaki soru settleQuestions'ta kapanmıştır). */
+  private async endRunOfEndedStream(config: RoomConfig): Promise<void> {
+    try {
+      if ((await tickRun(this.env.DB, config.streamId, Date.now())) === "changed") config.run = null;
+    } catch (error) {
+      console.error(
+        JSON.stringify({ msg: "chat_run_failed", op: "end", stream: config.streamId, error: String(error) }),
+      );
     }
   }
 
@@ -1052,7 +1154,9 @@ export class ChatRoom extends DurableObject<Bindings> {
         this.config = next;
         this.configAt = Date.now();
         if (next) await this.settleQuestions(next);
+        if (next?.run && this.isEnded(next, Date.now())) await this.endRunOfEndedStream(next);
         await this.announce(previous, next, changed);
+        if (next) await this.syncRunAlarm(next);
         return next;
       } finally {
         if (this.loading === loading) this.loading = null;
@@ -1064,7 +1168,7 @@ export class ChatRoom extends DurableObject<Bindings> {
 
   private async readConfig(streamId: number, previous: RoomConfig | null): Promise<RoomConfig | null> {
     const db = this.env.DB;
-    const [streams, settings, questions, unsettled] = await db.batch<Record<string, unknown>>([
+    const [streams, settings, questions, unsettled, runs] = await db.batch<Record<string, unknown>>([
       db
         .prepare("SELECT status, starts_at, chat_mode, slow_mode_seconds, updated_at FROM live_streams WHERE id = ?")
         .bind(streamId),
@@ -1083,6 +1187,7 @@ export class ChatRoom extends DurableObject<Bindings> {
             WHERE stream_id = ? AND status = 'closed' AND result IS NULL ORDER BY id LIMIT 20`,
         )
         .bind(streamId),
+      db.prepare(`SELECT ${RUN_COLUMNS} FROM live_question_runs WHERE stream_id = ?`).bind(streamId),
     ]);
     const row = streams?.results[0];
     if (!row) return null;
@@ -1115,6 +1220,7 @@ export class ChatRoom extends DurableObject<Bindings> {
       }),
       choicesInChat: loaded.liveQuestion.choicesInChat,
       revealCorrect: loaded.liveQuestion.revealCorrect,
+      run: toQuestionRun(runs?.results[0]),
     };
   }
 
@@ -1135,6 +1241,12 @@ export class ChatRoom extends DurableObject<Bindings> {
     const now = Date.now();
     const ended = this.isEnded(next, now);
     const questionChanged = !previous || !sameQuestion(previous.question, next.question);
+    // Süren set değişti (ya da oda yeni uyandı): yönetim ekranının set kartı güncellenir. Kalan süre değiştiyse
+    // izleyicilerin soru kartı da (aşağıda).
+    const runChanged = (previous?.run?.version ?? null) !== (next.run?.version ?? null);
+    if ((runChanged || !previous) && this.ctx.getWebSockets("admin").length > 0) {
+      this.sendTo("admin", { t: "run", run: next.run ? runView(next.run, now) : null });
+    }
     // Güncel soru değişti: eski sorunun sayıları ve bekleyen sonuç gönderimi bırakılır.
     if (this.tally && this.tally.id !== next.question?.id) this.resetTally();
     if (ended && (!previous || !this.isEnded(previous, now))) {
@@ -1166,7 +1278,7 @@ export class ChatRoom extends DurableObject<Bindings> {
     const viewChanged =
       next.question?.status === "closed" &&
       (previous.revealCorrect !== next.revealCorrect || previous.choicesInChat !== next.choicesInChat);
-    if (questionChanged || viewChanged) this.announceQuestion(next);
+    if (questionChanged || viewChanged || runChanged) this.announceQuestion(next);
   }
 
   /**
@@ -1520,6 +1632,8 @@ export class ChatRoom extends DurableObject<Bindings> {
     const closed = question.status === "closed";
     if (admin || (closed && question.kind === "choice")) view.r = question.result ?? this.tallyOf(question);
     if (question.correct !== null && (admin || (closed && config.revealCorrect))) view.x = question.correct;
+    const left = closed ? null : questionTimeLeft(config.run, question.id, Date.now());
+    if (left !== null) view.e = left;
     return view;
   }
 
@@ -1716,6 +1830,7 @@ export class ChatRoom extends DurableObject<Bindings> {
 
   private resetMemory(): void {
     this.schemaReady = false;
+    this.runKey = undefined;
     this.history = null;
     this.historyFrame = null;
     this.blocked = null;

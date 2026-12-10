@@ -3,8 +3,8 @@
 //   * Ekran yönetici bağlantısıyla (WebSocket; yalnız dinler) canlı güncellenir: yeni ve silinen mesajlar, onay
 //     kuyruğu, engellenenler, bağlı izleyici sayısı, sohbet modu ve yayının durumu. Bağlantı koparsa artan
 //     aralıklarla yeniden açılır; oda bağlanınca güncel durumu yeniden gönderir, ekran onunla eşitlenir.
-//   * İşlem formları (onayla, reddet, sil, engelle, engeli kaldır, mod, temizle, yönetici olarak yaz) sayfa
-//     yenilenmeden gönderilir; sonuç ekranın üstündeki bildirim satırında görünür. Onay soruları (data-confirm)
+//   * İşlem formları (onayla, reddet, sil, engelle, engeli kaldır, mod, temizle, yönetici olarak yaz; canlı sorunun
+//     ve soru setinin düğmeleri) sayfa yenilenmeden gönderilir; sonuç ekranın üstündeki bildirim satırında görünür. Onay soruları (data-confirm)
 //     admin.ts'deki ortak dinleyicide sorulur: o dinleyici önce çalışır, vazgeçilen gönderim burada atlanır.
 //   * Sohbet modu formu, başka bir oturumda yapılan değişiklikle güncellenir. Kaydedilmemiş seçim, sunucudaki
 //     mod değiştiyse bırakılır ve bildirilir (kayıt sürüm koşuluna bağlıdır; eski seçim sessizce yazılmaz).
@@ -21,7 +21,11 @@ import {
 } from "../shared/chat.ts";
 import { LIMITS } from "../shared/limits.ts";
 import { CHAT_MODE_LABELS, type ChatMode, isChatMode, LIVE_STATUS_LABELS, type LiveStatus } from "../shared/live.ts";
+import { isRunView } from "../shared/question-sets.ts";
 import { initQuestionCard } from "./moderation-question.ts";
+
+/** Soru setinin düğmeleri: cevapta setin güncel hâli (run) gelir. */
+const RUN_ACTIONS = new Set(["baslat", "sonraki", "duraklat", "devam", "bitir"]);
 
 const PING_MS = 30_000;
 const PONG_WAIT_MS = 10_000;
@@ -460,6 +464,7 @@ function initModerationScreen(root: HTMLElement): void {
     }
     window.clearTimeout(reconnectTimer);
     stopTimers();
+    question?.setEnded();
     if (socket) {
       const old = socket;
       socket = null;
@@ -544,9 +549,18 @@ function initModerationScreen(root: HTMLElement): void {
       case "qanswer":
         question?.addAnswer(frame.id, frame.a);
         return;
+      case "run":
+        question?.setRun(frame.run);
+        return;
       default:
         return;
     }
+  }
+
+  /** Setin düğmesinin cevabındaki güncel set (başarısız işlemde de gelir: set bu arada ilerlemiş olabilir). */
+  function applyRun(action: string, data: Record<string, unknown>): void {
+    if (!RUN_ACTIONS.has(action) || !("run" in data)) return;
+    if (data.run === null || isRunView(data.run)) question?.setRun(data.run);
   }
 
   // -----------------------------------------------------------------------------------------------
@@ -647,6 +661,7 @@ function initModerationScreen(root: HTMLElement): void {
       (typeof data.detail === "string" && data.detail) ||
       (typeof data.title === "string" && data.title) ||
       "İşlem yapılamadı.";
+    applyRun(action, data);
     if (response.ok && data.ok === true) {
       afterSuccess(action, form, data);
       showNotice(data.kind === "warning" ? "warning" : "success", message);

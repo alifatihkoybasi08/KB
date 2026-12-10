@@ -32,6 +32,8 @@ const NAV: { group?: string; items: { href: string; label: string; count?: keyof
     items: [
       { href: "/yonetim/icerik/canli-yayinlar", label: "Canlı yayınlar" },
       { href: "/yonetim/canli-sohbet", label: "Canlı sohbet" },
+      { href: "/yonetim/icerik/soru-setleri", label: "Soru setleri" },
+      { href: "/yonetim/icerik/set-sorulari", label: "Set soruları" },
     ],
   },
   {

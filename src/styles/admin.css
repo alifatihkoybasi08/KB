@@ -1003,6 +1003,13 @@ p {
   gap: 8px 16px;
 }
 
+/* Set sorusunun kaydının altındaki bağlantılar. */
+.set-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
 /* Şıklar ve sonuç: harf, yazı, yüzde (sayı), altında çubuk. */
 .q-results {
   display: grid;
@@ -1495,6 +1502,72 @@ p {
 
 .mod-q__new {
   margin: 12px 0 0;
+}
+
+/* Soru seti (kartın içinde, hazır soruların üstünde): set sürerken adı, sırası, durumu ve düğmeleri; set yokken
+   hazır setin seçimi. */
+.mod-run__live {
+  display: grid;
+  gap: 4px;
+  margin-top: 6px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--navy-soft);
+}
+
+.mod-run__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 12px;
+  margin: 0;
+}
+
+.mod-run__name {
+  overflow-wrap: anywhere;
+}
+
+.mod-run__pos {
+  font-size: 0.88rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.mod-run__state {
+  margin: 0;
+  font-size: 0.92rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.mod-run__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-top: 6px;
+}
+
+.mod-run__start {
+  display: grid;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.mod-run__pick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.mod-run__pick .select {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.mod-run > .field__hint {
+  margin: 8px 0 0;
 }
 
 /* Dar ekran: tek sütun; onay kuyruğu en üstte, sonra canlı soru, mesajlar, mod, engellenenler. */

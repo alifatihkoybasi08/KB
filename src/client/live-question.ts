@@ -11,6 +11,9 @@
 //   * Sohbete katılmamış ve daha önce doğrulanmamış cihaz, ilk cevaptan önce bot doğrulamasından (Turnstile) geçer:
 //     Worker takma adsız, kısa ömürlü bir bilet verir; bilet cevapla birlikte odaya gider. Cihaz çerezi yoksa
 //     doğrulamada yazılır: bağlantı yeni çerezle yeniden açılır, cevap hello gelince gider.
+//   * Süreli soru setinde soru çerçevesi sorunun kapanmasına kalan süreyi de getirir (e): kartın başlığının yanında
+//     geri sayım görünür. Sayım bu cihazın saatine değil, çerçevenin geldiği ana göre yapılır; her yeni çerçeve
+//     sayımı düzeltir. Soruyu sıfırda oda kapatır; set duraklatılınca çerçevede süre gelmez ve sayım gizlenir.
 //
 // Düzen kayması (CLS). Kart, yüksekliği sabit mesaj penceresinin altında, mesajların altındadır: mesaj listesinin
 // üst kenarı hiç oynamaz, kart açılınca liste yalnız alttan kısalır (en alttaysa en altta kalır, src/client/chat.ts).
@@ -51,6 +54,7 @@ import {
   type QuestionView,
   sharePercents,
 } from "../shared/live-question.ts";
+import { formatCountdown } from "../shared/question-sets.ts";
 import { createCheck } from "./turnstile.ts";
 
 /** Gönderilen cevaba bu sürede cevap gelmezse yeniden denenebilir. */
@@ -127,6 +131,8 @@ interface View {
   privateNote: HTMLElement;
   status: HTMLElement;
   error: HTMLElement;
+  timer: HTMLElement;
+  clock: HTMLElement;
   rows: ResultRow[];
 }
 
@@ -144,6 +150,8 @@ interface Shape {
   privateNote: boolean;
   status: string;
   error: string;
+  /** Geri sayım görünür mü (süreli soru setinde soru açıkken). */
+  timer: boolean;
 }
 
 const TEXT_KEYS = ["answered", "closed", "correct", "mine", "total", "hide", "show"] as const;
@@ -230,6 +238,10 @@ export function initQuestion(root: HTMLElement, host: QuestionHost): QuestionCar
   let verified = false;
   let collapsed = false;
   let pending: Pending | null = null;
+  /** Süreli soru setinde sorunun kapanacağı an (performance.now() cinsinden); sayım yoksa null. */
+  let deadline: number | null = null;
+  /** Geri sayımı güncelleyen zamanlayıcı. */
+  let ticker = 0;
   /** Doğrulama belirteci sunucuda kullanıldı: sonraki doğrulamada yenisi istenir. */
   let tokenUsed = false;
   /** Kartın gönderdiği cevapların kimlikleri: odanın hata çerçevesi bunlardan biriyle gelirse kartındır. */
@@ -264,6 +276,8 @@ export function initQuestion(root: HTMLElement, host: QuestionHost): QuestionCar
       privateNote: must<HTMLElement>(card, "[data-chat-q-private]"),
       status: must<HTMLElement>(card, "[data-chat-q-status]"),
       error: must<HTMLElement>(card, "[data-chat-q-error]"),
+      timer: must<HTMLElement>(card, "[data-chat-q-timer]"),
+      clock: must<HTMLElement>(card, "[data-chat-q-clock]"),
       rows: [],
     };
     next.options.addEventListener("click", onChoice);
@@ -342,6 +356,7 @@ export function initQuestion(root: HTMLElement, host: QuestionHost): QuestionCar
       privateNote: writing && !toChat,
       status,
       error: errorText,
+      timer: open && deadline !== null,
     };
   }
 
@@ -412,6 +427,7 @@ export function initQuestion(root: HTMLElement, host: QuestionHost): QuestionCar
     target.join.hidden = !shape.join;
     target.form.hidden = !shape.form;
     target.privateNote.hidden = !shape.privateNote;
+    target.timer.hidden = !shape.timer;
     setText(target.status, shape.status);
     setText(target.error, shape.error);
   }
@@ -430,6 +446,19 @@ export function initQuestion(root: HTMLElement, host: QuestionHost): QuestionCar
     view.send.disabled = busy;
     view.send.setAttribute("aria-busy", busy ? "true" : "false");
     if (shape.results) paintTally();
+    paintTimer();
+  }
+
+  /** Geri sayımı yazar; sayım sürdükçe saniyede birkaç kez yenilenir (yazı yalnız saniye değişince değişir). */
+  function paintTimer(): void {
+    if (deadline === null || view.timer.hidden) {
+      window.clearInterval(ticker);
+      ticker = 0;
+      return;
+    }
+    const text = formatCountdown(deadline - performance.now());
+    if (view.clock.textContent !== text) view.clock.textContent = text;
+    if (ticker === 0) ticker = window.setInterval(paintTimer, 250);
   }
 
   function drawOptions(target: View, shape: Shape): void {
@@ -620,6 +649,8 @@ export function initQuestion(root: HTMLElement, host: QuestionHost): QuestionCar
       view.input.value = "";
     }
     if (next?.r) tally = next.r;
+    // Kalan süre çerçevenin gönderildiği andaki süredir; yoldaki gecikme sayımı en çok bu kadar geciktirir.
+    deadline = next?.st === "open" && next.e !== undefined ? performance.now() + next.e : null;
     if (mark !== undefined) mine = next && mark?.id === next.id ? mark : null;
     if (pending && (!next || pending.id !== next.id || next.st !== "open" || mine?.id === pending.id)) clearPending();
   }

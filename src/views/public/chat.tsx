@@ -6,11 +6,11 @@
 // katılma formu): bağlantı kurulunca sayfa kaymaz. Bağlantı durumu mesaj penceresinin üstünde, akışın dışında
 // görünür.
 //
-// Canlı soru kartı (src/client/live-question.ts) mesaj penceresinin içinde, mesajların altındadır ve soru gelene
-// kadar gizlidir. Pencerenin yüksekliği sabittir: kart açılıp kapanınca mesaj listesi yalnız alttan kısalıp uzar,
-// listenin üst kenarı ve sayfa kaymaz. Soru sayfaya bağlantıdan gelir; sayfanın HTML'inde soru (ve doğru şık) yoktur.
-// Kart, biçimi değişince bu iskeletin kopyasıyla baştan çizilir; bu yüzden kartın doğrulama kutusu ve ekran okuyucu
-// duyuruları kartın dışındadır.
+// Canlı soru kartı (src/client/live-question.ts) mesaj penceresinin içinde, mesajların altındadır ve soru gelene kadar
+// gizlidir. Süreli soru setinde sorunun kapanmasına kalan süre kartın başlığının yanında görünür. Pencerenin yüksekliği
+// sabittir: kart açılıp kapanınca mesaj listesi yalnız alttan kısalıp uzar, listenin üst kenarı ve sayfa kaymaz. Soru
+// sayfaya bağlantıdan gelir; sayfanın HTML'inde soru (ve doğru şık) yoktur. Kart, biçimi değişince bu iskeletin
+// kopyasıyla baştan çizilir; bu yüzden kartın doğrulama kutusu ve ekran okuyucu duyuruları kartın dışındadır.
 //
 // Yazılar panelden değişir (Sayfa metinleri → Canlı sohbet ve Canlı soru). Panelden eklenen yasaklı kelimeler
 // tarayıcıya yalnız özet (cyrb53) olarak gider: tarayıcı gönderimden önce uyarır, asıl kararı sohbet odası verir.
@@ -66,6 +66,14 @@ function QuestionCard(props: { texts: QuestionTexts }) {
         <h3 class="chat-q__title" id="canli-soru-baslik">
           {texts.title}
         </h3>
+        {/* Geri sayım (süreli soru setinde, soru açıkken). Saniyede bir değiştiği için ekran okuyucuya
+            kendiliğinden okunmaz (timer). */}
+        <span class="chat-q__timer" role="timer" data-chat-q-timer hidden>
+          <span class="chat-q__timer-label">{texts.timerLabel}</span>{" "}
+          <span class="chat-q__clock" data-chat-q-clock>
+            0:00
+          </span>
+        </span>
         <button
           class="chat-q__toggle"
           type="button"

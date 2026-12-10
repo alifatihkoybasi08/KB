@@ -15,6 +15,7 @@ import {
   type QuestionTally,
   type QuestionView,
 } from "./live-question.ts";
+import { isRunView, type RunView } from "./question-sets.ts";
 import { cleanInput, foldForSearch } from "./text.ts";
 
 /** İzleyicinin sohbet bağlantısı (WebSocket) ve katılım isteği. */
@@ -226,7 +227,9 @@ export type ServerFrame =
   | { t: "verified" }
   // Yalnız yöneticiye: sohbete düşmeyen açık uçlu cevaplar ("Sadece yönetici" ve "Yorum kapalı" modlarında).
   | { t: "qanswers"; id: number; answers: QuestionAnswer[] }
-  | { t: "qanswer"; id: number; a: QuestionAnswer };
+  | { t: "qanswer"; id: number; a: QuestionAnswer }
+  // Yalnız yöneticiye: süren soru seti (yoksa null; src/shared/question-sets.ts).
+  | { t: "run"; run: RunView | null };
 
 /** Canlı soruya cevap: ch şıkkın sırası (şıklı soru), text yazılı cevap (açık uçlu); ticket doğrulama bileti. */
 export interface AnswerFrame {
@@ -369,6 +372,8 @@ export function parseServerFrame(raw: string): ServerFrame | null {
       return Number.isSafeInteger(f.n) ? (f as unknown as ServerFrame) : null;
     case "q":
       return f.q === null || isQuestionView(f.q) ? (f as unknown as ServerFrame) : null;
+    case "run":
+      return f.run === null || isRunView(f.run) ? (f as unknown as ServerFrame) : null;
     case "qres":
       return Number.isSafeInteger(f.id) && isTally(f.r) ? (f as unknown as ServerFrame) : null;
     case "answered":

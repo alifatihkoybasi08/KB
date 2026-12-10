@@ -102,9 +102,11 @@ Bu durumda ya `npm install -g npm@11` ile npm'i güncelleyin ya da araçları do
 
 ## Açık işler
 
-- **Soru setleri (canlı yayın) yapılıyor.** Depo sahibinin isteği (10 Aralık): hoca yayından önce panelde soru setleri
-  hazırlar. Yayında seti seçip "Sırayla ver" der, sorular sohbete sırayla gelir: sette süre varsa kendiliğinden, yoksa
-  "Sıradaki soru" düğmesiyle (depo sahibinin cevabı: ikisi de). Yeni göç gerekir; göç canlıya koddan önce uygulanır.
+- **Soru setleri (canlı yayın) yapıldı.** Depo sahibinin isteği (10 Aralık): hoca yayından önce panelde soru setleri
+  hazırlar (**Canlı yayın → Soru setleri**, **Set soruları**). Yayında Canlı sohbet ekranında seti seçip "Sırayla ver"
+  der, sorular sırayla gelir: sette süre varsa kendiliğinden (izleyici kalan süreyi görür), yoksa "Sıradaki soru"
+  düğmesiyle (depo sahibinin cevabı: ikisi de). Kurallar ve zamanlayıcı [docs/MIMARI.md](docs/MIMARI.md) "Soru
+  setleri" bölümünde. Göç `0006` canlıya 10 Aralık'ta koddan önce uygulandı. Canlıda henüz set yok; ilk yayında denenir.
 - **Video ile cevap (5. aşama) depo sahibinin kararını bekliyor.** İstek ve araştırma
   [docs/ASAMA-5-VIDEO-CEVAP.md](docs/ASAMA-5-VIDEO-CEVAP.md) dosyasında. Depo sahibi videoyu YouTube'a elle yükleyip
   bağlantıyı panele yapıştırmayı hoca için külfetli buldu; panelde tek düğmeyle yükleme araştırıldı (bölüm 4). YouTube'a

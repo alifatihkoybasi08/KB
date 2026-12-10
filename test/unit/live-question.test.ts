@@ -231,7 +231,13 @@ describe("bağlantıdan gelen soru verisi", () => {
     expect(isQuestionView(view)).toBe(true);
     expect(isQuestionView({ ...view, st: "closed", r: { c: [1, 0, 2], n: 3 }, x: 2 })).toBe(true);
     expect(isQuestionView({ ...view, k: "open", o: [] })).toBe(true);
+    // Süreli soru setinde kalan süre (ms).
+    expect(isQuestionView({ ...view, e: 0 })).toBe(true);
+    expect(isQuestionView({ ...view, e: 29_500 })).toBe(true);
     for (const bad of [
+      { ...view, e: -1 },
+      { ...view, e: "30" },
+      { ...view, e: Number.POSITIVE_INFINITY },
       { ...view, x: 3 },
       { ...view, x: -1 },
       { ...view, x: 1.5 },
@@ -308,6 +314,12 @@ describe("cevap çerçeveleri", () => {
     expect(parseServerFrame('{"t":"answered","id":3}')).toEqual({ t: "answered", id: 3 });
     expect(parseServerFrame('{"t":"answered","id":3,"ch":"1"}')).toBeNull();
     expect(parseServerFrame('{"t":"verified"}')).toEqual({ t: "verified" });
+    // Süren soru setinin yöneticiye giden hâli.
+    const run = { n: "Paragraf", p: 2, of: 5, ph: "asking", left: 12_000, pz: false, qs: 30, rs: 10, v: "s1" };
+    expect(parseServerFrame(JSON.stringify({ t: "run", run }))).toEqual({ t: "run", run });
+    expect(parseServerFrame('{"t":"run","run":null}')).toEqual({ t: "run", run: null });
+    expect(parseServerFrame(JSON.stringify({ t: "run", run: { ...run, p: 6 } }))).toBeNull();
+    expect(parseServerFrame('{"t":"run"}')).toBeNull();
     const answer = { n: "Ayşe", b: "Paragraf", at: 1 };
     expect(parseServerFrame(JSON.stringify({ t: "qanswer", id: 3, a: answer }))).not.toBeNull();
     expect(parseServerFrame(JSON.stringify({ t: "qanswer", id: 3, a: { ...answer, b: 1 } }))).toBeNull();
@@ -391,6 +403,7 @@ describe("panelde düzenlenen canlı soru ayarları", () => {
   it("varsayılanlar depo sahibinin kararlarıyla aynı", () => {
     expect(DEFAULT_SETTINGS.liveQuestion.choicesInChat).toBe(false);
     expect(DEFAULT_SETTINGS.liveQuestion.revealCorrect).toBe(true);
+    expect(DEFAULT_SETTINGS.liveQuestion.timerLabel).toBe("Kalan süre");
   });
 });
 

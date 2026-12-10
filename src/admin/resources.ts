@@ -29,6 +29,14 @@ import { putPublicImage } from "../lib/media.ts";
 import { parseYouTubeId, storeThumbnail } from "../lib/youtube.ts";
 import { CHAT_MODE_LABELS, CHAT_MODES, LIVE_MAX_MS, LIVE_PATH } from "../shared/live.ts";
 import {
+  OPTION_LETTERS,
+  QUESTION_KIND_LABELS,
+  QUESTION_KINDS,
+  QUESTION_LIMITS,
+  validateQuestion,
+} from "../shared/live-question.ts";
+import { SET_LIMITS, SET_OPTION_COLUMNS, setTimingLabel } from "../shared/question-sets.ts";
+import {
   OPTION_COLUMNS,
   QUIZ_KIND_LABELS,
   QUIZ_KINDS,
@@ -666,6 +674,153 @@ export const RESOURCES: ResourceDef[] = [
         listLabel: "Ana sayfada",
         kind: "bool",
         initial: "1",
+      },
+    ],
+  },
+  {
+    key: "soru-setleri",
+    table: "question_sets",
+    title: "Soru setleri",
+    singular: "Soru seti",
+    lead: "Canlı yayında sırayla vereceğiniz hazır sorular. Seti ve sorularını yayından önce hazırlayın; yayında Canlı sohbet ekranında seti seçip “Sırayla ver”e basın. Soru süresi boşsa sıradaki soruyu siz verirsiniz; süre yazarsanız sorular kendiliğinden ilerler.",
+    orderBy: "sort_order, id",
+    perPage: 50,
+    searchColumns: ["name"],
+    searchPlaceholder: "Set adında ara",
+    listFields: ["name", "sort_order"],
+    listSelect: "(SELECT COUNT(*) FROM question_set_items i WHERE i.set_id = question_sets.id) AS item_count",
+    listColumns: [
+      { label: "Soru", value: (row) => String(Number(row.item_count ?? 0)) },
+      {
+        label: "Veriliş",
+        value: (row) =>
+          setTimingLabel(
+            row.question_seconds === null || row.question_seconds === undefined ? null : Number(row.question_seconds),
+            Number(row.result_seconds ?? 0),
+          ),
+      },
+    ],
+    deleteHint:
+      "Set silinince soruları da silinir. Yayında daha önce verilmiş sorular ve sonuçları silinmez (yayının kaydında durur).",
+    purgePaths: () => [],
+    fields: [
+      {
+        name: "name",
+        label: "Setin adı",
+        kind: "text",
+        required: true,
+        max: SET_LIMITS.nameMax,
+        hint: "Yalnız panelde görünür. Örnek: Paragraf soruları 1",
+      },
+      {
+        name: "question_seconds",
+        label: "Soru süresi (saniye)",
+        listLabel: "Soru süresi",
+        kind: "int",
+        min: SET_LIMITS.questionSecondsMin,
+        max: SET_LIMITS.questionSecondsMax,
+        hint: "Boş bırakırsanız sıradaki soruyu Canlı sohbet ekranındaki “Sıradaki soru” düğmesiyle siz verirsiniz. Süre yazarsanız (10–600 saniye) her soru bu süre dolunca kendiliğinden kapanır, sonuç gösterilir ve sıradaki soru gelir; izleyiciler kalan süreyi görür.",
+      },
+      {
+        name: "result_seconds",
+        label: "Sonucun ekranda kalma süresi (saniye)",
+        kind: "int",
+        min: 0,
+        max: SET_LIMITS.resultSecondsMax,
+        initial: "10",
+        hint: "Yalnız süreli sette: soru kapandıktan sonra sonuç bu kadar görünür, sonra sıradaki soru gelir. 0 yazarsanız sıradaki soru hemen gelir.",
+      },
+      {
+        name: "sort_order",
+        label: "Sıra",
+        kind: "int",
+        min: -1000,
+        max: 1000,
+        initial: "0",
+        hint: "Canlı sohbet ekranındaki set listesindeki sırası: küçük sayı önce gelir.",
+      },
+    ],
+  },
+  {
+    key: "set-sorulari",
+    table: "question_set_items",
+    title: "Set soruları",
+    singular: "Set sorusu",
+    lead: "Soru setlerinin soruları. Her soru bir sete bağlıdır; yayında setteki sırasıyla verilir. Şıklı soruyu izleyiciler tek tıkla cevaplar; açık uçlu cevaplar sohbetin moduna göre sohbete düşer ya da yalnız size gelir.",
+    orderBy: "(SELECT sort_order FROM question_sets s WHERE s.id = question_set_items.set_id), set_id, sort_order, id",
+    perPage: 50,
+    searchColumns: ["body", ...SET_OPTION_COLUMNS],
+    searchPlaceholder: "Soruda ara",
+    listFields: ["body", "set_id", "kind", "sort_order"],
+    listFilter: { param: "set", field: "set_id", label: "Set", allLabel: "Bütün setler" },
+    label: (row) =>
+      String(row.body ?? "")
+        .replace(/\s+/g, " ")
+        .trim(),
+    purgePaths: () => [],
+    check: async (db, parsed, id): Promise<Record<string, string>> => {
+      const setId = parsed.columns.set_id;
+      if (typeof setId !== "number") return {};
+      const row = await db
+        .prepare("SELECT COUNT(*) AS n FROM question_set_items WHERE set_id = ? AND id != ?")
+        .bind(setId, id ?? 0)
+        .first<{ n: number }>();
+      if (Number(row?.n ?? 0) < SET_LIMITS.itemsMax) return {};
+      return { set_id: `Bir sette en çok ${SET_LIMITS.itemsMax} soru olabilir. Kalan sorular için yeni bir set açın.` };
+    },
+    fields: [
+      {
+        name: "set_id",
+        label: "Set",
+        kind: "select",
+        required: true,
+        optionsSql: "SELECT id AS value, name AS label FROM question_sets ORDER BY sort_order, id",
+        hint: "Setleri Canlı yayın → Soru setleri bölümünde eklersiniz.",
+      },
+      {
+        name: "kind",
+        label: "Sorunun türü",
+        kind: "select",
+        required: true,
+        initial: "choice",
+        options: QUESTION_KINDS.map((kind) => ({ value: kind, label: QUESTION_KIND_LABELS[kind] })),
+        hint: "Şıklı: izleyiciler A–E şıklarından birine dokunur. Açık uçlu: izleyiciler cevabı yazar; sohbet “Herkese açık” ya da “Onaylı” iken cevaplar takma adla sohbete düşer, diğer modlarda yalnız size gelir.",
+      },
+      {
+        name: "body",
+        label: "Soru",
+        kind: "textarea",
+        required: true,
+        max: QUESTION_LIMITS.bodyMax,
+        full: true,
+        hint: "İzleyicilerin ekranında sohbet penceresinde, mesajların altında görünür. Soru yayında ekranda da görünüyorsa kısa yazabilirsiniz (ör. “Ekrandaki sorunun cevabı?”).",
+      },
+      ...SET_OPTION_COLUMNS.map((name, index) => ({
+        name,
+        label: `${OPTION_LETTERS[index]} şıkkı`,
+        kind: "text" as const,
+        max: QUESTION_LIMITS.optionMax,
+        ...(index === 0
+          ? {
+              hint: "Şıklı soruda en az iki şık; A'dan başlayarak sırayla yazın, kullanmadığınız şıkları boş bırakın. Şıklar ekranda görünüyorsa yalnız harflerini (A, B, C…) yazabilirsiniz. Açık uçlu soruda şıklar kaydedilmez.",
+            }
+          : {}),
+      })),
+      {
+        name: "correct",
+        label: "Doğru şık",
+        kind: "select",
+        options: OPTION_LETTERS.map((letter) => ({ value: letter, label: `${letter} şıkkı` })),
+        hint: "Soru yayındayken izleyicilere gitmez; soru kapanınca sonuçla birlikte gösterilir (Sayfa metinleri → Canlı soru'dan kapatılabilir).",
+      },
+      {
+        name: "sort_order",
+        label: "Sıra",
+        kind: "int",
+        min: -1000,
+        max: 1000,
+        initial: "0",
+        hint: "Setteki sırası: küçük sayı önce gelir. Hepsi 0 ise sorular eklendikleri sırayla verilir.",
       },
     ],
   },
@@ -1323,6 +1478,32 @@ export function parseForm(
     }
     // Büyük/küçük harf ayrımı yalnız yazarak cevaplanan soruda anlamlıdır.
     if (kind === "choice") parsed.columns.case_sensitive = 0;
+  }
+  if (resource.table === "question_set_items") {
+    // Canlı sorunun kurallarıyla aynı (src/shared/live-question.ts); hata adları formun alanlarına çevrilir.
+    const column = (name: string) => {
+      const value = parsed.columns[name];
+      return typeof value === "string" ? value : "";
+    };
+    const kind = column("kind");
+    const fieldOf: Record<string, string> = {
+      tur: "kind",
+      soru: "body",
+      dogru: "correct",
+      ...Object.fromEntries(SET_OPTION_COLUMNS.map((name, index) => [`sik_${index}`, name])),
+    };
+    const checked = validateQuestion({
+      kind,
+      body: column("body"),
+      options: SET_OPTION_COLUMNS.map(column),
+      correct: column("correct"),
+    });
+    for (const [name, message] of Object.entries(checked.errors)) errors[fieldOf[name] ?? name] ??= message;
+    // Açık uçlu soruda şıklar ve doğru şık saklanmaz.
+    if (kind === "open") {
+      for (const name of SET_OPTION_COLUMNS) parsed.columns[name] = "";
+      parsed.columns.correct = null;
+    }
   }
   return { parsed, values, errors };
 }

@@ -117,6 +117,8 @@ export const SETTINGS_SCHEMAS = {
     correctLabel: text(30).min(1),
     mineLabel: text(30).min(1),
     totalLabel: text(40).min(1),
+    /** Süreli soru setinde sorunun kapanmasına kalan sürenin yazısı (kartın başlığının yanında). */
+    timerLabel: text(30).min(1),
     placeholder: text(60).min(1),
     sendLabel: text(30).min(1),
     joinText: text(200).min(1),
@@ -288,6 +290,7 @@ export const DEFAULT_SETTINGS: Settings = {
     correctLabel: "Doğru cevap",
     mineLabel: "Senin cevabın",
     totalLabel: "Toplam cevap",
+    timerLabel: "Kalan süre",
     placeholder: "Cevabını yaz",
     sendLabel: "Cevabı gönder",
     joinText: "Cevabın sohbette takma adınla görünür. Cevap yazmak için önce aşağıdan sohbete katıl.",

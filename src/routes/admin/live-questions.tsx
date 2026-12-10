@@ -8,6 +8,7 @@
 // değil, sohbet bağlantısındadır.
 import { Hono } from "hono";
 import { getLiveQuestion, type LiveQuestion, listStreamQuestions } from "../../data/live-questions.ts";
+import { getRun } from "../../data/question-sets.ts";
 import { HttpError } from "../../lib/http.ts";
 import { chatRoom, refreshChatRooms } from "../../services/chat.ts";
 import {
@@ -103,7 +104,7 @@ async function renderQuestionForm(
   },
 ): Promise<Response> {
   const admin = requireAdmin(c);
-  const questions = await listStreamQuestions(c.env.DB, stream.id);
+  const [questions, run] = await Promise.all([listStreamQuestions(c.env.DB, stream.id), getRun(c.env.DB, stream.id)]);
   const anyOpen = questions.some((q) => q.status === "open" && q.id !== state.question?.id);
   return renderAdmin(
     c,
@@ -125,7 +126,8 @@ async function renderQuestionForm(
       errors={state.errors}
       version={state.version}
       back={state.back}
-      canPublish={!isEnded(stream)}
+      canPublish={!isEnded(stream) && run === null}
+      running={run !== null}
       anyOpen={anyOpen}
     />,
   );
@@ -141,6 +143,10 @@ const NOT_DRAFT: Flash = {
   message: "Yayınlanan soru değiştirilemez. Değiştirmek için yeni bir soru yazın.",
 };
 const ENDED: Flash = { kind: "error", message: "Yayın bittiği için soru yayınlanamaz." };
+const RUNNING: Flash = {
+  kind: "error",
+  message: "Yayında soru seti sürerken başka soru yayınlanamaz. Önce Canlı sohbet ekranından seti bitirin.",
+};
 
 // Yeni soru formu.
 liveQuestionRoutes.get(`${BASE}/yeni`, async (c) => {
@@ -170,7 +176,12 @@ liveQuestionRoutes.post(`${BASE}/yeni`, async (c) => {
     return renderQuestionForm(c, stream, {
       question: null,
       values,
-      errors: { _: "Bir yayında en çok 50 soru olabilir. Kullanmadığınız soruları silip tekrar deneyin." },
+      errors: {
+        _:
+          result.reason === "running"
+            ? `${RUNNING.message} Soruyu taslak olarak kaydedebilirsiniz.`
+            : "Bir yayında en çok 50 soru olabilir. Kullanmadığınız soruları silip tekrar deneyin.",
+      },
       back,
       status: 422,
     });
@@ -216,6 +227,16 @@ liveQuestionRoutes.post(`${BASE}/${QID}`, async (c) => {
     actor: admin.email,
     publish,
   });
+  if (!result.ok && result.reason === "running") {
+    return renderQuestionForm(c, stream, {
+      question,
+      values,
+      errors: { _: `${RUNNING.message} Soruyu taslak olarak kaydedebilirsiniz.` },
+      back,
+      version,
+      status: 422,
+    });
+  }
   if (!result.ok) {
     // Taslak bu arada değişti (ya da yayınlandı): yazılanlar korunur, form güncel sürümle yeniden kaydedilebilir.
     const current = await loadQuestion(c, stream.id);
@@ -257,6 +278,7 @@ liveQuestionRoutes.post(`${BASE}/${QID}/yayinla`, async (c) => {
     label: questionLabel(question.body),
     actor: admin.email,
   });
+  if (!result.ok && result.reason === "running") return done(c, stream.id, back, RUNNING);
   if (!result.ok) {
     return done(
       c,

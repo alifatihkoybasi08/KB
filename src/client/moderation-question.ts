@@ -1,8 +1,9 @@
 // Canlı sohbet ekranındaki "Canlı soru" kartı (görünüm: src/views/admin/live-questions.tsx → ChatQuestionCard).
 // Kart, yönetici bağlantısından gelen çerçevelerle güncellenir (moderation.ts yönlendirir): güncel soru (q), canlı
-// sonuç (qres; en sık saniyede bir), yalnız yöneticiye gelen açık uçlu cevaplar (qanswers, qanswer). Yayınla ve
-// Soruyu kapat formları moderation.ts'deki ortak gönderimle gider; başarıdan sonra kart burada hemen güncellenir.
-// Sunucudan gelen metinler yalnız textContent ile yazılır.
+// sonuç (qres; en sık saniyede bir), yalnız yöneticiye gelen açık uçlu cevaplar (qanswers, qanswer) ve süren soru
+// seti (run; görünüm src/views/admin/question-sets.tsx → RunBlock). Yayınla, Soruyu kapat ve setin düğmeleri
+// moderation.ts'deki ortak gönderimle gider; başarıdan sonra kart burada hemen güncellenir. Süreli setin kalan süresi
+// burada saniye saniye yazılır. Sunucudan gelen metinler yalnız textContent ile yazılır.
 import {
   lettersOnly,
   OPTION_LETTERS,
@@ -13,6 +14,7 @@ import {
   type QuestionView,
   sharePercents,
 } from "../shared/live-question.ts";
+import { isRunView, type RunView, runPositionText, runStateText } from "../shared/question-sets.ts";
 
 /** Ekranda en çok bu kadar açık uçlu cevap tutulur (sunucunun gönderdiği sınırla aynı). */
 const MAX_ANSWERS = 200;
@@ -30,7 +32,14 @@ export interface QuestionCard {
   addAnswer(id: number, answer: QuestionAnswer): void;
   /** Kartın bir formu başarıyla gönderildi ("yayinla" ya da "kapat"). */
   afterAction(action: string, form: HTMLFormElement): void;
+  /** Süren soru seti (yoksa null). */
+  setRun(view: RunView | null): void;
+  /** Yayın bitti: set başlatılamaz, süren set de biter. */
+  setEnded(): void;
 }
+
+/** Setin düğmeleri (formların data-mod-run-action değerleri). */
+const RUN_ACTIONS = ["sonraki", "duraklat", "devam", "bitir"] as const;
 
 function must<T extends Element>(root: ParentNode, selector: string): T {
   const element = root.querySelector<T>(selector);
@@ -67,6 +76,28 @@ export function initQuestionCard(card: HTMLElement): QuestionCard {
   const answerTemplate = must<HTMLTemplateElement>(card, "template[data-mod-template=answer]");
   const base = card.dataset.modQuestionBase ?? "";
   const replaceConfirm = card.dataset.modReplaceConfirm ?? "";
+  const runBox = must<HTMLElement>(card, "[data-mod-run]");
+  const runLive = must<HTMLElement>(runBox, "[data-mod-run-live]");
+  const runName = must<HTMLElement>(runBox, "[data-mod-run-name]");
+  const runPos = must<HTMLElement>(runBox, "[data-mod-run-pos]");
+  const runState = must<HTMLElement>(runBox, "[data-mod-run-state]");
+  const runVersion = must<HTMLInputElement>(runBox, "[data-mod-run-version]");
+  const runStart = must<HTMLFormElement>(runBox, "[data-mod-run-start]");
+  const runEmpty = must<HTMLElement>(runBox, "[data-mod-run-empty]");
+  const runNote = must<HTMLElement>(runBox, "[data-mod-run-note]");
+  const runForms = Object.fromEntries(
+    RUN_ACTIONS.map((action) => [action, must<HTMLFormElement>(runBox, `form[data-mod-run-action="${action}"]`)]),
+  ) as Record<(typeof RUN_ACTIONS)[number], HTMLFormElement>;
+  const startConfirm = runBox.dataset.modRunStartConfirm ?? "";
+  /** Sırayla verilebilecek set var mı (sayfa çizilirken). */
+  const hasSets = (runStart.querySelector("select")?.options.length ?? 0) > 0;
+  let ended = card.closest("[data-mod]")?.getAttribute("data-mod-ended") === "1";
+  /** Süren set; süreli setin evresinin bittiği an (bu tarayıcının saatine göre) ve saniyelik yazım. */
+  let run: RunView | null = null;
+  let runDeadline: number | null = null;
+  let runTimer: number | null = null;
+  /** Yayında açık soru var mı ("Sırayla ver" onay sorar). */
+  let questionOpen = false;
 
   const initialId = Number(card.dataset.modQuestionId);
   /** Ekrandaki soru (ilk çizimden sonra yalnız bağlantıdan gelen hâliyle). */
@@ -129,14 +160,57 @@ export function initQuestionCard(card: HTMLElement): QuestionCard {
   }
 
   function updateDrafts(open: boolean): void {
+    questionOpen = open;
     const items = Array.from(drafts.querySelectorAll<HTMLLIElement>("li[data-id]"));
     for (const item of items) {
       const form = item.querySelector<HTMLFormElement>("form");
       if (!form) continue;
       if (open && replaceConfirm) form.dataset.confirm = replaceConfirm;
       else delete form.dataset.confirm;
+      // Set sürerken ve yayın bitince hazır sorular yayınlanamaz.
+      form.hidden = run !== null || ended;
     }
     draftsEmpty.hidden = items.length > 0;
+    if (open && startConfirm) runStart.dataset.confirm = startConfirm;
+    else delete runStart.dataset.confirm;
+  }
+
+  /** Süren setin durum yazısı (süreli sette kalan süreyle). */
+  function paintRun(): void {
+    if (!run) return;
+    const left = run.pz ? run.left : runDeadline === null ? null : Math.max(0, runDeadline - Date.now());
+    runState.textContent = runStateText(run, left);
+  }
+
+  function setRun(view: RunView | null): void {
+    run = view;
+    runDeadline = view && !view.pz && view.left !== null ? Date.now() + view.left : null;
+    if (runTimer !== null) {
+      window.clearInterval(runTimer);
+      runTimer = null;
+    }
+    runLive.hidden = view === null;
+    runNote.hidden = view === null;
+    runStart.hidden = view !== null || ended || !hasSets;
+    runEmpty.hidden = view !== null || ended || hasSets;
+    if (view) {
+      runName.textContent = view.n;
+      runPos.textContent = runPositionText(view);
+      runVersion.value = view.v;
+      runForms.sonraki.hidden = view.p >= view.of;
+      runForms.duraklat.hidden = view.qs === null || view.pz;
+      runForms.devam.hidden = !view.pz;
+      runForms.bitir.hidden = false;
+      paintRun();
+      // Saniyenin dönüşü kaçmasın diye saniyede dört kez yazılır (yalnız yazı değişince ekran değişir).
+      if (runDeadline !== null) runTimer = window.setInterval(paintRun, 250);
+    }
+    updateDrafts(questionOpen);
+  }
+
+  function setEnded(): void {
+    ended = true;
+    setRun(null);
   }
 
   function removeDraft(id: number): void {
@@ -218,6 +292,15 @@ export function initQuestionCard(card: HTMLElement): QuestionCard {
     }
   }
 
-  updateDrafts(closeForm.hidden === false);
-  return { setQuestion, setTally, setAnswers, addAnswer, afterAction };
+  questionOpen = closeForm.hidden === false;
+  // İlk çizimdeki set: ekran bağlantıdan güncel hâlini alana kadar sayfadaki hâliyle (kalan süre sayfanın
+  // çizildiği andan sayılır; bağlantı açılınca düzelir).
+  let initialRun: unknown = null;
+  try {
+    initialRun = JSON.parse(runBox.dataset.modRunInitial ?? "null");
+  } catch {
+    initialRun = null;
+  }
+  setRun(isRunView(initialRun) ? initialRun : null);
+  return { setQuestion, setTally, setAnswers, addAnswer, afterAction, setRun, setEnded };
 }

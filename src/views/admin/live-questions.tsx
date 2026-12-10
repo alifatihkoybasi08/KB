@@ -4,6 +4,7 @@
 //
 // Sonuç çubukları <progress> öğesidir: genişlik için satır içi stil gerekmez (sıkı CSP). Çubuk ekran okuyucuya
 // kapalıdır; yüzde ve sayı metin olarak yazılır.
+import type { Child } from "hono/jsx";
 import type { LiveQuestion } from "../../data/live-questions.ts";
 import { formatShortDateTime, formatTime } from "../../lib/format.ts";
 import { CHAT_MODE_LABELS } from "../../shared/live.ts";
@@ -107,6 +108,7 @@ function ActionButton(props: {
   back: QuestionReturn;
   confirm?: string | undefined;
   mod?: boolean;
+  hidden?: boolean;
 }) {
   return (
     <form
@@ -115,6 +117,7 @@ function ActionButton(props: {
       class="inline-form"
       data-confirm={props.confirm}
       data-mod-form={props.mod ? "" : undefined}
+      hidden={props.hidden}
     >
       <CsrfField token={props.csrf} />
       {props.version !== undefined ? <input type="hidden" name="surum" value={props.version} /> : null}
@@ -151,6 +154,8 @@ export function StreamQuestionsSection(props: {
   questions: LiveQuestion[];
   /** Yayın bitti: soru yayınlanamaz. */
   ended: boolean;
+  /** Yayında soru seti sürüyor: başka soru yayınlanamaz. */
+  running: boolean;
 }) {
   const base = questionBase(props.streamId);
   const anyOpen = props.questions.some((q) => q.status === "open");
@@ -162,8 +167,15 @@ export function StreamQuestionsSection(props: {
       <p class="field__hint">
         Yayın sırasında izleyicilere sorulan şıklı ya da açık uçlu sorular. Soruları önceden taslak olarak hazırlayın,
         yayında Canlı sohbet ekranından tek tıkla yayınlayın. Aynı anda tek soru yayında olur: yenisi yayınlanınca
-        eskisi kapanır. Soruyu kapatınca izleyiciler sonucu görür.
+        eskisi kapanır. Soruyu kapatınca izleyiciler sonucu görür. Birçok soruyu sırayla vermek için Canlı yayın → Soru
+        setleri bölümünde set hazırlayabilirsiniz; setten verilen sorular da burada görünür.
       </p>
+      {props.running ? (
+        <p class="field__hint">
+          Bu yayında şu an bir soru seti sürüyor: set bitene kadar taslaklar yayınlanamaz (seti Canlı sohbet ekranından
+          bitirebilirsiniz).
+        </p>
+      ) : null}
       {props.questions.length === 0 ? (
         <p class="q-empty">Henüz soru yok.</p>
       ) : (
@@ -190,7 +202,7 @@ export function StreamQuestionsSection(props: {
                     Düzenle
                   </a>
                 ) : null}
-                {q.status === "draft" && !props.ended ? (
+                {q.status === "draft" && !props.ended && !props.running ? (
                   <ActionButton
                     action={`${base}/${q.id}/yayinla`}
                     csrf={props.csrf}
@@ -269,8 +281,10 @@ export function LiveQuestionForm(props: {
   errors: Record<string, string>;
   version?: string | undefined;
   back: QuestionReturn;
-  /** Yayın bitmediyse soru hemen yayınlanabilir. */
+  /** Yayın bitmediyse ve soru seti sürmüyorsa soru hemen yayınlanabilir. */
   canPublish: boolean;
+  /** Yayında soru seti sürüyor (yayınlanamamasının nedeni). */
+  running?: boolean;
   /** Başka bir soru yayında: yayınlarken onay sorulur. */
   anyOpen: boolean;
 }) {
@@ -385,7 +399,11 @@ export function LiveQuestionForm(props: {
         </a>
       </div>
       {props.canPublish ? null : (
-        <p class="field__hint">Yayın bittiği için soru yayınlanamaz; taslak olarak kaydedebilirsiniz.</p>
+        <p class="field__hint">
+          {props.running
+            ? "Yayında soru seti sürerken başka soru yayınlanamaz; taslak olarak kaydedebilirsiniz."
+            : "Yayın bittiği için soru yayınlanamaz; taslak olarak kaydedebilirsiniz."}
+        </p>
       )}
     </form>
   );
@@ -415,7 +433,14 @@ export function AnswerItem(props: { answer: QuestionAnswer | null }) {
   );
 }
 
-function DraftItem(props: { csrf: string; base: string; question: LiveQuestion; anyOpen: boolean; ended: boolean }) {
+function DraftItem(props: {
+  csrf: string;
+  base: string;
+  question: LiveQuestion;
+  anyOpen: boolean;
+  ended: boolean;
+  running: boolean;
+}) {
   const q = props.question;
   return (
     <li class="mod-draft" data-id={String(q.id)}>
@@ -433,6 +458,7 @@ function DraftItem(props: { csrf: string; base: string; question: LiveQuestion; 
             back="sohbet"
             confirm={props.anyOpen ? REPLACE_CONFIRM : undefined}
             mod
+            hidden={props.running}
           />
         )}
         <a class="link-button" href={`${props.base}/${q.id}?donus=sohbet`}>
@@ -450,6 +476,10 @@ export function ChatQuestionCard(props: {
   answers: QuestionAnswer[];
   drafts: LiveQuestion[];
   ended: boolean;
+  /** Yayında soru seti sürüyor: hazır sorular yayınlanamaz. */
+  running: boolean;
+  /** Soru seti bölümü (src/views/admin/question-sets.tsx → RunBlock). */
+  runBlock: Child;
 }) {
   const q = props.question;
   const base = questionBase(props.streamId);
@@ -520,10 +550,18 @@ export function ChatQuestionCard(props: {
       <p class="mod-empty" data-mod-q-empty hidden={q !== null}>
         Yayında soru yok.
       </p>
+      {props.runBlock}
       <h3 class="mod-q__subtitle">Hazır sorular</h3>
       <ul class="mod-list" data-mod-drafts>
         {props.drafts.map((question) => (
-          <DraftItem csrf={props.csrf} base={base} question={question} anyOpen={anyOpen} ended={props.ended} />
+          <DraftItem
+            csrf={props.csrf}
+            base={base}
+            question={question}
+            anyOpen={anyOpen}
+            ended={props.ended}
+            running={props.running}
+          />
         ))}
       </ul>
       <p class="mod-empty" data-mod-drafts-empty hidden={props.drafts.length > 0}>

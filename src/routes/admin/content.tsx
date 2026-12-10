@@ -1,5 +1,5 @@
-// /yonetim/icerik/*: kitap, yayınevi, video, seri, sınav, konu, duyuru, sosyal medya, canlı yayın ve Kendini Dene
-// (soru ve kategori) kayıtları.
+// /yonetim/icerik/*: kitap, yayınevi, video, seri, sınav, konu, duyuru, sosyal medya, canlı yayın, soru seti (set ve
+// soruları) ve Kendini Dene (soru ve kategori) kayıtları.
 import { Hono } from "hono";
 import {
   deleteResource,
@@ -18,6 +18,7 @@ import {
 } from "../../admin/resources.ts";
 import { listStreamQuestions } from "../../data/live-questions.ts";
 import { announcementQuery } from "../../data/public.ts";
+import { getRun, listSetItems } from "../../data/question-sets.ts";
 import { errorText, nowIso, pagination } from "../../lib/db.ts";
 import { HttpError } from "../../lib/http.ts";
 import { LIVE_SOURCE } from "../../lib/live-source.ts";
@@ -32,6 +33,7 @@ import type { AppEnv } from "../../types.ts";
 import { CsrfField } from "../../views/admin/layout.tsx";
 import { LiveStreamActions } from "../../views/admin/live.tsx";
 import { StreamQuestionsSection } from "../../views/admin/live-questions.tsx";
+import { SetItemLinks, SetItemsSection } from "../../views/admin/question-sets.tsx";
 import { QuizStatsSection } from "../../views/admin/quiz.tsx";
 import { ResourceFormView, ResourceListView, resourcePath } from "../../views/admin/resource.tsx";
 import { type AdminCtx, adminForm, idParam, redirectWith, renderAdmin, requireAdmin } from "./support.tsx";
@@ -174,7 +176,14 @@ contentRoutes.get("/:resource", async (c) => {
           </button>
         </form>
       ) : null}
-      <a class="button button--small" href={resourcePath(resource, "/yeni")}>
+      <a
+        class="button button--small"
+        href={resourcePath(
+          resource,
+          // Süzgeç seçiliyse (ör. bir setin soruları) yeni kayıt o seçimle açılır.
+          resource.listFilter && filter !== null ? `/yeni?${resource.listFilter.param}=${filter}` : "/yeni",
+        )}
+      >
         Yeni {resource.singular.toLocaleLowerCase("tr")}
       </a>
     </>
@@ -210,7 +219,13 @@ async function renderForm(
   const admin = requireAdmin(c);
   const title = state.row ? rowLabel(resource, state.row) : `Yeni ${resource.singular.toLocaleLowerCase("tr")}`;
   const streamId = resource.table === "live_streams" && state.row ? Number(state.row.id) : null;
-  const questions = streamId === null ? [] : await listStreamQuestions(c.env.DB, streamId);
+  const [questions, run] =
+    streamId === null
+      ? [[], null]
+      : await Promise.all([listStreamQuestions(c.env.DB, streamId), getRun(c.env.DB, streamId)]);
+  const setId = resource.table === "question_sets" && state.row ? Number(state.row.id) : null;
+  const setItems = setId === null ? [] : await listSetItems(c.env.DB, setId);
+  const itemSetId = resource.table === "question_set_items" && state.row ? Number(state.row.set_id) : null;
   const quizRow = resource.table === "quiz_questions" ? state.row : null;
   const quizUrl = quizRow ? await quizQuestionUrl(c.env.DB, quizRow) : null;
   const streamStatus = state.row?.status;
@@ -246,10 +261,20 @@ async function renderForm(
         streamId !== null && state.row ? (
           <>
             <LiveStreamActions csrf={admin.csrf} row={state.row} canCheck={LIVE_SOURCE.canCheck(c.var.config)} />
-            <StreamQuestionsSection csrf={admin.csrf} streamId={streamId} questions={questions} ended={streamEnded} />
+            <StreamQuestionsSection
+              csrf={admin.csrf}
+              streamId={streamId}
+              questions={questions}
+              ended={streamEnded}
+              running={run !== null}
+            />
           </>
         ) : quizRow ? (
           <QuizStatsSection csrf={admin.csrf} row={quizRow} publicUrl={quizUrl} />
+        ) : setId !== null ? (
+          <SetItemsSection setId={setId} items={setItems} />
+        ) : itemSetId !== null && Number.isSafeInteger(itemSetId) ? (
+          <SetItemLinks setId={itemSetId} />
         ) : null
       }
     />,
@@ -259,7 +284,14 @@ async function renderForm(
 contentRoutes.get("/:resource/yeni", async (c) => {
   const resource = resourceParam(c);
   const options = await loadOptions(c.env.DB, resource);
-  return renderForm(c, resource, { row: null, values: initialValues(resource), errors: {}, options });
+  const values = initialValues(resource);
+  // Süzgeçle gelindiyse (ör. "Bu sete soru ekle": ?set=3) o seçim hazır gelir; listede yoksa yok sayılır.
+  const preset = filterParam(c, resource);
+  const field = resource.listFilter?.field;
+  if (field && preset !== null && (options[field] ?? []).some((option) => option.value === String(preset))) {
+    values[field] = String(preset);
+  }
+  return renderForm(c, resource, { row: null, values, errors: {}, options });
 });
 
 contentRoutes.get("/:resource/:id{[0-9]+}", async (c) => {

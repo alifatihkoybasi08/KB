@@ -448,6 +448,14 @@ export const PAGE_FORMS: SettingsForm[] = [
         hint: "Sorunun altında, durum yazısının yanında sayıyla birlikte görünür; örnek: “Toplam cevap: 128”.",
       },
       {
+        name: "timerLabel",
+        label: "Geri sayımın yazısı",
+        kind: "text",
+        max: 30,
+        required: true,
+        hint: "Süreli soru setinde soru açıkken kartın başlığının yanında, sorunun kapanmasına kalan süreyle görünür; örnek: “Kalan süre 0:42”.",
+      },
+      {
         name: "placeholder",
         label: "Açık uçlu soruda cevap kutusundaki silik yazı",
         kind: "text",

@@ -198,3 +198,48 @@ export async function setMode(page: Page, mode: string, slow: number, label: str
   const slowText = slow > 0 ? `, yavaş mod ${slow} saniye` : "";
   await expect(page.locator("[data-mod-notice]")).toHaveText(`Sohbet modu: ${label}${slowText}.`);
 }
+
+/** Yayının kaydındaki bütün soruları siler (sonraki testler sorusuz başlar). */
+export async function removeQuestions(page: Page, streamId: string): Promise<void> {
+  await page.goto(`/yonetim/icerik/canli-yayinlar/${streamId}`);
+  const items = page.locator("#canli-sorular .q-item");
+  for (let count = await items.count(); count > 0; count -= 1) {
+    page.once("dialog", (dialog) => void dialog.accept());
+    await items.first().getByRole("button", { name: "Sil" }).click();
+    await expect(page.locator(".flash:not([data-mod-notice])")).toContainText("Soru silindi.");
+    await expect(items).toHaveCount(count - 1);
+  }
+}
+
+/** Bu andan sonraki düzen kaymalarını toplamaya başlar (kullanıcı girdisinden sonraki 500 ms sayılmaz). */
+export async function watchShifts(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const store = window as unknown as { kaymalar: { value: number; sources: string[] } };
+    store.kaymalar = { value: 0, sources: [] };
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries() as (PerformanceEntry & {
+        value: number;
+        hadRecentInput: boolean;
+        sources?: { node?: Node | null }[];
+      })[]) {
+        if (entry.hadRecentInput) continue;
+        store.kaymalar.value += entry.value;
+        for (const source of entry.sources ?? []) {
+          const node = source.node;
+          store.kaymalar.sources.push(node instanceof Element ? `${node.tagName}.${node.className}` : "?");
+        }
+      }
+    }).observe({ type: "layout-shift" });
+  });
+}
+
+/** watchShifts'ten bu yana toplanan kayma (biraz bekledikten sonra). */
+export async function shifts(page: Page): Promise<{ value: number; sources: string[] }> {
+  await page.waitForTimeout(400);
+  return page.evaluate(() => (window as unknown as { kaymalar: { value: number; sources: string[] } }).kaymalar);
+}
+
+export async function expectNoShift(page: Page): Promise<void> {
+  const result = await shifts(page);
+  expect(result.value, result.sources.join(", ")).toBeLessThan(0.01);
+}
