@@ -105,10 +105,11 @@ Bu durumda ya `npm install -g npm@11` ile npm'i güncelleyin ya da araçları do
 - **Soru setleri (canlı yayın) yapılıyor.** Depo sahibinin isteği (10 Aralık): hoca yayından önce panelde soru setleri
   hazırlar. Yayında seti seçip "Sırayla ver" der, sorular sohbete sırayla gelir: sette süre varsa kendiliğinden, yoksa
   "Sıradaki soru" düğmesiyle (depo sahibinin cevabı: ikisi de). Yeni göç gerekir; göç canlıya koddan önce uygulanır.
-- **Video ile cevap (5. aşama) araştırılıyor.** İstek ve araştırma
+- **Video ile cevap (5. aşama) depo sahibinin kararını bekliyor.** İstek ve araştırma
   [docs/ASAMA-5-VIDEO-CEVAP.md](docs/ASAMA-5-VIDEO-CEVAP.md) dosyasında. Depo sahibi videoyu YouTube'a elle yükleyip
-  bağlantıyı panele yapıştırmayı hoca için külfetli buldu; panelde tek düğmeyle yükleme (YouTube'a da) araştırılıyor.
-  Yöntemi depo sahibi seçer.
+  bağlantıyı panele yapıştırmayı hoca için külfetli buldu; panelde tek düğmeyle yükleme araştırıldı (bölüm 4). YouTube'a
+  API ile yüklenen video Google denetimi olmadan özel kilitlendiği için öneri sitenin kendi deposu (R2). Yöntemi depo
+  sahibi seçer.
 - **Kendini Dene.** 4. aşama 10 Aralık'ta canlıya alındı (kurulum kaydında "Yayından sonraki değişiklikler"). Canlıdaki
   örnek soruları depo sahibi kendi soruları gelince silecek; onaysız silinmez. Deneme sınavı türü (süre, puan ve
   cevaplar sınav sonunda, karışık sıra; `quiz_categories.mode` sütunu bunun için ayrıldı) depo sahibi isteyince yapılır.
