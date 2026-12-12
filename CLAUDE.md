@@ -112,15 +112,19 @@ Bu durumda ya `npm install -g npm@11` ile npm'i güncelleyin ya da araçları do
   der, sorular sırayla gelir: sette süre varsa kendiliğinden (izleyici kalan süreyi görür), yoksa "Sıradaki soru"
   düğmesiyle (depo sahibinin cevabı: ikisi de). Kurallar ve zamanlayıcı [docs/MIMARI.md](docs/MIMARI.md) "Soru
   setleri" bölümünde. 10 Aralık'ta canlıya alındı (göç `0006` koddan önce; kurulum kaydında "Yayından sonraki
-  değişiklikler"). Canlıda henüz set yok; panel Access arkasında olduğu için set canlıda depo sahibince denenir.
-- **Video ile cevap (5. aşama) depo sahibinin kararını bekliyor.** İstek ve araştırma
+  değişiklikler"). Depo sahibi 11 Aralık'ta canlıda bir set (4 soru) hazırlayıp bir deneme yayınında sırayla verdi;
+  deneme yayını sonra silindi, set panelde duruyor (İşlem kaydı).
+- **Video ile cevap (5. aşama) yapılacak.** İstek ve araştırma
   [docs/ASAMA-5-VIDEO-CEVAP.md](docs/ASAMA-5-VIDEO-CEVAP.md) dosyasında. Depo sahibi videoyu YouTube'a elle yükleyip
-  bağlantıyı panele yapıştırmayı hoca için külfetli buldu; panelde tek düğmeyle yükleme araştırıldı (bölüm 4). YouTube'a
-  API ile yüklenen video Google denetimi olmadan özel kilitlendiği için öneri sitenin kendi deposu (R2). Yöntemi depo
-  sahibi seçer.
+  bağlantıyı panele yapıştırmayı hoca için külfetli buldu; panelde tek düğmeyle yükleme araştırıldı (bölüm 4). Depo
+  sahibi 12 Aralık'ta sitenin kendi deposunu (R2, bölüm 4.1) seçti. Kararları: video en çok 10 dakika; panel
+  kullanılan ve kalan depolama alanını (R2'nin ücretsiz 10 GB'ı) gösterir, hoca eski videoları silerek yer açar;
+  güvenlik ve performans sorunu olmamalı.
 - **Kendini Dene.** 4. aşama 10 Aralık'ta canlıya alındı (kurulum kaydında "Yayından sonraki değişiklikler"). Canlıdaki
   örnek soruları depo sahibi kendi soruları gelince silecek; onaysız silinmez. Deneme sınavı türü (süre, puan ve
-  cevaplar sınav sonunda, karışık sıra; `quiz_categories.mode` sütunu bunun için ayrıldı) depo sahibi isteyince yapılır.
+  cevaplar sınav sonunda, karışık sıra; `quiz_categories.mode` sütunu bunun için ayrıldı) 12 Aralık'ta istendi,
+  yapılacak. Depo sahibinin kararları: "4 yanlış 1 doğruyu götürür" kategori başına panelden seçilir; her denemede
+  yalnız soruların sırası karışır, şıkların harfleri değişmez.
 - **Kurulumun kalanı.** Site canlıda. Yapılanlar ve kullanılan değerler [docs/KURULUM-KAYDI.md](docs/KURULUM-KAYDI.md)
   dosyasına yazılır. Hazır olanlar (8–9 Aralık 2026): Cloudflare hesabı, D1 (`database_id` `wrangler.jsonc`'de, göçler
   canlı veritabanına uygulandı), iki kapalı R2 kovası, Turnstile, Zero Trust ve Google girişi, Access uygulaması
@@ -131,7 +135,9 @@ Bu durumda ya `npm install -g npm@11` ile npm'i güncelleyin ya da araçları do
   kaydında "İlk içerik"), alan adına geçiş ve www yönlendirmesi (kurulum kaydında "Siteye geçiş"), bildirim
   e-postasının iletişim formuyla denenmesi (başarılı). `STUDENT_EMAIL` `"off"` (Workers Paid'e geçilmeyecek). DNSSEC
   Cloudflare'de açık; sırada DS kaydının Squarespace'e girilmesi (değerler kurulum kaydında "DNSSEC"; depo sahibi
-  girer, sonra DNS'ten denetlenir). Google Search Console ve depo sahibinin bakacakları kurulum kaydında "Sonraya
+  girer, sonra DNS'ten denetlenir). Google Search Console 12 Aralık'ta istendi: depo sahibi Search Console'da alan
+  adı (Domain) mülkü açıp doğrulama TXT değerini getirir, Claude kaydı Cloudflare DNS'e ekler (posta kayıtlarına
+  dokunmadan), depo sahibi doğrular ve site haritasını gönderir. Depo sahibinin bakacakları kurulum kaydında "Sonraya
   kalanlar" bölümündedir. Kapanış işleri
   (Cloudflare girişindeki iki adımlı doğrulamanın hocaya devri dahil) kurulum kaydındadır. **Ana alan adında Email
   Routing açılmaz:** posta Google Workspace'tedir ([docs/YAYINA-ALMA.md](docs/YAYINA-ALMA.md) bölüm 4). Panel Email
@@ -165,9 +171,6 @@ Bu durumda ya `npm install -g npm@11` ile npm'i güncelleyin ya da araçları do
 - **Canlı sohbet ve ücretsiz plan.** Ücretsiz planın günlük Durable Object sınırları yaklaşık 14.000 sohbet
   mesajına yeter. Yayınları düzenli olarak 1000'den çok kişi izlerse Workers Paid önerilir (YAYINA-ALMA, "Canlı
   sohbet ve ücretsiz plan"). Karar depo sahibinindir.
-- **Cevap bekleyen soru.** Depo sahibi "YouTube ikonu olmasın ana barda" dedi ve simge masaüstü üst menüden
-  kaldırıldı. Telefondaki açılır menünün altında sosyal medya simgeleri hâlâ duruyor. Oradan da kaldırılsın mı
-  diye soruldu, cevap gelmedi.
 - **Canlı yayında yerleştirme denenmeli.** Kadir Hoca'nın kanalında canlı yayınların başka sitelerde oynatılmasına
   (yerleştirme) izin verildiği, liste dışı bir deneme yayınıyla doğrulanmalı (YAYINA-ALMA, yayın sonrası kontrol
   listesi). Depo sahibi 10 Aralık'ta canlıda bir deneme yayını açtı ("Canlı Yayın", 16.20): sohbet, engelleme, canlı

@@ -337,6 +337,86 @@ describe("panelde soru setleri", () => {
   });
 });
 
+/** Sayfanın start ile başlayıp end ile biten parçası. */
+function part(html: string, start: string, end: string): string {
+  const from = html.indexOf(start);
+  const to = from < 0 ? -1 : html.indexOf(end, from);
+  if (from < 0 || to < 0) throw new Error(`Sayfada "${start}" … "${end}" bulunamadı.`);
+  return html.slice(from, to + end.length);
+}
+
+/** Alanın kutusunu saran div'in sınıfı (ör. "field field--paired"). */
+function fieldClass(html: string, name: string): string | undefined {
+  const label = html.indexOf(`<label class="field__label" for="alan-${name}">`);
+  const open = html.lastIndexOf("<div class=", label);
+  return /^<div class="([^"]+)">/.exec(html.slice(open))?.[1];
+}
+
+describe("set sorusunun formu", () => {
+  it("şıklar tek kutuda harfleriyle; yan yana alanlar eşleşir; kaydın altında setin bölümü ayrı durur", async () => {
+    const admin = await signedInAdmin();
+    const set = await insertSet({ name: "Paragraf soruları" });
+    const html = await (await admin.get(`/yonetim/icerik/set-sorulari/${set.items[1]}`)).text();
+
+    // Şıklar: tek kutu, tek açıklama; her satırda harf (ekran okuyucuya "A şıkkı") ve kutu.
+    const choices = part(html, '<fieldset class="field field--full field-group" id="alan-siklar">', "</fieldset>");
+    expect(choices).toContain("<legend>Şıklar</legend>");
+    expect(choices.match(/class="field__hint"/g)).toHaveLength(1);
+    expect(choices).toContain("Şıklı soruda en az iki şık");
+    for (const [index, letter] of ["A", "B", "C", "D", "E"].entries()) {
+      const name = `option_${letter.toLowerCase()}`;
+      expect(choices).toContain(
+        `<label class="question-form__letter" for="alan-${name}">${letter}<span class="visually-hidden"> şıkkı</span></label>`,
+      );
+      expect(choices).toMatch(
+        new RegExp(
+          `<input class="input" id="alan-${name}" name="${name}" value="${ITEMS[1]?.options?.[index] ?? ""}" maxlength="120" aria-describedby="alan-siklar-ipucu"/>`,
+        ),
+      );
+    }
+    // Yan yana alanlar (biri açıklamalı, öteki başka uzunlukta açıklamalı) eşleşir; şıklar eşleşmez.
+    for (const name of ["set_id", "kind", "correct", "sort_order"])
+      expect(fieldClass(html, name), name).toBe("field field--paired");
+    expect(fieldClass(html, "body")).toBe("field field--full");
+
+    // Kaydın altında: setin adıyla ayrı bir bölüm, aynı sete yeni soru ve setin bütün soruları.
+    const links = part(html, '<section class="form-section set-links"', "</section>");
+    expect(links).toContain("Set: Paragraf soruları");
+    expect(links).toContain(`href="/yonetim/icerik/set-sorulari/yeni?set=${set.id}"`);
+    expect(links).toContain(`href="/yonetim/icerik/soru-setleri/${set.id}#set-sorulari"`);
+    expect(html.indexOf("</form>")).toBeLessThan(html.indexOf('<section class="form-section set-links"'));
+
+    // Hatalı şık kendi satırında gösterilir; formun başındaki hata listesi şıkkın kutusuna götürür.
+    const gap = await submitResource(admin, `/yonetim/icerik/set-sorulari/${set.items[1]}`, {
+      ...ITEM_FIELDS,
+      set_id: String(set.id),
+      option_b: "",
+      option_c: "Üçüncü",
+    });
+    expect(gap.status).toBe(422);
+    const gapHtml = await gap.text();
+    expect(gapHtml).toContain('<a href="#alan-option_b">B şıkkı: B şıkkı boş kalamaz');
+    expect(part(gapHtml, 'id="alan-option_b"', "</div>")).toContain(
+      '<p class="field__error question-form__error" id="alan-option_b-hata">B şıkkı boş kalamaz',
+    );
+    expect(gapHtml).toContain('aria-describedby="alan-option_b-hata alan-siklar-ipucu"');
+  });
+
+  it("onay kutularının açıklaması görünür ve kutuya bağlıdır", async () => {
+    const admin = await signedInAdmin();
+    const quiz = await (await admin.get("/yonetim/icerik/kendini-dene/yeni")).text();
+    expect(quiz).toContain('aria-describedby="alan-case_sensitive-ipucu"');
+    expect(quiz).toContain('<p class="field__hint field__hint--check" id="alan-case_sensitive-ipucu">Yalnız yazarak');
+    const settings = await (await admin.get("/yonetim/sayfalar/canli-soru")).text();
+    for (const name of ["choicesInChat", "revealCorrect"]) {
+      expect(settings).toContain(`id="alan-${name}" name="${name}" value="1"`);
+      expect(settings).toContain(`<p class="field__hint field__hint--check" id="alan-${name}-ipucu">`);
+    }
+    expect(fieldClass(settings, "timerLabel")).toBe("field field--paired");
+    expect(fieldClass(settings, "placeholder")).toBe("field field--paired");
+  });
+});
+
 describe("soru setini sırayla verme", () => {
   it("Sırayla ver: ilk soru yayınlanır, yayındaki soru kapanır; Sıradaki soru silinen soruyu atlar; son soru kapanınca set biter", async () => {
     const id = await insertStream();

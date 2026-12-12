@@ -448,12 +448,6 @@ p {
   color: var(--accent);
 }
 
-.mobile-nav__social {
-  display: flex;
-  gap: 10px;
-  margin-top: 20px;
-}
-
 /* ---------- Düğmeler ve bağlantılar ---------- */
 
 .button {

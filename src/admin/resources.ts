@@ -105,6 +105,11 @@ export interface FieldDef {
   nullIfEmpty?: boolean;
   /** Yeni kayıtta önerilen değer; boş bırakılan sayı alanında da bu kullanılır. */
   initial?: string;
+  /**
+   * Şık alanının harfi (A–E). Art arda gelen şık alanları formda tek bir "Şıklar" kutusunda, her satırın başında
+   * harfiyle çizilir (canlı soru formundaki gibi); kutunun açıklaması ilk şıkkın açıklamasıdır (hint).
+   */
+  choice?: string;
 }
 
 export interface UsageCheck {
@@ -567,7 +572,7 @@ export const RESOURCES: ResourceDef[] = [
     table: "social_links",
     title: "Sosyal medya",
     singular: "Bağlantı",
-    lead: "Sitenin alt bölümünde ve telefondaki menüde görünen hesaplarınız. Simge, seçtiğiniz platforma göre kendiliğinden gelir.",
+    lead: "Sitenin alt bölümünde (alt bilgide) görünen hesaplarınız. Simge, seçtiğiniz platforma göre kendiliğinden gelir.",
     orderBy: "sort_order, id",
     perPage: 50,
     listFields: ["label", "platform", "url", "is_active", "sort_order"],
@@ -800,6 +805,7 @@ export const RESOURCES: ResourceDef[] = [
         label: `${OPTION_LETTERS[index]} şıkkı`,
         kind: "text" as const,
         max: QUESTION_LIMITS.optionMax,
+        choice: OPTION_LETTERS[index],
         ...(index === 0
           ? {
               hint: "Şıklı soruda en az iki şık; A'dan başlayarak sırayla yazın, kullanmadığınız şıkları boş bırakın. Şıklar ekranda görünüyorsa yalnız harflerini (A, B, C…) yazabilirsiniz. Açık uçlu soruda şıklar kaydedilmez.",
@@ -922,7 +928,7 @@ export const RESOURCES: ResourceDef[] = [
         label: `${QUIZ_LETTERS[index]} şıkkı`,
         kind: "text" as const,
         max: QUIZ_LIMITS.optionMax,
-        full: true,
+        choice: QUIZ_LETTERS[index],
         ...(index === 0
           ? {
               hint: "Şıklı soruda en az A ve B dolu olmalı; şıkları sırayla doldurun. Yazarak cevaplanan soruda şıkları boş bırakın.",

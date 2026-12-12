@@ -673,6 +673,48 @@ p {
   align-content: start;
 }
 
+/*
+ * Yan yana iki alan (src/admin/form-layout.ts): etiket, açıklama, kutu ve hata iki alanda da aynı satırlara oturur;
+ * birinin açıklaması uzun ya da hiç yokken de kutular aynı çizgide durur. Alt ızgaranın satırları arasında boşluk
+ * olmasın diye satır aralığı ızgaradan kalkar, yerine her kutunun altına aynı boşluk (margin) girer.
+ */
+@supports (grid-template-rows: subgrid) {
+  .form-grid:has(> .field--paired) {
+    row-gap: 0;
+    margin-bottom: -18px;
+  }
+
+  .form-grid:has(> .field--paired) > * {
+    margin-bottom: 18px;
+  }
+
+  .form-grid > .field--paired {
+    grid-row: span 4;
+    grid-template-rows: subgrid;
+    row-gap: 0;
+  }
+
+  .field--paired > .field__label {
+    grid-row: 1;
+  }
+
+  .field--paired > .field__hint {
+    grid-row: 2;
+    margin-top: 6px;
+  }
+
+  .field--paired > .input,
+  .field--paired > .select {
+    grid-row: 3;
+    margin-top: 6px;
+  }
+
+  .field--paired > .field__error {
+    grid-row: 4;
+    margin-top: 6px;
+  }
+}
+
 .field__label {
   font-size: 0.92rem;
   font-weight: 800;
@@ -746,10 +788,16 @@ p {
 }
 
 .check input {
+  flex: none;
   width: 20px;
   height: 20px;
   margin: 1px 0 0;
   accent-color: var(--navy);
+}
+
+/* Onay kutusunun açıklaması etiketin yazısıyla aynı hizada başlar (kutu 20px + aralık 10px). */
+.field__hint--check {
+  padding-left: 30px;
 }
 
 .checks {
@@ -1003,11 +1051,9 @@ p {
   gap: 8px 16px;
 }
 
-/* Set sorusunun kaydının altındaki bağlantılar. */
+/* Set sorusunun kaydının altındaki bölüm (aynı sete yeni soru, setin bütün soruları). */
 .set-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 12px;
+  margin-top: 28px;
 }
 
 /* Şıklar ve sonuç: harf, yazı, yüzde (sayı), altında çubuk. */
@@ -1139,11 +1185,18 @@ p {
   display: none;
 }
 
+/* Başlık, açıklamalar ve silme düğmesi arasında eşit boşluk (başlık düğmeye yapışmaz). */
 .danger-zone {
+  display: grid;
+  gap: 12px;
   margin-top: 28px;
   padding: 18px 20px;
   border: 2px dashed rgba(164, 22, 26, 0.4);
   border-radius: 16px;
+}
+
+.danger-zone p {
+  margin: 0;
 }
 
 /* ---------- Canlı sohbet (moderasyon ekranı) ---------- */

@@ -274,7 +274,10 @@ async function renderForm(
         ) : setId !== null ? (
           <SetItemsSection setId={setId} items={setItems} />
         ) : itemSetId !== null && Number.isSafeInteger(itemSetId) ? (
-          <SetItemLinks setId={itemSetId} />
+          <SetItemLinks
+            setId={itemSetId}
+            setName={state.options.set_id?.find((option) => option.value === String(itemSetId))?.label}
+          />
         ) : null
       }
     />,

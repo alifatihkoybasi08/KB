@@ -240,7 +240,7 @@ Soruları yayından önce hazırlayıp yayında sırayla verebilirsiniz; yayın 
    - **Soru süresi (saniye):** Boş bırakırsanız sıradaki soruyu siz verirsiniz (**Sıradaki soru** düğmesi). Süre yazarsanız (10–600 saniye) her soru bu süre dolunca kendiliğinden kapanır, sonucu görünür ve sıradaki soru kendiliğinden gelir. Öğrenciler soru kartında kalan süreyi görür.
    - **Sonucun ekranda kalma süresi (saniye):** Yalnız süreli sette: soru kapandıktan sonra sonuç bu kadar görünür, sonra sıradaki soru gelir. İlk hâli 10; 0 yazarsanız sıradaki soru hemen gelir.
    - **Sıra:** Canlı sohbet ekranındaki set listesinde sırası (küçük sayı önce).
-2. **Soru seti ekle**ye basın. Setin sayfasının altındaki **Setin soruları** bölümünde **Bu sete soru ekle**ye basın ve soruyu canlı soru gibi yazın: tür, soru, şıklar, isterseniz doğru şık. Kaydettikten sonra **Aynı sete yeni soru ekle** ile sıradaki soruya geçin.
+2. **Soru seti ekle**ye basın. Setin sayfasının altındaki **Setin soruları** bölümünde **Bu sete soru ekle**ye basın ve soruyu canlı soru gibi yazın: tür, soru, şıklar, isterseniz doğru şık. Kaydettikten sonra sayfanın altındaki set bölümünde **Aynı sete yeni soru ekle** ile sıradaki soruya geçin; **Setin bütün soruları** setin sayfasına döner.
 3. Setin sayfasında sorular yayında verilecekleri sırayla listelenir. Sırayı her sorunun **Sıra** alanı belirler; hepsi 0 ise sorular eklendikleri sırayla verilir. “Eksik: yayında atlanır” etiketli soru (örneğin tek şıkkı yazılmış) yayında verilmez; düzeltin.
 
 Bir sette en çok 50 soru olur. Bütün setlerin soruları **Canlı yayın → Set soruları** sayfasında da listelenir; oradan sete göre süzebilirsiniz. Set silinince soruları da silinir; yayında daha önce verilmiş sorular ve sonuçları silinmez.
@@ -313,7 +313,7 @@ Sorusu olan kategori silinemez: önce sorularını silin ya da başka bir katego
 1. **Kategori** ve **Soru türü:** **Şıklı** (ziyaretçi şıklardan birini seçer) ya da **Yazarak cevap** (ziyaretçi cevabı kendisi yazar).
 2. **Görsel** (isteğe bağlı): Telefonla çektiğiniz fotoğrafı doğrudan seçebilirsiniz; yüklenmeden önce küçültülür (uzun kenarı en çok 1600 piksel), konum gibi bilgiler silinir. **Görselin açıklaması**na görme engelli ziyaretçiler için görselde ne olduğunu yazın; yazım yanlışını ve doğru cevabı ele vermeyin (ör. “Bir mağazanın camındaki indirim afişi.”).
 3. **Soru metni:** Boş bırakırsanız kategorinin varsayılan soru metni görünür.
-4. Şıklı soruda **A–E şıkları** (en az A ve B; sırayla doldurun) ve **Doğru şık**.
+4. Şıklı soruda **Şıklar** kutusunda A–E şıkları (en az A ve B; sırayla doldurun) ve **Doğru şık**.
 5. Yazarak cevaplanan soruda **Kabul edilen cevaplar**: her satıra bir doğru cevap; ilki ziyaretçiye “Doğru cevap” olarak gösterilir. Baştaki ve sondaki boşluklar, sondaki nokta ve büyük/küçük harf önemsenmez; şapka (â) ve kesme işareti önemsenir, “bir kaç” ile “birkaç” da farklıdır. Özel adların yazımını soruyorsanız **Büyük/küçük harf ayrımı yap** kutusunu işaretleyin. Kabul edilen cevap girmezseniz cevap denetlenmez, ziyaretçi açıklamaya bakıp kendini değerlendirir; o zaman açıklama yazmanız gerekir.
 6. **Açıklama:** Cevaptan sonra görünür (kategoride doğru cevap ve açıklama gösteriliyorsa). Kalın yazı için `**iki yıldız**` kullanın (17. bölüm).
 7. **Durum** (**Yayında** ya da **Taslak**) ve **Sıra** (kategorideki sırası; küçük sayı önce gelir).
@@ -408,7 +408,7 @@ Ziyaretçi duyuruyu kapatırsa, o duyuru o ziyaretçiye bir daha gösterilmez; y
 
 ## 11. Sosyal medya
 
-Sitenin alt bölümünde ve telefondaki menüde görünen hesaplarınız. Her hesap için platformu, görünen adı ve adresi (örnek: `https://www.instagram.com/kadirbasar`) yazın. Simge, seçtiğiniz **Platform**a göre kendiliğinden gelir: YouTube, Instagram, X (Twitter), TikTok, Facebook, LinkedIn ve Telegram’ın kendi simgesi vardır; **Web sitesi** seçilirse dünya simgesi görünür. Bir hesabı geçici olarak gizlemek için **Sitede göster** kutusunu kaldırın.
+Sitenin alt bölümünde (alt bilgide) görünen hesaplarınız. Üst menüde ve telefondaki açılır menüde sosyal medya simgesi yoktur. Her hesap için platformu, görünen adı ve adresi (örnek: `https://www.instagram.com/kadirbasar`) yazın. Simge, seçtiğiniz **Platform**a göre kendiliğinden gelir: YouTube, Instagram, X (Twitter), TikTok, Facebook, LinkedIn ve Telegram’ın kendi simgesi vardır; **Web sitesi** seçilirse dünya simgesi görünür. Bir hesabı geçici olarak gizlemek için **Sitede göster** kutusunu kaldırın.
 
 ## 12. Sayfa metinleri
 

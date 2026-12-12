@@ -487,7 +487,9 @@ interface FieldBase {
   hint?: string | undefined;
   error?: string | undefined;
   optional?: boolean;
-  full?: boolean;
+  full?: boolean | undefined;
+  /** Panelde yan yana duran iki basit alandan biri: kutular aynı çizgiye oturur (src/admin/form-layout.ts). */
+  paired?: boolean | undefined;
 }
 
 function fieldIds(name: string, hint?: string, error?: string) {
@@ -500,7 +502,7 @@ function fieldIds(name: string, hint?: string, error?: string) {
 
 function FieldFrame(props: FieldBase & { ids: ReturnType<typeof fieldIds>; children: Child }) {
   return (
-    <div class={props.full ? "field field--full" : "field"}>
+    <div class={props.full ? "field field--full" : props.paired ? "field field--paired" : "field"}>
       <label class="field__label" for={props.ids.id}>
         {props.label}
         {props.optional ? <span class="field__optional">(isteğe bağlı)</span> : null}
@@ -643,10 +645,11 @@ export function CheckField(props: {
   label: Child;
   checked?: boolean;
   required?: boolean;
+  /** Kutunun altında, etiketin hizasında görünen açıklama. */
+  hint?: string | undefined;
   error?: string | undefined;
 }) {
-  const id = `alan-${props.name}`;
-  const errorId = props.error ? `${id}-hata` : undefined;
+  const { id, hintId, errorId, describedBy } = fieldIds(props.name, props.hint, props.error);
   return (
     <div class="field field--full">
       <label class="check" for={id}>
@@ -658,10 +661,15 @@ export function CheckField(props: {
           checked={props.checked}
           required={props.required}
           aria-invalid={props.error ? "true" : undefined}
-          aria-describedby={errorId}
+          aria-describedby={describedBy}
         />
         <span>{props.label}</span>
       </label>
+      {props.hint ? (
+        <p class="field__hint field__hint--check" id={hintId}>
+          {props.hint}
+        </p>
+      ) : null}
       {props.error ? (
         <p class="field__error" id={errorId}>
           {props.error}

@@ -1,6 +1,7 @@
 // İçerik türleri (kitap, video, sınav...) için ortak liste ve form ekranları. Alanlar src/admin/resources.ts
 // tanımlarından çizilir.
 import type { Child } from "hono/jsx";
+import { pairedFields } from "../../admin/form-layout.ts";
 import {
   type FieldDef,
   type FormValues,
@@ -405,6 +406,65 @@ function RelationInput(props: { field: FieldDef; options: LoadedOptions; selecte
   );
 }
 
+/**
+ * Art arda gelen şık alanları (FieldDef.choice) tek kutuda: her satırda harf, kutu ve varsa hata. Kutuların kimliği
+ * (alan-option_a…) değişmez; formun başındaki hata listesi her şıkkın kendi kutusuna götürür.
+ */
+function ChoiceGroup(props: { fields: FieldDef[]; values: FormValues; errors: Record<string, string> }) {
+  const hint = props.fields[0]?.hint;
+  return (
+    <fieldset class="field field--full field-group" id="alan-siklar">
+      <legend>Şıklar</legend>
+      {hint ? (
+        <p class="field__hint" id="alan-siklar-ipucu">
+          {hint}
+        </p>
+      ) : null}
+      <div class="question-form__options">
+        {props.fields.map((field) => {
+          const id = `alan-${field.name}`;
+          const error = props.errors[field.name];
+          return (
+            <div class="question-form__option">
+              <label class="question-form__letter" for={id}>
+                {field.choice}
+                <span class="visually-hidden"> şıkkı</span>
+              </label>
+              <input
+                class="input"
+                id={id}
+                name={field.name}
+                value={stringValue(props.values, field.name)}
+                maxlength={field.max}
+                aria-invalid={error ? "true" : undefined}
+                aria-describedby={
+                  [error ? `${id}-hata` : "", hint ? "alan-siklar-ipucu" : ""].filter(Boolean).join(" ") || undefined
+                }
+              />
+              {error ? (
+                <p class="field__error question-form__error" id={`${id}-hata`}>
+                  {error}
+                </p>
+              ) : null}
+            </div>
+          );
+        })}
+      </div>
+    </fieldset>
+  );
+}
+
+/** Formun kutuları sırasıyla: tek alan ya da art arda gelen şıkların grubu. */
+function formItems(fields: FieldDef[]): (FieldDef | FieldDef[])[] {
+  const items: (FieldDef | FieldDef[])[] = [];
+  for (const field of fields) {
+    const last = items.at(-1);
+    if (field.choice && Array.isArray(last)) last.push(field);
+    else items.push(field.choice ? [field] : field);
+  }
+  return items;
+}
+
 function FieldInput(props: {
   config: AppConfig;
   field: FieldDef;
@@ -412,6 +472,7 @@ function FieldInput(props: {
   errors: Record<string, string>;
   options: LoadedOptions;
   row: Record<string, unknown> | null;
+  paired: boolean;
 }) {
   const { field, values, errors } = props;
   const value = stringValue(values, field.name);
@@ -422,6 +483,7 @@ function FieldInput(props: {
     hint: field.hint,
     error,
     full: field.full,
+    paired: props.paired,
     optional: !field.required,
   };
   switch (field.kind) {
@@ -489,7 +551,9 @@ function FieldInput(props: {
     case "datetime":
       return <TextField {...common} type="datetime-local" value={value} />;
     case "bool":
-      return <CheckField name={field.name} label={field.label} checked={value === "1"} error={error} />;
+      return (
+        <CheckField name={field.name} label={field.label} checked={value === "1"} hint={field.hint} error={error} />
+      );
     case "select":
       return (
         <SelectField
@@ -550,6 +614,7 @@ export function ResourceFormView(props: {
   const publicPath = row && resource.publicPath ? resource.publicPath(row) : null;
   const singular = resource.singular.toLocaleLowerCase("tr");
   const blocked = props.usage?.find((usage) => usage.blocking);
+  const paired = pairedFields(resource.fields);
   return (
     <>
       <form
@@ -564,16 +629,21 @@ export function ResourceFormView(props: {
         <FormErrors errors={props.errors} resource={resource} />
         <div class="form-section">
           <div class="form-grid">
-            {resource.fields.map((field) => (
-              <FieldInput
-                config={props.config}
-                field={field}
-                values={props.values}
-                errors={props.errors}
-                options={props.options}
-                row={row}
-              />
-            ))}
+            {formItems(resource.fields).map((item) =>
+              Array.isArray(item) ? (
+                <ChoiceGroup fields={item} values={props.values} errors={props.errors} />
+              ) : (
+                <FieldInput
+                  config={props.config}
+                  field={item}
+                  values={props.values}
+                  errors={props.errors}
+                  options={props.options}
+                  row={row}
+                  paired={paired.has(item.name)}
+                />
+              ),
+            )}
           </div>
         </div>
         {props.extra}

@@ -1,5 +1,6 @@
 // Yönetim panelinin genel ekranları: pano, mesajlar, sayfa metinleri ve ayarlar, giden posta,
 // işlem kaydı, hesap güvenliği ve kullanım kılavuzu.
+import { pairedFields } from "../../admin/form-layout.ts";
 import {
   MARKDOWN_HINT,
   type SettingField,
@@ -425,9 +426,17 @@ function SettingInput(props: {
   value: string;
   error?: string | undefined;
   options?: SettingOption[];
+  paired: boolean;
 }) {
   const { field } = props;
-  const common = { name: field.name, label: field.label, hint: field.hint, error: props.error, full: field.full };
+  const common = {
+    name: field.name,
+    label: field.label,
+    hint: field.hint,
+    error: props.error,
+    full: field.full,
+    paired: props.paired,
+  };
   switch (field.kind) {
     case "text":
       return <TextField {...common} value={props.value} required={field.required} maxLength={field.max} />;
@@ -468,7 +477,15 @@ function SettingInput(props: {
         />
       );
     case "bool":
-      return <CheckField name={field.name} label={field.label} checked={props.value === "1"} error={props.error} />;
+      return (
+        <CheckField
+          name={field.name}
+          label={field.label}
+          checked={props.value === "1"}
+          hint={field.hint}
+          error={props.error}
+        />
+      );
     case "theme":
       return <ThemePicker field={field} value={props.value} error={props.error} />;
     case "select":
@@ -540,6 +557,7 @@ export function SettingsFormView(props: {
   const multipart = form.fields.some((field) => field.kind === "image");
   const labels = new Map(form.fields.map((field) => [field.name, field.label]));
   const errorEntries = Object.entries(props.errors);
+  const paired = pairedFields(form.fields);
   return (
     <form
       class="form"
@@ -576,6 +594,7 @@ export function SettingsFormView(props: {
               value={props.values[field.name] ?? ""}
               error={props.errors[field.name]}
               options={props.options?.[field.name]}
+              paired={paired.has(field.name)}
             />
           ))}
         </div>

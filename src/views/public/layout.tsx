@@ -272,7 +272,6 @@ export function PublicLayout(props: {
                     </a>
                   </li>
                 </ul>
-                <SocialLinks links={social} class="mobile-nav__social" />
               </nav>
             </details>
           </div>
