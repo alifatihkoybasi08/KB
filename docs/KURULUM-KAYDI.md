@@ -337,12 +337,31 @@ panelden girilmiş gibidir: her biri için **İşlem kaydı**'nda bir "Kayıt ek
     Konsol hatası yalnız Claude'un bulut ortamının engellediği istatistik adresi ve bilerek denenen bu 404. Canlıda
     deneme sınavı kategorisi olmadığı için sınavın kendisi canlıda denenmedi; yerelde masaüstü ve telefon boyutunda
     denetlendi (tarayıcı testleri dahil).
+- **Video ile cevap, 5. aşama (12 Aralık 2026 21.54, `9dbf19e`, derleme `8536eddb`):** hoca Soru-Cevap'ta cevaba
+  panelden video yükler (**Öğrenciler → Sorular → soru → Cevap videosu**). Video tarayıcıda 720p'ye küçültülür, kapalı
+  `kadirbasar-uploads` kovasına parçalar hâlinde yüklenir ve Worker sunar. **Öğrenciler → Cevap videoları** sayfası
+  depodaki kullanılan ve boş alanı gösterir (R2'nin ücretsiz 10 GB'ı); alan dolunca yükleme durur, hoca eski videoları
+  silerek yer açar. Video en çok 10 dakika (depo sahibinin kararları, 12 Aralık).
+  - **Göç (21.53):** `0008_video_cevap.sql` canlı veritabanına koddan önce uygulandı; `answer_videos` tablosu ve üç
+    dizini denetlendi, tablo boş.
+  - **Ayarlar:** yeni bağ, gizli değer ya da ortam değişkeni yok; R2 kovaları herkese kapalı kaldı, Workers Paid'e
+    geçilmedi. İki kovada bugün toplam ~4,1 MB dosya var (Cloudflare API'si, 12 Aralık).
+  - **KVKK:** ziyaretçilerden yeni kişisel veri toplanmıyor. Video hocanın içeriğidir; telefonun eklediği konum gibi
+    üst bilgiler yüklemeden önce atılır, panelde videoyu tanımak için seçilen dosyanın adı tutulur. Metin değişmedi.
+  - **Gönderim:** canlıda süren yayın yoktu.
+  - **Denetim (21.55):** ana sayfa, Soru-Cevap ve bir soru sayfası gerçek tarayıcıda masaüstü ve telefon boyutunda
+    açıldı: yeni derlemenin stil dosyası yükleniyor, yatay taşma yok, konsol hatası yalnız Claude'un bulut ortamının
+    engellediği istatistik adresi. Canlıda henüz video yok: `/video/1` 404, bozuk imzalı adres 403. Panelin video
+    adresleri Access girişine yönleniyor. Yükleme canlıda denenmedi (panel bu oturumdan canlıda açılamıyor); yerelde
+    masaüstü ve telefon boyutunda denetlendi (tarayıcı testleri dahil). Gerçek telefonda denenmesi Sonraya
+    kalanlar'da.
 - **Önizleme güncellenmedi:** aşağıda Kapanışta yapılacaklar.
 
 ## Diğer kayıtlar (gizli değil)
 
 - **D1:** `kadirbasar` (`d1b4ebf9-c6a8-4a3b-b015-812781c5f735`). Göçler: 0001–0003 8 Aralık 2026'da, 0004 10 Aralık
-  02.30'da, 0005 10 Aralık 15.42'de, 0006 10 Aralık 19.42'de, 0007 12 Aralık 13.00'te uygulandı.
+  02.30'da, 0005 10 Aralık 15.42'de, 0006 10 Aralık 19.42'de, 0007 12 Aralık 13.00'te, 0008 12 Aralık
+  21.53'te uygulandı.
 - **Durable Object:** `kadirbasar-production_ChatRoom` (sınıf `ChatRoom`, SQLite depolamalı, göç etiketi `v1`). Canlı
   sohbetin odaları; 9 Aralık 2026 20.46'daki yayınla kuruldu.
 - **R2:** `kadirbasar-uploads`, `kadirbasar-media`. Herkese kapalı; r2.dev adresi ve özel alan adı yok.
@@ -393,3 +412,7 @@ Depo sahibinin kararıyla (9 Aralık 2026):
     Deneme sınavı yapılmak istenirse **Kendini Dene → Kategoriler → kategori → Tür**'den çevrilir; süre ve "4 yanlış 1
     doğruyu götürür" aynı formdadır. Kategorinin açıklaması da düzeltilir: şimdiki açıklama "cevaptan sonra yalnız
     doğru mu yanlış mı olduğu görünür" diyor, deneme sınavında sonuç sınavın sonunda görünür.
+  - Cevap videosu (12 Aralık 2026'da canlıya alındı): gerçek telefonda (iPhone'da Safari, Android'de Chrome) bir kez
+    denenmeli: **Öğrenciler → Sorular → soru → Cevap videosu**. Claude'un ortamında yalnız Chromium olduğu için
+    denenemedi. Deneme için yüklenen video sonra **Öğrenciler → Cevap videoları**'ndan silinebilir. Sorun çıkarsa
+    ekrandaki uyarı ile cihazın ve tarayıcının sürümü yeterli.
