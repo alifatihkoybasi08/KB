@@ -318,12 +318,31 @@ panelden girilmiş gibidir: her biri için **İşlem kaydı**'nda bir "Kayıt ek
     yükleniyor; telefon menüsünde sosyal simge yok, alt bilgide üç simge duruyor, yatay taşma yok. Konsol hatası yalnız
     Claude'un bulut ortamının engellediği istatistik adresi. Panel adresleri Access girişine yönleniyor; panel formları
     bu oturumdan canlıda açılamadığı için yerelde, masaüstü ve telefon boyutunda denetlendi.
+- **Kendini Dene: deneme sınavı (12 Aralık 2026 13.02, `6dd1591`, derleme `e5f15026`):** kategorinin türü panelden
+  seçilir (**Kendini Dene → Kategoriler → Tür**): Alıştırma (cevap her sorudan sonra) ya da Deneme sınavı. Deneme
+  sınavında sorular her denemede karışık sırayla gelir, şıkların harfleri değişmez; süre (1–300 dakika, boşsa süresiz)
+  ve "4 yanlış 1 doğruyu götürür" kategori başına seçilir. Doğru, yanlış, boş, net ve cevaplar sınav bitince görünür.
+  Sınavın yazıları **Sayfa metinleri → Kendini Dene**'nin sonundadır. Alıştırmada boş gönderilen cevap artık
+  sayılmıyor, uyarı çıkıyor.
+  - **Göç (13.00):** `0007_deneme_sinavi.sql` canlı veritabanına koddan önce uygulandı. `quiz_categories`'e iki sütun
+    eklendi (`time_limit_minutes`, `wrong_penalty`) ve denetlendi. Canlıdaki iki kategori alıştırma olarak kaldı (süre
+    boş, 4 yanlış seçeneği kapalı); canlı içerik değiştirilmedi.
+  - **KVKK:** yeni kişisel veri toplanmıyor. Sınavın sırası, başlangıç zamanı ve cevaplar sınav bitene kadar
+    ziyaretçinin tarayıcısında durur; sunucuya giden cevaplar ve tutulan sayılar alıştırmadakiyle aynı. Metin
+    değişmedi.
+  - **Gönderim:** canlıda süren yayın yoktu.
+  - **Denetim (16.05):** Kendini Dene sayfası ve iki kategori gerçek tarayıcıda masaüstü ve telefon boyutunda açıldı.
+    Sayfalar yeni derlemenin stil ve betik dosyalarını yüklüyor; iki kategori de alıştırma olarak çalışıyor (cevap
+    gönderilmedi, canlıya yazı yazılmadı). Sınavın gönderim adresi alıştırma kategorisine kapalı (404, yazı yok).
+    Konsol hatası yalnız Claude'un bulut ortamının engellediği istatistik adresi ve bilerek denenen bu 404. Canlıda
+    deneme sınavı kategorisi olmadığı için sınavın kendisi canlıda denenmedi; yerelde masaüstü ve telefon boyutunda
+    denetlendi (tarayıcı testleri dahil).
 - **Önizleme güncellenmedi:** aşağıda Kapanışta yapılacaklar.
 
 ## Diğer kayıtlar (gizli değil)
 
 - **D1:** `kadirbasar` (`d1b4ebf9-c6a8-4a3b-b015-812781c5f735`). Göçler: 0001–0003 8 Aralık 2026'da, 0004 10 Aralık
-  02.30'da, 0005 10 Aralık 15.42'de, 0006 10 Aralık 19.42'de uygulandı.
+  02.30'da, 0005 10 Aralık 15.42'de, 0006 10 Aralık 19.42'de, 0007 12 Aralık 13.00'te uygulandı.
 - **Durable Object:** `kadirbasar-production_ChatRoom` (sınıf `ChatRoom`, SQLite depolamalı, göç etiketi `v1`). Canlı
   sohbetin odaları; 9 Aralık 2026 20.46'daki yayınla kuruldu.
 - **R2:** `kadirbasar-uploads`, `kadirbasar-media`. Herkese kapalı; r2.dev adresi ve özel alan adı yok.
@@ -370,3 +389,7 @@ Depo sahibinin kararıyla (9 Aralık 2026):
   - Kendini Dene'deki örnek sorular ve kategoriler (10 Aralık 2026'da eklendi): kendi sorular eklendikten sonra
     **Kendini Dene → Sorular** ve **Kendini Dene → Kategoriler**'den silinir. Sorusu olan kategori silinemez; önce
     sorular silinir.
+  - Deneme sınavı (12 Aralık 2026'da canlıya alındı): canlıdaki "Yazım kuralları denemesi" alıştırma olarak duruyor.
+    Deneme sınavı yapılmak istenirse **Kendini Dene → Kategoriler → kategori → Tür**'den çevrilir; süre ve "4 yanlış 1
+    doğruyu götürür" aynı formdadır. Kategorinin açıklaması da düzeltilir: şimdiki açıklama "cevaptan sonra yalnız
+    doğru mu yanlış mı olduğu görünür" diyor, deneme sınavında sonuç sınavın sonunda görünür.
