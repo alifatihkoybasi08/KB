@@ -10,6 +10,7 @@ import {
   type SettingValues,
 } from "../../admin/settings-forms.ts";
 import type { AppConfig } from "../../config.ts";
+import { ASSETS } from "../../generated/assets.ts";
 import { AUDIT_ENTITY_LABELS, AUDIT_LABELS } from "../../lib/audit.ts";
 import { formatDateTime, formatShortDateTime } from "../../lib/format.ts";
 import { mediaUrl } from "../../lib/media.ts";
@@ -535,6 +536,46 @@ function SettingInput(props: {
         </div>
       );
     }
+    case "animation": {
+      // Yüklenmiş bir animasyon yoksa sitenin kendi animasyonu (src/assets/maskot.webp) gösterilir.
+      const uploaded = props.value ? mediaUrl(props.config, props.value) : null;
+      const id = `alan-${field.name}`;
+      return (
+        <div class="field field--full">
+          <span class="field__label">{field.label}</span>
+          {field.hint ? <p class="field__hint">{field.hint}</p> : null}
+          <div class="image-field">
+            <img
+              class="image-field__preview"
+              src={uploaded ?? ASSETS.mascot.src}
+              alt={uploaded ? "Yüklediğiniz animasyon" : "Sitenin kendi animasyonu"}
+            />
+            <div class="field">
+              <label class="field__label" for={id}>
+                Yeni animasyon seç (şu ankinin yerine geçer)
+              </label>
+              <input
+                class="input"
+                id={id}
+                name={field.name}
+                type="file"
+                accept="image/webp,image/png"
+                data-image-input
+              />
+              {uploaded ? (
+                <label class="check" for={`${id}-kaldir`}>
+                  <input type="checkbox" id={`${id}-kaldir`} name={`${field.name}_kaldir`} value="1" />
+                  <span>Sitenin kendi animasyonuna dön</span>
+                </label>
+              ) : (
+                <p class="field__hint">Şu an sitenin kendi animasyonu kullanılıyor.</p>
+              )}
+              {props.error ? <p class="field__error">{props.error}</p> : null}
+            </div>
+          </div>
+        </div>
+      );
+    }
   }
 }
 
@@ -554,7 +595,7 @@ export function SettingsFormView(props: {
   options?: SettingOptions;
 }) {
   const { form } = props;
-  const multipart = form.fields.some((field) => field.kind === "image");
+  const multipart = form.fields.some((field) => field.kind === "image" || field.kind === "animation");
   const labels = new Map(form.fields.map((field) => [field.name, field.label]));
   const errorEntries = Object.entries(props.errors);
   const paired = pairedFields(form.fields);

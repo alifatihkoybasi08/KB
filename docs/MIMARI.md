@@ -586,6 +586,17 @@ stillerde sabit renk yoktur.
   adla yayınlar (`ASSETS.signature`), sayfa `<use>` ile çağırır. Çizim `currentColor` ile boyanır: rengi temanın
   yazı rengidir (`--ink`), her tema için ayrı dosya gerekmez. **Ayarlar → Görünüm**'deki kutu (`signatureLogo`)
   kaldırılırsa imzanın yerine site adı yazıyla çizilir.
+- **Logonun solundaki animasyon:** `src/assets/maskot.webp` (176×176, saydam, hareketli WebP). Derleme dosyayı
+  `src/lib/animation.ts` ile hazırlar: tur sayısını yazar (bir tur 2,5 saniyeye kadarsa iki, daha uzunsa bir tur;
+  dosyanın kendi değeri ne olursa olsun) ve hareketi azaltmayı seçenler için ilk kareden tek karelik bir kopya çıkarır
+  (`ASSETS.mascot`; sayfada `<picture>` içinde `prefers-reduced-motion` kaynağı). Böylece hareket sayfa açılınca en
+  çok 5 saniyede durur (WCAG 2.2.2) ve son karede kalır. Tarayıcı betiği (`src/client/mascot.ts`) fareyle üstüne
+  gelince ya da dokununca dosyayı bir kez indirir ve her oynatmada yeni bir `blob:` adresiyle yeniden yükler; oynarken
+  gelen istekler yok sayılır, hareketi azaltmayı seçenlerde oynatmaz. **Ayarlar → Görünüm**'de animasyon kapatılır
+  (`mascot`) ya da değiştirilir: panel yüklenen WebP ya da APNG dosyasını aynı kurallarla hazırlar (en çok 400 KB,
+  bir turu en çok 5 saniye), iki dosyayı `MEDIA` kovasına yazar; ilk karenin adresi ve oynama süresi
+  `mascotStillKey` ile `mascotPlayMs` alanlarına girer. Üst bölümde yer dar olduğunda (360 pikselden dar ekranlar,
+  961–1199 piksel; imza logosuyla 1249 piksele kadar) animasyon gizlenir; menü hiç daralmaz.
 - **Okunabilirlik:** `test/unit/themes.test.ts`, her temada sitede birlikte kullanılan yazı/zemin çiftlerinin
   WCAG AA kontrastını (yazı 4,5:1, arayüz öğeleri 3:1) denetler.
 - **Yeni tema:** `THEMES` listesine bir kayıt eklemek yeter; panel listesi, ayarın izinli değerleri, stiller ve
@@ -632,7 +643,8 @@ kalır. YouTube eşitlemesi 50 videoluk her sayfa için iki sorgu yapar ve bir t
   renklerinin kontrastı, canlı yayının durumu ve geri sayımı, canlı sorunun yüzdeleri ve denetimi, soru setinin
   sorusunun canlı soruya dönüşmesi ve geri sayımın yazısı, Kendini Dene'de yazılan cevabın karşılaştırılması ve sorunun
   denetimi, deneme sınavının puanı, neti ve kalan süresi, cevap videosunun parçalara yazılması ve bölünmesi, hedef
-  boyutu, `Range` başlığı, depo göstergesi…).
+  boyutu, `Range` başlığı, depo göstergesi, hareketli WebP ve APNG dosyasının çözümlenmesi, tur sayısının yazılması ve
+  ilk karenin çıkarılması…).
 - `test/integration`: gerçek Workers çalışma ortamında (Miniflare) uçtan uca istekler: soru gönderme, cevaplama, çakışma
   (409), depo tutarlılığı, saklama süreleri, YouTube eşitlemesinin sorgu ve istek sayıları, tema seçimi, önizleme ve
   önbellek, canlı yayın kayıtları ve dakikalık YouTube denetimi; canlı sohbet (gerçek WebSocket bağlantılarıyla:
@@ -647,7 +659,8 @@ kalır. YouTube eşitlemesi 50 videoluk her sayfa için iki sorgu yapar ve bir t
   saklama süreleri); cevap videoları (parçalı yükleme ve tamamlama, boyut ve biçim denetimleri, başlıktaki belirteç ve
   köken, depo sınırı, imzalı adresler, `Range` ve 304, yeni videonun eskisinin yerine geçmesi, cevabın tek içeriği
   olan videonun korunması ve aynı anda iki sekme, soru silinince ve saklama süresi dolunca videonun silinmesi, yarıda
-  kalan yüklemenin temizliği).
+  kalan yüklemenin temizliği); logonun solundaki animasyon (varsayılanı, kapatılması, WebP ve APNG yükleme, reddedilen
+  dosyalar, varsayılana dönüşte dosyaların silinmesi).
 - `test/e2e`: Playwright ile gerçek tarayıcıda masaüstü ve telefon boyutunda: menüler, kitap bağlantıları, video
   oynatıcı, fotoğraflı soru, takip ve silme, yönetici girişi (TOTP kurulumu dahil), cevaplama ve yayınlama, tema
   önizlemesi ve seçimi, canlı yayın penceresi (cihaz saati yanlışken geri sayım, küçültme, düzen kayması, betik
@@ -660,5 +673,7 @@ kalır. YouTube eşitlemesi 50 videoluk her sayfa için iki sorgu yapar ve bir t
   betik kapalıyken çözme, panelde görselli soru ve istatistik, masaüstü menüsünün tek satıra sığması), cevap videosu
   (gerçek bir 1080p videonun tarayıcıda 720p'ye çevrilip yüklenmesi, kapak, oynatma bilgisinin başta olması, sitede
   oynatma; çeviremeyen tarayıcıda küçültmeden yükleme, betik geç gelince seçimin kaybolmaması, uzun ya da video
-  olmayan dosya, silme; süren yüklemenin listedeki etiketinin hizası ve iptali).
+  olmayan dosya, silme; süren yüklemenin listedeki etiketinin hizası ve iptali), logonun solundaki animasyon (320–1920
+  piksel genişliklerde boyutu, gizlendiği aralıklar ve menüyle arasının ölçülmesi; durması, yeniden oynaması, hareketi
+  azaltma; panelden değiştirme).
 - `scripts/sohbet-yuk-testi.mjs`: canlı sohbetin ve canlı sorunun yük testi; elle çalıştırılır (yukarıda).

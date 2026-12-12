@@ -4,6 +4,7 @@
 import { z } from "zod";
 import { DEFAULT_KVKK_MD } from "../content/kvkk.ts";
 import { DEFAULT_THEME_ID, THEME_IDS } from "../shared/themes.ts";
+import { MAX_CYCLE_MS } from "./animation.ts";
 
 const text = (max: number) => z.string().max(max);
 
@@ -70,6 +71,14 @@ export const SETTINGS_SCHEMAS = {
     theme: z.enum(THEME_IDS),
     /** Üst bölümdeki logo: imza (src/assets/imza.svg) ya da site adı yazıyla. */
     signatureLogo: z.boolean(),
+    /** Logonun solundaki animasyon görünsün mü. */
+    mascot: z.boolean(),
+    /** Panelden yüklenen animasyon (MEDIA anahtarı); boşsa sitenin kendi animasyonu (src/assets/maskot.webp). */
+    mascotKey: text(200),
+    /** Yüklenen animasyonun ilk karesi ("hareketi azalt" ayarı açık ziyaretçiler için); hareketsiz görselde boş. */
+    mascotStillKey: text(200),
+    /** Yüklenen animasyonun sayfa açılınca oynama süresi (ms; src/lib/animation.ts); hareketsiz görselde 0. */
+    mascotPlayMs: z.number().int().min(0).max(MAX_CYCLE_MS),
   }),
   live: z.object({
     /** Yayın sayfasının üst başlığı; yayın yokken sayfanın başlığı. */
@@ -260,6 +269,10 @@ export const DEFAULT_SETTINGS: Settings = {
   appearance: {
     theme: DEFAULT_THEME_ID,
     signatureLogo: true,
+    mascot: true,
+    mascotKey: "",
+    mascotStillKey: "",
+    mascotPlayMs: 0,
   },
   live: {
     title: "Canlı yayın",

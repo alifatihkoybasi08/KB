@@ -3,6 +3,7 @@ import type { Child } from "hono/jsx";
 import type { AppConfig } from "../../config.ts";
 import type { Announcement, SocialLink } from "../../data/public.ts";
 import { ASSETS } from "../../generated/assets.ts";
+import { mediaUrl } from "../../lib/media.ts";
 import type { Settings } from "../../lib/settings.ts";
 import { WEB_MANIFEST_PATH } from "../../lib/web-manifest.ts";
 import { QUIZ_PATH } from "../../shared/quiz.ts";
@@ -137,6 +138,44 @@ function Logo(props: { name: string; tagline: string; signature: boolean }) {
   );
 }
 
+interface MascotSource {
+  src: string;
+  /** "Hareketi azalt" ayarı açık ziyaretçilerin gördüğü ilk kare; hareketsiz görselde yok. */
+  still: string | null;
+  /** Sayfa açılınca oynama süresi (ms); yeniden oynatma bu süre bitmeden başlamaz. Hareketsiz görselde 0. */
+  playMs: number;
+}
+
+/** Logonun solundaki animasyon (Ayarlar → Görünüm): panelden yüklenen ya da sitenin kendi animasyonu. */
+function mascotSource(config: AppConfig, appearance: Settings["appearance"]): MascotSource | null {
+  if (!appearance.mascot) return null;
+  const uploaded = mediaUrl(config, appearance.mascotKey);
+  if (!uploaded) return ASSETS.mascot;
+  return { src: uploaded, still: mediaUrl(config, appearance.mascotStillKey), playMs: appearance.mascotPlayMs };
+}
+
+/**
+ * Logonun solundaki animasyon. Süstür, bağlantı değildir; ekran okuyucular atlar. Sayfa açılınca dosyadaki tur sayısı
+ * kadar oynar ve son karede durur (src/lib/animation.ts); üstüne gelince ya da dokununca yeniden oynar
+ * (src/client/mascot.ts). "Hareketi azalt" ayarı açık ziyaretçiler ilk kareyi görür.
+ */
+function Mascot(props: { source: MascotSource }) {
+  const { source } = props;
+  return (
+    <picture class="mascot">
+      {source.still ? <source media="(prefers-reduced-motion: reduce)" srcset={source.still} /> : null}
+      <img
+        class="mascot__img"
+        src={source.src}
+        alt=""
+        decoding="async"
+        fetchpriority="low"
+        data-mascot={String(source.playMs)}
+      />
+    </picture>
+  );
+}
+
 export function PublicLayout(props: {
   chrome: Chrome;
   meta: PageMeta;
@@ -156,6 +195,8 @@ export function PublicLayout(props: {
   const current = meta.nav ?? "none";
   const nav = NAV.filter((item) => item.key !== "quiz" || props.chrome.quizReady);
   const year = new Date().getUTCFullYear();
+  const mascot = mascotSource(config, settings.appearance);
+  const signature = settings.appearance.signatureLogo;
 
   return (
     <html lang="tr" data-theme={theme.id} data-theme-preview={previewTheme ? theme.id : undefined}>
@@ -232,7 +273,10 @@ export function PublicLayout(props: {
         ) : null}
         <header class="site-header">
           <div class="container site-header__inner">
-            <Logo name={site.name} tagline={site.tagline} signature={settings.appearance.signatureLogo} />
+            <div class={signature ? "brand brand--signature" : "brand"}>
+              {mascot ? <Mascot source={mascot} /> : null}
+              <Logo name={site.name} tagline={site.tagline} signature={signature} />
+            </div>
             <nav class="site-nav" aria-label="Ana menü">
               <ul class={nav.length > 5 ? "site-nav__list site-nav__list--long" : "site-nav__list"}>
                 {nav.map((item) => (

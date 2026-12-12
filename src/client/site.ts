@@ -4,6 +4,7 @@
 
 import { shrinkImage } from "./images.ts";
 import { initLive } from "./live.ts";
+import { initMascot } from "./mascot.ts";
 
 const YOUTUBE_EMBED = "https://www.youtube-nocookie.com/embed/";
 const STORE_KEY = "kb-sorularim";
@@ -704,6 +705,7 @@ function initInstallPrompt(): void {
 
 initInstallPrompt();
 initThemePreview();
+initMascot();
 initAnnouncement();
 initPlayers();
 initCopy();

@@ -305,8 +305,54 @@ p {
   aspect-ratio: 737 / 170;
 }
 
+/* Logonun solundaki animasyon (Ayarlar → Görünüm): kare bir kutuda durur. Yer daralınca yalnız o küçülür; logo ve
+   menü küçülmez, kaymaz. Kutunun genişliği içeriğinden değil yerden gelir (contain), çok küçük kalacağı
+   genişliklerde gizlenir (aşağıdaki medya sorguları; ölçümleri test/e2e/maskot.spec.ts denetler). */
+.brand {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 14px;
+}
+
+.brand .logo {
+  flex-shrink: 0;
+}
+
+.mascot {
+  --mascot-size: 88px;
+  display: block;
+  flex: 0 1 var(--mascot-size);
+  min-width: 0;
+  height: var(--mascot-size);
+  contain: inline-size;
+}
+
+.mascot__img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+/* Animasyonun rahat sığmadığı genişliklerde gizlenir: çok dar telefonlar ve menünün altı bağlantıyla en geniş olduğu dar
+   masaüstü (logo ile menü arası yazı logosunda 1200, daha geniş olan imzada 1250 pikselden önce 40 pikselin altına
+   iner). */
+@media (max-width: 359px), (min-width: 961px) and (max-width: 1199px) {
+  .mascot {
+    display: none;
+  }
+}
+
+@media (min-width: 961px) and (max-width: 1249px) {
+  .brand--signature .mascot {
+    display: none;
+  }
+}
+
 .site-nav {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   gap: clamp(18px, 2.4vw, 34px);
 }
@@ -390,6 +436,14 @@ p {
 
   .logo__signature {
     width: clamp(180px, 30vw + 80px, 250px);
+  }
+
+  .brand {
+    gap: 8px;
+  }
+
+  .mascot {
+    --mascot-size: clamp(44px, 16vw - 8px, 56px);
   }
 }
 

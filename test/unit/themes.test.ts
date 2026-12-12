@@ -202,19 +202,56 @@ describe("görünüm ayarı", () => {
       const settings = settingsFromRows([{ key: "appearance", value }]);
       expect(settings.appearance.theme).toBe(DEFAULT_THEME_ID);
     }
-    expect(SETTINGS_SCHEMAS.appearance.safeParse({ theme: "gokyuzu", signatureLogo: true }).success).toBe(true);
-    expect(SETTINGS_SCHEMAS.appearance.safeParse({ theme: "mor", signatureLogo: true }).success).toBe(false);
+    const valid = { ...DEFAULT_SETTINGS.appearance, theme: "gokyuzu" };
+    expect(SETTINGS_SCHEMAS.appearance.safeParse(valid).success).toBe(true);
+    expect(SETTINGS_SCHEMAS.appearance.safeParse({ ...valid, theme: "mor" }).success).toBe(false);
   });
 
   it("logo varsayılan olarak imzadır; logo seçimi olmayan eski kayıt imzayla ve kendi temasıyla açılır", () => {
     expect(DEFAULT_SETTINGS.appearance.signatureLogo).toBe(true);
     const old = settingsFromRows([{ key: "appearance", value: JSON.stringify({ theme: "gokyuzu" }) }]);
-    expect(old.appearance).toEqual({ theme: "gokyuzu", signatureLogo: true });
+    expect(old.appearance).toEqual({ ...DEFAULT_SETTINGS.appearance, theme: "gokyuzu", signatureLogo: true });
     const text = settingsFromRows([
       { key: "appearance", value: JSON.stringify({ theme: "gokyuzu", signatureLogo: false }) },
     ]);
-    expect(text.appearance).toEqual({ theme: "gokyuzu", signatureLogo: false });
-    expect(SETTINGS_SCHEMAS.appearance.safeParse({ theme: "gokyuzu", signatureLogo: "evet" }).success).toBe(false);
+    expect(text.appearance).toEqual({ ...DEFAULT_SETTINGS.appearance, theme: "gokyuzu", signatureLogo: false });
+    expect(
+      SETTINGS_SCHEMAS.appearance.safeParse({ ...DEFAULT_SETTINGS.appearance, signatureLogo: "evet" }).success,
+    ).toBe(false);
+  });
+
+  it("logonun solundaki animasyon varsayılan olarak açıktır; animasyon alanları olmayan eski kayıtta da görünür", () => {
+    expect(DEFAULT_SETTINGS.appearance).toMatchObject({
+      mascot: true,
+      mascotKey: "",
+      mascotStillKey: "",
+      mascotPlayMs: 0,
+    });
+    // Canlıdaki kayıt animasyondan önce yazıldı: {"theme":...,"signatureLogo":false}.
+    const live = settingsFromRows([
+      { key: "appearance", value: JSON.stringify({ theme: "adacayi", signatureLogo: false }) },
+    ]);
+    expect(live.appearance).toEqual({
+      theme: "adacayi",
+      signatureLogo: false,
+      mascot: true,
+      mascotKey: "",
+      mascotStillKey: "",
+      mascotPlayMs: 0,
+    });
+    const off = settingsFromRows([
+      { key: "appearance", value: JSON.stringify({ theme: "adacayi", signatureLogo: false, mascot: false }) },
+    ]);
+    expect(off.appearance.mascot).toBe(false);
+    // Oynama süresi en çok 5 saniyedir (src/lib/animation.ts); geçersiz kayıt bütünüyle varsayılana döner.
+    for (const mascotPlayMs of [5001, -1, 1.5]) {
+      expect(SETTINGS_SCHEMAS.appearance.safeParse({ ...DEFAULT_SETTINGS.appearance, mascotPlayMs }).success).toBe(
+        false,
+      );
+    }
+    expect(SETTINGS_SCHEMAS.appearance.safeParse({ ...DEFAULT_SETTINGS.appearance, mascotPlayMs: 5000 }).success).toBe(
+      true,
+    );
   });
 });
 

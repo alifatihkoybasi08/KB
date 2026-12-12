@@ -3,6 +3,7 @@
 // söyler. Okunan değer her zaman şemayla bir kez daha doğrulanır.
 import type { Bindings } from "../bindings.ts";
 import { isEmail } from "../config.ts";
+import { type PreparedAnimation, prepareAnimation } from "../lib/animation.ts";
 import { randomBytes, toHex } from "../lib/crypto.ts";
 import { nowIso } from "../lib/db.ts";
 import { ImageError, type SanitizedImage, sanitizeImage } from "../lib/images.ts";
@@ -23,6 +24,7 @@ export type SettingFieldKind =
   | "email"
   | "lines"
   | "image"
+  | "animation"
   | "theme"
   | "select";
 
@@ -40,6 +42,12 @@ export interface SettingField {
   optionsSql?: string;
   /** "select": 0 değerli ilk seçeneğin yazısı (seçim yapılmadığında). */
   emptyOption?: string;
+  /**
+   * "animation": yüklenen dosyanın ilk karesinin ("hareketi azalt") ve oynama süresinin (ms) yazıldığı alanlar. Formda
+   * görünmezler; dosya yüklenince ya da kaldırılınca sunucu doldurur (src/lib/animation.ts).
+   */
+  stillField?: string;
+  playMsField?: string;
 }
 
 export interface SettingOption {
@@ -798,7 +806,7 @@ export const SETTING_FORMS: SettingsForm[] = [
     key: "appearance",
     slug: "gorunum",
     title: "Görünüm",
-    lead: "Sitenin renk teması ve üst bölümdeki logo. Kaydettiğinizde bütün sayfalara uygulanır; yönetim paneli kendi renklerini korur.",
+    lead: "Sitenin renk teması, üst bölümdeki logo ve logonun solundaki animasyon. Kaydettiğinizde bütün sayfalara uygulanır; yönetim paneli kendi renklerini korur.",
     purge: ALL_PAGES,
     fields: [
       {
@@ -812,6 +820,16 @@ export const SETTING_FORMS: SettingsForm[] = [
         name: "signatureLogo",
         label: "Logo olarak imzamı göster (işaret kaldırılırsa site adı yazıyla görünür)",
         kind: "bool",
+      },
+      { name: "mascot", label: "Logonun solunda animasyonu göster", kind: "bool" },
+      {
+        name: "mascotKey",
+        label: "Logonun solundaki animasyon",
+        kind: "animation",
+        full: true,
+        stillField: "mascotStillKey",
+        playMsField: "mascotPlayMs",
+        hint: "Saydam arka planlı, hareketli WebP ya da PNG (APNG); kare biçimli olması en iyisi. En çok 400 KB, bir turu en çok 5 saniye. Sayfa açılınca iki tur oynayıp son karede durur (bir turu 2,5 saniyeden uzunsa bir tur); üstüne gelince ya da dokununca yeniden oynar.",
       },
     ],
   },
@@ -1027,7 +1045,8 @@ export function parseSettingsForm(
         value[field.name] = /^\d{1,9}$/.test(choice) ? Number(choice) : 0;
         break;
       }
-      case "image": {
+      case "image":
+      case "animation": {
         const upload = data.get(field.name);
         images.push({
           field: field.name,
@@ -1087,24 +1106,41 @@ export async function saveSettingsForm(
   const value = { ...input.value };
   const written: string[] = [];
   const replaced: string[] = [];
+  const keyOf = (name: string | undefined) => (name && typeof value[name] === "string" ? (value[name] as string) : "");
   for (const change of input.images) {
-    const oldKey = typeof value[change.field] === "string" ? (value[change.field] as string) : "";
+    // Animasyon alanı ilk karesini ve oynama süresini de taşır (ayrı alanlarda; dosyayla birlikte değişir).
+    const field = form.fields.find((item) => item.name === change.field);
+    const animation = field?.kind === "animation" ? field : null;
+    const oldKeys = [keyOf(change.field), keyOf(animation?.stillField)].filter(Boolean);
     if (change.file) {
       let image: SanitizedImage;
+      let prepared: PreparedAnimation | null = null;
       try {
         image = sanitizeImage(new Uint8Array(await change.file.arrayBuffer()));
+        if (animation) prepared = prepareAnimation(image.bytes);
       } catch (error) {
         for (const key of written) await env.MEDIA.delete(key).catch(() => undefined);
         if (error instanceof ImageError) return { ok: false, errors: { [change.field]: error.message } };
         throw error;
       }
-      const key = await putPublicImage(env.MEDIA, `sayfalar/${toHex(randomBytes(6))}`, image);
+      const prefix = `sayfalar/${toHex(randomBytes(6))}`;
+      const key = await putPublicImage(env.MEDIA, prefix, prepared ? { ...image, bytes: prepared.bytes } : image);
       written.push(key);
       value[change.field] = key;
-      if (oldKey) replaced.push(oldKey);
+      if (animation) {
+        const still = prepared?.still
+          ? await putPublicImage(env.MEDIA, prefix, { ...image, bytes: prepared.still })
+          : "";
+        if (still) written.push(still);
+        if (animation.stillField) value[animation.stillField] = still;
+        if (animation.playMsField) value[animation.playMsField] = prepared?.playMs ?? 0;
+      }
+      replaced.push(...oldKeys);
     } else if (change.remove) {
       value[change.field] = "";
-      if (oldKey) replaced.push(oldKey);
+      if (animation?.stillField) value[animation.stillField] = "";
+      if (animation?.playMsField) value[animation.playMsField] = 0;
+      replaced.push(...oldKeys);
     }
   }
 

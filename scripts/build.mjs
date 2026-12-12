@@ -1,7 +1,8 @@
 // İstemci tarafı derlemesi. "wrangler dev" ve "wrangler deploy" bu betiği kendiliğinden çalıştırır.
 //   1. src/client/*.ts  -> public/assets/js/<ad>-<özet>.js   (esbuild, küçültülmüş)
 //   2. src/styles/*.css -> public/assets/css/<ad>-<özet>.css (yazı tipleri public/assets/fonts altına)
-//   3. src/assets/icons.svg -> public/assets/img/icons-<özet>.svg
+//   3. src/assets/icons.svg -> public/assets/img/icons-<özet>.svg; imza logosu (imza.svg) ve logonun solundaki
+//      animasyon (maskot.webp, ilk karesiyle) da aynı yere
 //   4. src/generated/assets.ts: dosya adlarının listesi (sunucu sayfalara doğru adresleri yazar)
 //   5. src/generated/guide.ts: docs/KULLANIM-KILAVUZU.md (yönetim panelinde gösterilir)
 //   6. public/_headers: statik dosyaların önbellek ve güvenlik başlıkları
@@ -14,6 +15,7 @@ import { relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import * as esbuild from "esbuild";
 import sharp from "sharp";
+import { prepareAnimation } from "../src/lib/animation.ts";
 import { faviconMarkSymbol, squareFavicon, THEMES, themedFavicon, themesCss } from "../src/shared/themes.ts";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -96,6 +98,10 @@ const signature = await readFile("src/assets/imza.svg");
 const signatureName = `imza-${hash(signature)}.svg`;
 await writeFile(`${outdir}/img/${signatureName}`, signature);
 
+// Logonun solundaki animasyon (panelden değiştirilebilir: Ayarlar → Görünüm). Tur sayısı ve "hareketi azalt" için ilk
+// kare, panelden yüklenen dosyalardaki kuralla hazırlanır (src/lib/animation.ts).
+const mascot = prepareAnimation(new Uint8Array(await readFile("src/assets/maskot.webp")));
+
 // Sitenin simgesi (public/favicon.svg) her tema için: sekme simgesi (SVG), eski tarayıcılar için 32 piksellik
 // PNG, iPhone ana ekranı (180, kare zemin), Android ana ekranı (192 ve 512; maskelenen 512, kare zemin ve
 // güvenli alanda küçültülmüş uç). Alt bilgideki işaret de aynı çizimden gelir.
@@ -130,6 +136,12 @@ for (const theme of THEMES) {
   };
 }
 const mark = await writeImage("kalem-ucu", faviconMarkSymbol(faviconSvg, "kalem-ucu"), "svg");
+if (!mascot.still) throw new Error("src/assets/maskot.webp hareketli olmalı.");
+const mascotAssets = {
+  src: await writeImage("maskot", mascot.bytes, "webp"),
+  still: await writeImage("maskot-ilk-kare", mascot.still, "webp"),
+  playMs: mascot.playMs,
+};
 
 const manifest = {
   siteJs: outputFor(js, "src/client/site.ts"),
@@ -141,6 +153,7 @@ const manifest = {
   adminCss: outputFor(css, "src/styles/admin.css"),
   icons: `/assets/img/${iconsName}`,
   signature: `/assets/img/${signatureName}`,
+  mascot: mascotAssets,
   mark,
   favicons,
   appIcons,

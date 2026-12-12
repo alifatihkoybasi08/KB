@@ -124,6 +124,15 @@ Bu durumda ya `npm install -g npm@11` ile npm'i güncelleyin ya da araçları do
   12 Aralık'ta canlıya alındı (göç `0008` koddan önce; kurulum kaydında "Yayından sonraki değişiklikler"). Gerçek
   telefonda (iPhone'da Safari, Android'de Chrome) yükleme denenmedi: Claude'un ortamında yalnız Chromium var. Depo
   sahibi ya da hoca bir kez denemeli; sorun çıkarsa ekrandaki uyarı ve cihaz/tarayıcı sürümü yeterli.
+- **Logonun solundaki animasyon yapıldı.** Depo sahibinin isteği (12 Aralık): kendi hazırladığı taslak animasyon
+  (tahtanın yanındaki çizgi karakter; yüzü değiştirilmedi) logonun solunda, yerinde durur. Sayfa açılınca iki tur oynar
+  (4 saniye) ve başparmak karesinde durur; üstüne gelince ya da dokununca yeniden oynar; hareketi azaltmayı seçenler
+  ilk kareyi görür. Telefonda küçüktür; 360 pikselden dar ekranlarda ve 961–1199 piksel (imza logosuyla 1249)
+  arasında gizlenir. Panelde **Ayarlar → Görünüm** (kapatma, dosya değiştirme). Kurallar
+  [docs/MIMARI.md](docs/MIMARI.md) "Renk temaları" bölümünde. Göç gerekmedi. Yalnız Chromium'da denendi; Safari'de ve
+  Firefox'ta durduğu kareye depo sahibi bir kez bakmalı. Taslaktaki iki kusur dosyada olduğu gibi duruyor: 2. ve son
+  karede kıvılcımların yanında tahtanın sol çerçevesi kesik, tur başa dönerken tahtadaki tik kaybolur. Düzeltilmiş
+  dosya gelirse `src/assets/maskot.webp` değiştirilir.
 - **Kendini Dene.** 4. aşama 10 Aralık'ta, deneme sınavı türü 12 Aralık'ta canlıya alındı (kurulum kaydında "Yayından
   sonraki değişiklikler"). Canlıdaki örnek soruları depo sahibi kendi soruları gelince silecek; onaysız silinmez.
   Deneme sınavı süreli olabilir; doğru cevaplar ve puan sınav bitince görünür. Kurallar [docs/MIMARI.md](docs/MIMARI.md)
