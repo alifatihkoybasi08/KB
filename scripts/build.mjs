@@ -37,19 +37,34 @@ await writeIfChanged("src/generated/themes.css", themesCss());
 
 const common = { bundle: true, minify: true, metafile: true, logLevel: "warning", legalComments: "none" };
 
-const js = await esbuild.build({
+const jsOptions = {
   ...common,
+  outdir: `${outdir}/js`,
+  entryNames: "[name]-[hash]",
+  format: "esm",
+  target: ["es2022", "chrome109", "safari15.4", "firefox115"],
+  sourcemap: "linked",
+};
+
+const js = await esbuild.build({
+  ...jsOptions,
   entryPoints: {
     site: "src/client/site.ts",
     admin: "src/client/admin.ts",
     chat: "src/client/chat.ts",
     quiz: "src/client/quiz.ts",
   },
-  outdir: `${outdir}/js`,
-  entryNames: "[name]-[hash]",
-  format: "esm",
-  target: ["es2022", "chrome109", "safari15.4", "firefox115"],
-  sourcemap: "linked",
+});
+
+// Soru ekranındaki video yükleyici: çevirici (Mediabunny) büyük, yalnız o sayfada yüklenir. Mediabunny MPL-2.0
+// lisanslıdır; dosyanın başındaki not lisansı ve kaynak kodunun nereden alınacağını söyler (MPL-2.0, madde 3.2).
+const mediabunny = JSON.parse(await readFile("node_modules/mediabunny/package.json", "utf8"));
+const videoJs = await esbuild.build({
+  ...jsOptions,
+  entryPoints: { video: "src/client/video-upload.ts" },
+  banner: {
+    js: `/*! Mediabunny ${mediabunny.version} (MPL-2.0, https://mozilla.org/MPL/2.0/). Kaynak kodu: https://github.com/Vanilagy/mediabunny ve https://www.npmjs.com/package/mediabunny/v/${mediabunny.version} */`,
+  },
 });
 
 const css = await esbuild.build({
@@ -121,6 +136,7 @@ const manifest = {
   adminJs: outputFor(js, "src/client/admin.ts"),
   chatJs: outputFor(js, "src/client/chat.ts"),
   quizJs: outputFor(js, "src/client/quiz.ts"),
+  videoJs: outputFor(videoJs, "src/client/video-upload.ts"),
   siteCss: outputFor(css, "src/styles/site.css"),
   adminCss: outputFor(css, "src/styles/admin.css"),
   icons: `/assets/img/${iconsName}`,

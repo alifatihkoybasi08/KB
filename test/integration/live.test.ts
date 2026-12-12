@@ -3,7 +3,7 @@
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
 import { type AppConfig, loadConfig } from "../../src/config.ts";
-import { fromIstanbulInput, toIstanbulDate } from "../../src/lib/format.ts";
+import { formatLongDateTime, fromIstanbulInput, toIstanbulDate } from "../../src/lib/format.ts";
 import { cacheKey } from "../../src/lib/page-cache.ts";
 import { DEFAULT_SETTINGS } from "../../src/lib/settings.ts";
 import { endLiveStream, pollLiveStreams } from "../../src/services/live.ts";
@@ -62,6 +62,18 @@ async function auditActions(): Promise<string[]> {
 
 const popupOf = (html: string) => /<aside class="live-pop"[^>]*>/.exec(html)?.[0] ?? null;
 
+/**
+ * Planlı yayının saati: her zaman ileride (saati geçen planlı yayın "Şu an canlı" görünür; sabit bir saat, o saat
+ * geçince testi bozar). Sayfadaki yazılışı (ör. "12 Aralık 2026 Cumartesi, 20:00") formatLongDateTime verir; biçimin
+ * kendisi birim testinde sabit tarihlerle denetlenir (test/unit/live.test.ts).
+ */
+function plannedAt(days: number): { startsAt: string; when: string } {
+  const startsAt = new Date(Date.now() + days * DAY).toISOString();
+  const when = formatLongDateTime(startsAt);
+  expect(when).toMatch(/^\d{1,2} \p{L}+ \d{4} \p{L}+, \d{2}:\d{2}$/u);
+  return { startsAt, when };
+}
+
 describe("saat ve durum yanıtı", () => {
   it("sunucunun saatini ve yayının durumunu önbelleğe alınmadan verir", async () => {
     const startsAt = new Date(Date.now() + DAY).toISOString();
@@ -95,8 +107,8 @@ describe("ana sayfadaki geri sayım penceresi", () => {
   });
 
   it("en yakın planlı yayını gösterir; betik yokken tarih ve bağlantı görünür", async () => {
-    const startsAt = "2026-12-12T17:00:00.000Z";
-    const later = await insertStream({ title: "Paragrafta Yapı", starts_at: "2026-12-19T17:00:00.000Z" });
+    const { startsAt, when } = plannedAt(2);
+    const later = await insertStream({ title: "Paragrafta Yapı", starts_at: plannedAt(9).startsAt });
     const id = await insertStream({ starts_at: startsAt });
     const html = await (await new Browser().get("/")).text();
     const popup = popupOf(html) ?? "";
@@ -112,10 +124,10 @@ describe("ana sayfadaki geri sayım penceresi", () => {
     // Saat öğrenilene kadar tarih görünür; sayaç rakamları ekran okuyucuya kapalıdır.
     expect(html).toContain('data-live-state="pending"');
     expect(html).toContain('<span class="countdown" aria-hidden="true" data-countdown="true">');
-    expect(html).toContain("12 Aralık 2026 Cumartesi, 20:00");
+    expect(html).toContain(when);
     const note = /<noscript><div class="live-note">([\s\S]*?)<\/noscript>/.exec(html)?.[1] ?? "";
     expect(note).toContain("Cümlede Anlam");
-    expect(note).toContain("12 Aralık 2026 Cumartesi, 20:00");
+    expect(note).toContain(when);
     expect(note).toContain(`href="/canli-yayin">${DEFAULT_SETTINGS.live.pageLinkLabel}`);
   });
 
@@ -160,9 +172,10 @@ describe("yayın sayfası", () => {
   });
 
   it("planlı yayında oynatıcı, başlık, tarih ve sayaç; oynatıcı yalnız düğmeyle yüklenir", async () => {
+    const { startsAt, when } = plannedAt(2);
     const id = await insertStream({
       title: "Cümlede Anlam",
-      starts_at: "2026-12-12T17:00:00.000Z",
+      starts_at: startsAt,
       show_on_home: 0,
       description_md: "Yayında **anlam ilişkileri** çalışılacak.",
     });
@@ -170,7 +183,7 @@ describe("yayın sayfası", () => {
     const html = await response.text();
     expect(html).toContain(`data-live-page="true" data-live="${id}"`);
     expect(html).toContain('<h1 class="live-layout__title">Cümlede Anlam</h1>');
-    expect(html).toContain("12 Aralık 2026 Cumartesi, 20:00");
+    expect(html).toContain(`<time datetime="${startsAt}">${when}</time>`);
     expect(html).toContain("<strong>anlam ilişkileri</strong>");
     expect(html).toContain('data-live-state="pending"');
     expect(html).toContain(

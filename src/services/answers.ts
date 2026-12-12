@@ -27,12 +27,14 @@ import { putPublicObject } from "../lib/media.ts";
 import {
   discardImageFilesStatements,
   discardStatements,
+  discardVideoFilesStatements,
   forgetStatements,
   purge,
   reserve,
   returnedObjects,
   type StoredObject,
 } from "../lib/storage.ts";
+import { type AnswerVideoRow, abortVideoUploads, loadQuestionVideo, questionVideoUploads } from "../lib/videos.ts";
 import { LIMITS } from "../shared/limits.ts";
 import type { QuestionStatus } from "../shared/status.ts";
 import { excerpt, foldForSearch, slugify } from "../shared/text.ts";
@@ -124,14 +126,17 @@ const MISSING_MESSAGE = "Soru bulunamadı; silinmiş olabilir.";
 export async function loadAdminQuestion(
   db: D1Database,
   id: number,
-): Promise<{ question: AdminQuestionRow; images: AdminImageRow[] } | null> {
+): Promise<{ question: AdminQuestionRow; images: AdminImageRow[]; video: AnswerVideoRow | null } | null> {
   const question = await db.prepare("SELECT * FROM questions WHERE id = ?").bind(id).first<AdminQuestionRow>();
   if (!question) return null;
-  const images = await db
-    .prepare("SELECT * FROM question_images WHERE question_id = ? ORDER BY kind DESC, sort_order, id")
-    .bind(id)
-    .all<AdminImageRow>();
-  return { question, images: images.results };
+  const [images, video] = await Promise.all([
+    db
+      .prepare("SELECT * FROM question_images WHERE question_id = ? ORDER BY kind DESC, sort_order, id")
+      .bind(id)
+      .all<AdminImageRow>(),
+    loadQuestionVideo(db, id),
+  ]);
+  return { question, images: images.results, video };
 }
 
 export function publicPathFor(question: { id: number; slug: string }): string {
@@ -154,6 +159,7 @@ function validateEdits(
   edits: QuestionEdits,
   action: QuestionAction,
   existingAnswerImages: number,
+  hasAnswerVideo: boolean,
 ): Record<string, string> {
   const errors: Record<string, string> = {};
   if (edits.publicBody.length > 3000) errors.public_body = "Soru metni en çok 3000 karakter olabilir.";
@@ -172,7 +178,8 @@ function validateEdits(
     (action === "yayinla" || action === "ozel") &&
     !edits.answerMd.trim() &&
     answerImages <= 0 &&
-    edits.videoId === null
+    edits.videoId === null &&
+    !hasAnswerVideo
   ) {
     errors.answer_md = "Cevaplamak için metin, çözüm fotoğrafı ya da video ekleyin.";
   }
@@ -197,11 +204,14 @@ export async function applyQuestionAction(
   const now = nextVersion(question.updated_at);
 
   if (action === "sil" || action === "spam") {
+    const uploads = await questionVideoUploads(db, id);
     const results = await db.batch([
       // Önce bütün dosyalar "silinecek" diye işaretlenir (arada eklenmiş olanlar dahil), sonra satırlar silinir.
       ...discardImageFilesStatements(db, { sql: "question_id = ?", params: [id] }, "all"),
+      ...discardVideoFilesStatements(db, { sql: "question_id = ?", params: [id] }),
       db.prepare("DELETE FROM email_outbox WHERE question_id = ? AND status IN ('pending', 'stored')").bind(id),
       db.prepare("DELETE FROM question_images WHERE question_id = ?").bind(id),
+      db.prepare("DELETE FROM answer_videos WHERE question_id = ?").bind(id),
       action === "sil"
         ? db.prepare("DELETE FROM questions WHERE id = ?").bind(id)
         : db
@@ -220,8 +230,9 @@ export async function applyQuestionAction(
         PREVIOUS_CHANGED,
       ),
     ]);
-    await purge(env, returnedObjects(results.slice(0, 2)));
-    if ((results[4]?.meta.changes ?? 0) === 0) return { ok: false, errors: { _: MISSING_MESSAGE } };
+    await purge(env, returnedObjects(results.slice(0, 4)));
+    await abortVideoUploads(env, uploads);
+    if ((results[7]?.meta.changes ?? 0) === 0) return { ok: false, errors: { _: MISSING_MESSAGE } };
     return {
       ok: true,
       message:
@@ -269,7 +280,7 @@ export async function applyQuestionAction(
     return { ok: false, conflict: true, errors: { _: CONFLICT_MESSAGE } };
   }
   const answerImageCount = images.filter((image) => image.kind === "answer").length;
-  const errors = validateEdits(edits, action, answerImageCount);
+  const errors = validateEdits(edits, action, answerImageCount, loaded.video !== null);
 
   // Yeni çözüm fotoğrafları doğrulanır (henüz hiçbir şey yazılmadan).
   const sanitized: SanitizedImage[] = [];
@@ -310,9 +321,15 @@ export async function applyQuestionAction(
   // Sürüm koşulu: soru satırı hâlâ okunduğu hâlde mi? Toplu işlemdeki bütün sorgular buna bağlıdır ve soru
   // satırını güncelleyen sorgu en sondadır. Arada başka bir kayıt olduysa hiçbir sorgu bir şey yazmaz ve son
   // sorgu 0 satır günceller. (Koşul eski sürüme bakar; yeni sürüm nextVersion ile her zaman ondan büyüktür.)
+  // Cevabın tek içeriği yüklenen videoysa video da kayıt anında yerinde olmalı (başka bir sekmede silinmiş olabilir).
+  const answerImagesAfter = answerImageCount - edits.removeAnswerImageIds.length + edits.newAnswerImages.length;
+  const videoOnly =
+    answering && !edits.answerMd.trim() && answerImagesAfter <= 0 && edits.videoId === null && loaded.video !== null;
+  const videoGuard = videoOnly ? " AND EXISTS (SELECT 1 FROM answer_videos WHERE id = ? AND status = 'ready')" : "";
+  const videoParams = videoOnly && loaded.video ? [loaded.video.id] : [];
   const unchanged: SqlGuard = {
-    sql: "EXISTS (SELECT 1 FROM questions WHERE id = ? AND updated_at = ?)",
-    params: [id, question.updated_at],
+    sql: `EXISTS (SELECT 1 FROM questions WHERE id = ? AND updated_at = ?)${videoGuard}`,
+    params: [id, question.updated_at, ...videoParams],
   };
 
   // 1) Plan: hangi dosyalar yazılacak, hangileri artık kullanılmayacak (henüz hiçbir şey yazılmadan).
@@ -461,7 +478,7 @@ export async function applyQuestionAction(
                 book_id = ?, book_page = ?, answer_md = ?, answer_video_id = ?, answer_video_start = ?,
                 rejection_reason = ?, slug = ?, search_text = ?, updated_at = ?, answered_at = ?, answered_by = ?,
                 published_at = ?, notify_enc = ${settlesNotify ? "NULL" : "notify_enc"}
-          WHERE id = ? AND updated_at = ?`,
+          WHERE id = ? AND updated_at = ?${videoGuard}`,
       )
       .bind(
         nextStatus,
@@ -484,6 +501,7 @@ export async function applyQuestionAction(
         isPublic ? (question.status === "published" && question.published_at ? question.published_at : now) : null,
         id,
         question.updated_at,
+        ...videoParams,
       ),
   );
 

@@ -29,7 +29,8 @@ Bu belge sitenin nasıl çalıştığını ve hangi kurallara göre yazıldığ�
   betikler gider (fotoğraf küçültme, video oynatıcı, menü); sayfalar betik kapalıyken de çalışır.
 - **Veritabanı:** D1 (SQLite). Bütün tablolar `STRICT`; kimlikler `AUTOINCREMENT` (silinen kaydın numarası
   başka kayda verilmez, eski bir sayfadan gelen istek yanlış kayda dokunamaz).
-- **Dosyalar:** R2. `UPLOADS` herkese kapalıdır (öğrenci fotoğraflarının ham kopyaları); `MEDIA` herkese açık
+- **Dosyalar:** R2. `UPLOADS` herkese kapalıdır (öğrenci fotoğraflarının ham kopyaları, cevap videoları ve
+  kapakları; videoları Worker sunar); `MEDIA` herkese açık
   görselleri tutar (kitap kapakları, video kapakları, yayınlanmış soru ve çözüm fotoğrafları, Kendini Dene
   görselleri).
 - **Yapılandırma:** `src/config.ts` her ortam değişkenini doğrular. Canlıda eksik, yer tutucu (`DOLDURULACAK`)
@@ -58,6 +59,7 @@ Bu belge sitenin nasıl çalıştığını ve hangi kurallara göre yazıldığ�
 | `publishers`, `books`, `book_exams`, `book_links`       | Yayınevleri, kitaplar, satın alma bağlantıları                                |
 | `video_series`, `videos`, `video_exams`, `video_topics` | YouTube oynatma listeleri ve videolar                                         |
 | `questions`, `question_images`                          | Öğrenci soruları, cevaplar, soru/çözüm fotoğrafları                           |
+| `answer_videos`                                         | Cevap videoları: soru başına bir video, dosya anahtarları, süre ve boyut      |
 | `question_votes`                                        | Ziyaretçi oyları: cihaz özeti başına tek oy (30 gün; sayılar sorudadır)       |
 | `announcements`, `social_links`                         | Duyuru şeridi, sosyal medya bağlantıları                                      |
 | `live_streams`                                          | Canlı yayınlar: başlık, YouTube kimliği, saat (UTC), durum, sohbet modu       |
@@ -100,8 +102,9 @@ odasında (Durable Object'in kendi SQLite deposunda) en çok 24 saat durur (aşa
 - **Takip bağlantısı:** Formdaki tekrar gönderim anahtarından HMAC ile türetilir; aynı form iki kez
   gönderilirse soru ikinci kez kaydedilmez, öğrenci aynı bağlantıyı görür. Veritabanında yalnız bağlantının
   özeti durur. Bağlantı adres çubuğunda `#` sonrasında taşınır (sunucu günlüklerine ve önbelleklere girmez).
-- **Cevaplama:** Hoca öğrenci metnini (yazım, kişisel bilgi) düzeltebilir, cevabı, çözüm fotoğraflarını ve video
-  bağlantısını ekler; soruyu sitede yayınlar ya da yalnız soran kişiye özel bırakır, reddeder veya spam sayar.
+- **Cevaplama:** Hoca öğrenci metnini (yazım, kişisel bilgi) düzeltebilir, cevabı, çözüm fotoğraflarını, sitedeki
+  bir videonun bağlantısını ve kendi yüklediği videoyu (aşağıda: "Cevap videoları") ekler; soruyu sitede yayınlar ya
+  da yalnız soran kişiye özel bırakır, reddeder veya spam sayar.
 - **Bildirim:** Öğrenci e-posta bıraktıysa ilk cevapta (ya da reddedilince) bir e-posta kuyruğa girer ve adres
   hemen silinir. Öğrencilere e-posta göndermek Cloudflare'in ücretli planını gerektirdiği için
   `STUDENT_EMAIL=off` ile kapatılabilir; o zaman formda e-posta alanı hiç görünmez.
@@ -115,6 +118,64 @@ odasında (Durable Object'in kendi SQLite deposunda) en çok 24 saat durur (aşa
   geldiği için düğmenin basılı hâlini tarayıcı betiği kurar: oy, sunucunun döndüğü sayılar ve sunucu saatiyle
   tarayıcıda saklanır; sayfadaki sayılar daha eskiyse (önbellekteki kopya, "geri" ile dönülen sayfa, başka sekme)
   kayıttaki sayılar gösterilir. Betik çalışmazsa form gönderilir ve soru sayfasına dönülür.
+
+### Cevap videoları
+
+Hoca cevaba panelden bir video yükler (5. aşama, 12 Aralık 2026). Video sitenin kendi deposunda (`UPLOADS`, kapalı)
+durur ve Worker sunar; YouTube'a ya da başka bir şirkete gitmez. Sınırlar ve saf yardımcılar `src/shared/video.ts`,
+sunucu `src/lib/videos.ts`, `src/services/videos.ts` ve `src/routes/admin/videos.tsx`, tarayıcı tarafı
+`src/client/video-upload.ts` dosyasındadır.
+
+- **Sınırlar (depo sahibinin kararları):** Video en çok 10 dakika olur. Bir sorunun en çok bir videosu olur; yenisi
+  yüklenince eskisi silinir. Deponun ücretsiz alanı 10 GB'tır ve iki kovadaki bütün dosyalar (fotoğraflar dahil) bu
+  alana sayılır. Alan dolunca yeni video yüklenmez; site ücret yazmaz. Hoca **Öğrenciler → Cevap videoları** sayfasında
+  kullanılan ve boş alanı görür, eski videoları silerek yer açar. Alanın %80'i dolunca panel uyarır.
+- **Tarayıcıda hazırlama:** Seçilen video tarayıcıda Mediabunny ile (tarayıcının kendi kodekleri, WebCodecs) en çok
+  1280×720'ye (dikey videoda 720×1280) çevrilir: H.264 görüntü (2 Mbit/sn, en çok 30 kare/sn) ve AAC ses
+  (128 kbit/sn). 10 dakikalık video yaklaşık 160 MB olur. Telefonun eklediği üst bilgiler (konum, cihaz) atılır,
+  döndürme bilgisi karelere işlenir. Videonun bir karesinden kapak görseli (JPEG) çıkarılır.
+  - Tarayıcı çeviremiyorsa (WebCodecs ya da H.264 kodlayıcısı yoksa) ve video zaten H.264 görüntülü, AAC seslisiyse,
+    video küçültülmeden yeniden paketlenir (en çok 300 MB). Değilse hocaya videoyu bilgisayarda Chrome ya da Edge ile
+    yüklemesi söylenir.
+  - Mediabunny (MPL-2.0) yalnız soru ekranında yüklenir (yaklaşık 140 KB, sıkıştırılmış). Derlenen dosyanın başında
+    lisans notu ve kaynak kodunun adresi vardır (`scripts/build.mjs`).
+- **Bellek:** Oynatma bilgisi (MP4'ün `moov` kutusu) dosyanın başına yazılır; video tamamı inmeden oynamaya başlar.
+  Bunun için dosyanın başında yer ayrılır (`fastStart: "reserve"`) ve çevrilen video doğrudan 8 MiB'lık yükleme
+  parçalarına yazılır (`VideoParts`). 10 dakikalık 720p videoda sayfanın belleği en çok yaklaşık 395 MB olur
+  (Chromium'da ölçüldü). Bütün videoyu bellekte toplayan yol (`"in-memory"`) yaklaşık 570 MB'a çıkıyordu. Ayrılan
+  yerin kullanılmayan kısmı dosyada boş kalır: 10 dakikada yaklaşık 3 MB, dosyanın %2'si kadar.
+- **Yükleme:** R2'nin çok parçalı yüklemesiyle yapılır.
+  1. Tarayıcı `POST /yonetim/videolar/yeni` ile videonun boyutunu, süresini ve en-boyunu gönderir.
+  2. Sunucu bu bilgileri denetler ve depoda yer olup olmadığına bakar; süren yüklemelerin ayırdığı alan da sayılır.
+     Sonra çok parçalı yüklemeyi açar ve `answer_videos` satırını `uploading` durumunda ekler.
+  3. Kapak ve parçalar `PUT` ile gelir: aynı anda 3 parça yüklenir, ağ hatasında bir parça 4 kez yeniden denenir.
+     Parçanın gövdesi Worker'ın belleğine alınmadan R2'ye akar. Uzunluğu tam olarak beklenen kadar olmalıdır (8 MiB,
+     son parça kalan kadar). `PUT` istekleri CSRF belirtecini `X-CSRF-Token` başlığında taşır; köken denetimi
+     bunlarda da yapılır.
+  4. `tamamla` parçaları birleştirir, dosyanın boyutunu ve MP4 olduğunu denetler. Sorunun eski videosunu silen ve
+     yenisini hazır yapan sorgular, işlem kaydıyla birlikte tek toplu işlemdedir.
+
+  Yükleme sürerken cevap formu gönderilmez, sayfadan çıkılmak istenince tarayıcı uyarır. **Vazgeç** yüklemeyi iptal
+  eder.
+- **Sunma:** Video `/video/<id>`, kapağı `/video/<id>/kapak` adresinden sunulur.
+  - Soru yayındaysa adres herkese açıktır. Yayında değilse (yalnız soran kişiye özel cevap, panelde önizleme) adres
+    yalnız imzalıyken açılır: HMAC'li, 6 saat geçerli, paylaşılan önbelleğe girmez, arama motorlarına kapalıdır.
+  - Video parça parça sunulur (`Range`, 206). İleri sarınca yalnız gereken bölüm iner. `If-None-Match` ile 304 döner;
+    `If-Range` da desteklenir.
+  - Yanıtlarda `Content-Security-Policy: default-src 'none'; sandbox` ve `nosniff` vardır.
+  - Sayfada tarayıcının kendi oynatıcısı kullanılır. Kapak varsa video, oynatılana kadar indirilmez (`preload="none"`).
+- **Depo ile veritabanı:** `uploading` durumundaki satır, dosyalarının "kullanılmazsa silinecek" işaretidir;
+  fotoğraflardaki `storage_trash` bekleme payının yerini tutar. Satır, depoya bir şey yazılmadan önce eklenir.
+  - Yükleme 6 saatte tamamlanmazsa 15 dakikalık bakım görevi (turda en çok 5) yüklemeyi iptal eder, kapağı siler ve
+    satırı kaldırır. R2 de yarım kalan yüklemeyi 7 günde kendisi siler.
+  - Silinen videonun dosyaları, silme sorgusuyla aynı toplu işlemde `storage_trash`'e işaretlenir.
+  - Soru silinince, istenmeyen işaretlenince, soran kişi sorusunu silince ve saklama süresi dolunca videosu da silinir.
+- **Cevabın tek içeriği:** Cevap yalnız bir videodan oluşabilir. O durumda video silinmez, çünkü cevap boş kalırdı.
+  Kural silme sorgusunun içinde denetlenir: aynı anda başka bir sekmede cevabın metni silinse de bozulmaz. Tersi de
+  korunur: metinsiz bir cevap kaydedilirken video aynı anda silinirse kayıt yazılmaz (409).
+- **Panel:** **Öğrenciler → Cevap videoları** (`/yonetim/videolar`) sayfasında depo göstergesi ve videoların listesi
+  vardır (en yeni, en eski ve en büyük sırasıyla), her videonun yanında **Sil** düğmesi durur. Soru ekranındaki
+  **Cevap videosu** alanında yükleme, ilerleme, önizleme ve **Videoyu sil** bulunur.
 
 ## Canlı yayın
 
@@ -471,6 +532,7 @@ veritabanı hiçbir an depoda olmayan bir dosyayı göstermez ve depoda sahipsiz
 - Bir değişiklik dosyayı gereksiz kılıyorsa (soru silindi, fotoğraf yayından kalktı) dosya aynı toplu işlemde
   "silinecek" diye işaretlenir; toplu işlem başarılı olduktan sonra depodan silinir. Silme başarısız olursa
   15 dakikada bir çalışan görev yeniden dener.
+- Cevap videolarında yeni dosyanın işareti, yükleme sürerken videonun kendi satırıdır (yukarıda: "Cevap videoları").
 
 **E-posta kuyruğu** (`src/lib/email.ts`). E-posta, onu doğuran değişiklikle aynı toplu işlemde kuyruğa yazılır,
 hemen gönderilmeye çalışılır, olmazsa artan aralıklarla (en çok 6 deneme, son aralık 12 saat) yeniden denenir.
@@ -554,11 +616,11 @@ stillerde sabit renk yoktur.
 
 ## Zamanlanmış görevler
 
-| Zaman                | Görev                                                                              |
-| -------------------- | ---------------------------------------------------------------------------------- |
-| Dakikada bir         | Canlı yayının durumu (yalnız yayın penceresinde YouTube'a tek istek; yukarıda)     |
-| 15 dakikada bir      | Bekleyen e-postaların gönderimi (tur başına 15), silinecek dosyaların silinmesi    |
-| Her gece 06:15 (TSİ) | YouTube oynatma listelerinin eşitlenmesi, saklama süresi dolan verilerin silinmesi |
+| Zaman                | Görev                                                                                                                                       |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| Dakikada bir         | Canlı yayının durumu (yalnız yayın penceresinde YouTube'a tek istek; yukarıda)                                                              |
+| 15 dakikada bir      | Bekleyen e-postaların gönderimi (tur başına 15), silinecek dosyaların silinmesi, yarıda kalan video yüklemelerinin temizliği (tur başına 5) |
+| Her gece 06:15 (TSİ) | YouTube oynatma listelerinin eşitlenmesi, saklama süresi dolan verilerin silinmesi                                                          |
 
 Workers ücretsiz planında tek bir çağrı en çok 50 veritabanı sorgusu (toplu işlem tek sorgu sayılır) ve 50 dış
 istek yapabilir. Görevler bu sınırların altında kalacak şekilde parça parça çalışır: kalan iş bir sonraki tura
@@ -569,7 +631,8 @@ kalır. YouTube eşitlemesi 50 videoluk her sayfa için iki sorgu yapar ve bir t
 - `test/unit`: saf işlevler (yapılandırma, şifreleme, CSRF, TOTP, görsel temizleme, Markdown, içerik filtresi, tema
   renklerinin kontrastı, canlı yayının durumu ve geri sayımı, canlı sorunun yüzdeleri ve denetimi, soru setinin
   sorusunun canlı soruya dönüşmesi ve geri sayımın yazısı, Kendini Dene'de yazılan cevabın karşılaştırılması ve sorunun
-  denetimi, deneme sınavının puanı, neti ve kalan süresi…).
+  denetimi, deneme sınavının puanı, neti ve kalan süresi, cevap videosunun parçalara yazılması ve bölünmesi, hedef
+  boyutu, `Range` başlığı, depo göstergesi…).
 - `test/integration`: gerçek Workers çalışma ortamında (Miniflare) uçtan uca istekler: soru gönderme, cevaplama, çakışma
   (409), depo tutarlılığı, saklama süreleri, YouTube eşitlemesinin sorgu ve istek sayıları, tema seçimi, önizleme ve
   önbellek, canlı yayın kayıtları ve dakikalık YouTube denetimi; canlı sohbet (gerçek WebSocket bağlantılarıyla:
@@ -581,7 +644,10 @@ kalır. YouTube eşitlemesi 50 videoluk her sayfa için iki sorgu yapar ve bir t
   bitince setin bitmesi, işlem kaydı); Kendini Dene (sayfalar ve menü, doğru cevabın sayfada olmaması, kategorinin
   ayarları, ilk cevabın sayılması, günlük sınırlar ve sayaçlar, yazma hatasında sonuç, betik kapalıyken sonuç sayfası,
   deneme sınavının cevaplarının birlikte değerlendirilmesi, neti ve sınırları, aynı anda gelen iki gönderim, panel,
-  saklama süreleri).
+  saklama süreleri); cevap videoları (parçalı yükleme ve tamamlama, boyut ve biçim denetimleri, başlıktaki belirteç ve
+  köken, depo sınırı, imzalı adresler, `Range` ve 304, yeni videonun eskisinin yerine geçmesi, cevabın tek içeriği
+  olan videonun korunması ve aynı anda iki sekme, soru silinince ve saklama süresi dolunca videonun silinmesi, yarıda
+  kalan yüklemenin temizliği).
 - `test/e2e`: Playwright ile gerçek tarayıcıda masaüstü ve telefon boyutunda: menüler, kitap bağlantıları, video
   oynatıcı, fotoğraflı soru, takip ve silme, yönetici girişi (TOTP kurulumu dahil), cevaplama ve yayınlama, tema
   önizlemesi ve seçimi, canlı yayın penceresi (cihaz saati yanlışken geri sayım, küçültme, düzen kayması, betik
@@ -591,5 +657,8 @@ kalır. YouTube eşitlemesi 50 videoluk her sayfa için iki sorgu yapar ve bir t
   ve başlığa sığması, duraklatma, kendiliğinden geçişte sayfanın kaymaması), Kendini Dene (ana sayfa şeridi, soruları
   tek tek çözme, sonuç özeti, kaldığı yerden devam, deneme sınavı: karışık sıra, soru numaraları, cevabı silme, onay
   penceresi, sonuç ve net, kaldığı yerden devam, süre dolması, kalan süre şeridinin soruyu örtmemesinin ölçülmesi;
-  betik kapalıyken çözme, panelde görselli soru ve istatistik, masaüstü menüsünün tek satıra sığması).
+  betik kapalıyken çözme, panelde görselli soru ve istatistik, masaüstü menüsünün tek satıra sığması), cevap videosu
+  (gerçek bir 1080p videonun tarayıcıda 720p'ye çevrilip yüklenmesi, kapak, oynatma bilgisinin başta olması, sitede
+  oynatma; çeviremeyen tarayıcıda küçültmeden yükleme, betik geç gelince seçimin kaybolmaması, uzun ya da video
+  olmayan dosya, silme; süren yüklemenin listedeki etiketinin hizası ve iptali).
 - `scripts/sohbet-yuk-testi.mjs`: canlı sohbetin ve canlı sorunun yük testi; elle çalıştırılır (yukarıda).

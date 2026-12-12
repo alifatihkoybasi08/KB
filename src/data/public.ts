@@ -117,6 +117,11 @@ export interface QuestionDetail extends QuestionSummary {
   answer_video_slug: string | null;
   answer_video_title: string | null;
   answer_video_thumb: string | null;
+  /** Hocanın yüklediği cevap videosu (answer_videos, hazır olan). */
+  upload_video_id: number | null;
+  upload_video_width: number | null;
+  upload_video_height: number | null;
+  upload_video_poster: number | null;
   answered_at: string | null;
   updated_at: string;
 }
@@ -404,12 +409,15 @@ export async function getPublishedQuestion(
       `SELECT ${QUESTION_SUMMARY_COLUMNS}, q.book_page, q.answer_video_start, q.answered_at, q.updated_at,
               b.slug AS book_slug, b.title AS book_title,
               v.youtube_id AS answer_youtube_id, v.slug AS answer_video_slug, v.title AS answer_video_title,
-              v.thumbnail_key AS answer_video_thumb
+              v.thumbnail_key AS answer_video_thumb,
+              av.id AS upload_video_id, av.width AS upload_video_width, av.height AS upload_video_height,
+              av.poster_key IS NOT NULL AS upload_video_poster
          FROM questions q
          LEFT JOIN exams e ON e.id = q.exam_id
          LEFT JOIN topics t ON t.id = q.topic_id
          LEFT JOIN books b ON b.id = q.book_id AND b.status = 'published'
          LEFT JOIN videos v ON v.id = q.answer_video_id
+         LEFT JOIN answer_videos av ON av.question_id = q.id AND av.status = 'ready'
         WHERE q.id = ? AND q.status = 'published'`,
     )
     .bind(id)

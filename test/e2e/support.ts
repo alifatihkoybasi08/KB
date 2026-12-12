@@ -36,7 +36,13 @@ export async function waitForFormDelay(openedAt: number): Promise<void> {
   if (remaining > 0) await new Promise((resolve) => setTimeout(resolve, remaining));
 }
 
-/** Öğrenci gibi soru gönderir; takip bağlantısını döner. */
+/**
+ * Öğrenci gibi soru gönderir; takip bağlantısını döner.
+ *
+ * Sunucu aynı bağlantıdan (IP) günde en çok 10 soru kabul eder (varsayılan ayar; silinen sorular sayılmaz) ve bütün
+ * testler 127.0.0.1'den gelir. Testler bu sınırı tam dolduruyor (iki projede 5'er soru): yeni bir test soru
+ * sordurursa son testler "çok sayıda soru gönderildi" ile düşer. Yeni test var olan bir testin sorusunu kullanmalı.
+ */
 export async function askQuestion(page: Page, text: string, options: { photo?: boolean } = {}): Promise<string> {
   await page.goto("/soru-sor");
   const openedAt = Date.now();

@@ -119,6 +119,26 @@ export function discardImageFilesStatements(
   );
 }
 
+/**
+ * answer_videos satırlarının dosyalarını (video ve kapak, UPLOADS'ta) hemen silinecek diye işaretleyen sorgular;
+ * satırları silen sorgudan ÖNCE, aynı toplu işlemde çalıştırılır. `where`, answer_videos üzerinde bir koşuldur.
+ */
+export function discardVideoFilesStatements(
+  db: D1Database,
+  where: SqlGuard,
+  nowMs = Date.now(),
+): D1PreparedStatement[] {
+  return (["video_key", "poster_key"] as const).map((column) =>
+    db
+      .prepare(
+        `INSERT INTO storage_trash (bucket, key, not_before)
+         SELECT 'uploads', ${column}, ? FROM answer_videos WHERE ${column} IS NOT NULL AND (${where.sql})
+         ${ON_CONFLICT} RETURNING bucket, key`,
+      )
+      .bind(nowIso(nowMs), ...where.params),
+  );
+}
+
 /** Toplu işlem sonuçlarından RETURNING bucket, key satırlarını toplar. */
 export function returnedObjects(results: readonly D1Result<unknown>[]): StoredObject[] {
   return results.flatMap((result) => (result.results ?? []) as StoredObject[]);

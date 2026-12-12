@@ -73,8 +73,9 @@ Sorunun üzerine tıklayın. Ekranın solunda (telefonda üstte) öğrencinin **
 3. **Sınav, konu, kitap, sayfa:** Sorunun sitede doğru süzgeçlerde görünmesi için seçin. Özellikle **konu** seçmek, öğrencilerin benzer soruları bulmasını kolaylaştırır.
 4. **Cevap:** Çözümünüzü yazın. Kalın, italik, madde işareti kullanabilirsiniz (bkz. 17. bölüm, “Yazı biçimlendirme”).
 5. **Çözüm fotoğrafları:** Kâğıda yazdığınız çözümün fotoğrafını ekleyebilirsiniz (en çok 3).
-6. **Videolu anlatım:** Bu soruyu bir videonuzda çözdüyseniz videoyu listeden seçin ve isterseniz başlangıç dakikasını yazın (örnek: 12:30). Video öğrenciye o dakikadan başlar.
-7. **Öğrenci fotoğrafları:** Öğrencinin sorusunun yanındaki her fotoğrafın altında **Yayında göster** kutusu vardır. Sorunun anlaşılması için gerekli fotoğrafları işaretleyin. İşaretlemediğiniz fotoğraflar sitede görünmez; yalnız siz ve soran öğrenci görür.
+6. **Cevap videosu:** Soruyu video çekerek de cevaplayabilirsiniz: alandaki dosya düğmesine basıp videoyu seçin (telefonda galeriden ya da kameradan). Video en çok 10 dakika olabilir. Site videoyu tarayıcınızda küçültür ve yükler; yükleme bitince “Video kaydedildi.” yazar ve video formda oynar. Ayrıntılar aşağıda, “Cevap videosu yüklemek” bölümünde.
+7. **Videolu anlatım:** Bu soruyu YouTube kanalınızdaki bir videoda çözdüyseniz videoyu listeden seçin ve isterseniz başlangıç dakikasını yazın (örnek: 12:30). Video öğrenciye o dakikadan başlar.
+8. **Öğrenci fotoğrafları:** Öğrencinin sorusunun yanındaki her fotoğrafın altında **Yayında göster** kutusu vardır. Sorunun anlaşılması için gerekli fotoğrafları işaretleyin. İşaretlemediğiniz fotoğraflar sitede görünmez; yalnız siz ve soran öğrenci görür.
 
 Sonra aşağıdaki düğmelerden birine basın:
 
@@ -87,6 +88,32 @@ Sonra aşağıdaki düğmelerden birine basın:
 
 **E-posta bildirimi:** Öğrenci soruyu gönderirken e-posta adresini bıraktıysa, soruyu ilk cevapladığınızda (ya da reddettiğinizde) ona otomatik bir e-posta gider. E-posta adresi bir kez kullanılır ve hemen silinir; panelde de görünmez. (Öğrencilere e-posta gönderimi sitenin kurulumunda kapatılmışsa soru formunda e-posta alanı hiç görünmez; öğrenciler cevabı takip bağlantısından izler.)
 
+### Cevap videosu yüklemek
+
+Cevap formundaki **Cevap videosu** alanından soruya kendi çektiğiniz bir videoyu eklersiniz. Video sitenin kendi deposunda durur; YouTube’a yüklemeniz, bağlantı kopyalamanız gerekmez.
+
+1. Alandaki dosya düğmesine basıp videoyu seçin. Video en çok **10 dakika** olabilir; daha uzun video yüklenmez, ekranda videonun süresi yazar.
+2. Site videoyu tarayıcınızda küçültür (720p) ve parça parça yükler. Ekranda sırayla “Video küçültülüyor…” ve “Video yükleniyor…” yazar; çubuk ilerlemeyi gösterir. 10 dakikalık bir video, cihaza ve bağlantıya göre birkaç dakika sürer.
+3. Yükleme bitince “Video kaydedildi.” yazar ve video formun içinde oynar. **Cevap formunu ayrıca kaydetmeniz gerekmez:** video soruya kaydedilmiştir.
+
+- **Video sitede ne zaman görünür?** Soruyu **Cevapla ve sitede yayınla** ile cevapladığınızda sitede herkes görür; **Yalnız soran kişiye cevapla** ile cevapladığınızda yalnız soran öğrenci takip bağlantısından görür. Soru zaten yayındaysa video yüklenir yüklenmez sitede de görünür.
+- **Yalnız videoyla cevap:** Cevap alanını boş bırakıp yalnız videoyla cevap verebilirsiniz.
+- **Videoyu değiştirmek:** Yeni bir video seçin; site onay sorar. Yenisi yüklenince eskisi kendiliğinden silinir: bir soruda bir video olur.
+- **Videoyu silmek:** Videonun yanındaki **Videoyu sil**e basın. Video sitedeki cevaptan da kalkar; cevabın metni ve fotoğrafları yerinde kalır. Cevap yalnız videodan oluşuyorsa video silinmez (cevap boş kalırdı): önce cevaba metin ya da çözüm fotoğrafı ekleyip kaydedin.
+- **Yükleme sürerken** sayfayı kapatmayın. Bu sırada cevap formu kaydedilmez; ekranda “Video yükleniyor. Yükleme bitince ya da Vazgeç'e basınca kaydedebilirsiniz.” yazar. Yüklemeden vazgeçmek için **Vazgeç**e basın.
+- **Hangi tarayıcı?** Bilgisayarda Chrome ya da Edge, telefonda güncel Chrome (Android) ya da Safari (iPhone) ile yükleyin. Tarayıcı videoyu küçültemiyorsa ve video zaten uygun biçimdeyse olduğu gibi yüklenir; değilse ekranda “Videoyu bilgisayarda Chrome ya da Edge ile yüklemeyi deneyin.” yazar.
+- Telefonun videoya eklediği konum ve cihaz bilgileri yüklenmeden önce silinir.
+
+### Cevap videoları ve depo alanı
+
+Sol menüde **Öğrenciler → Cevap videoları** sayfasında yüklediğiniz bütün videolar listelenir: hangi soruya ait olduğu, süresi, boyutu, yüklenme tarihi ve sorunun durumu. **En yeni**, **En eski** ve **En büyük** sekmeleriyle sıralayabilirsiniz.
+
+Sayfanın üstündeki **Depo** kutusu sitenin depolama alanını gösterir (örnek: “10 GB'ın 1,25 GB'ı kullanılıyor; 8,75 GB boş.”). Bu alan ücretsizdir ve sitedeki bütün dosyalar (videolar, kapakları, fotoğraflar) buna sayılır. 720p’ye küçültülen 10 dakikalık bir video yaklaşık 160 MB yer tutar; 10 GB’a yaklaşık 60 tane 10 dakikalık video sığar. Soru ekranındaki video alanının altında da boş alan yazar.
+
+- Alanın %80’i dolunca kutu uyarır. Alan dolunca yeni video yüklenmez; site ücret ödemenizi gerektirecek bir şey yapmaz.
+- **Yer açmak için** eski videoları silin: listede videonun yanındaki **Sil**e basın. Silinen video sitedeki cevaptan da kalkar, cevabın metni ve fotoğrafları kalır. Silinen video geri getirilemez. Belirli aralıklarla (örneğin dönem sonunda) eski videoları temizlemeniz önerilir.
+- Bir soru silinince ya da istenmeyen olarak işaretlenince videosu da silinir.
+
 ### Yayındaki bir soruyu düzeltmek
 
 Yayında bir soruyu açın, değiştirin ve yeniden **Cevapla ve sitede yayınla**ya basın. Sitedeki sayfa güncellenir. Öğrenciye ikinci bir e-posta gitmez.
@@ -96,8 +123,8 @@ Yayında bir soruyu açın, değiştirin ve yeniden **Cevapla ve sitede yayınla
 Formun altındaki kırmızı çizgili bölümde:
 
 - **Yayından kaldır:** Soru sitede görünmez olur ama öğrenci cevabı görmeye devam eder (soru “Özel cevap” olur).
-- **İstenmeyen olarak işaretle:** Reklam, hakaret gibi kötüye kullanım için. Fotoğraflar hemen silinir.
-- **Kalıcı olarak sil:** Soru, fotoğrafları ve cevabı geri dönüşsüz silinir.
+- **İstenmeyen olarak işaretle:** Reklam, hakaret gibi kötüye kullanım için. Fotoğrafları ve videosu hemen silinir.
+- **Kalıcı olarak sil:** Soru, fotoğrafları, videosu ve cevabı geri dönüşsüz silinir.
 
 ### Ziyaretçi oyları
 
@@ -537,6 +564,9 @@ Yalnız JPEG, PNG ve WebP kabul edilir; dosya en çok 10 MB olabilir. iPhone fot
 
 **Form hata verince seçtiğim fotoğraf kayboldu.**
 Tarayıcılar güvenlik gereği seçilen dosyayı sayfa yenilendiğinde hatırlamaz. Hatayı düzelttikten sonra fotoğrafı yeniden seçin.
+
+**Cevap videosu yüklenmiyor.**
+Nedeni video alanında yazar. Sık nedenler: video 10 dakikadan uzun (kısaltıp yeniden seçin); depo dolu (**Öğrenciler → Cevap videoları** sayfasından eski videoları silin); tarayıcı videoyu çeviremiyor (bilgisayarda Chrome ya da Edge ile deneyin); bağlantı koptu (videoyu yeniden seçin, yükleme baştan başlar). Yarıda kalan yükleme yer kaplamaz: en geç yaklaşık 6 saat sonra kendiliğinden silinir.
 
 **Bir öğrenci takip bağlantısını kaybetmiş.**
 Takip bağlantısı yalnız öğrencide olan gizli bir anahtardır; sitede bir kopyası yoktur (öğrencinin gizliliği için). Öğrenci aynı tarayıcıdan **Sorularım** sayfasına bakabilir. Bulamazsa sorusunu yeniden göndermesini isteyin. Soru herkese açık yayınlandıysa Soru-Cevap sayfasında da bulabilir.

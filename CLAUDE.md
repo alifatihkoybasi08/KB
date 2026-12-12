@@ -105,9 +105,9 @@ Bu durumda ya `npm install -g npm@11` ile npm'i güncelleyin ya da araçları do
 - **Ders notları yapılıyor.** Depo sahibinin isteği (10 Aralık): hocanın ders notları sitede spiral defter görünümünde
   okunur; indirme, kopyalama ve yazdırma kapalıdır. Bölüm menüde ve ana sayfada (Kendini Dene şeridinin yarısında) yer
   alır. İş `claude/exciting-darwin-sqy5ln` dalında yürüyor. Kararlar, tasarım ve nerede kalındığı o daldaki
-  `docs/DURUM-DERS-NOTLARI.md` dosyasında. Bu işin göçü canlıda değil. `0007` numarası `main`'de deneme sınavına
-  verildi (12 Aralık, `0007_deneme_sinavi.sql`); bu iş kendi göçünü (`0007_ders_notlari.sql`) `main`'deki sıradaki
-  numaraya taşır.
+  `docs/DURUM-DERS-NOTLARI.md` dosyasında. Bu işin göçü canlıda değil. `0007` ve `0008` numaraları `main`'de deneme
+  sınavına (`0007_deneme_sinavi.sql`) ve cevap videolarına (`0008_video_cevap.sql`) verildi (12 Aralık); bu iş kendi
+  göçünü (`0007_ders_notlari.sql`) `main`'deki sıradaki numaraya (`0009`) taşır.
 - **Soru setleri (canlı yayın) yapıldı.** Depo sahibinin isteği (10 Aralık): hoca yayından önce panelde soru setleri
   hazırlar (**Canlı yayın → Soru setleri**, **Set soruları**). Yayında Canlı sohbet ekranında seti seçip "Sırayla ver"
   der, sorular sırayla gelir: sette süre varsa kendiliğinden (izleyici kalan süreyi görür), yoksa "Sıradaki soru"
@@ -115,12 +115,15 @@ Bu durumda ya `npm install -g npm@11` ile npm'i güncelleyin ya da araçları do
   setleri" bölümünde. 10 Aralık'ta canlıya alındı (göç `0006` koddan önce; kurulum kaydında "Yayından sonraki
   değişiklikler"). Depo sahibi 11 Aralık'ta canlıda bir set (4 soru) hazırlayıp bir deneme yayınında sırayla verdi;
   deneme yayını sonra silindi, set panelde duruyor (İşlem kaydı).
-- **Video ile cevap (5. aşama) yapılacak.** İstek ve araştırma
-  [docs/ASAMA-5-VIDEO-CEVAP.md](docs/ASAMA-5-VIDEO-CEVAP.md) dosyasında. Depo sahibi videoyu YouTube'a elle yükleyip
-  bağlantıyı panele yapıştırmayı hoca için külfetli buldu; panelde tek düğmeyle yükleme araştırıldı (bölüm 4). Depo
-  sahibi 12 Aralık'ta sitenin kendi deposunu (R2, bölüm 4.1) seçti. Kararları: video en çok 10 dakika; panel
-  kullanılan ve kalan depolama alanını (R2'nin ücretsiz 10 GB'ı) gösterir, hoca eski videoları silerek yer açar;
-  güvenlik ve performans sorunu olmamalı.
+- **Video ile cevap (5. aşama) yapıldı.** Depo sahibinin isteği (10 Aralık): hoca Soru-Cevap'ta bir soruya video ile
+  cevap verir; panelde tek düğmeyle yükler. Depo sahibi 12 Aralık'ta sitenin kendi deposunu (R2) seçti. Kararları:
+  video en çok 10 dakika; panel kullanılan ve kalan depolama alanını (R2'nin ücretsiz 10 GB'ı) gösterir, hoca eski
+  videoları silerek yer açar (**Öğrenciler → Cevap videoları**); güvenlik ve performans sorunu olmamalı. Alan dolunca
+  yükleme durur, site ücret yazmaz. Video tarayıcıda 720p H.264'e çevrilir (Mediabunny) ve parçalar hâlinde kapalı
+  `UPLOADS` kovasına yüklenir; Worker sunar. Kurallar [docs/MIMARI.md](docs/MIMARI.md) "Cevap videoları" bölümünde.
+  12 Aralık'ta canlıya alındı (göç `0008` koddan önce; kurulum kaydında "Yayından sonraki değişiklikler"). Gerçek
+  telefonda (iPhone'da Safari, Android'de Chrome) yükleme denenmedi: Claude'un ortamında yalnız Chromium var. Depo
+  sahibi ya da hoca bir kez denemeli; sorun çıkarsa ekrandaki uyarı ve cihaz/tarayıcı sürümü yeterli.
 - **Kendini Dene.** 4. aşama 10 Aralık'ta, deneme sınavı türü 12 Aralık'ta canlıya alındı (kurulum kaydında "Yayından
   sonraki değişiklikler"). Canlıdaki örnek soruları depo sahibi kendi soruları gelince silecek; onaysız silinmez.
   Deneme sınavı süreli olabilir; doğru cevaplar ve puan sınav bitince görünür. Kurallar [docs/MIMARI.md](docs/MIMARI.md)

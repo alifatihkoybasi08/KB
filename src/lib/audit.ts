@@ -23,6 +23,7 @@ export const AUDIT_ENTITY_LABELS = {
   quiz_questions: "Kendini Dene sorusu",
   question_sets: "Soru seti",
   question_set_items: "Set sorusu",
+  answer_videos: "Cevap videosu",
 } as const;
 
 export type AuditEntity = keyof typeof AUDIT_ENTITY_LABELS;
@@ -93,4 +94,6 @@ export const AUDIT_LABELS: Record<string, string> = {
   "live.set_end": "Soru seti bitti",
   "live.set_stop": "Soru seti panelden bitirildi",
   "quiz.reset_stats": "Kendini Dene sorusunun istatistiği sıfırlandı",
+  "video.upload": "Cevap videosu yüklendi",
+  "video.delete": "Cevap videosu silindi",
 };

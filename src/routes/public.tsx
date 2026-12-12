@@ -35,6 +35,7 @@ import { HttpError } from "../lib/http.ts";
 import { markdownToText } from "../lib/markdown.ts";
 import { mediaUrl } from "../lib/media.ts";
 import { purgePages } from "../lib/page-cache.ts";
+import { answerVideoPath } from "../lib/videos.ts";
 import { submitContact } from "../services/contact.ts";
 import {
   deleteQuestionByToken,
@@ -460,6 +461,15 @@ function publicThread(
             start: q.answer_video_start,
           }
         : null,
+      upload:
+        q.upload_video_id !== null
+          ? {
+              src: answerVideoPath(q.upload_video_id, "video"),
+              poster: q.upload_video_poster ? answerVideoPath(q.upload_video_id, "poster") : null,
+              width: q.upload_video_width ?? 1280,
+              height: q.upload_video_height ?? 720,
+            }
+          : null,
     },
   };
 }
@@ -729,6 +739,7 @@ function trackThread(question: TrackedQuestion): ThreadData {
                 start: question.answer_video_start,
               }
             : null,
+          upload: question.upload,
         }
       : null,
   };

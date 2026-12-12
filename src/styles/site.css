@@ -1510,6 +1510,17 @@ p {
   font-weight: 700;
 }
 
+/* Hocanın panelden yüklediği video: tarayıcının oynatıcısı, YouTube oynatıcısıyla aynı çerçevede. Dikey video
+   ekranı taşmasın diye yükseklik sınırlı; görüntü çerçeveye sığar. */
+.qa-video__file {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 80vh;
+  border-radius: var(--radius);
+  background: var(--ink-deep);
+}
+
 .question-head {
   margin-bottom: 20px;
 }

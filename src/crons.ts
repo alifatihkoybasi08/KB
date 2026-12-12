@@ -10,7 +10,10 @@
  */
 export const LIVE_CRON = "* * * * *";
 
-/** Her 15 dakikada bir: kuyruklar (bekleyen e-postaların gönderimi, silinecek dosyaların depodan silinmesi). */
+/**
+ * Her 15 dakikada bir: kuyruklar (bekleyen e-postaların gönderimi, silinecek dosyaların depodan silinmesi, yarıda kalan
+ * video yüklemelerinin temizliği).
+ */
 export const QUEUE_CRON = "*/15 * * * *";
 
 /** Her gün 03:15 UTC (06:15 TSİ): saklama süresi dolan kayıtların temizliği ve YouTube eşitlemesi. */

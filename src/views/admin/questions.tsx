@@ -1,5 +1,6 @@
 // Yönetim: soru listesi ve cevaplama ekranı.
 
+import { ASSETS } from "../../generated/assets.ts";
 import { formatClock, formatDateTime, formatNumber, formatShortDateTime } from "../../lib/format.ts";
 import type { AdminImageRow, AdminQuestionRow } from "../../services/answers.ts";
 import { LIMITS } from "../../shared/limits.ts";
@@ -7,6 +8,7 @@ import { type QuestionStatus, STATUS_ADMIN_LABELS } from "../../shared/status.ts
 import { excerpt } from "../../shared/text.ts";
 import { SelectField, TextAreaField, TextField } from "../public/components.tsx";
 import { AdminPagination, CsrfField, EmptyRow, StatusBadge } from "./layout.tsx";
+import { type AdminVideo, VideoDeleteForm, VideoField } from "./videos.tsx";
 
 export interface AdminQuestionListItem {
   id: number;
@@ -128,6 +130,8 @@ export function QuestionEditView(props: {
   csrf: string;
   question: AdminQuestionRow;
   images: (AdminImageRow & { src: string })[];
+  /** Panelden yüklenen cevap videosu (src/views/admin/videos.tsx). */
+  video: AdminVideo | null;
   exams: Option[];
   topics: Option[];
   books: Option[];
@@ -392,6 +396,8 @@ export function QuestionEditView(props: {
             {errors.answer_images ? <p class="field__error">{errors.answer_images}</p> : null}
           </div>
 
+          {closed ? null : <VideoField csrf={props.csrf} questionId={question.id} video={props.video} />}
+
           <div class="form-grid">
             <SelectField
               name="video_id"
@@ -480,7 +486,7 @@ export function QuestionEditView(props: {
                 type="submit"
                 name="islem"
                 value="spam"
-                data-confirm="Soru istenmeyen olarak işaretlensin ve fotoğrafları silinsin mi?"
+                data-confirm="Soru istenmeyen olarak işaretlensin; fotoğrafları ve videosu silinsin mi?"
               >
                 İstenmeyen olarak işaretle
               </button>
@@ -493,13 +499,19 @@ export function QuestionEditView(props: {
               type="submit"
               name="islem"
               value="sil"
-              data-confirm="Soru, fotoğrafları ve cevabı kalıcı olarak silinsin mi? Bu işlem geri alınamaz."
+              data-confirm="Soru, fotoğrafları, videosu ve cevabı kalıcı olarak silinsin mi? Bu işlem geri alınamaz."
             >
               Kalıcı olarak sil
             </button>
           </form>
         </div>
       </div>
+      {closed ? null : (
+        <>
+          <VideoDeleteForm csrf={props.csrf} questionId={question.id} />
+          <script type="module" src={ASSETS.videoJs} />
+        </>
+      )}
     </div>
   );
 }

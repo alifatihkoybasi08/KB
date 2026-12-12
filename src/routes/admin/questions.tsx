@@ -28,6 +28,7 @@ import {
   requireAdmin,
   text,
 } from "./support.tsx";
+import { adminVideoFor } from "./videos.tsx";
 
 export const questionRoutes = new Hono<AppEnv>();
 
@@ -99,7 +100,7 @@ async function editPage(
   const db = c.env.DB;
   const loaded = await loadAdminQuestion(db, id);
   if (!loaded) throw new HttpError(404, "Soru bulunamadı; silinmiş olabilir.");
-  const { question, images } = loaded;
+  const { question, images, video } = loaded;
   const [exams, topics, books, videos, book] = await db.batch<unknown>([
     db.prepare("SELECT id AS value, name AS label FROM exams ORDER BY sort_order, id"),
     db.prepare("SELECT id AS value, name AS label FROM topics ORDER BY sort_order, id"),
@@ -116,9 +117,10 @@ async function editPage(
       value: String(row.value),
       label: row.label,
     }));
-  const withUrls = await Promise.all(
-    images.map(async (image) => ({ ...image, src: await signedImageUrl(c.var.config, image.id) })),
-  );
+  const [withUrls, adminVideo] = await Promise.all([
+    Promise.all(images.map(async (image) => ({ ...image, src: await signedImageUrl(c.var.config, image.id) }))),
+    video ? adminVideoFor(c, video) : null,
+  ]);
   return renderAdmin(
     c,
     {
@@ -135,6 +137,7 @@ async function editPage(
       csrf={admin.csrf}
       question={question}
       images={withUrls}
+      video={adminVideo}
       exams={toOptions(exams)}
       topics={toOptions(topics)}
       books={toOptions(books)}

@@ -1,10 +1,11 @@
 // Görseller, "Sorularım" durum sorgusu, site simgeleri, ana ekran bilgisi, robots.txt ve site haritası.
-import { Hono } from "hono";
+import { type Context, Hono } from "hono";
 import { sitemapEntries } from "../data/public.ts";
 import { ASSETS } from "../generated/assets.ts";
 import { HttpError } from "../lib/http.ts";
 import { serveMedia, serveUpload, verifyImageSignature } from "../lib/media.ts";
 import { loadSettings } from "../lib/settings.ts";
+import { findServableVideo, serveVideoFile, type VideoFile, verifyVideoSignature } from "../lib/videos.ts";
 import { WEB_MANIFEST_PATH, WEB_MANIFEST_TYPE, webManifest } from "../lib/web-manifest.ts";
 import { statusesForTokens } from "../services/questions.ts";
 import { LIVE_PATH } from "../shared/live.ts";
@@ -29,6 +30,27 @@ siteRoutes.get("/gorsel/:id{[0-9]{1,12}}", async (c) => {
   if (!row) throw new HttpError(404);
   return serveUpload(c, row.upload_key);
 });
+
+// Cevap videoları (src/lib/videos.ts): soru yayındaysa herkese, değilse yalnız imzalı adresle (takip sayfası, panel).
+async function videoFile(c: Context<AppEnv>, file: VideoFile): Promise<Response> {
+  const id = Number(c.req.param("id"));
+  const expires = c.req.query("e");
+  const signature = c.req.query("s");
+  if (expires !== undefined || signature !== undefined) {
+    if (!(await verifyVideoSignature(c.var.config, id, expires, signature))) {
+      throw new HttpError(403, "Bağlantının süresi dolmuş. Sayfayı yenileyip tekrar deneyin.");
+    }
+    const video = await findServableVideo(c.env.DB, id);
+    if (!video) throw new HttpError(404);
+    return serveVideoFile(c, video, file, false);
+  }
+  const video = await findServableVideo(c.env.DB, id);
+  if (video?.question_status !== "published") throw new HttpError(404);
+  return serveVideoFile(c, video, file, true);
+}
+
+siteRoutes.get("/video/:id{[0-9]{1,12}}", (c) => videoFile(c, "video"));
+siteRoutes.get("/video/:id{[0-9]{1,12}}/kapak", (c) => videoFile(c, "poster"));
 
 const MAX_TOKENS = 30;
 

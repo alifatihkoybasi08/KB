@@ -36,6 +36,8 @@ export interface ThreadData {
     answeredAt: string | null;
     images: ThreadImage[];
     video: { youtubeId: string; title: string; thumbnailKey: string | null; start: number | null } | null;
+    /** Hocanın panelden yüklediği video: sitenin içinde, tarayıcının kendi oynatıcısıyla. */
+    upload: { src: string; poster: string | null; width: number; height: number } | null;
   } | null;
 }
 
@@ -107,6 +109,24 @@ export function QaThread(props: { config: AppConfig; teacherName: string; thread
           </div>
           {answer.markdown ? <Markdown source={answer.markdown} class="qa-bubble__text" /> : null}
           <ImageGrid images={answer.images} label="Çözüm fotoğrafı" />
+          {answer.upload ? (
+            <div class="qa-video">
+              <p class="qa-video__label">Videolu anlatım</p>
+              {/* Kapak varsa video oynatılana kadar indirilmez; yoksa ilk karesi için yalnız başı istenir. */}
+              {/* biome-ignore lint/a11y/useMediaCaption: Hocanın yüklediği videoların altyazı dosyası yok; cevabın metni sayfada. */}
+              <video
+                class="qa-video__file"
+                src={answer.upload.src}
+                poster={answer.upload.poster ?? undefined}
+                width={answer.upload.width}
+                height={answer.upload.height}
+                preload={answer.upload.poster ? "none" : "metadata"}
+                controls
+                playsinline
+                aria-label="Videolu anlatım"
+              />
+            </div>
+          ) : null}
           {answer.video ? (
             <div class="qa-video">
               <p class="qa-video__label">

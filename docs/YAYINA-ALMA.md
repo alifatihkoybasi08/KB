@@ -520,22 +520,24 @@ npx wrangler tail --env production
 
 Ücretsiz plan sınırları ve aşıldığında ne olduğu:
 
-| Kaynak            | Ücretsiz sınır                                                            | Aşılırsa                                            |
-| ----------------- | ------------------------------------------------------------------------- | --------------------------------------------------- |
-| Worker istekleri  | Günde 100.000 (stil, betik, yazı tipi gibi statik dosyalar sayılmaz)      | O gün (UTC gece yarısına kadar) hata sayfası (1027) |
-| Worker işlemci    | İstek başına 10 ms (veritabanını ve ağı beklemek sayılmaz)                | O istek hata verir (1102)                           |
-| D1                | Günde 5 milyon satır okuma, 100.000 satır yazma; veritabanı başına 500 MB | Sorgular UTC gece yarısına kadar hata verir         |
-| R2                | 10 GB; ayda 1 milyon yazma ve 10 milyon okuma işlemi                      | Aşan kısım ücretlendirilir (çok düşük)              |
-| Zamanlanmış görev | Hesap başına 5 tetikleyici; bu site 3 tanesini kullanır                   | Yayın komutu hata verir                             |
+| Kaynak            | Ücretsiz sınır                                                            | Aşılırsa                                                                                          |
+| ----------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| Worker istekleri  | Günde 100.000 (stil, betik, yazı tipi gibi statik dosyalar sayılmaz)      | O gün (UTC gece yarısına kadar) hata sayfası (1027)                                               |
+| Worker işlemci    | İstek başına 10 ms (veritabanını ve ağı beklemek sayılmaz)                | O istek hata verir (1102)                                                                         |
+| D1                | Günde 5 milyon satır okuma, 100.000 satır yazma; veritabanı başına 500 MB | Sorgular UTC gece yarısına kadar hata verir                                                       |
+| R2                | 10 GB; ayda 1 milyon yazma ve 10 milyon okuma işlemi                      | Aşan kısım ücretlendirilir (çok düşük). Depo 10 GB'a ulaşınca site yeni cevap videosu kabul etmez |
+| Zamanlanmış görev | Hesap başına 5 tetikleyici; bu site 3 tanesini kullanır                   | Yayın komutu hata verir                                                                           |
 
-Bu sitenin beklenen trafiği bu sınırların çok altındadır. Herkese açık sayfalar önbellekten sunulduğu için
-veritabanı okuması ziyaretçi sayısıyla doğru orantılı artmaz. Planlı bir canlı yayın varken ana sayfayı ya da
-yayın sayfasını açan her ziyaretçi, saati öğrenmek için önbelleğe alınmayan küçük bir istek yapar (açılışta bir,
-sayfa açık ve görünür kaldıkça planlı yayında 15, canlı yayında 5 dakikada bir); 1.000 kişinin bir saat açık
-tuttuğu bir yayın sayfası yaklaşık 13.000 istek eder; sohbet bağlantısı açıkken bu sorgu yapılmaz (saat ve durum
-bağlantıdan gelir). Dakikalık canlı yayın görevi günde 1.440 istek sayılır. Zamanlanmış görevler de parça parça
-çalışarak tek çağrıdaki sorgu ve dış istek sınırlarının (50) altında kalır. Grafiklerde 1102 hataları ya da
-günlük sınıra yaklaşma görülürse Workers Paid planına geçmek (aylık 5 ABD doları) bu sınırları büyütür.
+Bu sitenin beklenen trafiği bu sınırların çok altındadır. Herkese açık sayfalar önbellekten sunulduğu için veritabanı
+okuması ziyaretçi sayısıyla doğru orantılı artmaz. Planlı bir canlı yayın varken ana sayfayı ya da yayın sayfasını açan
+her ziyaretçi, saati öğrenmek için önbelleğe alınmayan küçük bir istek yapar (açılışta bir, sayfa açık ve görünür
+kaldıkça planlı yayında 15, canlı yayında 5 dakikada bir); 1.000 kişinin bir saat açık tuttuğu bir yayın sayfası
+yaklaşık 13.000 istek eder; sohbet bağlantısı açıkken bu sorgu yapılmaz (saat ve durum bağlantıdan gelir). Dakikalık
+canlı yayın görevi günde 1.440 istek sayılır. Cevap videosu izlenirken tarayıcı videoyu parça parça ister: bir izleme
+birkaç istektir, ileri sarmak yeni bir istek açar; video R2'den okunduğu gibi Worker'dan akar ve neredeyse hiç işlemci
+süresi harcamaz. Zamanlanmış görevler de parça parça çalışarak tek çağrıdaki sorgu ve dış istek sınırlarının (50)
+altında kalır. Grafiklerde 1102 hataları ya da günlük sınıra yaklaşma görülürse Workers Paid planına geçmek (aylık 5 ABD
+doları) bu sınırları büyütür.
 
 ### Canlı sohbet ve ücretsiz plan
 

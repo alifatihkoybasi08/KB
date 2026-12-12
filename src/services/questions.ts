@@ -15,12 +15,14 @@ import { signedImageUrl } from "../lib/media.ts";
 import type { Settings } from "../lib/settings.ts";
 import {
   discardImageFilesStatements,
+  discardVideoFilesStatements,
   forgetStatements,
   purge,
   reserve,
   returnedObjects,
   type StoredObject,
 } from "../lib/storage.ts";
+import { abortVideoUploads, questionVideoUploads, signedVideoUrl } from "../lib/videos.ts";
 import { createContentFilter } from "../shared/content-filter.ts";
 import { CONTENT_FILTER_DATA } from "../shared/content-filter-data.ts";
 import { CONSENT_VERSION, LIMITS } from "../shared/limits.ts";
@@ -316,6 +318,8 @@ export interface TrackedQuestion {
   video_title: string | null;
   video_thumb: string | null;
   images: { id: number; kind: "question" | "answer"; width: number; height: number; src: string }[];
+  /** Hocanın yüklediği cevap videosu: imzalı (süreli) adreslerle. */
+  upload: { src: string; poster: string | null; width: number; height: number } | null;
 }
 
 export async function findQuestionByToken(
@@ -329,14 +333,24 @@ export async function findQuestionByToken(
     `SELECT q.id, q.status, q.body, q.nickname, q.show_nickname, q.slug, q.answer_md, q.answer_video_start,
             q.rejection_reason, q.created_at, q.answered_at, q.book_page,
             b.slug AS book_slug, b.title AS book_title,
-            v.youtube_id AS video_youtube_id, v.title AS video_title, v.thumbnail_key AS video_thumb
+            v.youtube_id AS video_youtube_id, v.title AS video_title, v.thumbnail_key AS video_thumb,
+            av.id AS upload_id, av.width AS upload_width, av.height AS upload_height,
+            av.poster_key IS NOT NULL AS upload_poster
        FROM questions q
        LEFT JOIN books b ON b.id = q.book_id AND b.status = 'published'
        LEFT JOIN videos v ON v.id = q.answer_video_id
+       LEFT JOIN answer_videos av ON av.question_id = q.id AND av.status = 'ready'
       WHERE q.tracking_hash = ?`,
   )
     .bind(trackingHash)
-    .first<Omit<TrackedQuestion, "images">>();
+    .first<
+      Omit<TrackedQuestion, "images" | "upload"> & {
+        upload_id: number | null;
+        upload_width: number | null;
+        upload_height: number | null;
+        upload_poster: number | null;
+      }
+    >();
   if (!question) return null;
   const images = await env.DB.prepare(
     "SELECT id, kind, width, height FROM question_images WHERE question_id = ? ORDER BY kind DESC, sort_order, id",
@@ -346,7 +360,17 @@ export async function findQuestionByToken(
   const withUrls = await Promise.all(
     images.results.map(async (image) => ({ ...image, src: await signedImageUrl(config, image.id) })),
   );
-  return { ...question, images: withUrls };
+  const { upload_id, upload_width, upload_height, upload_poster, ...rest } = question;
+  const upload =
+    upload_id !== null
+      ? {
+          src: await signedVideoUrl(config, upload_id, "video"),
+          poster: upload_poster ? await signedVideoUrl(config, upload_id, "poster") : null,
+          width: upload_width ?? 1280,
+          height: upload_height ?? 720,
+        }
+      : null;
+  return { ...rest, images: withUrls, upload };
 }
 
 /** Soran kişinin kendi sorusunu silmesi (KVKK: silme hakkı). Fotoğraflar depodan da silinir. */
@@ -362,9 +386,12 @@ export async function deleteQuestionByToken(
     .bind(trackingHash)
     .first<{ id: number; status: QuestionStatus; slug: string }>();
   if (!question) return { deleted: false, wasPublic: false, path: null };
+  const uploads = await questionVideoUploads(db, question.id);
   const results = await db.batch([
-    // Önce bütün fotoğraflar "silinecek" diye işaretlenir (aynı işlemde), sonra satırlar silinir.
+    // Önce bütün fotoğraflar ve cevap videoları "silinecek" diye işaretlenir (aynı işlemde), sonra satırlar silinir
+    // (question_images ve answer_videos soruyla birlikte silinir: ON DELETE CASCADE).
     ...discardImageFilesStatements(db, { sql: "question_id = ?", params: [question.id] }, "all"),
+    ...discardVideoFilesStatements(db, { sql: "question_id = ?", params: [question.id] }),
     db.prepare("DELETE FROM email_outbox WHERE question_id = ? AND status IN ('pending', 'stored')").bind(question.id),
     db.prepare("DELETE FROM questions WHERE id = ?").bind(question.id),
     auditStatement(
@@ -377,7 +404,8 @@ export async function deleteQuestionByToken(
       PREVIOUS_CHANGED,
     ),
   ]);
-  await purge(env, returnedObjects(results.slice(0, 2)));
+  await purge(env, returnedObjects(results.slice(0, 4)));
+  await abortVideoUploads(env, uploads);
   const wasPublic = question.status === "published";
   return {
     deleted: true,
