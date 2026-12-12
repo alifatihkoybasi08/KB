@@ -16,6 +16,10 @@ anılır: **iletişim adresi** (alan adının Google Workspace'teki adresi) ve *
 | Kurulum token'ı                           | `kadirbasar-kurulum`, 7 Ocak 2027'de sona erer. Claude'un bulut ortamında ağ gizli değeri olarak durur; yeni token oluşturma yetkisi yoktur. Kurulum bitince silinir. |
 | GitHub deposu                             | `alifatihkoybasi08/KB`, şimdilik herkese açık. Cloudflare'in GitHub uygulaması (Cloudflare Workers and Pages) depoya erişir.                                          |
 
+Claude'un bulut ortamı 12 Aralık 2026'dan beri "KB" adlı kişisel ortamdır: ağ kısıtlı (paket kayıtları, MCP sunucuları,
+`kadirbasar.com`, `www.kadirbasar.com`, `dns.google`), kurulum betiği npm 11'i kurar ve depoda `npm ci` çalıştırır.
+Kurulum token'ı bu ortamda `api.cloudflare.com` için ağ gizli değeri olarak durur; ortam değişkeni olarak girilmedi.
+
 ## Yayın: Workers Builds
 
 9 Aralık 2026'da bağlandı. `main` dalına her gönderim `kadirbasar-production` Worker'ına yayınlanır.
@@ -298,6 +302,22 @@ panelden girilmiş gibidir: her biri için **İşlem kaydı**'nda bir "Kayıt ek
     açılması (yerleştirme izni) buradan denetlenemedi. Depo sahibi aynı akşam deneme yayınına herkese açık bir YouTube
     canlı yayınının bağlantısını verdi; oynatıcı sitede 4–5 saat sorunsuz oynadı. Hocanın kendi kanalındaki
     yerleştirme izni ilk gerçek ya da liste dışı deneme yayınında görülür.
+- **Panel formları ve telefon menüsü (12 Aralık 2026 12.04, `3f253b6`, derleme `96914b42`):**
+  - Telefondaki açılır menüden sosyal medya simgeleri kaldırıldı (depo sahibinin kararı); simgeler alt bilgide duruyor.
+    Masaüstü üst menüde simge zaten yoktu.
+  - Depo sahibinin bildirdiği hata: set sorusu formunda A şıkkının açıklaması kutusunu aşağı itiyor, A ile B kutuları
+    kayıyordu; kaydın altındaki düğmeler iki sıkışık satıra iniyordu. Şıklar artık tek bir "Şıklar" kutusunda,
+    harfleriyle alt alta (Kendini Dene sorusunda da). Panelin bütün içerik ve ayar formlarında yan yana iki alanın
+    kutuları, açıklamaları farklı olsa da aynı çizgide. Set sorusunun altındaki bağlantılar setin adıyla ayrı bir
+    bölümde; silme bölümlerinin başlığı düğmeye yapışmıyor.
+  - Panelde görünmeyen üç onay kutusu açıklaması artık görünüyor: **Sayfa metinleri → Canlı soru**'daki iki kutu ve
+    Kendini Dene sorusundaki büyük/küçük harf kutusu. Uzun etiketli onay kutusu telefonda daralmıyor.
+  - Veritabanında değişiklik ve göç yok. KVKK metni değişmedi.
+  - **Gönderim:** canlıda süren yayın yoktu.
+  - **Denetim (12.06):** ana sayfa gerçek tarayıcıda telefon ve masaüstü boyutunda açıldı. Yeni derlemenin stil dosyası
+    yükleniyor; telefon menüsünde sosyal simge yok, alt bilgide üç simge duruyor, yatay taşma yok. Konsol hatası yalnız
+    Claude'un bulut ortamının engellediği istatistik adresi. Panel adresleri Access girişine yönleniyor; panel formları
+    bu oturumdan canlıda açılamadığı için yerelde, masaüstü ve telefon boyutunda denetlendi.
 - **Önizleme güncellenmedi:** aşağıda Kapanışta yapılacaklar.
 
 ## Diğer kayıtlar (gizli değil)
@@ -340,7 +360,8 @@ panelden girilmiş gibidir: her biri için **İşlem kaydı**'nda bir "Kayıt ek
 Depo sahibinin kararıyla (9 Aralık 2026):
 
 - **Google Search Console** ilerleyen günlerde eklenir. Site doğrulanır (DNS'e bir TXT kaydı), site haritası
-  `https://kadirbasar.com/sitemap.xml` gönderilir.
+  `https://kadirbasar.com/sitemap.xml` gönderilir. 12 Aralık'ta istendi: depo sahibi Search Console'da alan adı
+  (Domain) mülkü açıp TXT değerini getirir, Claude kaydı Cloudflare DNS'e ekler (posta kayıtlarına dokunmadan).
 - **Depo sahibinin bakacakları:**
   - Kitapların satın alma bağlantıları: **Kitaplar → kitap → Satın alma bağlantıları**.
   - KVKK metninin bir hukukçuya okutulması: **Sayfa metinleri → KVKK aydınlatma metni**.
