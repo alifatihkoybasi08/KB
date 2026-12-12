@@ -286,7 +286,7 @@ Soru kartının yazıları (süreli soru setinin “Kalan süre” yazısı dahi
 
 ## 6. Kendini Dene
 
-Ziyaretçilerin kendini sınadığı bölümdür. Günlük hayattan bir görsel (tabela, broşür, ilan) ve “Görseldeki ifadenin doğru yazımı hangisidir?” gibi bir soru gösterirsiniz; ziyaretçi şıklardan birini seçer ya da cevabını yazar, sonra doğru cevabı, açıklamanızı ve hangi şıkkı kaç kişinin seçtiğini görür. Sorular kategorilere ayrılır (ör. “Yazım yanlışları”, ileride “KPSS deneme sınavı”).
+Ziyaretçilerin kendini sınadığı bölümdür. Günlük hayattan bir görsel (tabela, broşür, ilan) ve “Görseldeki ifadenin doğru yazımı hangisidir?” gibi bir soru gösterirsiniz; ziyaretçi şıklardan birini seçer ya da cevabını yazar, sonra doğru cevabı, açıklamanızı ve hangi şıkkı kaç kişinin seçtiğini görür. Sorular kategorilere ayrılır (ör. “Yazım yanlışları”, “ALES Türkçe denemesi”). Bir kategori **alıştırma** (ziyaretçi her sorunun sonucunu hemen görür) ya da **deneme sınavı** (ziyaretçi soruları çözüp sınavı bitirir, sonucunu sınavın sonunda görür) olabilir.
 
 Ana sayfadaki vurgulu şerit ve üst menüdeki **Kendini Dene** bağlantısı, sitede görünen bir kategoride yayında en az bir soru varken görünür; soru yokken ikisi de görünmez. Ziyaretçiler size **Soru sor** sayfasından, menüdeki ve üst çubuktaki bağlantıyla ulaşır.
 
@@ -296,11 +296,14 @@ Ana sayfadaki vurgulu şerit ve üst menüdeki **Kendini Dene** bağlantısı, s
 
 - **Kategori adı**, **Adres (kısa ad)** ve **Kısa açıklama.** Adresi boş bırakırsanız addan üretilir. Sonradan değiştirirseniz kategorinin eski bağlantıları çalışmaz.
 - **Varsayılan soru metni:** Soru metnini boş bıraktığınız sorularda görünür (ör. “Görseldeki ifadenin doğru yazımı hangisidir?”). Buradan değiştirince bu soruların hepsinde değişir.
-- **Cevaptan sonra:** Ziyaretçinin cevaptan sonra ne göreceği:
-  - **Doğru cevabı ve açıklamayı göster** (alıştırma için; ilk hâli),
-  - **Yalnız doğru mu yanlış mı olduğunu göster** (deneme sınavı gibi),
-  - **Hiçbirini gösterme** (ziyaretçi yalnız “Cevabın alındı.” görür).
-- **Cevaptan sonra her şıkkı kaç kişinin seçtiğini göster:** İstatistik. Kaldırırsanız sayılar yine tutulur, yalnız ziyaretçiye gösterilmez.
+- **Tür:** **Alıştırma** (ilk hâli) ya da **Deneme sınavı** (aşağıda, “Deneme sınavı” başlığında).
+- **Sınavın süresi (dakika):** Yalnız deneme sınavında. Boş bırakırsanız süre sınırı olmaz; süre dolunca ziyaretçinin cevapları kendiliğinden gönderilir.
+- **4 yanlış 1 doğruyu götürür:** Yalnız deneme sınavında. İşaretlerseniz sonuçta **net** de gösterilir (doğru sayısından yanlış sayısının dörtte biri düşülür; boş bırakılan soru düşmez).
+- **Cevaptan sonra:** Ziyaretçinin ne göreceği (alıştırmada her cevaptan hemen sonra, deneme sınavında sınav bitince):
+  - **Doğru cevabı ve açıklamayı göster** (ilk hâli),
+  - **Yalnız doğru mu yanlış mı olduğunu göster**,
+  - **Hiçbirini gösterme** (ziyaretçi yalnız “Cevabın alındı.” görür; deneme sınavında puan ve net de gösterilmez, ziyaretçi yalnız kaç soruyu cevapladığını görür).
+- **Cevaptan sonra her şıkkı kaç kişinin seçtiğini göster:** İstatistik (deneme sınavında sınav bitince, her sorunun sonucunda). Kaldırırsanız sayılar yine tutulur, yalnız ziyaretçiye gösterilmez.
 - **Sıra:** Kendini Dene sayfasındaki sırası; küçük sayı önce gelir.
 - **Sitede göster:** Kategoriyi açıp kapatır. Kapalı kategori ve soruları sitede görünmez; sorular ve sayıları silinmez.
 
@@ -327,6 +330,19 @@ Soru listesinde üstteki kutudan bir kategori seçerek yalnız o kategorinin sor
 - Cevaplar yalnız ziyaretçinin kendi tarayıcısında saklanır (üye olmak gerekmez). Sayfaya döndüğünde kaldığı sorudan devam eder. Kendini Dene sayfasında yarım bıraktığı kategorinin düğmesi **Devam et**, bitirdiğininki **Sonucu gör** olur.
 - Doğru cevap sayfanın içinde yazmaz; ziyaretçi ancak cevapladıktan sonra görür. Görsele dokunulursa tam boyutu yeni sekmede açılır.
 
+### Deneme sınavı
+
+Bir kategoriyi deneme sınavı yapmak için kategorinin **Tür** alanında **Deneme sınavı**nı seçin; isterseniz **Sınavın süresi**ni yazın ve **4 yanlış 1 doğruyu götürür** kutusunu işaretleyin. Sorular alıştırmadaki gibi eklenir (şıklı ya da yazarak cevaplı, görselli ya da görselsiz); **Sıra** alanı panelde sorularınızı düzenli tutar, sitede sınavın soruları her denemede karışık sırayla gelir.
+
+Ziyaretçi ne görür?
+
+- Kategori sayfasında önce sınavın girişi: soru sayısı, süre, “4 yanlış 1 doğruyu götürür.” kuralı (açıksa) ve **Sınava başla** düğmesi. Kendini Dene sayfasındaki kartında da soru sayısının yanında süre yazar (“20 soru · 40 dakika”).
+- **Sınava başla**ya basınca sorular tek tek gelir. Soruların sırası her denemede karışır; şıkların harfleri değişmez. Ziyaretçi bir şık seçer ya da cevabını yazar; sonuç sınav bitmeden gösterilmez. Altta soru numaraları durur: cevaplanan soruların numarası doludur, ziyaretçi numaraya dokunarak istediği soruya döner, cevabını değiştirir ya da **Cevabı sil** ile boş bırakır.
+- Süreli sınavda sorunun üstünde **Kalan süre** görünür; sayfa aşağı kaydırılınca ekranın üstünde kalır, son dakikada kırmızıya döner. Süre dolunca cevaplar kilitlenir ve kendiliğinden gönderilir.
+- **Sınavı bitir**e basınca bir pencere onay ister ve boş bırakılan soru varsa sayısını söyler. Onaylayınca sonuç aynı sayfada açılır: **doğru**, **yanlış**, **boş** ve (açıksa) **net**; ardından soru numaraları sonuçlarıyla ve sorular sınavdaki sırayla, kategorinin ayarına göre doğru cevap ve açıklamanızla. Kabul edilen cevabını girmediğiniz yazarak cevaplı soru doğru ya da yanlış sayılmaz; sonuçta **Değerlendirilmeyen** olarak ayrıca yazar.
+- Sınav, sıra ve cevaplar ziyaretçinin kendi tarayıcısında saklanır: sayfayı kapatıp açan ziyaretçi sınava kaldığı yerden devam eder (süre de işlemeye devam eder). Bitirdiği sınavın sayfasına dönünce sonucunu yeniden görür; **Baştan çöz** ile sınava yeniden başlar.
+- İstatistik alıştırmadaki gibidir: her cihazın bir soruya verdiği ilk cevap sayılır. Süre ziyaretçinin cihazında işler; bu bölüm bir kendini değerlendirme aracıdır, resmî bir sınav değildir.
+
 ### İstatistik
 
 - Her cihazın bir soruya verdiği **ilk cevap** sayılır. Aynı kişi soruyu yeniden çözerse sonucunu görür ama sayılara eklenmez; kartta “Bu soruyu daha önce cevaplamıştın; istatistiğe ilk cevabın sayıldı.” yazar.
@@ -337,7 +353,7 @@ Soru listesinde üstteki kutudan bir kategori seçerek yalnız o kategorinin sor
 
 ### Yazılar
 
-Kendini Dene sayfalarındaki yazılar (sayfanın başlığı ve giriş yazısı, düğmeler, “Doğru!”, “Yanlış.”, “Doğru cevap”, “Senin cevabın”, “Toplam cevap”, sonuç özetinin yazıları…) **Sayfa metinleri → Kendini Dene** bölümündedir. Ana sayfadaki şeridin başlığı, yazısı ve düğmesi **Sayfa metinleri → Ana sayfa** bölümündedir (**Kendini Dene şeridi başlığı**, **Kendini Dene şeridi yazısı**, **Kendini Dene şeridinin düğmesi**). Menüdeki “Kendini Dene” adı sitenin yapısının parçasıdır, değişmez.
+Kendini Dene sayfalarındaki yazılar (sayfanın başlığı ve giriş yazısı, düğmeler, “Doğru!”, “Yanlış.”, “Doğru cevap”, “Senin cevabın”, “Toplam cevap”, sonuç özetinin yazıları…) **Sayfa metinleri → Kendini Dene** bölümündedir. Deneme sınavının yazıları (**Sınava başla**, sınavın giriş yazısı, “4 yanlış 1 doğruyu götürür.”, **Kalan süre**, **Sınavı bitir**, onay penceresinin yazıları, sonuçtaki Doğru, Yanlış, Boş ve Net…) aynı formun sonundadır. Ana sayfadaki şeridin başlığı, yazısı ve düğmesi **Sayfa metinleri → Ana sayfa** bölümündedir (**Kendini Dene şeridi başlığı**, **Kendini Dene şeridi yazısı**, **Kendini Dene şeridinin düğmesi**). Menüdeki “Kendini Dene” adı sitenin yapısının parçasıdır, değişmez.
 
 ## 7. Yayınlar (kitaplar) ve yayınevleri
 

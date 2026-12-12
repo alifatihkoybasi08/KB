@@ -362,18 +362,24 @@ canlı soruya kopyalanır: cevap, sonuç, saklama ve doğru şıkkın sızmamas�
 
 Hocanın panelden eklediği sorular (ör. tabela ve broşürlerdeki yazım yanlışları): şıklı (2–5 şık) ya da yazarak
 cevaplanan, görselli ya da görselsiz. Sorular kategorilere ayrılır (`quiz_categories`, `quiz_questions`, göç `0005`).
-Üyelik yoktur; ziyaretçi cihaz çerezinin özetiyle tanınır (oylardaki gibi).
+Kategori bir **alıştırma** (her sorunun sonucu cevaptan hemen sonra) ya da bir **deneme sınavıdır** (sonuç sınavın
+sonunda; aşağıda). Üyelik yoktur; ziyaretçi cihaz çerezinin özetiyle tanınır (oylardaki gibi).
 
 ```text
  Tarayıcı ──GET /kendini-dene/<kategori> (önbellekten, herkese aynı; doğru şık ve sayılar yok)──▶ Worker ──▶ D1
+ Alıştırma:
  Tarayıcı ──POST /kendini-dene/<kategori>/<soru>/cevap (JSON)──▶ Worker: değerlendirir, ilk cevapsa sayar (batch)
           ◀── doğru mu · doğru cevap ve açıklama (ayara göre) · sayılar (ayara göre) · sayıldı mı, tekrar mı
+ Deneme sınavı (sınavın sonunda, bütün cevaplar birlikte):
+ Tarayıcı ──POST /kendini-dene/<kategori>/sinav (JSON)──▶ Worker: bütün soruları değerlendirir, ilk cevapları sayar
+          ◀── her sorunun sonucu (alıştırmadaki gibi) · 4 yanlış 1 doğruyu götürür mü
 ```
 
 - **Kategori:** ad, kısa ad (adres), açıklama, varsayılan soru metni (sorunun kendi metni boşsa), sıra, sitede
   göster. Kategori başına iki ayar: **Cevaptan sonra** (doğru cevap ve açıklama, yalnız doğru mu yanlış mı, ya da
-  hiçbiri) ve **her şıkkı kaç kişinin seçtiği**. `mode` sütunu (alıştırma, deneme sınavı) sonraki faz için
-  ayrılmıştır; panelde görünmez. İçinde soru olan kategori silinemez.
+  hiçbiri) ve **her şıkkı kaç kişinin seçtiği**. **Tür** (`mode`): alıştırma ya da deneme sınavı; deneme sınavında
+  ayrıca **süre** (dakika, 1–300; boşsa süresiz) ve **4 yanlış 1 doğruyu götürür** (göç `0007`). İçinde soru olan
+  kategori silinemez.
 - **Sayfalar** (`src/routes/quiz.tsx`, `src/views/public/quiz.tsx`): `/kendini-dene` görünür kategorileri sırayla,
   `/kendini-dene/<kategori>` kategorinin yayındaki bütün sorularını listeler. İkisi de herkese aynıdır ve önbelleğe
   alınır. Doğru şık, kabul edilen cevaplar, açıklama ve sayılar sayfada yoktur (`src/data/quiz.ts` onları okumaz);
@@ -396,6 +402,29 @@ cevaplanan, görselli ya da görselsiz. Sorular kategorilere ayrılır (`quiz_ca
   Tekrar cevap değerlendirilir ama sayılmaz; kartta "istatistiğe ilk cevabın sayıldı" notu çıkar. Sayılar sürüm
   sayılmaz: `updated_at` değişmez, panelde açık form çakışmaya (409) düşmez. Yazılan cevabın metni saklanmaz, yalnız
   doğru mu yanlış mı olduğu.
+- **Deneme sınavı** (`src/views/public/quiz-exam.tsx`, `src/client/quiz-exam.ts`, `submitExam`): sayfa yine
+  herkese aynıdır ve önbelleğe alınır: sınavın girişi (soru sayısı, süre, kural), bütün soruları içeren tek bir form,
+  sonuç bölümü ve sınavı bitirirken açılan onay penceresi (`<dialog>`). Betik "Sınava başla" ile sınavı başlatır:
+  **soruların sırası her denemede karışır** (şıkların harfleri değişmez), sorular tek tek gelir; soru numaralarıyla
+  istenen soruya gidilir, cevap değiştirilir ya da silinir (boş bırakılır). Sıra, başlangıç anı ve cevaplar bu
+  tarayıcıda saklanır (`localStorage`, `kb-kendini-dene-sinav:<kategori>`): sayfaya dönen ziyaretçi sınava kaldığı
+  yerden devam eder. **Süre yalnız tarayıcıda işler** (başlangıç anından hesaplanır, sayfa kapatılıp açılsa da sürer;
+  son dakikada şerit kırmızıya döner): süre dolunca cevaplar kilitlenir ve kendiliğinden gönderilir. Kendini
+  değerlendirme aracıdır; cihazın saatini değiştiren ziyaretçi süreyi uzatabilir, bunun bir zararı yoktur. Cevaplar
+  sunucuya yalnız sınav bitince, birlikte gider; sonuç sayfada açılır (soru numaraları sonuçlarıyla, ardından sorular
+  sınavdaki sırayla). Bitirilen sınavın sayfasına dönülünce cevaplar yeniden gönderilip sonuç yeniden alınır
+  (istatistiğe yeniden sayılmaz). Betik kapalıyken sorular alt alta görünür, form "Sınavı bitir" ile gider ve sonuç
+  ayrı bir sayfada gelir (`QuizExamResultPage`, `no-store`; süre ve karışık sıra yalnız betikle). Sonuç: doğru,
+  yanlış, boş, (varsa) değerlendirilmeyen (kabul edilen cevabı girilmemiş açık uçlu soru) ve kategoride açıksa
+  **net = doğru − yanlış / 4** (`quizExamScore`). "Hiçbirini gösterme" seçili kategoride puan da gösterilmez; yalnız
+  cevaplanan soru sayısı. Sunucu kategorinin yayındaki bütün sorularını tek sorguda okur ve hepsini değerlendirir
+  (gönderilmeyen soru boştur; sorunun şıkları arasında olmayan harf boş sayılır). Kurallar alıştırmadaki gibidir: ilk
+  cevap sayılır, ağ ve site sınırları uygulanır. Bir gönderim ağın ve sitenin günlük sınırına ya bütünüyle sayılır ya
+  hiç (sınır en çok bir sınavın soru sayısı kadar aşılabilir); soru başına sınır soru soru uygulanır. Yazma, soru
+  sayısından bağımsız olarak 6 ifadelik tek bir `batch`tır: cevaplar tek JSON parametresiyle gider (`json_each`);
+  sayılar `UPDATE … FROM … RETURNING` ile artar, sayaçlar ve cevap kayıtları aynı kümeyi görür (cevap kayıtları en
+  son yazılır). Aynı cihazdan aynı anda gelen iki gönderim bir kez sayılır. Alıştırmanın tek soruluk cevabı deneme
+  sınavının sorularına kapalıdır (sonuç sınav bitmeden öğrenilemez); `…/sinav` da alıştırma kategorisine kapalıdır.
 - **Sınırlar** (`QUIZ_LIMITS`; gün UTC): aynı ağdan (IP özeti) bir soruya günde 200, bütün sorulara günde 3.000;
   bütün siteden günde 10.000 cevap sayılır. Sınırı aşan cevap değerlendirilir ama sayılmaz ve hiçbir şey yazılmaz
   (429 dönmez: aynı okul ağındaki öğrenciler çözmeyi sürdürür). Sayaçlar ayrı tablolardadır (`quiz_ip_counts`,
@@ -406,7 +435,10 @@ cevaplanan, görselli ya da görselsiz. Sorular kategorilere ayrılır (`quiz_ca
   ölçüldü): sayılan cevap 7–10 satır okur, 6 satır yazar; tekrar cevap 6 satır okur, yazmaz. Ücretsiz planın günlük
   100.000 satırlık yazma hakkından Kendini Dene en çok 60.000 satır kullanır (sitenin günlük sınırı); kalanı
   sorulara, iletişime ve panele kalır. Worker isteği: 20 soruluk görselli bir çözüm yaklaşık 41 istektir (sayfa,
-  20 görsel, 20 cevap); görseller kenar önbelleğinden gelse de Worker'dan geçer ve sayılır.
+  20 görsel, 20 cevap); görseller kenar önbelleğinden gelse de Worker'dan geçer ve sayılır. Deneme sınavı (aynı
+  koşullarda, 20 soru): bütün soruları cevaplanıp sayılan gönderim 401 satır okur, 82 satır yazar (7 sorgu; sayılan
+  cevap başına yaklaşık 4 satır yazma); tekrar gönderim 63 satır okur, yazmaz (1 sorgu). 20 soruluk sınav 21 istektir
+  (sayfa, 20 görsel ve sınavın sonunda tek gönderim).
 - **Panel** (`src/admin/resources.ts`): **Kendini Dene → Kategoriler** ve **Sorular** (kategoriye göre süzülen
   liste; soru başına toplam cevap ve doğru oranı). Soru `validateQuizQuestion` ile denetlenir (şıklı soruda en az A
   ve B, şıklar arada boş şık bırakmadan, doğru şık doldurulan şıklardan biri; yazarak cevaplanan soruda şık yok, en
@@ -537,7 +569,7 @@ kalır. YouTube eşitlemesi 50 videoluk her sayfa için iki sorgu yapar ve bir t
 - `test/unit`: saf işlevler (yapılandırma, şifreleme, CSRF, TOTP, görsel temizleme, Markdown, içerik filtresi, tema
   renklerinin kontrastı, canlı yayının durumu ve geri sayımı, canlı sorunun yüzdeleri ve denetimi, soru setinin
   sorusunun canlı soruya dönüşmesi ve geri sayımın yazısı, Kendini Dene'de yazılan cevabın karşılaştırılması ve sorunun
-  denetimi…).
+  denetimi, deneme sınavının puanı, neti ve kalan süresi…).
 - `test/integration`: gerçek Workers çalışma ortamında (Miniflare) uçtan uca istekler: soru gönderme, cevaplama, çakışma
   (409), depo tutarlılığı, saklama süreleri, YouTube eşitlemesinin sorgu ve istek sayıları, tema seçimi, önizleme ve
   önbellek, canlı yayın kayıtları ve dakikalık YouTube denetimi; canlı sohbet (gerçek WebSocket bağlantılarıyla:
@@ -548,7 +580,8 @@ kalır. YouTube eşitlemesi 50 videoluk her sayfa için iki sorgu yapar ve bir t
   sürüm koşulu, set sürerken soru yayınlanamaması, süreli sette odanın zamanlayıcısıyla ilerleme, duraklatma, yayın
   bitince setin bitmesi, işlem kaydı); Kendini Dene (sayfalar ve menü, doğru cevabın sayfada olmaması, kategorinin
   ayarları, ilk cevabın sayılması, günlük sınırlar ve sayaçlar, yazma hatasında sonuç, betik kapalıyken sonuç sayfası,
-  panel, saklama süreleri).
+  deneme sınavının cevaplarının birlikte değerlendirilmesi, neti ve sınırları, aynı anda gelen iki gönderim, panel,
+  saklama süreleri).
 - `test/e2e`: Playwright ile gerçek tarayıcıda masaüstü ve telefon boyutunda: menüler, kitap bağlantıları, video
   oynatıcı, fotoğraflı soru, takip ve silme, yönetici girişi (TOTP kurulumu dahil), cevaplama ve yayınlama, tema
   önizlemesi ve seçimi, canlı yayın penceresi (cihaz saati yanlışken geri sayım, küçültme, düzen kayması, betik
@@ -556,6 +589,7 @@ kalır. YouTube eşitlemesi 50 videoluk her sayfa için iki sorgu yapar ve bir t
   yayın bitince sohbetin kapanması, betik kapalıyken görünüm), canlı soru (şıklı ve açık uçlu soru, sonuçlar, soru kartı
   açılıp değişirken sayfa kaymasının ölçülmesi), soru seti (düğmeyle ve süreyle sırayla verme, izleyicinin geri sayımı
   ve başlığa sığması, duraklatma, kendiliğinden geçişte sayfanın kaymaması), Kendini Dene (ana sayfa şeridi, soruları
-  tek tek çözme, sonuç özeti, kaldığı yerden devam, deneme kategorisi, betik kapalıyken çözme, panelde görselli soru ve
-  istatistik, masaüstü menüsünün tek satıra sığması).
+  tek tek çözme, sonuç özeti, kaldığı yerden devam, deneme sınavı: karışık sıra, soru numaraları, cevabı silme, onay
+  penceresi, sonuç ve net, kaldığı yerden devam, süre dolması, kalan süre şeridinin soruyu örtmemesinin ölçülmesi;
+  betik kapalıyken çözme, panelde görselli soru ve istatistik, masaüstü menüsünün tek satıra sığması).
 - `scripts/sohbet-yuk-testi.mjs`: canlı sohbetin ve canlı sorunun yük testi; elle çalıştırılır (yukarıda).

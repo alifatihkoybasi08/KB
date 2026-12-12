@@ -1,23 +1,37 @@
 // Kendini Dene'nin saf kuralları: yazarak verilen cevabın karşılaştırılması, panelde girilen sorunun denetimi,
-// sunucudan gelen sonucun ve sayfadaki yazıların denetimi, sonuç satırları, paneldeki istatistik özeti, panel metinleri
-// ve KVKK varsayılan metni.
+// sunucudan gelen sonucun ve sayfadaki yazıların denetimi, sonuç satırları, deneme sınavının puanı, neti ve kalan
+// süresi, paneldeki istatistik özeti, panel metinleri ve KVKK varsayılan metni.
 import { describe, expect, it } from "vitest";
 import { findPageForm } from "../../src/admin/settings-forms.ts";
 import { DEFAULT_KVKK_MD } from "../../src/content/kvkk.ts";
 import { DEFAULT_SETTINGS } from "../../src/lib/settings.ts";
 import {
+  EXAM_FIELD_RE,
+  examFieldName,
+  examPath,
   filledOptions,
   isAcceptedAnswer,
   isQuizClientTexts,
+  isQuizExamResult,
+  isQuizMode,
   isQuizResult,
   normalizeAnswer,
   parseAccepted,
   QUIZ_CLIENT_TEXT_KEYS,
   type QuizCountsRow,
+  type QuizExamItem,
   type QuizQuestionInput,
   type QuizResult,
   questionAnchor,
   quizClientTexts,
+  quizClock,
+  quizExamAnsweredLine,
+  quizExamScore,
+  quizExamScoreItems,
+  quizExamVerdict,
+  quizMarkLabel,
+  quizMarkState,
+  quizNet,
   quizNumber,
   quizPath,
   quizStatsSummary,
@@ -218,6 +232,137 @@ describe("sayfadaki yazılar ve sonuç satırları", () => {
       `${texts.totalLabel}: 3 · ${texts.correctRateLabel}: %67`,
     );
     expect(quizTotalLine(texts, { counts: [], total: 0, correct: 0 })).toBe(`${texts.totalLabel}: 0`);
+  });
+});
+
+describe("deneme sınavı", () => {
+  const texts = DEFAULT_SETTINGS.quiz;
+  /** Sınavda bir soru: cevaplandıysa seçilen şık A; doğru mu bilgisi sonuçtan. */
+  const item = (id: number, answered: boolean, overrides: Partial<QuizResult> = {}): QuizExamItem => ({
+    id,
+    answered,
+    result: sampleResult({ choice: answered ? "A" : null, correct: null, ...overrides }),
+  });
+
+  it("türler, sınavın adresi ve formdaki alan adları", () => {
+    expect(isQuizMode("practice")).toBe(true);
+    expect(isQuizMode("exam")).toBe(true);
+    expect(isQuizMode("sinav")).toBe(false);
+    expect(examPath("yazim-kurallari")).toBe("/kendini-dene/yazim-kurallari/sinav");
+    expect(examFieldName("choice", 12)).toBe("secim-12");
+    expect(examFieldName("text", "7")).toBe("cevap-7");
+    expect(EXAM_FIELD_RE.exec("secim-12")?.slice(1)).toEqual(["secim", "12"]);
+    expect(EXAM_FIELD_RE.exec("cevap-7")?.slice(1)).toEqual(["cevap", "7"]);
+    for (const name of ["secim", "secim-", "secim-1a", "secim-1234567890123", "cevap-12 ", "isim-1"]) {
+      expect(EXAM_FIELD_RE.test(name), name).toBe(false);
+    }
+  });
+
+  it("puan: doğru, yanlış, boş ve değerlendirilmeyen; net yalnız 4 yanlış 1 doğruyu götürürse", () => {
+    const items = [
+      item(1, true, { correct: true }),
+      item(2, true, { correct: true }),
+      item(3, true, { correct: false }),
+      item(4, false),
+      // Kabul edilen cevabı girilmemiş açık uçlu soru: cevaplandı ama değerlendirilmedi.
+      item(5, true, { kind: "text", choice: null, correct: null }),
+    ];
+    expect(quizExamScore({ penalty: true, items })).toEqual({
+      total: 5,
+      answered: 4,
+      correct: 2,
+      wrong: 1,
+      blank: 1,
+      ungraded: 1,
+      graded: true,
+      net: 1.75,
+    });
+    expect(quizExamScore({ penalty: false, items }).net).toBeNull();
+    // Net eksiye düşebilir; hiç cevap yoksa sıfırdır.
+    expect(quizExamScore({ penalty: true, items: [item(1, true, { correct: false })] }).net).toBe(-0.25);
+    expect(quizExamScore({ penalty: true, items: [item(1, false)] })).toMatchObject({ blank: 1, net: 0 });
+    expect(quizExamScore({ penalty: true, items: [] })).toMatchObject({ total: 0, graded: false, net: null });
+  });
+
+  it("sonuç gösterilmeyen kategoride puan yok; yalnız cevaplanan soru sayısı", () => {
+    const hidden = { reveal: "none" as const, correct: null, answer: null, explanation: null };
+    const score = quizExamScore({ penalty: true, items: [item(1, true, hidden), item(2, false, hidden)] });
+    expect(score).toMatchObject({ answered: 1, blank: 1, ungraded: 0, graded: false, net: null });
+    expect(quizExamAnsweredLine(texts, score)).toBe(`1 / 2 ${texts.answeredLabel}`);
+  });
+
+  it("sonucun sayıları sırayla: doğru, yanlış, boş, (varsa) değerlendirilmeyen ve (açıksa) net", () => {
+    const items = [item(1, true, { correct: true }), item(2, true, { correct: false }), item(3, false)];
+    expect(quizExamScoreItems(texts, quizExamScore({ penalty: false, items }))).toEqual([
+      { key: "correct", label: texts.correctCountLabel, value: "1" },
+      { key: "wrong", label: texts.wrongCountLabel, value: "1" },
+      { key: "blank", label: texts.blankCountLabel, value: "1" },
+    ]);
+    const withText = [...items, item(4, true, { kind: "text", choice: null, correct: null })];
+    expect(
+      quizExamScoreItems(texts, quizExamScore({ penalty: true, items: withText })).map((entry) => [
+        entry.key,
+        entry.value,
+      ]),
+    ).toEqual([
+      ["correct", "1"],
+      ["wrong", "1"],
+      ["blank", "1"],
+      ["ungraded", "1"],
+      ["net", "0,75"],
+    ]);
+  });
+
+  it("net Türkçe biçimde: virgüllü, en çok iki basamak", () => {
+    expect(quizNet(9.25)).toBe("9,25");
+    expect(quizNet(10)).toBe("10");
+    expect(quizNet(-0.5)).toBe("-0,5");
+    expect(quizNet(1234.75)).toBe("1.234,75");
+    expect(quizNet(0)).toBe("0");
+  });
+
+  it("kalan süre: dakika ve saniye, bir saatten uzunsa saat de; yukarı yuvarlanır, eksiye düşmez", () => {
+    expect(quizClock(5 * 60_000)).toBe("5:00");
+    expect(quizClock(59_001)).toBe("1:00");
+    expect(quizClock(59_000)).toBe("0:59");
+    expect(quizClock(1)).toBe("0:01");
+    expect(quizClock(0)).toBe("0:00");
+    expect(quizClock(-5_000)).toBe("0:00");
+    expect(quizClock(12 * 60_000 + 34_000)).toBe("12:34");
+    expect(quizClock(65 * 60_000 + 9_000)).toBe("1:05:09");
+    expect(quizClock(300 * 60_000)).toBe("5:00:00");
+  });
+
+  it("sorunun sonucunun ilk satırı ve sonuç özetindeki numaranın durumu", () => {
+    expect(quizExamVerdict(texts, item(1, false, { correct: null }))).toEqual({
+      tone: "neutral",
+      text: texts.unansweredLabel,
+    });
+    expect(quizExamVerdict(texts, item(1, true, { correct: true }))).toEqual({
+      tone: "correct",
+      text: texts.correctText,
+    });
+    expect(quizMarkState(false, null)).toBe("none");
+    expect(quizMarkState(true, true)).toBe("correct");
+    expect(quizMarkState(true, false)).toBe("wrong");
+    expect(quizMarkState(true, null)).toBe("answered");
+    expect(quizMarkLabel(texts, "correct")).toBe(texts.correctText);
+    expect(quizMarkLabel(texts, "wrong")).toBe(texts.wrongText);
+    expect(quizMarkLabel(texts, "answered")).toBe(texts.receivedText);
+    expect(quizMarkLabel(texts, "none")).toBe(texts.unansweredLabel);
+  });
+
+  it("sunucudan gelen sınav sonucu doğrulanır", () => {
+    const valid = { penalty: true, items: [item(3, true, { correct: true }), item(9, false)] };
+    expect(isQuizExamResult(valid)).toBe(true);
+    expect(isQuizExamResult({ penalty: false, items: [] })).toBe(true);
+    expect(isQuizExamResult({ ...valid, penalty: "evet" })).toBe(false);
+    expect(isQuizExamResult({ penalty: true })).toBe(false);
+    expect(isQuizExamResult({ penalty: true, items: [{ ...item(3, true), id: 0 }] })).toBe(false);
+    expect(isQuizExamResult({ penalty: true, items: [{ ...item(3, true), id: "3" }] })).toBe(false);
+    expect(isQuizExamResult({ penalty: true, items: [{ ...item(3, true), answered: 1 }] })).toBe(false);
+    expect(isQuizExamResult({ penalty: true, items: [{ id: 3, answered: true, result: {} }] })).toBe(false);
+    expect(isQuizExamResult(null)).toBe(false);
   });
 });
 

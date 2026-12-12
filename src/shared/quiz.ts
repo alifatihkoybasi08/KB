@@ -32,6 +32,18 @@ export const QUIZ_REVEAL_LABELS: Record<QuizReveal, string> = {
   none: "Hiçbirini gösterme (yalnız “Cevabın alındı”)",
 };
 
+/**
+ * Kategorinin türü: alıştırma (cevap her sorudan sonra görünür) ya da deneme sınavı (sorular karışık sırayla gelir,
+ * cevaplar sınavın sonunda birlikte gönderilir; sonuç ve cevaplar sınav bitince görünür).
+ */
+export const QUIZ_MODES = ["practice", "exam"] as const;
+export type QuizMode = (typeof QUIZ_MODES)[number];
+
+export const QUIZ_MODE_LABELS: Record<QuizMode, string> = {
+  practice: "Alıştırma",
+  exam: "Deneme sınavı",
+};
+
 export const QUIZ_LIMITS = {
   nameMax: 80,
   descriptionMax: 500,
@@ -57,6 +69,9 @@ export const QUIZ_LIMITS = {
   perSitePerDay: 10_000,
   /** Panelde görsel yüklenmeden önce tarayıcıda küçültülür: uzun kenar en çok bu kadar piksel. */
   imageMaxEdge: 1600,
+  /** Deneme sınavının süresi (dakika): boşsa süre sınırı yoktur. */
+  examMinutesMin: 1,
+  examMinutesMax: 300,
 } as const;
 
 export function isQuizLetter(value: unknown): value is QuizLetter {
@@ -71,6 +86,10 @@ export function isQuizReveal(value: unknown): value is QuizReveal {
   return typeof value === "string" && (QUIZ_REVEALS as readonly string[]).includes(value);
 }
 
+export function isQuizMode(value: unknown): value is QuizMode {
+  return typeof value === "string" && (QUIZ_MODES as readonly string[]).includes(value);
+}
+
 /** Kategorinin sayfası: /kendini-dene/<kısa ad>. */
 export function quizPath(slug: string): string {
   return `${QUIZ_PATH}/${slug}`;
@@ -80,6 +99,19 @@ export function quizPath(slug: string): string {
 export function questionAnchor(id: number): string {
   return `soru-${id}`;
 }
+
+/** Deneme sınavının cevaplarının gönderildiği adres: /kendini-dene/<kısa ad>/sinav. */
+export function examPath(slug: string): string {
+  return `${quizPath(slug)}/sinav`;
+}
+
+/** Deneme sınavı formunda sorunun alanı: seçilen şık secim-<kimlik>, yazılan cevap cevap-<kimlik>. */
+export function examFieldName(kind: QuizKind, id: number | string): string {
+  return `${kind === "choice" ? "secim" : "cevap"}-${id}`;
+}
+
+/** examFieldName'in ürettiği alan adları: türü ve sorunun kimliği. */
+export const EXAM_FIELD_RE = /^(secim|cevap)-(\d{1,12})$/;
 
 /** Dolu şıklar, A'dan başlayarak; ilk boş şıkta liste biter (şıklar sırayla doldurulur). */
 export function filledOptions(options: readonly string[]): string[] {
@@ -252,6 +284,136 @@ export function isQuizResult(value: unknown): value is QuizResult {
 }
 
 // ---------------------------------------------------------------------------------------------------
+// Deneme sınavının sonucu (sunucudan tarayıcıya)
+
+/** Deneme sınavında bir sorunun sonucu. */
+export interface QuizExamItem {
+  /** Sorunun kimliği. */
+  id: number;
+  /** Ziyaretçi soruyu boş bıraktıysa false: sonuçta seçilen şık ve doğru mu bilgisi yoktur (null). */
+  answered: boolean;
+  /** Sorunun sonucu: doğru cevap, açıklama ve sayılar kategorinin ayarına göre (boş bırakılan soruda da). */
+  result: QuizResult;
+}
+
+export interface QuizExamResult {
+  /** Kategorinin ayarı: her 4 yanlış cevap 1 doğru cevabı götürür mü. */
+  penalty: boolean;
+  /** Soruların sonuçları, kategorideki sırayla (tarayıcı, ziyaretçinin gördüğü sıraya dizer). */
+  items: QuizExamItem[];
+}
+
+function isExamItem(value: unknown): value is QuizExamItem {
+  if (!value || typeof value !== "object") return false;
+  const item = value as Record<string, unknown>;
+  return (
+    Number.isSafeInteger(item.id) &&
+    (item.id as number) > 0 &&
+    typeof item.answered === "boolean" &&
+    isQuizResult(item.result)
+  );
+}
+
+/** Tarayıcı, sunucudan gelen deneme sınavı sonucunu kullanmadan önce biçimini doğrular. */
+export function isQuizExamResult(value: unknown): value is QuizExamResult {
+  if (!value || typeof value !== "object") return false;
+  const exam = value as Record<string, unknown>;
+  return typeof exam.penalty === "boolean" && Array.isArray(exam.items) && exam.items.every(isExamItem);
+}
+
+export interface QuizExamScore {
+  /** Sınavdaki soru sayısı. */
+  total: number;
+  answered: number;
+  correct: number;
+  wrong: number;
+  /** Boş bırakılan sorular. */
+  blank: number;
+  /** Cevaplanan ama otomatik değerlendirilmeyen sorular (kabul edilen cevabı girilmemiş açık uçlu soru). */
+  ungraded: number;
+  /** Sonuç gösteriliyor mu: kategoride "Hiçbirini gösterme" seçiliyse false (yalnız cevaplanan soru sayısı görünür). */
+  graded: boolean;
+  /** Net (doğru − yanlış / 4): yalnız "4 yanlış 1 doğruyu götürür" açıksa ve sonuç gösteriliyorsa. */
+  net: number | null;
+}
+
+/**
+ * Deneme sınavının sonucu: doğru, yanlış, boş ve (kategoride açıksa) net. Net, yanlış cevapların dörtte biri doğru
+ * sayısından düşülerek bulunur (ÖSYM'deki gibi; eksiye düşebilir). Yanlış/4 her zaman 0,25'in katıdır: kayan nokta
+ * hatası olmaz.
+ */
+export function quizExamScore(exam: QuizExamResult): QuizExamScore {
+  let answered = 0;
+  let correct = 0;
+  let wrong = 0;
+  for (const item of exam.items) {
+    if (!item.answered) continue;
+    answered += 1;
+    if (item.result.correct === true) correct += 1;
+    else if (item.result.correct === false) wrong += 1;
+  }
+  const total = exam.items.length;
+  const graded = exam.items.some((item) => item.result.reveal !== "none");
+  return {
+    total,
+    answered,
+    correct,
+    wrong,
+    blank: total - answered,
+    ungraded: graded ? answered - correct - wrong : 0,
+    graded,
+    net: exam.penalty && graded ? correct - wrong / 4 : null,
+  };
+}
+
+export type QuizScoreKey = "correct" | "wrong" | "blank" | "ungraded" | "net";
+
+/**
+ * Sonuçta gösterilen sayılar, sırasıyla: doğru, yanlış, boş, (varsa) değerlendirilmeyen ve (kategoride açıksa) net.
+ * Sunucudaki sonuç sayfası ve tarayıcı aynı sırayla yazar. Sonuç gösterilmeyen kategoride kullanılmaz
+ * (quizExamAnsweredLine).
+ */
+export function quizExamScoreItems(
+  texts: Pick<
+    QuizClientTexts,
+    "correctCountLabel" | "wrongCountLabel" | "blankCountLabel" | "ungradedCountLabel" | "netLabel"
+  >,
+  score: QuizExamScore,
+): { key: QuizScoreKey; label: string; value: string }[] {
+  const items: { key: QuizScoreKey; label: string; value: string }[] = [
+    { key: "correct", label: texts.correctCountLabel, value: quizNumber(score.correct) },
+    { key: "wrong", label: texts.wrongCountLabel, value: quizNumber(score.wrong) },
+    { key: "blank", label: texts.blankCountLabel, value: quizNumber(score.blank) },
+  ];
+  if (score.ungraded > 0) {
+    items.push({ key: "ungraded", label: texts.ungradedCountLabel, value: quizNumber(score.ungraded) });
+  }
+  if (score.net !== null) items.push({ key: "net", label: texts.netLabel, value: quizNet(score.net) });
+  return items;
+}
+
+/** Sonuç gösterilmeyen kategoride sonucun satırı: "11 / 12 cevaplanan soru". */
+export function quizExamAnsweredLine(texts: Pick<QuizClientTexts, "answeredLabel">, score: QuizExamScore): string {
+  return `${quizNumber(score.answered)} / ${quizNumber(score.total)} ${texts.answeredLabel}`;
+}
+
+const netFormat = new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 2 });
+
+/** Net, Türkçe biçimde (9,25; 10; -0,5). */
+export function quizNet(value: number): string {
+  return netFormat.format(value);
+}
+
+/** Kalan süre: dakika:saniye, bir saatten uzunsa saat:dakika:saniye (ör. 0:59, 12:34, 1:05:09). */
+export function quizClock(ms: number): string {
+  const total = Math.max(0, Math.ceil(ms / 1000));
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const seconds = String(total % 60).padStart(2, "0");
+  return hours > 0 ? `${hours}:${String(minutes).padStart(2, "0")}:${seconds}` : `${minutes}:${seconds}`;
+}
+
+// ---------------------------------------------------------------------------------------------------
 // Sonucun yazıları (sunucudaki sonuç sayfası ve tarayıcıdaki betik aynı kuralla yazar)
 
 /** Kategori sayfasında betiğin kullandığı yazılar (panelden değişir: Sayfa metinleri → Kendini Dene). */
@@ -273,6 +435,13 @@ export interface QuizClientTexts {
   scoreLabel: string;
   answeredLabel: string;
   unansweredLabel: string;
+  // Deneme sınavı
+  answeredStateText: string;
+  correctCountLabel: string;
+  wrongCountLabel: string;
+  blankCountLabel: string;
+  netLabel: string;
+  ungradedCountLabel: string;
 }
 
 export const QUIZ_CLIENT_TEXT_KEYS = [
@@ -293,6 +462,12 @@ export const QUIZ_CLIENT_TEXT_KEYS = [
   "scoreLabel",
   "answeredLabel",
   "unansweredLabel",
+  "answeredStateText",
+  "correctCountLabel",
+  "wrongCountLabel",
+  "blankCountLabel",
+  "netLabel",
+  "ungradedCountLabel",
 ] as const satisfies readonly (keyof QuizClientTexts)[];
 
 /** Ayarlardaki Kendini Dene yazılarından betiğin kullandıkları. */
@@ -323,6 +498,32 @@ export function quizVerdict(
   if (result.correct === false) return { tone: "wrong", text: texts.wrongText };
   if (result.kind === "text" && result.explanation) return { tone: "neutral", text: texts.selfCheckText };
   return { tone: "neutral", text: texts.receivedText };
+}
+
+/** Deneme sınavında sorunun sonucunun ilk satırı: boş bırakılan soruda "Cevaplanmadı", öteki durumlarda quizVerdict. */
+export function quizExamVerdict(
+  texts: Pick<QuizClientTexts, "correctText" | "wrongText" | "selfCheckText" | "receivedText" | "unansweredLabel">,
+  item: Pick<QuizExamItem, "answered" | "result">,
+): { tone: QuizVerdictTone; text: string } {
+  return item.answered ? quizVerdict(texts, item.result) : { tone: "neutral", text: texts.unansweredLabel };
+}
+
+/** Sonuç özetindeki soru numarasının durumu: doğru, yanlış, cevaplandı (değerlendirilmedi) ya da cevaplanmadı. */
+export type QuizMarkState = "correct" | "wrong" | "answered" | "none";
+
+export function quizMarkState(answered: boolean, correct: boolean | null): QuizMarkState {
+  if (!answered) return "none";
+  return correct === true ? "correct" : correct === false ? "wrong" : "answered";
+}
+
+/** Soru numarasının ekran okuyucuya söylenen durumu ("Soru 3: Yanlış."). */
+export function quizMarkLabel(
+  texts: Pick<QuizClientTexts, "correctText" | "wrongText" | "receivedText" | "unansweredLabel">,
+  state: QuizMarkState,
+): string {
+  if (state === "correct") return texts.correctText;
+  if (state === "wrong") return texts.wrongText;
+  return state === "answered" ? texts.receivedText : texts.unansweredLabel;
 }
 
 const numberFormat = new Intl.NumberFormat("tr-TR");

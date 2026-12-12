@@ -8,52 +8,24 @@
 //     dönen ziyaretçi kaldığı sorudan devam eder; daha önce cevapladığı soruya dönünce sonucu yeniden alınır
 //     (istatistiğe yeniden sayılmaz). Son sorudan sonra sonuç özeti gösterilir.
 //   * Kategoriler sayfasında, yarıda bırakılan kategorinin düğmesini "Devam et", bitirileninkini "Sonucu gör" yapar.
+//   * Deneme sınavı kategorisinin sayfasını src/client/quiz-exam.ts yönetir.
 //
 // Doğru şık, açıklama ve sayılar sayfada yoktur; yalnız cevabın yanıtıyla gelir. Satır içi stil kullanılmaz.
 import {
   isQuizClientTexts,
   isQuizLetter,
   isQuizResult,
-  QUIZ_LETTERS,
   type QuizClientTexts,
   type QuizLetter,
-  type QuizResult,
+  quizMarkLabel,
+  quizMarkState,
   quizNumber,
-  quizTotalLine,
-  quizVerdict,
-  sharePercents,
 } from "../shared/quiz.ts";
+import { $all, element, icon, renderResult, SLUG_RE, SUMMARY_HASH, setHash, storage } from "./quiz-dom.ts";
+import { initExam, readExamProgress } from "./quiz-exam.ts";
 
 const STORE_PREFIX = "kb-kendini-dene:";
-const SUMMARY_HASH = "#sonuc";
 const QUESTION_HASH_RE = /^#soru-(\d{1,12})$/;
-
-function $all<T extends Element>(selector: string, root: ParentNode = document): T[] {
-  return Array.from(root.querySelectorAll<T>(selector));
-}
-
-function element<K extends keyof HTMLElementTagNameMap>(
-  tag: K,
-  className?: string,
-  text?: string,
-): HTMLElementTagNameMap[K] {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  if (text !== undefined) node.textContent = text;
-  return node;
-}
-
-/** Sitenin simge dosyasındaki bir simge (sunucudaki Icon bileşeniyle aynı yapı). */
-function icon(sprite: string, name: string): SVGSVGElement {
-  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-  svg.setAttribute("class", "icon");
-  svg.setAttribute("aria-hidden", "true");
-  svg.setAttribute("focusable", "false");
-  const use = document.createElementNS("http://www.w3.org/2000/svg", "use");
-  use.setAttribute("href", `${sprite}#${name}`);
-  svg.append(use);
-  return svg;
-}
 
 // ---------------------------------------------------------------------------------------------------
 // Tarayıcıda saklanan cevaplar: kategori başına { "<soru kimliği>": { c: şık, t: yazılan, ok: doğru mu } }
@@ -68,18 +40,6 @@ interface Saved {
 }
 
 type SavedAnswers = Record<string, Saved>;
-
-function storage(): Storage | null {
-  try {
-    const store = window.localStorage;
-    const probe = "__kb";
-    store.setItem(probe, "1");
-    store.removeItem(probe);
-    return store;
-  } catch {
-    return null;
-  }
-}
 
 function isSaved(value: unknown): value is Saved {
   if (!value || typeof value !== "object") return false;
@@ -116,89 +76,6 @@ function writeAnswers(store: Storage | null, slug: string, answers: SavedAnswers
 }
 
 // ---------------------------------------------------------------------------------------------------
-// Cevabın sonucu (sunucudaki QuizResultView ile aynı yapı)
-
-function renderResult(
-  container: HTMLElement,
-  texts: QuizClientTexts,
-  sprite: string,
-  options: string[],
-  result: QuizResult,
-  submittedText: string | null,
-): HTMLElement {
-  const verdict = quizVerdict(texts, result);
-  const head = element("p", `quiz-verdict quiz-verdict--${verdict.tone}`);
-  // Sonuç açılınca odak buraya taşınır: ekran okuyucu sonucu hemen okur.
-  head.tabIndex = -1;
-  if (verdict.tone !== "neutral") head.append(icon(sprite, verdict.tone === "correct" ? "check" : "close"));
-  head.append(element("span", undefined, verdict.text));
-  const parts: Node[] = [head];
-
-  const stats = result.stats;
-  if (result.kind === "choice") {
-    const shares = stats ? sharePercents(stats.counts) : [];
-    const list = element("ol", result.answer ? "quiz-results quiz-results--revealed" : "quiz-results");
-    options.forEach((option, index) => {
-      const letter = QUIZ_LETTERS[index] ?? "";
-      const correct = letter === result.answer;
-      const mine = letter === result.choice;
-      const share = shares[index] ?? 0;
-      const row = element("li", "quiz-result");
-      if (correct) row.classList.add("quiz-result--correct");
-      if (mine) row.classList.add("quiz-result--mine");
-      if (!stats) row.classList.add("quiz-result--plain");
-      const badge = element("span", "quiz-result__letter", letter);
-      badge.setAttribute("aria-hidden", "true");
-      const label = element("span", "quiz-result__label");
-      const text = element("span", "quiz-result__option");
-      text.append(element("span", "visually-hidden", `${letter}) `), option);
-      label.append(text);
-      if (correct || mine) {
-        const tags = element("span", "quiz-result__tags");
-        if (correct) tags.append(element("span", "quiz-result__tag quiz-result__tag--correct", texts.correctLabel));
-        if (mine) tags.append(element("span", "quiz-result__tag", texts.mineLabel));
-        label.append(tags);
-      }
-      row.append(badge, label);
-      if (stats) {
-        const bar = element("progress", "quiz-result__bar", `%${share}`);
-        bar.max = 100;
-        bar.value = share;
-        bar.setAttribute("aria-hidden", "true");
-        row.append(element("span", "quiz-result__share", `%${share}`), bar);
-      }
-      list.append(row);
-    });
-    parts.push(list);
-  } else {
-    const list = element("dl", "quiz-text-result");
-    const pair = (term: string, value: string) => {
-      const item = element("div");
-      item.append(element("dt", undefined, term), element("dd", undefined, value));
-      list.append(item);
-    };
-    if (submittedText) pair(texts.mineLabel, submittedText);
-    if (result.answerText) pair(texts.correctLabel, result.answerText);
-    parts.push(list);
-  }
-  if (stats) parts.push(element("p", "quiz-total", quizTotalLine(texts, stats)));
-  if (result.repeat) parts.push(element("p", "quiz-note", texts.repeatText));
-  if (result.explanation) {
-    const box = element("div", "quiz-explanation");
-    const prose = element("div", "prose");
-    // Açıklama, sunucudaki güvenli Markdown işleyicisinden geçmiş HTML'dir (ham HTML kabul etmez); sunucudaki
-    // sonuç sayfası da aynı HTML'i basar.
-    const template = document.createElement("template");
-    template.innerHTML = result.explanation;
-    prose.append(template.content);
-    box.append(element("h3", "quiz-explanation__title", texts.explanationTitle), prose);
-    parts.push(box);
-  }
-  container.replaceChildren(...parts);
-  return head;
-}
-
-// ---------------------------------------------------------------------------------------------------
 // Kategori sayfası
 
 interface Card {
@@ -223,7 +100,7 @@ function initQuiz(root: HTMLElement): void {
   } catch {
     texts = null;
   }
-  if (!/^[a-z0-9-]{1,80}$/.test(slug) || !isQuizClientTexts(texts)) return;
+  if (!SLUG_RE.test(slug) || !isQuizClientTexts(texts)) return;
   const t: QuizClientTexts = texts;
   const sprite = root.dataset.quizIcons ?? "";
   // Doğru mu yanlış mı gösterilmeyen kategoride özet yalnız cevaplanan soruları sayar.
@@ -318,18 +195,11 @@ function initQuiz(root: HTMLElement): void {
     let evaluated = 0;
     const items = cards.map((card, index) => {
       const saved = answers[card.id];
-      const state = !saved ? "none" : saved.ok === true ? "correct" : saved.ok === false ? "wrong" : "answered";
+      const state = quizMarkState(saved !== undefined, saved?.ok ?? null);
       if (saved) answered += 1;
       if (saved && saved.ok !== null) evaluated += 1;
       if (state === "correct") correct += 1;
-      const label =
-        state === "correct"
-          ? t.correctText
-          : state === "wrong"
-            ? t.wrongText
-            : state === "answered"
-              ? t.receivedText
-              : t.unansweredLabel;
+      const label = quizMarkLabel(t, state);
       // Görünen: soru numarası ve (doğru ya da yanlışsa) simgesi; ekran okuyucu "Soru 3: Yanlış." okur.
       const link = element("a", `quiz-mark quiz-mark--${state}`);
       link.href = `#soru-${card.id}`;
@@ -348,10 +218,6 @@ function initQuiz(root: HTMLElement): void {
       graded && evaluated > 0
         ? `${quizNumber(correct)} / ${quizNumber(cards.length)} ${t.scoreLabel}`
         : `${quizNumber(answered)} / ${quizNumber(cards.length)} ${t.answeredLabel}`;
-  };
-
-  const setHash = (hash: string) => {
-    if (window.location.hash !== hash) history.replaceState(history.state, "", hash);
   };
 
   /** Soruyu (ya da index kartların sayısına eşitse sonuç özetini) gösterir. */
@@ -475,7 +341,7 @@ function initQuiz(root: HTMLElement): void {
 }
 
 // ---------------------------------------------------------------------------------------------------
-// Kategoriler sayfası: yarıda bırakılan kategori "Devam et", bitirilen "Sonucu gör"
+// Kategoriler sayfası: yarıda bırakılan kategori (ya da deneme sınavı) "Devam et", bitirilen "Sonucu gör"
 
 function initIndex(list: HTMLElement): void {
   const store = storage();
@@ -485,17 +351,23 @@ function initIndex(list: HTMLElement): void {
     const slug = card.dataset.quizCategory ?? "";
     const count = Number(card.dataset.quizCount ?? "0");
     const button = card.querySelector<HTMLAnchorElement>("[data-quiz-category-start]");
-    if (!button || !/^[a-z0-9-]{1,80}$/.test(slug)) continue;
-    const answered = Object.keys(readAnswers(store, slug)).length;
-    if (answered === 0) continue;
-    if (answered >= count && finishLabel) {
+    if (!button || !SLUG_RE.test(slug)) continue;
+    let progress: "none" | "started" | "finished";
+    if (card.dataset.quizMode === "exam") {
+      progress = readExamProgress(store, slug);
+    } else {
+      const answered = Object.keys(readAnswers(store, slug)).length;
+      progress = answered === 0 ? "none" : answered >= count ? "finished" : "started";
+    }
+    if (progress === "finished" && finishLabel) {
       button.textContent = finishLabel;
       button.href = `${button.pathname}${SUMMARY_HASH}`;
-    } else if (continueLabel) {
+    } else if (progress === "started" && continueLabel) {
       button.textContent = continueLabel;
     }
   }
 }
 
 for (const root of $all<HTMLElement>("[data-quiz]")) initQuiz(root);
+for (const root of $all<HTMLElement>("[data-quiz-exam]")) initExam(root);
 for (const list of $all<HTMLElement>("[data-quiz-index]")) initIndex(list);

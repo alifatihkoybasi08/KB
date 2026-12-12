@@ -49,6 +49,7 @@ function blend(fg: string, alpha: number, bg: string): string {
 const WHITE = "#ffffff";
 const DANGER = "#a4161a";
 const DANGER_SOFT = "#fbe4e2";
+const SUCCESS = "#2f6b2f";
 
 /** Sitede yan yana gelen renk çiftleri: [ad, ön plan, arka plan, en düşük oran]. */
 function pairs(c: ThemeColors): [string, string, string, number][] {
@@ -79,6 +80,12 @@ function pairs(c: ThemeColors): [string, string, string, number][] {
     ["soluk yazı / açık mürekkep", c.muted, c.inkSoft, 4.5],
     ["soluk yazı / açık pastel", c.muted, c.highlightSoft, 4.5],
     ["hata yazısı / zemin", DANGER, c.bg, 4.5],
+    // Kendini Dene deneme sınavı: az kalan süre şeridi ve sonucun sayı kutuları (kartta %5 mürekkep).
+    ["beyaz / az kalan süre", WHITE, DANGER, 4.5],
+    ["yazı / sonuç kutusu", c.ink, blend(c.ink, 0.05, WHITE), 4.5],
+    ["soluk yazı / sonuç kutusu", c.muted, blend(c.ink, 0.05, WHITE), 4.5],
+    ["doğru sayısı / sonuç kutusu", SUCCESS, blend(c.ink, 0.05, WHITE), 4.5],
+    ["yanlış sayısı / sonuç kutusu", DANGER, blend(c.ink, 0.05, WHITE), 4.5],
     // İmza logosu ince çizgilidir: yazı kadar okunaklı olmalı.
     ["imza logosu / zemin", c.ink, c.bg, 4.5],
     ["imza logosu üzeri / zemin", c.ink600, c.bg, 4.5],

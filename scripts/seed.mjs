@@ -504,15 +504,18 @@ async function seedQuiz(env, stamp) {
     const statements = [
       db
         .prepare(
-          `INSERT INTO quiz_categories (slug, name, description, default_prompt, reveal, show_stats, sort_order,
-             is_active, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
+          `INSERT INTO quiz_categories (slug, name, description, default_prompt, mode, time_limit_minutes,
+             wrong_penalty, reveal, show_stats, sort_order, is_active, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
         )
         .bind(
           category.slug,
           category.name,
           category.description,
           category.defaultPrompt,
+          category.mode ?? "practice",
+          category.timeLimitMinutes ?? null,
+          category.wrongPenalty ? 1 : 0,
           category.reveal,
           category.showStats ? 1 : 0,
           categoryIndex,

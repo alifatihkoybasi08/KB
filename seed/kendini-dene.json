@@ -80,9 +80,12 @@
     {
       "slug": "yazim-kurallari-denemesi",
       "name": "Yazım kuralları denemesi",
-      "description": "Deneme sınavı biçiminde: cevaptan sonra yalnız doğru mu yanlış mı olduğu görünür, istatistik gösterilmez.",
+      "description": "Süreli bir deneme sınavı: doğru cevaplar, açıklamalar ve netin sınav bitince görünür.",
       "defaultPrompt": "",
-      "reveal": "result",
+      "mode": "exam",
+      "timeLimitMinutes": 5,
+      "wrongPenalty": true,
+      "reveal": "answer",
       "showStats": false,
       "questions": [
         {
@@ -117,6 +120,12 @@
           ],
           "correct": "D",
           "explanation": "Bağlaç olan *de* her zaman ayrı yazılır ve kesme işaretiyle ayrılmaz: **O da** bizimle gelecek."
+        },
+        {
+          "kind": "text",
+          "prompt": "Cümlede yazımı yanlış olan sözcüğü doğru biçimiyle yaz: *Toplantıya herkez zamanında geldi.*",
+          "accepted": ["herkes"],
+          "explanation": "*Herkez* değil **herkes** yazılır."
         }
       ]
     }

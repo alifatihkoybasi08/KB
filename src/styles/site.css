@@ -2078,6 +2078,7 @@ p {
 }
 
 /* ---------- Satın alma penceresi (kitap kartı; birden fazla mağaza varsa) ---------- */
+/* Deneme sınavını bitirirken açılan onay penceresi de bu sınıfları kullanır (.buy-dialog.quiz-dialog). */
 
 .buy-dialog {
   width: min(440px, calc(100% - 32px));
@@ -4128,6 +4129,270 @@ p {
 .quiz-mark--none {
   border-style: dashed;
   color: var(--muted);
+}
+
+/* ---------- Kendini Dene: deneme sınavı (src/views/public/quiz-exam.tsx, src/client/quiz-exam.ts) ---------- */
+
+/* Betiğin gizlediği parçalar: kendi display değerleri hidden'ı ezmesin. */
+.quiz-exam [hidden] {
+  display: none;
+}
+
+.quiz-exam {
+  display: grid;
+  gap: 24px;
+}
+
+/* Betik açık ama henüz yüklenmedi: sorular görünmez (sayfa uzun liste olarak görünüp sonra toplanmasın). Betik
+   yüklenemezse "Sınava başla" bağlantısı formu hedef alır (#sinav) ve sorular açılır. */
+@media (scripting: enabled) {
+  .quiz-exam:not(.quiz-exam--ready):not(.quiz-exam--done) .quiz-exam__form:not(:target) {
+    display: none;
+  }
+}
+
+/* Sınavın girişi: soru sayısı ve süre, yanlış cevap kuralı, kısa bilgi ve "Sınava başla". */
+.quiz-start {
+  justify-items: start;
+}
+
+.quiz-start__facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-family: var(--font-display);
+  font-size: clamp(1.6rem, 1.3rem + 1.2vw, 2.1rem);
+  font-weight: 600;
+  line-height: 1.15;
+}
+
+.quiz-start__facts li + li::before {
+  content: "·";
+  margin-right: 16px;
+  color: var(--muted);
+}
+
+.quiz-start__rule {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 800;
+}
+
+.quiz-start__text {
+  margin: 0;
+  max-width: 60ch;
+  color: var(--muted);
+}
+
+/* Kalan süre: sınav sürerken sorunun üstünde bir şerittir; sayfa aşağı kaydırılınca ekranın üstüne yapışır. Şerit
+   sütun genişliğindedir ve çevresi sayfanın zemin rengiyle örtülür (box-shadow): altından geçen soru yarım görünmez,
+   başlığın altından geçer gibi kaybolur. */
+.quiz-timer {
+  position: sticky;
+  top: 12px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+  padding: 10px 20px;
+  border-radius: var(--radius-sm);
+  background: var(--ink);
+  color: var(--bg);
+  font-weight: 800;
+  line-height: 1.2;
+  box-shadow: 0 0 0 12px var(--bg);
+}
+
+/* Sayfa bir soruya kaydırılırken (odak, soru değişimi) soru şeridin altında kalmasın. */
+html:has(.quiz-exam--running .quiz-timer:not([hidden])) {
+  scroll-padding-top: 84px;
+}
+
+.quiz-timer__label {
+  font-size: 0.8rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.quiz-timer__clock {
+  font-size: 1.2rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Son dakika. */
+.quiz-timer--low {
+  background: var(--danger);
+  color: #fff;
+}
+
+.quiz-exam__form {
+  display: grid;
+  gap: 24px;
+}
+
+/* Sınav sürerken bir anda tek soru görünür. */
+.quiz-exam--running .quiz__item:not(.quiz__item--current) {
+  display: none;
+}
+
+/* Sınav bitince sorular sonuçlarıyla alt alta durur; cevap alanları ve gezinme gizlenir. */
+.quiz-exam--done .quiz-card__fieldset,
+.quiz-exam--done .quiz-card__field,
+.quiz-exam--done .quiz-card__clear-row,
+.quiz-exam--done .quiz-card__nav,
+.quiz-exam--done .quiz-exam__foot {
+  display: none;
+}
+
+.quiz-exam__review {
+  margin-top: 8px;
+  font-size: 1.3rem;
+}
+
+/* Süre dolunca şıklar kilitlenir. */
+.quiz-option:has(.quiz-option__input:disabled) {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+/* Cevabı sil: seçilen şıkkı kaldırır, soru boş kalır. */
+.quiz-card__clear-row {
+  display: flex;
+  margin-top: -8px;
+}
+
+.quiz-card__clear {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+
+.quiz-card__clear:hover {
+  color: var(--accent);
+}
+
+/* Soru numaraları (cevaplananlar dolu, gösterilen soru halkalı) ve "Sınavı bitir". */
+.quiz-exam__foot {
+  display: grid;
+  gap: 18px;
+}
+
+.quiz-exam__map {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.quiz-exam__mark {
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  background: var(--paper);
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.quiz-exam__mark--answered,
+.quiz-exam__mark--answered:hover {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--bg);
+}
+
+.quiz-exam__mark[aria-current="step"] {
+  box-shadow:
+    0 0 0 3px var(--bg),
+    0 0 0 6px var(--accent);
+}
+
+.quiz-exam__error {
+  margin: 0;
+}
+
+/* Sonuç: doğru, yanlış, boş, (varsa) değerlendirilmeyen ve net. Sayı üstte, etiketi altta. */
+.quiz-summary__note {
+  margin: 0;
+  font-weight: 700;
+}
+
+.quiz-score {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+
+.quiz-score__item {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+  gap: 2px;
+  padding: 12px 16px;
+  border-radius: var(--radius-sm);
+  background: rgb(var(--ink-rgb) / 0.05);
+}
+
+.quiz-score__item dt {
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+
+.quiz-score__item dd {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.8rem, 1.4rem + 1.6vw, 2.4rem);
+  font-weight: 600;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.quiz-score__item--correct dd {
+  color: var(--success);
+}
+
+.quiz-score__item--wrong dd {
+  color: var(--danger);
+}
+
+.quiz-score__item--net {
+  background: var(--highlight-soft);
+}
+
+/* Sınavı bitirirken açılan pencere (kutusu satın alma penceresinin kutusudur). */
+.quiz-dialog__title {
+  margin: 0 0 14px;
+  font-size: 1.35rem;
+  line-height: 1.15;
+}
+
+.quiz-dialog__text {
+  margin: 0 0 10px;
+}
+
+.quiz-dialog .button-row {
+  margin-top: 22px;
 }
 
 /* ---------- Küçük ekranlar ---------- */

@@ -1,10 +1,11 @@
 // Kendini Dene: ana sayfa şeridi, soruların tek tek çözülmesi, sonuç ve istatistik, sonuç özeti, kaldığı yerden devam,
-// deneme kategorisi (yalnız doğru mu yanlış mı), betik kapalıyken kullanım, panelden görselli soru ekleme ve
-// masaüstünde altı bağlantılı menü.
+// deneme sınavı (karışık sıra, soru numaraları, cevabı silme, onay penceresi, sonuç ve net, kaldığı yerden devam, süre
+// dolması), betik kapalıyken kullanım, panelden görselli soru ekleme ve masaüstünde altı bağlantılı menü.
 //
-// Örnek veri (seed/kendini-dene.json): "Yazım yanlışları" (6 soru; doğru cevap, açıklama ve istatistik görünür) ve
-// "Yazım kuralları denemesi" (3 soru; yalnız doğru mu yanlış mı görünür). İki proje aynı veritabanını kullanır: sayılar
-// kesin değil, önceki ve sonraki değer karşılaştırılarak denetlenir.
+// Örnek veri (seed/kendini-dene.json): "Yazım yanlışları" (alıştırma, 6 soru; doğru cevap, açıklama ve istatistik
+// görünür) ve "Yazım kuralları denemesi" (deneme sınavı, 4 soru, 5 dakika, 4 yanlış 1 doğruyu götürür; istatistik
+// gösterilmez). İki proje aynı veritabanını kullanır: sayılar kesin değil, önceki ve sonraki değer karşılaştırılarak
+// denetlenir.
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { expectNoHorizontalOverflow, signInAdmin, watchErrors } from "./support.ts";
 
@@ -66,7 +67,7 @@ test("ana sayfadaki şerit ve menü Kendini Dene'ye götürür; kategoriler sır
   await expect(categories.nth(0).locator("h2")).toHaveText("Yazım yanlışları");
   await expect(categories.nth(0)).toContainText("6 soru");
   await expect(categories.nth(1).locator("h2")).toHaveText("Yazım kuralları denemesi");
-  await expect(categories.nth(1)).toContainText("3 soru");
+  await expect(categories.nth(1).locator(".quiz-category__count")).toHaveText("4 soru · 5 dakika");
   await expect(categories.nth(0).getByRole("link", { name: "Başla" })).toHaveAttribute("href", PRACTICE);
   await expectNoHorizontalOverflow(page);
   expect(errors).toEqual([]);
@@ -232,43 +233,279 @@ test("cevaplar tarayıcıda saklanır: kaldığı yerden devam edilir, aynı cih
   expect(errors).toEqual([]);
 });
 
-test("deneme kategorisinde yalnız doğru mu yanlış mı görünür; bitirilen kategori sonucuyla açılır", async ({
+// ---------------------------------------------------------------------------------------------------
+// Deneme sınavı
+
+const EXAM_STORE = "kb-kendini-dene-sinav:yazim-kurallari-denemesi";
+
+function exam(page: Page): Locator {
+  return page.locator("[data-quiz-exam]");
+}
+
+async function openExam(page: Page): Promise<void> {
+  await page.goto(EXAM);
+  await expect(exam(page)).toHaveClass(/\bquiz-exam--ready\b/);
+}
+
+/** Sınavda gösterilen sorunun şıkkını seçer (cevap hemen kaydedilir; "Cevapla" düğmesi yoktur). */
+async function pick(page: Page, option: string): Promise<void> {
+  await current(page).locator("label.quiz-option", { hasText: option }).click();
+  await expect(current(page).locator("label.quiz-option", { hasText: option }).locator("input")).toBeChecked();
+}
+
+/** Sonuçtaki sayılar: doğru, yanlış, boş, net. */
+async function examScore(page: Page): Promise<Record<string, string>> {
+  const items = exam(page).locator("[data-exam-summary] .quiz-score__item");
+  const score: Record<string, string> = {};
+  for (const item of await items.all()) {
+    score[(await item.locator("dt").textContent()) ?? ""] = (await item.locator("dd").textContent()) ?? "";
+  }
+  return score;
+}
+
+test("deneme sınavı: sorular karışık sırayla tek tek gelir; cevaplar silinir, değişir, sınav onayla biter", async ({
   page,
 }) => {
   const errors = watchErrors(page);
-  await openQuiz(page, EXAM);
-  await expect(current(page).locator(".quiz-card__count")).toHaveText("Soru 1 / 3");
-  await expect(current(page).locator(".quiz-card__figure")).toHaveCount(0);
+  // Karışık sıra her denemede rastgeledir; burada sabitlenir (Math.random hep 0: sayfadaki 2., 3., 4. ve 1. soru).
+  await page.addInitScript(() => {
+    Math.random = () => 0;
+  });
+  await openExam(page);
+  const start = exam(page).locator("[data-exam-start]");
+  await expect(start.locator(".quiz-start__facts li")).toHaveText(["4 soru", "5 dakika"]);
+  await expect(start.locator(".quiz-start__rule")).toHaveText("4 yanlış 1 doğruyu götürür.");
+  await expect(start.locator(".quiz-start__text")).toContainText("Sorular karışık sırayla gelir.");
+  await expect(exam(page).locator("[data-exam-form]")).toBeHidden();
+  await expect(exam(page).locator("[data-exam-timer]")).toBeHidden();
+  await expectNoHorizontalOverflow(page);
+
+  await start.getByRole("link", { name: "Sınava başla" }).click();
+  await expect(start).toBeHidden();
+  await expect(exam(page)).toHaveClass(/\bquiz-exam--running\b/);
+  await expect(exam(page).locator(".quiz__item:visible")).toHaveCount(1);
+  await expect(current(page).locator(".quiz-card__count")).toHaveText("Soru 1 / 4");
+  await expect(current(page).locator(".quiz-card__count")).toBeFocused();
   await expect(current(page).locator(".quiz-card__prompt")).toHaveText(
-    "Aşağıdaki cümlelerin hangisinde yazım yanlışı vardır?",
+    "Aşağıdaki sözcüklerden hangisinin yazımı doğrudur?",
   );
-  await choose(page, "Bu konuyu yarın yeniden konuşalım.");
-  const card = current(page);
-  await expect(card.locator(".quiz-verdict")).toHaveText("Yanlış.");
-  await expect(card.locator(".quiz-result--mine")).toContainText("Bu konuyu yarın yeniden konuşalım.");
-  // Doğru şık, yüzdeler, toplam ve açıklama gösterilmez.
-  await expect(card.locator(".quiz-result--correct")).toHaveCount(0);
-  await expect(card.locator(".quiz-result__share")).toHaveCount(0);
-  await expect(card.locator(".quiz-total")).toHaveCount(0);
-  await expect(card.locator(".quiz-explanation")).toHaveCount(0);
+  // Kalan süre işler; soru numaraları ve "Sınavı bitir" her soruda görünür.
+  const timer = exam(page).locator("[data-exam-timer]");
+  await expect(timer).toBeVisible();
+  await expect(timer.locator(".quiz-timer__label")).toHaveText("Kalan süre");
+  await expect(timer.locator("[data-exam-clock]")).toHaveText(/^[45]:\d\d$/);
+  await expect(timer).not.toHaveClass(/quiz-timer--low/);
+  const marks = exam(page).locator("[data-exam-map] button");
+  await expect(marks).toHaveCount(4);
+  await expect(marks.nth(0)).toHaveAttribute("aria-current", "step");
+  await expect(marks.nth(0)).toHaveAccessibleName(/^Soru 1 ?: Cevaplanmadı$/);
+  await expect(exam(page).getByRole("button", { name: "Sınavı bitir" })).toBeVisible();
+  const order = await page.evaluate(
+    (key) => (JSON.parse(window.localStorage.getItem(key) ?? "{}") as { order?: string[] }).order ?? [],
+    EXAM_STORE,
+  );
+  const ids = await exam(page)
+    .locator("[data-quiz-question]")
+    .evaluateAll((items) => items.map((item) => (item as HTMLElement).dataset.quizQuestion ?? ""));
+  // Kartlar denemenin sırasına dizildi: sayfadaki sıra, saklanan sıradır.
+  expect(ids).toEqual(order);
+  expect([...order].sort()).toEqual([...ids].sort());
 
-  await next(page);
-  await choose(page, "şoför");
-  await expect(current(page).locator(".quiz-verdict")).toHaveText("Doğru!");
-  await next(page);
-  await choose(page, "O'da bizimle gelecek.");
-  await expect(current(page).locator(".quiz-verdict")).toHaveText("Doğru!");
-  await next(page, "Sonucu gör");
-  await expect(quiz(page).locator("[data-quiz-score]")).toHaveText("2 / 3 doğru cevap");
+  // 1. soru: doğru şık. Cevap kaydedilir; soru numarası dolar, "Cevabı sil" görünür.
+  await expect(current(page).getByRole("button", { name: "Cevabı sil" })).toBeHidden();
+  await pick(page, "şoför");
+  await expect(marks.nth(0)).toHaveClass(/quiz-exam__mark--answered/);
+  await expect(marks.nth(0)).toHaveAccessibleName(/^Soru 1 ?: Cevaplandı$/);
+  await expect(current(page).getByRole("button", { name: "Cevabı sil" })).toBeVisible();
+  // Sonuç sınav bitmeden gösterilmez.
+  await expect(current(page).locator("[data-quiz-result]")).toBeHidden();
+  await expect(current(page).locator(".quiz-card__previous")).toHaveCount(0);
 
-  // Kategoriler sayfasında bitirilen kategorinin düğmesi "Sonucu gör" olur ve özete götürür.
+  // 2. soru: yanlış şık. Sayfa aşağı kaydırılmışken sonraki soruya geçilir: kalan süre şeridi ekranın üstüne yapışır;
+  // yeni sorunun başlığı şeridin altında kalmaz.
+  await page.evaluate(() => {
+    const card = document.querySelector(".quiz__item--current");
+    // Kartın başı ekranın üstünden 20 piksel aşağıda: yapışan şeridin altında.
+    if (card) window.scrollTo(0, window.scrollY + card.getBoundingClientRect().top - 20);
+  });
+  await current(page).getByRole("button", { name: "Sonraki soru" }).click();
+  await expect(current(page).locator(".quiz-card__count")).toHaveText("Soru 2 / 4");
+  await expect(current(page).locator(".quiz-card__count")).toBeFocused();
+  const overlap = await page.evaluate(() => {
+    const bar = document.querySelector("[data-exam-timer]")?.getBoundingClientRect();
+    const heading = document.querySelector(".quiz__item--current .quiz-card__count")?.getBoundingClientRect();
+    return bar && heading ? { barBottom: bar.bottom, headingTop: heading.top } : null;
+  });
+  expect(overlap?.headingTop ?? 0).toBeGreaterThan((overlap?.barBottom ?? Number.POSITIVE_INFINITY) + 12);
+  await expect(marks.nth(1)).toHaveAttribute("aria-current", "step");
+  await pick(page, "Sen de bizimle gel.");
+
+  // 3. soru yazarak cevaplanır; Enter sıradaki soruya geçer (sınavı bitirmez).
+  await current(page).getByRole("button", { name: "Sonraki soru" }).click();
+  await expect(current(page).locator(".quiz-card__count")).toHaveText("Soru 3 / 4");
+  const input = current(page).locator("input[type=text]");
+  await input.fill("herkes");
+  await input.press("Enter");
+  await expect(exam(page).locator("[data-exam-confirm]")).not.toHaveAttribute("open", "");
+  await expect(current(page).locator(".quiz-card__count")).toHaveText("Soru 4 / 4");
+  await expect(marks.nth(2)).toHaveClass(/quiz-exam__mark--answered/);
+
+  // 4. soru: son soruda "Sonraki soru" yoktur; "Sınavı bitir" asıl düğmedir. Cevap verilip silinir.
+  await expect(current(page).getByRole("button", { name: "Sonraki soru" })).toHaveCount(0);
+  await expect(exam(page).getByRole("button", { name: "Sınavı bitir" })).not.toHaveClass(/button--outline/);
+  await pick(page, "Bu konuyu yarın yeniden konuşalım.");
+  await expect(marks.nth(3)).toHaveClass(/quiz-exam__mark--answered/);
+  await current(page).getByRole("button", { name: "Cevabı sil" }).click();
+  await expect(current(page).locator("input:checked")).toHaveCount(0);
+  await expect(marks.nth(3)).not.toHaveClass(/quiz-exam__mark--answered/);
+  await expect(current(page).getByRole("button", { name: "Cevabı sil" })).toBeHidden();
+  await expect(current(page).locator(".quiz-card__count")).toBeFocused();
+
+  // Soru numarasıyla 2. soruya dönülür: cevabı yerinde durur. Sayfa yenilense de sınav kaldığı yerden sürer.
+  await marks.nth(1).click();
+  await expect(current(page).locator(".quiz-card__count")).toHaveText("Soru 2 / 4");
+  await expect(
+    current(page).locator("label.quiz-option", { hasText: "Sen de bizimle gel." }).locator("input"),
+  ).toBeChecked();
+  await expect(exam(page).getByRole("button", { name: "Sınavı bitir" })).toHaveClass(/button--outline/);
+  await page.reload();
+  await expect(exam(page)).toHaveClass(/\bquiz-exam--running\b/);
+  await expect(current(page).locator(".quiz-card__count")).toHaveText("Soru 2 / 4");
+  await expect(
+    current(page).locator("label.quiz-option", { hasText: "Sen de bizimle gel." }).locator("input"),
+  ).toBeChecked();
+  await expect(marks.nth(0)).toHaveClass(/quiz-exam__mark--answered/);
+  await expect(marks.nth(3)).not.toHaveClass(/quiz-exam__mark--answered/);
+  await expect(timer).toBeVisible();
+
+  // Sınavı bitir: pencere boş soru sayısını söyler; "Sınava dön" sınava döndürür.
+  const dialog = exam(page).locator("[data-exam-confirm]");
+  await exam(page).getByRole("button", { name: "Sınavı bitir" }).click();
+  await expect(dialog).toBeVisible();
+  await expect(dialog.locator("h2")).toHaveText("Sınavı bitirmek istiyor musun?");
+  await expect(dialog.locator("[data-exam-blank]")).toHaveText("Boş bıraktığın soru: 1");
+  await expectNoHorizontalOverflow(page);
+  await dialog.getByRole("button", { name: "Sınava dön" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(exam(page).getByRole("button", { name: "Sınavı bitir" })).toBeFocused();
+  await expect(exam(page)).toHaveClass(/\bquiz-exam--running\b/);
+
+  await exam(page).getByRole("button", { name: "Sınavı bitir" }).click();
+  await dialog.getByRole("button", { name: "Sınavı bitir" }).click();
+  const summary = exam(page).locator("[data-exam-summary]");
+  await expect(summary).toBeVisible();
+  await expect(summary.locator("h2")).toBeFocused();
+  await expect(page).toHaveURL(/#sonuc$/);
+  await expect(summary.locator("[data-exam-timeup]")).toBeHidden();
+  expect(await examScore(page)).toEqual({ Doğru: "2", Yanlış: "1", Boş: "1", Net: "1,75" });
+  // Soru numaraları sınavdaki sırayla: doğru, yanlış, doğru, boş.
+  const results = summary.locator(".quiz-mark");
+  await expect(results).toHaveCount(4);
+  for (const [index, state] of ["correct", "wrong", "correct", "none"].entries()) {
+    await expect(results.nth(index)).toHaveClass(new RegExp(`quiz-mark--${state}`));
+  }
+  await expect(results.nth(3)).toHaveAccessibleName(/^Soru 4 ?: Cevaplanmadı$/);
+
+  // Sorular sonuçlarıyla alt alta: doğru cevap ve açıklama görünür; istatistik ve "daha önce cevaplamıştın" notu yok.
+  await expect(exam(page).locator("[data-exam-review]")).toHaveText("Cevapların");
+  const cards = exam(page).locator(".quiz__item");
+  await expect(cards.filter({ visible: true })).toHaveCount(4);
+  await expect(timer).toBeHidden();
+  await expect(exam(page).locator(".quiz-card__fieldset:visible, .quiz-card__field:visible")).toHaveCount(0);
+  await expect(exam(page).locator("[data-exam-map]")).toBeHidden();
+  const second = cards.nth(1);
+  await expect(second.locator(".quiz-card__count")).toHaveText("Soru 2 / 4");
+  await expect(second.locator(".quiz-verdict")).toHaveText("Yanlış.");
+  await expect(second.locator(".quiz-result--correct")).toContainText("O'da bizimle gelecek.");
+  await expect(second.locator(".quiz-result--mine")).toContainText("Sen de bizimle gel.");
+  await expect(second.locator(".quiz-explanation")).toContainText("Bağlaç olan de her zaman ayrı yazılır");
+  await expect(cards.nth(2).locator(".quiz-text-result dd")).toHaveText(["herkes", "herkes"]);
+  await expect(cards.nth(3).locator(".quiz-verdict")).toHaveText("Cevaplanmadı");
+  await expect(cards.nth(3).locator(".quiz-result--correct")).toContainText("Herkez sınav sonucunu merak ediyordu.");
+  await expect(exam(page).locator(".quiz-result__share")).toHaveCount(0);
+  await expect(exam(page).locator(".quiz-total")).toHaveCount(0);
+  await expect(exam(page).locator(".quiz-note")).toHaveCount(0);
+  await expectNoHorizontalOverflow(page);
+
+  // Bitirilen sınavın sayfası sonucuyla açılır; kategoriler sayfasında düğmesi "Sonucu gör" olur.
+  await page.reload();
+  await expect(summary).toBeVisible();
+  await expect.poll(() => examScore(page)).toEqual({ Doğru: "2", Yanlış: "1", Boş: "1", Net: "1,75" });
   await page.goto("/kendini-dene");
-  const exam = page.locator(".quiz-category", { hasText: "Yazım kuralları denemesi" });
-  await exam.getByRole("link", { name: "Sonucu gör" }).click();
+  const card = page.locator(".quiz-category", { hasText: "Yazım kuralları denemesi" });
+  await card.getByRole("link", { name: "Sonucu gör" }).click();
   await expect(page).toHaveURL(/\/kendini-dene\/yazim-kurallari-denemesi#sonuc$/);
-  await expect(quiz(page).locator("[data-quiz-summary]")).toBeVisible();
-  await expect(quiz(page).locator("[data-quiz-score]")).toHaveText("2 / 3 doğru cevap");
+  await expect(summary).toBeVisible();
+
+  // Baştan çöz: sınavın kaydı silinir, giriş yeniden görünür.
+  await summary.getByRole("button", { name: "Baştan çöz" }).click();
+  await expect(exam(page).locator("[data-exam-start]")).toBeVisible();
+  await expect(summary).toBeHidden();
+  await expect(exam(page).locator("[data-exam-form]")).toBeHidden();
+  expect(await page.evaluate((key) => window.localStorage.getItem(key), EXAM_STORE)).toBeNull();
+  await expect(exam(page).getByRole("link", { name: "Sınava başla" })).toBeFocused();
   expect(errors).toEqual([]);
+});
+
+test("deneme sınavında süre dolunca cevaplar kilitlenir ve kendiliğinden gönderilir", async ({ page }) => {
+  const errors = watchErrors(page);
+  // Saat sahtedir (süre beklemeden ilerletilir); sıra sabitlenir (ilk soru sayfadaki 2. soru).
+  await page.clock.install();
+  await page.addInitScript(() => {
+    Math.random = () => 0;
+  });
+  await openExam(page);
+  await exam(page).getByRole("link", { name: "Sınava başla" }).click();
+  await pick(page, "şoför");
+  const timer = exam(page).locator("[data-exam-timer]");
+  await page.clock.fastForward("04:30");
+  await expect(timer.locator("[data-exam-clock]")).toHaveText("0:30");
+  // Son dakikada sayaç uyarı rengine döner.
+  await expect(timer).toHaveClass(/quiz-timer--low/);
+  await page.clock.fastForward("00:31");
+  const summary = exam(page).locator("[data-exam-summary]");
+  await expect(summary).toBeVisible();
+  await expect(summary.locator("[data-exam-timeup]")).toHaveText("Süre doldu; cevapların gönderildi.");
+  expect(await examScore(page)).toEqual({ Doğru: "1", Yanlış: "0", Boş: "3", Net: "1" });
+  await expect(timer).toBeHidden();
+  // Sayfa yenilense de sonuç (ve sürenin dolduğu) görünür.
+  await page.reload();
+  await expect(summary).toBeVisible();
+  await expect(summary.locator("[data-exam-timeup]")).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("betik kapalıyken deneme sınavının soruları alt alta görünür; sonuç ayrı sayfada gelir", async ({ browser }) => {
+  const context = await browser.newContext({ javaScriptEnabled: false });
+  const page = await context.newPage();
+  await page.goto(EXAM);
+  const items = page.locator(".quiz__item");
+  await expect(items).toHaveCount(4);
+  for (const item of await items.all()) await expect(item).toBeVisible();
+  await expect(page.locator("[data-exam-summary]")).toBeHidden();
+  await expect(page.locator("[data-exam-timer]")).toBeHidden();
+  await page.getByRole("link", { name: "Sınava başla" }).click();
+  await expect(page).toHaveURL(/#sinav$/);
+
+  await items.nth(0).locator("label.quiz-option", { hasText: "Herkez sınav sonucunu merak ediyordu." }).click();
+  await items.nth(1).locator("label.quiz-option", { hasText: "yanlız" }).click();
+  await items.nth(3).locator("input[type=text]").fill("herkez");
+  await page.getByRole("button", { name: "Sınavı bitir" }).click();
+  await expect(page).toHaveURL(/\/kendini-dene\/yazim-kurallari-denemesi\/sinav$/);
+  await expect(page.locator(".quiz-score__item--correct dd")).toHaveText("1");
+  await expect(page.locator(".quiz-score__item--wrong dd")).toHaveText("2");
+  await expect(page.locator(".quiz-score__item--blank dd")).toHaveText("1");
+  await expect(page.locator(".quiz-score__item--net dd")).toHaveText("0,5");
+  await expect(page.locator(".quiz-summary .quiz-mark")).toHaveCount(4);
+  await expect(page.locator(".quiz__item")).toHaveCount(4);
+  await expect(page.locator(".quiz__item").nth(2).locator(".quiz-verdict")).toHaveText("Cevaplanmadı");
+  await expect(page.locator(".quiz__item").nth(3).locator(".quiz-text-result dd")).toHaveText(["herkez", "herkes"]);
+  await expect(page.getByRole("link", { name: "Baştan çöz" })).toHaveAttribute(
+    "href",
+    "/kendini-dene/yazim-kurallari-denemesi",
+  );
+  await expectNoHorizontalOverflow(page);
+  await context.close();
 });
 
 test("betik kapalıyken sorular alt alta listelenir; cevap gönderilince sonuç ayrı sayfada gelir", async ({

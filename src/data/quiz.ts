@@ -1,13 +1,23 @@
 // Kendini Dene'nin herkese açık sorguları. Yalnız görünür kategoriler ve yayındaki sorular döner. Doğru şık,
 // kabul edilen cevaplar, açıklama ve sayılar sayfaya hiç gelmez: cevaptan sonra cevabın yanıtıyla gelir
 // (src/services/quiz.ts).
-import { filledOptions, OPTION_COLUMNS, QUIZ_PATH, type QuizKind, type QuizReveal } from "../shared/quiz.ts";
+import {
+  filledOptions,
+  OPTION_COLUMNS,
+  QUIZ_PATH,
+  type QuizKind,
+  type QuizMode,
+  type QuizReveal,
+} from "../shared/quiz.ts";
 
 export interface QuizCategorySummary {
   id: number;
   slug: string;
   name: string;
   description: string;
+  mode: QuizMode;
+  /** Deneme sınavının süresi (dakika); süre sınırı yoksa null. */
+  time_limit_minutes: number | null;
   question_count: number;
 }
 
@@ -17,8 +27,13 @@ export interface QuizCategory {
   name: string;
   description: string;
   default_prompt: string;
+  mode: QuizMode;
   reveal: QuizReveal;
   show_stats: number;
+  /** Deneme sınavının süresi (dakika); süre sınırı yoksa null. */
+  time_limit_minutes: number | null;
+  /** Deneme sınavında her 4 yanlış 1 doğruyu götürür mü (1/0). */
+  wrong_penalty: number;
 }
 
 export interface QuizQuestion {
@@ -48,7 +63,7 @@ export function quizReadyQuery(db: D1Database): D1PreparedStatement {
 export async function listQuizCategories(db: D1Database): Promise<QuizCategorySummary[]> {
   const result = await db
     .prepare(
-      `SELECT c.id, c.slug, c.name, c.description, COUNT(q.id) AS question_count
+      `SELECT c.id, c.slug, c.name, c.description, c.mode, c.time_limit_minutes, COUNT(q.id) AS question_count
          FROM quiz_categories c
          JOIN quiz_questions q ON q.category_id = c.id AND q.status = 'published'
         WHERE c.is_active = 1
@@ -79,7 +94,7 @@ export async function getQuizCategory(
   const [categoryRows, questionRows] = await db.batch<unknown>([
     db
       .prepare(
-        `SELECT id, slug, name, description, default_prompt, reveal, show_stats
+        `SELECT id, slug, name, description, default_prompt, mode, reveal, show_stats, time_limit_minutes, wrong_penalty
            FROM quiz_categories WHERE slug = ? AND is_active = 1`,
       )
       .bind(slug),
