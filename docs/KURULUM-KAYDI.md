@@ -355,6 +355,22 @@ panelden girilmiş gibidir: her biri için **İşlem kaydı**'nda bir "Kayıt ek
     adresleri Access girişine yönleniyor. Yükleme canlıda denenmedi (panel bu oturumdan canlıda açılamıyor); yerelde
     masaüstü ve telefon boyutunda denetlendi (tarayıcı testleri dahil). Gerçek telefonda denenmesi Sonraya
     kalanlar'da.
+- **Logonun solundaki animasyon (12 Aralık 2026 23.31, `44b7c71`, derleme `05d9022b`):** depo sahibinin hazırladığı
+  taslak animasyon (tahtanın yanındaki çizgi karakter) logonun solunda, yerinde durur. Yüzü değiştirilmedi; arka planı
+  saydam yapıldı, 176 piksele küçültüldü (WebP, 68 KB). Sayfa açılınca iki tur (4 saniye) oynayıp başparmak karesinde
+  durur; üstüne gelince ya da dokununca yeniden oynar; hareketi azaltmayı seçenler ilk kareyi görür. Telefonda 44–56
+  piksel; 360 pikselden dar ekranlarda ve 961–1199 piksel (imza logosuyla 1249) arasında gizlenir. Panelde **Ayarlar →
+  Görünüm** (açma, kapama, dosya değiştirme, sitenin kendi animasyonuna dönüş).
+  - **Canlı veritabanı:** değişiklik gerekmedi. Canlıdaki Görünüm kaydında (Adaçayı teması, yazı logosu) animasyonun
+    alanları yok; eksik alanlar varsayılanla dolar, animasyon açık gelir.
+  - **KVKK:** yeni kişisel veri toplanmıyor. Metin değişmedi.
+  - **Gönderim:** canlıda süren yayın yoktu.
+  - **Denetim (23.34):** ana sayfa, Hakkımda ve Soru-Cevap gerçek tarayıcıda masaüstü (1440) ve telefon (412)
+    boyutunda açıldı: yeni derlemenin stil dosyası yükleniyor; animasyon logonun solunda, masaüstünde 88, telefonda 56
+    piksel; yatay taşma yok. İki turdan sonra başparmak karesinde duruyor; üstüne gelince ve dokununca yeniden oynuyor.
+    "Hareketi azalt" ayarında ilk kare görünüyor; 1100 piksel genişlikte gizli. İki dosya 200 dönüyor (`image/webp`,
+    67.798 ve 8.332 bayt, bir yıllık değişmez önbellek). Konsol hatası yalnız Claude'un bulut ortamının engellediği
+    istatistik adresi. Yalnız Chromium'da denendi; Safari ve Firefox Sonraya kalanlar'da.
 - **Önizleme güncellenmedi:** aşağıda Kapanışta yapılacaklar.
 
 ## Diğer kayıtlar (gizli değil)
@@ -416,3 +432,8 @@ Depo sahibinin kararıyla (9 Aralık 2026):
     denenmeli: **Öğrenciler → Sorular → soru → Cevap videosu**. Claude'un ortamında yalnız Chromium olduğu için
     denenemedi. Deneme için yüklenen video sonra **Öğrenciler → Cevap videoları**'ndan silinebilir. Sorun çıkarsa
     ekrandaki uyarı ile cihazın ve tarayıcının sürümü yeterli.
+  - Logonun solundaki animasyon (12 Aralık 2026'da canlıya alındı): iPhone'da Safari'de ve bilgisayarda Firefox'ta bir
+    kez bakılmalı: sayfa açılınca iki tur oynayıp başparmak karesinde duruyor mu, üstüne gelince ya da dokununca
+    yeniden oynuyor mu. Claude'un ortamında yalnız Chromium olduğu için denenemedi. Taslaktaki iki kusur dosyada
+    olduğu gibi duruyor (2. ve son karede tahtanın sol çerçevesi kıvılcımların yanında kesik; tur başa dönerken tik
+    kaybolur); düzeltilmiş dosya **Ayarlar → Görünüm → Logonun solundaki animasyon**'dan yüklenebilir.
