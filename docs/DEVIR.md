@@ -125,11 +125,11 @@ Depo sahibinin kararları (Claude'un önerisiyle):
 4. **Deponun gizliye alınması** (kapanış listesinde). Cloudflare'in GitHub uygulamasının erişimi sürmeli.
 5. **DMARC:** bugün `p=none` ve rapor adresi yok. Önce bir rapor adresiyle (`rua`) 2–4 hafta izlenir, sonra
    `quarantine`. Rapor adresi depo sahibinin seçeceği bir posta kutusudur.
-6. **Workers Logs ve KVKK:** (a) açık kalır, KVKK metnine "siteye yapılan isteklerin teknik kayıtları (IP adresi,
-   tarayıcı bilgisi, istenen sayfa) güvenlik ve hata takibi için Cloudflare'de birkaç gün tutulur" gibi bir cümle eklenir
-   (canlıda panelden: **Sayfa metinleri → KVKK aydınlatma metni**; hukukçuya da okutulur) ya da (b) istek günlükleri
-   kapatılır (`wrangler.jsonc` → `observability.logs.invocation_logs: false`), yalnız sitenin kendi hata kayıtları kalır.
-   Öneri: (a), olay müdahalesinde istek günlüğü gerekir.
+6. **Workers Logs ve KVKK:** (a) günlükler açık kalır ve KVKK metnine "siteye yapılan isteklerin teknik kayıtları (IP
+   adresi, tarayıcı bilgisi, istenen sayfa) güvenlik ve hata takibi için Cloudflare'de birkaç gün tutulur" gibi bir
+   cümle eklenir (canlıda panelden: **Sayfa metinleri → KVKK aydınlatma metni**; hukukçuya da okutulur) ya da (b) istek
+   günlükleri kapatılır (`wrangler.jsonc` → `observability.logs.invocation_logs: false`), yalnız sitenin kendi hata
+   kayıtları kalır. Öneri: (a), olay müdahalesinde istek günlüğü gerekir.
 7. **Cloudflare'de hız sınırı kuralı** (ücretsiz planda bir kural): oy, takip durumu ve soru formu yolları için.
    Sitenin kendi sınırları zaten var; kural kenarda, Worker'a gelmeden keser.
 8. **DNSSEC** DS kaydının Squarespace'e girilmesi (kurulum kaydında "DNSSEC") ve **CAA kaydı** (Cloudflare kendi
@@ -141,8 +141,8 @@ Depo sahibinin kararları (Claude'un önerisiyle):
 ## Nerede kalındı
 
 - 13 Aralık: değerlendirme yapıldı, bu plan yazıldı. Faz 1, Faz 2 (`b7a8f15`, derleme `c62cedfb`) ve Faz 3
-  (`78b7c7a`, derleme `7a9a6b69`) canlıya alındı. Faz 4'ün belgeleri ve testi `main`'e gönderildi; kalan, depo
-  sahibinin kararları (yukarıdaki liste).
+  (`78b7c7a`, derleme `7a9a6b69`) canlıya alındı. Faz 4'ün belgeleri ve testi `main`'e gönderildi (`7e740a2`,
+  derleme `34d85467`); kalan, depo sahibinin kararları (yukarıdaki liste).
 - İnceleyen hesabın raporu bir ara rapordu: ikinci dalga (nesne düzeyinde yetki envanteri, kapsam eleştirmeni, ikinci
   doğrulayıcı) sürüyordu. Son rapor gelince yeni bulgular aynı yolla değerlendirilir: kaynakta doğrula, fazla, tek tek
   teslim et.

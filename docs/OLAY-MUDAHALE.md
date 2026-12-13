@@ -7,8 +7,8 @@ zararı ölçün, sonra düzeltip kaydedin. Komutlar yöneticinin bilgisayarınd
 ## Her olayda
 
 - Ne görüldüğünü, kimin fark ettiğini ve saatini not edin. Yapılan her adımı da saatiyle yazın.
-- Panelde **İşlem kaydı**na, Cloudflare'de **Workers → kadirbasar-production → Logs**'a bakın (Workers Logs canlıda
-  açıktır: bütün istekler kaydedilir).
+- Panelde **İşlem kaydı**na, Cloudflare'de **Workers & Pages → kadirbasar-production → Logs**'a bakın (Workers Logs
+  canlıda açıktır: bütün istekler kaydedilir).
 - **Kişisel veri etkilendiyse (KVKK):** veri sorumlusu (Kadir Başar) ihlali öğrendikten sonra en kısa sürede ve en geç
   72 saat içinde Kişisel Verileri Koruma Kurulu'na bildirir (KVKK madde 12/5, Kurul'un 2019/10 sayılı kararı);
   etkilenen kişilere de en kısa sürede bildirilir. Bildirimde ne olduğu, hangi verilerin ve kaç kişinin etkilendiği ve
@@ -43,11 +43,11 @@ değiştirebilir.
 1. GitHub'da parolayı değiştirin, oturumları kapatın, iki adımlı doğrulamayı (tercihen geçiş anahtarı) yenileyin.
    **Settings → SSH and GPG keys**, **Developer settings → Personal access tokens** ve **Applications** sayfalarında
    tanımadığınız her şeyi silin.
-2. Canlıya yeni gönderim çıkmasın: Cloudflare'de **Workers → kadirbasar-production → Settings → Build** bölümünden
-   depo bağlantısını geçici olarak kesin.
+2. Canlıya yeni gönderim çıkmasın: Cloudflare'de **Workers & Pages → kadirbasar-production → Settings → Build**
+   bölümünden depo bağlantısını geçici olarak kesin.
 3. Son değişikliklere bakın (`git fetch origin && git log origin/main`). Bilinmeyen bir değişiklik canlıya çıktıysa
-   **Workers → kadirbasar-production → Deployments** sayfasından önceki sürüme dönün (**Rollback**), sonra depoda geri
-   alın (`git revert`).
+   **Workers & Pages → kadirbasar-production → Deployments** sayfasından önceki sürüme dönün (**Rollback**), sonra
+   depoda geri alın (`git revert`).
 4. `migrations/` altında bilinmeyen bir göç varsa canlıya uygulanıp uygulanmadığına bakın:
    `npx wrangler d1 migrations list kadirbasar --remote --env production`. Uygulandıysa veritabanı 4. bölümdeki gibi
    geri alınır.
@@ -64,7 +64,7 @@ bir olay değildir, değer değiştirilmez.
 
 Değer başkasının eline geçtiyse ya da Cloudflare'den silindiyse yenisi girilir:
 
-1. Yeni değeri üretip girin ([YAYINA-ALMA.md](YAYINA-ALMA.md) bölüm 7):
+1. Yeni değeri üretip girin ([YAYINA-ALMA.md](YAYINA-ALMA.md) bölüm 7.2):
    `npx wrangler secret put HASH_SECRET --env production`.
 2. Bütün yöneticilerin iki adımlı doğrulamasını sıfırlayın ("İki adımlı doğrulamayı sıfırlama" komutu, her yönetici
    için): eski sırlar yeni değerle çözülemez. Yöneticiler bir sonraki girişte doğrulamayı baştan kurar.
@@ -88,23 +88,23 @@ Hesapta site, veritabanı, dosyalar, alan adının DNS kayıtları, Access ve bi
    Cloudflare desteğine başvurun.
 2. **Manage Account → Members** sayfasında tanımadığınız üyeleri, **My Profile → API Tokens** sayfasında bütün
    token'ları gözden geçirip silin.
-3. Şunları denetleyin: DNS kayıtları (özellikle posta kayıtları: MX, SPF, DKIM, DMARC), **Workers → Settings →
-   Variables and Secrets**, **Deployments** (bilinmeyen sürüm varsa Rollback), Zero Trust → Access kuralları, R2
-   kovalarının herkese kapalı olması (r2.dev adresi ve özel alan adı yok), Email Routing (yalnız
+3. Şunları denetleyin: DNS kayıtları (özellikle posta kayıtları: MX, SPF, DKIM, DMARC), Worker'ın gizli değerleri
+   (**Settings → Variables and secrets**), **Deployments** (bilinmeyen sürüm varsa Rollback), Zero Trust → Access
+   kuralları, R2 kovalarının herkese kapalı olması (r2.dev adresi ve özel alan adı yok), Email Routing (yalnız
    `bildirim.kadirbasar.com`), **Rules → Redirect Rules**.
 4. Veritabanı bozulduysa D1 Time Travel ile önceki bir ana dönülür (ücretsiz planda son 7 gün):
    `npx wrangler d1 time-travel info kadirbasar --env production` ve `… time-travel restore`. Dönmeden önce o anki
    hâlin yer imini (bookmark) not edin.
-5. Gizli değerlerin okunduğu düşünülmez (Cloudflare göstermez) ama değiştirilmiş olabilir: site çalışmıyorsa 3.
-   bölümdeki gibi yeniden girin.
+5. Gizli değerler okunamaz (Cloudflare göstermez) ama değiştirilmiş olabilir: site çalışmıyorsa yeniden girin
+   ([YAYINA-ALMA.md](YAYINA-ALMA.md) bölüm 7.2; `HASH_SECRET` için 3. bölüm).
 
 ## 5. Site kötüye kullanılıyorsa (yoğun istek, istenmeyen gönderim)
 
-- Sitenin kendi sınırları vardır: soru, yorum, iletişim formu, oy, Kendini Dene ve canlı sohbet ([MIMARI.md](MIMARI.md)).
-  Formlar panelden geçici olarak kapatılabilir: **Ayarlar → Soru alma** ("Soru formu açık"), **Ayarlar → Yorumlar**
-  ("Yorum formu açık"), **Ayarlar → İletişim formu** ("İletişim formu açık").
+- Sitenin kendi sınırları vardır: soru, yorum, iletişim formu, oy, Kendini Dene ve canlı sohbet
+  ([MIMARI.md](MIMARI.md)). Formlar panelden geçici olarak kapatılabilir: **Ayarlar → Soru alma** ("Soru formu
+  açık"), **Ayarlar → Yorumlar** ("Yorum formu açık"), **Ayarlar → İletişim formu** ("İletişim formu açık").
 - Cloudflare'de **Security → Settings → I'm Under Attack** modu geçici olarak açılabilir (ziyaretçiler kısa bir
   denetimden geçer). Ücretsiz plandaki tek hız sınırı kuralı (**Security → WAF → Rate limiting rules**) oy, takip
   durumu ve formlar için kullanılabilir; kural depo sahibinin kararıyla eklenir.
-- Veritabanının günlük ücretsiz sınırları dolarsa site son başarılı sayfa kopyalarını sunmaya devam eder, yazma
+- Veritabanının günlük ücretsiz sınırları dolarsa site önbellekteki son sayfa kopyalarını sunmaya devam eder, yazma
   gerektiren işler (soru, yorum, panel) ertesi güne (UTC) kadar hata verir.
