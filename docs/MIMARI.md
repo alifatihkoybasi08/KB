@@ -362,14 +362,17 @@ seçildi: bin izleyicinin birkaç saniyede bir sorması ücretsiz planın günl�
   geçerek) yapılır ve Worker odayı RPC ile çağırır.
 - **Katılım:** İzleyici okumak için katılmaz; yazmak için takma ad seçer. Ad tarayıcıda denetlenir (yalnız
   uyarı), Worker'da kesin olarak: uzunluk, izinli karakterler, içerik filtresi ve panelden eklenen kelimeler,
-  ayrılmış adlar ("hoca", "yönetici", "admin" içerenler ve panelde yönetici mesajları için seçilen ad). Sonra
+  ayrılmış adlar ("hoca", "yönetici", "admin" içerenler ve panelde yönetici mesajları için seçilen ad). Harfler yalnız
+  Latin alfabesinden olabilir (Türkçe ve vurgulu harfler dahil; ad sadeleştirilince düz `a-z` kalmalı): başka
+  alfabelerin benzer harfleriyle ("Кadir") ayrılmış ad taklit edilemez. Sonra
   Turnstile doğrulanır ve kısa ömürlü (5 dakika), imzalı bir **sohbet bileti** verilir (`src/lib/chat-ticket.ts`:
   yayın, cihaz özeti, takma ad, süre; HMAC). Bilet bağlantıdan odaya gönderilir; oda imzayı, süreyi, yayını ve
   cihazı denetler, takma adın bu odada başka bir cihaza ait olmadığına bakar. Cihaz, soru oylarındaki rastgele
   cihaz çerezinin özetiyle tanınır: aynı tarayıcının bütün sekmeleri aynı adla yazar.
 - **Modlar** (yayının kaydında; panelde yayının kaydından ya da Canlı sohbet ekranından değişir): `closed` (kimse
   yazamaz), `admins` (yalnız yönetici, panelden), `approval` (izleyicinin mesajı onay kuyruğuna düşer; yazan
-  "onay bekliyor" görür; onaylanınca herkese görünür, reddedilirse yalnız yazanı "onaylanmadı" görür), `open`
+  "onay bekliyor" görür; onaylanınca herkese görünür, reddedilirse yalnız yazanı "onaylanmadı" görür; kuyrukta en çok
+  300 mesaj, bir cihazın en çok 3 mesajı bekler: `LIMITS.chat.queueMax`, `pendingPerDevice`), `open`
   (kurallardan geçen mesaj hemen görünür). Mod ya da yavaş mod değişince, yayın bitince ya da silinince, yasaklı
   kelimeler değişince Worker ilgili odaları uyarır (`src/services/chat.ts`, `refresh`); oda ayarları D1'den
   yeniden okur ve değişeni bağlı herkese hemen bildirir. Uyarı bir sebeple ulaşmazsa oda ayarları en çok bir
@@ -647,7 +650,10 @@ veritabanı hiçbir an depoda olmayan bir dosyayı göstermez ve depoda sahipsiz
 **E-posta kuyruğu** (`src/lib/email.ts`). E-posta, onu doğuran değişiklikle aynı toplu işlemde kuyruğa yazılır,
 hemen gönderilmeye çalışılır, olmazsa artan aralıklarla (en çok 6 deneme, son aralık 12 saat) yeniden denenir.
 Aynı e-postayı iki görevin birden göndermesi "sahiplenme" sorgusuyla engellenir. Alıcı ve içerik şifrelidir;
-gönderilince içerik silinir. Yerelde (`EMAIL_MODE=outbox`) e-posta gönderilmez, panelde okunur.
+gönderilince içerik silinir. Yerelde (`EMAIL_MODE=outbox`) e-posta gönderilmez, panelde okunur. Soru ya da yorumla
+ilgili e-posta kuyrukta ona bağlıdır (`question_id`, `comment_id`; aynı toplu işlemde yazılan soru ve yorum tekrar
+gönderim anahtarından bulunur): soru ya da yorum silinince gönderilmemiş e-postası da silinir. Hocaya giden "yeni soru"
+e-postası da buna dahildir; soran kişi sorusunu silince gönderilmemişse gitmez.
 
 ## Önbellek
 
@@ -681,7 +687,8 @@ stillerde sabit renk yoktur.
   ve e-postalar sabit renklerindedir.
 - **Önizleme:** Herkese açık bir sayfa `?tema=<kimlik>` ile açılınca o temayla çizilir; hiçbir şey kaydedilmez.
   Böyle bir yanıt önbellekten okunmaz, önbelleğe yazılmaz (`no-store`), arama motorlarına kapalıdır (`noindex`)
-  ve sayfanın üstünde önizleme şeridi görünür. Tarayıcı betiği site içi bağlantılara ve arama formlarına `tema`
+  ve sayfanın üstünde önizleme şeridi görünür. Şeritteki "Önizlemeyi kapat" bağlantısı yolu `canonicalPath` ile
+  kurar: bulunamayan bir sayfada da (`//ornek.com?tema=…`) bağlantı sitede kalır. Tarayıcı betiği site içi bağlantılara ve arama formlarına `tema`
   değerini ekler; önizlemede site içinde gezilir. Tanınmayan değer yok sayılır.
 - **Simgeler:** Sitenin simgesi `public/favicon.svg`'dir: mürekkep renginde daire, içinde imzadaki dolma kalemin
   ucu (varsayılan temanın renkleriyle). Derleme her tema için o temanın renklerinde SVG sekme simgesini ve

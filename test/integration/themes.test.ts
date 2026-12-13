@@ -141,6 +141,14 @@ describe("renk teması", () => {
     }
   });
 
+  it("bulunamayan sayfada da önizlemeyi kapatma bağlantısı sitede kalır", async () => {
+    const response = await new Browser().get("//example.com?tema=nane");
+    expect(response.status).toBe(404);
+    const html = await response.text();
+    expect(html).toContain('href="/example.com" data-theme-preview-exit');
+    expect(html).not.toContain('href="//example.com"');
+  });
+
   it("önizleme önbelleğe karışmaz; tema değişince sayfaların önbellekteki kopyası silinir", async () => {
     const visitor = new Browser();
     visitor.envOverride = CACHED;

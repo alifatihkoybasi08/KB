@@ -249,8 +249,8 @@ Birden fazla yayını önceden planlayabilirsiniz. Sitede şu an canlı olan yay
 Yayın sayfasında oynatıcının yanında (telefonda altında) bir sohbet bölümü vardır. Sohbet, yayın planlandığı andan bittiği ana kadar açıktır.
 
 - **Okumak** için bir şey gerekmez: sayfayı açan herkes mesajları canlı görür.
-- **Yazmak** için öğrenci bir **takma ad** yazıp **Sohbete katıl**a basar; katılmadan önce kısa bir bot doğrulaması yapılır (çoğu zaman kendiliğinden geçer). Ad, e-posta ya da üyelik istenmez. Site uygunsuz kelime ya da bağlantı içeren adları ve sizinle karışabilecek adları (“Hoca”, “Yönetici”, “Admin” içerenler ve yönetici mesajlarında görünen adınız) kabul etmez. Bir ad aynı sohbette yalnız bir kişinin olur.
-- Mesajlar en çok 300 karakterdir. Bağlantı, alan adı, e-posta adresi ya da yasaklı kelime içeren mesaj gönderilmez; öğrenci nedenini mesaj kutusunun altında görür. Bir öğrenci dakikada en çok 6 mesaj gönderebilir.
+- **Yazmak** için öğrenci bir **takma ad** yazıp **Sohbete katıl**a basar; katılmadan önce kısa bir bot doğrulaması yapılır (çoğu zaman kendiliğinden geçer). Ad, e-posta ya da üyelik istenmez. Site uygunsuz kelime ya da bağlantı içeren adları ve sizinle karışabilecek adları (“Hoca”, “Yönetici”, “Admin” içerenler ve yönetici mesajlarında görünen adınız) kabul etmez. Adda yalnız Latin harfleri (Türkçe harfler dahil) kullanılabilir: başka alfabelerin benzer harfleriyle sizin adınız taklit edilemez. Bir ad aynı sohbette yalnız bir kişinin olur.
+- Mesajlar en çok 300 karakterdir. Bağlantı, alan adı, e-posta adresi ya da yasaklı kelime içeren mesaj gönderilmez; öğrenci nedenini mesaj kutusunun altında görür. Bir öğrenci dakikada en çok 6 mesaj gönderebilir. **Yönetici Onaylı Paylaşım** modunda bir öğrencinin en çok 3 mesajı onay bekleyebilir; biri onaylanınca ya da reddedilince yenisini yazabilir. Böylece tek bir kişi onay kuyruğunu dolduramaz.
 - Öğrencinin bağlantısı koparsa sayfa kendisi yeniden bağlanır ve arada yazılan mesajları getirir.
 - **Sohbet modu** sohbete kimin yazabileceğini belirler:
 

@@ -20,9 +20,10 @@ Durum: yapılıyor.
 
 1. Tema önizlemesindeki "Önizlemeyi kapat" bağlantısı istek yolundan doğrudan değil `canonicalPath` ile kurulur
    (`src/views/public/layout.tsx`); bağlantı her zaman sitenin kendi adresine gider.
-2. Takma adlar yalnız Latin harfleriyle (Türkçe harfler dahil), rakamla ve izinli işaretlerle yazılır; ayrılmış ad
-   denetimi (hocanın adı, sitenin adı) Unicode NFKC ile yapılır (`src/shared/chat.ts`). Sohbet, soru ve yorum takma
-   adları aynı kuralı kullanır.
+2. Sohbet takma adlarında harfler yalnız Latin alfabesinden olur (Türkçe ve vurgulu harfler dahil): ad sadeleştirilince
+   (`foldForSearch`) düz `a-z` kalmalı; başka alfabelerin benzer harfleriyle ayrılmış ad (hocanın adı, sitenin adı)
+   taklit edilemez (`src/shared/chat.ts`). Girdi zaten NFKC'den geçer. Soru ve yorum takma adları hocanın onayından
+   geçtiği için bu kurala bağlanmadı.
 3. Sohbetin onay kuyruğunda bir cihazın aynı anda bekleyen en çok 3 mesajı olur (`src/chat/room.ts`, `LIMITS.chat`).
 4. Hocaya giden "yeni soru" e-postası kuyrukta soruya bağlanır: soran kişi sorusunu silince henüz gönderilmemiş
    e-posta da silinir (`src/lib/email.ts`, `src/services/questions.ts`; yorumdaki `comment_id` gibi).

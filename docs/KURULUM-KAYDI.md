@@ -479,6 +479,14 @@ panelden girilmiş gibidir: her biri için **İşlem kaydı**'nda bir "Kayıt ek
     hatası yok, takip alanı boş geliyor, yatay taşma yok. Konsol hatası yalnız Claude'un bulut ortamının engellediği
     istatistik adresi. İki adımlı doğrulama ve günlük sınırlar canlıda denenmedi (panel bu oturumdan açılamıyor,
     Turnstile çözülemiyor); yerelde testlerle denetlendi.
+- **Faz 1, küçük sağlamlaştırmalar (13 Aralık 2026):** ikinci güvenlik incelemesinin değerlendirmesinden çıkan ilk
+  faz ([DEVIR.md](DEVIR.md)).
+  - **Tema önizlemesi:** "Önizlemeyi kapat" bağlantısı bulunamayan sayfada da sitede kalır.
+  - **Sohbet takma adları:** harfler yalnız Latin alfabesinden (Türkçe harfler dahil); başka alfabelerin benzer
+    harfleriyle hocanın ya da sitenin adı taklit edilemez.
+  - **Onay kuyruğu:** bir cihazın en çok 3 mesajı onay bekler; tek kişi kuyruğu dolduramaz.
+  - **Yeni soru e-postası:** kuyrukta soruya bağlı; soran kişi sorusunu silince gönderilmemiş e-posta da silinir.
+  - **Canlı veritabanı ve ayarlar:** değişiklik ve göç yok.
 - **Önizleme güncellenmedi:** aşağıda Kapanışta yapılacaklar.
 
 ## Diğer kayıtlar (gizli değil)

@@ -69,6 +69,8 @@ export const LIMITS = {
     history: 50,
     /** Onay kuyruğunda bekleyebilecek en çok mesaj; kuyruk doluyken yeni mesaj kabul edilmez. */
     queueMax: 300,
+    /** Bir cihazın onay kuyruğunda aynı anda bekleyebilecek en çok mesajı: tek kişi kuyruğu dolduramaz. */
+    pendingPerDevice: 3,
     /** Sohbet biletinin geçerlilik süresi: Turnstile doğrulamasından sonra bu süre içinde kullanılmalı. */
     ticketMs: 5 * 60 * 1000,
     /**

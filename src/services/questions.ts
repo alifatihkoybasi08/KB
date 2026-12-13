@@ -270,7 +270,12 @@ export async function submitQuestion(input: QuestionInput, ctx: SubmitContext): 
       imageCount: uploads.length,
     });
     statements.push(
-      await enqueueEmailStatement(db, config, { kind: "new_question", to: config.email.notifyTo, ...mail }),
+      await enqueueEmailStatement(db, config, {
+        kind: "new_question",
+        to: config.email.notifyTo,
+        questionKey: ctx.idempotencyKey,
+        ...mail,
+      }),
     );
   }
 

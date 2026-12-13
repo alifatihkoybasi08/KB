@@ -49,6 +49,12 @@ export const RESERVED_NICKNAME_PARTS = ["hoca", "admin", "yonetici", "moderator"
 
 const LEET: Record<string, string> = { 0: "o", 1: "i", 3: "e", 4: "a", 5: "s", 7: "t", "@": "a", $: "s" };
 const NICKNAME_RE = /^[\p{L}\p{N}](?:[\p{L}\p{M}\p{N} ._-]*[\p{L}\p{M}\p{N}])?$/u;
+/**
+ * Sadeleştirilmiş takma adda (foldForSearch) yalnız düz Latin harfleri ve rakamlar kalmalı: Türkçe harfler ve
+ * vurgulu Latin harfleri kabul edilir, başka alfabelerin benzer harfleri ("Кadir", "Ηoca") ve Latin'e benzeyen özel
+ * işaretler kabul edilmez. Böylece ayrılmış adlar başka harflerle taklit edilemez.
+ */
+const PLAIN_FOLD_RE = /^[a-z0-9 ]*$/;
 
 export type NicknameProblem = "short" | "long" | "chars" | "link" | "reserved" | "filter";
 
@@ -82,7 +88,7 @@ export function nicknameProblem(
   const length = [...nickname].length;
   if (length < LIMITS.chat.nicknameMin) return "short";
   if (length > LIMITS.chat.nicknameMax) return "long";
-  if (!NICKNAME_RE.test(nickname)) return "chars";
+  if (!NICKNAME_RE.test(nickname) || !PLAIN_FOLD_RE.test(foldForSearch(nickname))) return "chars";
   if (containsLink(nickname)) return "link";
   if (isReservedNickname(nickname, reserved)) return "reserved";
   if (filter.contains(nickname)) return "filter";
@@ -92,7 +98,8 @@ export function nicknameProblem(
 export const NICKNAME_MESSAGES: Record<NicknameProblem, string> = {
   short: `Takma ad en az ${LIMITS.chat.nicknameMin} karakter olmalı.`,
   long: `Takma ad en çok ${LIMITS.chat.nicknameMax} karakter olabilir.`,
-  chars: "Takma adda yalnız harf, rakam, boşluk, nokta, kısa çizgi ve alt çizgi kullanılabilir.",
+  chars:
+    "Takma adda yalnız Latin harfleri (Türkçe harfler dahil), rakam, boşluk, nokta, kısa çizgi ve alt çizgi kullanılabilir.",
   link: "Takma ad bir bağlantı ya da adres içeremez.",
   reserved: "Bu takma ad kullanılamaz; yöneticiye ayrılmış adlara benziyor. Başka bir ad seç.",
   filter: "Takma adda uygun olmayan bir ifade var. Başka bir ad seç.",
@@ -163,6 +170,7 @@ export type ChatErrorCode =
   | "admins"
   | "ended"
   | "queue"
+  | "waiting"
   | "slow"
   | "rate"
   | "busy"
@@ -411,6 +419,7 @@ export const CHAT_ERROR_MESSAGES: Record<ChatErrorCode, string> = {
   admins: "Sohbete şu an yalnız yönetici yazabilir.",
   ended: "Yayın sona erdi; sohbet kapandı.",
   queue: "Onay bekleyen mesaj çok fazla. Lütfen biraz sonra tekrar dene.",
+  waiting: `Onay bekleyen ${LIMITS.chat.pendingPerDevice} mesajın var. Yönetici onaylayınca yenisini yazabilirsin.`,
   slow: "Yavaş mod açık. Biraz bekleyip tekrar yaz.",
   rate: "Çok sık mesaj gönderiyorsun. Lütfen biraz bekle.",
   busy: "Sohbet şu an mesaj alamıyor. Lütfen biraz sonra tekrar dene.",

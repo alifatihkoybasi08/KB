@@ -233,6 +233,14 @@ describe("soru sorma", () => {
       expect(response.status).toBe(201);
       tokens.push(trackingToken(await response.text()));
     }
+    const newQuestionMails = async () =>
+      (
+        await env.DB.prepare(
+          "SELECT COUNT(*) AS n FROM email_outbox WHERE kind = 'new_question' AND question_id IS NOT NULL",
+        ).first<{ n: number }>()
+      )?.n;
+    // Hocaya giden "yeni soru" e-postaları sorulara bağlıdır.
+    expect(await newQuestionMails()).toBe(3);
     // Soran kişi sorularını takip bağlantısıyla siler: sınır silinenleri de saydığı için yeniden gönderemez.
     for (const token of tokens) {
       const remove = new FormData();
@@ -242,12 +250,14 @@ describe("soru sorma", () => {
     }
     const count = await env.DB.prepare("SELECT COUNT(*) AS n FROM questions").first<{ n: number }>();
     expect(count?.n).toBe(0);
-    const again = await browser.post("/soru-sor", await askForm({ soru: `${QUESTION} (yeniden)` }));
-    expect(again.status).toBe(429);
-    const mails = await env.DB.prepare("SELECT COUNT(*) AS n FROM email_outbox WHERE kind = 'new_question'").first<{
+    // Silinen soruların gönderilmemiş e-postaları da silinir; reddedilen gönderim yeni e-posta doğurmaz.
+    const allMails = await env.DB.prepare("SELECT COUNT(*) AS n FROM email_outbox WHERE kind = 'new_question'").first<{
       n: number;
     }>();
-    expect(mails?.n).toBe(3);
+    expect(allMails?.n).toBe(0);
+    const again = await browser.post("/soru-sor", await askForm({ soru: `${QUESTION} (yeniden)` }));
+    expect(again.status).toBe(429);
+    expect(await newQuestionMails()).toBe(0);
 
     // Kayıt yalnız son 24 saat için sayılır; iki günden eskisi bakım göreviyle silinir.
     const day = 24 * 60 * 60 * 1000;

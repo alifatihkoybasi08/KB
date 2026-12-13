@@ -3,6 +3,7 @@ import type { Child } from "hono/jsx";
 import type { AppConfig } from "../../config.ts";
 import type { Announcement, SocialLink } from "../../data/public.ts";
 import { ASSETS } from "../../generated/assets.ts";
+import { canonicalPath } from "../../lib/http.ts";
 import { mediaUrl } from "../../lib/media.ts";
 import type { Settings } from "../../lib/settings.ts";
 import { WEB_MANIFEST_PATH } from "../../lib/web-manifest.ts";
@@ -252,7 +253,8 @@ export function PublicLayout(props: {
                   ? "Sitenin şu anki teması budur."
                   : "Ziyaretçiler siteyi kayıtlı temayla görüyor; uygulamak için Ayarlar > Görünüm bölümünden seçip kaydedin."}
               </span>
-              <a href={meta.path} data-theme-preview-exit>
+              {/* Yol istekten gelir (bulunamayan sayfada "//baska.site" olabilir): bağlantı hep bu sitede kalır. */}
+              <a href={canonicalPath(meta.path)} data-theme-preview-exit>
                 Önizlemeyi kapat
               </a>
             </p>
