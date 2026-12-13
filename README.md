@@ -135,6 +135,7 @@ docs/               Mimari, yayına alma, kurulum kaydı ve kullanım kılavuzu
 - [docs/YAYINA-ALMA.md](docs/YAYINA-ALMA.md): hesaplar, alan adı, Cloudflare kurulumu, gizli değerler, canlıya alma.
 - [docs/KULLANIM-KILAVUZU.md](docs/KULLANIM-KILAVUZU.md): hocanın panel kılavuzu (panelde de görünür).
 - [docs/KURULUM-KAYDI.md](docs/KURULUM-KAYDI.md): canlı kurulumun kaydı: hangi ayar ve değer nerede, nereden geldi.
+- [docs/OLAY-MUDAHALE.md](docs/OLAY-MUDAHALE.md): bir hesap ya da gizli değer ele geçirilirse yapılacaklar.
 - [scripts/onizleme/README.md](scripts/onizleme/README.md): geçici önizleme kopyasının üretilmesi ve
   yayınlanması.
 - [CLAUDE.md](CLAUDE.md): Claude Code oturumları için çalışma kuralları, komutlar ve açık işler.

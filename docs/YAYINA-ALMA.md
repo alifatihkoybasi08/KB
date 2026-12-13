@@ -279,9 +279,10 @@ node -e "console.log(require('node:crypto').randomBytes(48).toString('base64url'
 ```
 
 > **`HASH_SECRET`'i bir kez üretin, hoca ve yöneticinin parola yöneticisine kaydedin ve hiç değiştirmeyin.**
-> Şifreli veriler ve bağlantılar bu değerden türetilir. Değişirse iki adımlı doğrulama anahtarları ve kurtarma
-> kodları geçersiz olur (sıfırlama gerekir: "Sorun giderme" bölümü), öğrencilerin takip bağlantıları
-> açılmaz ve kuyruktaki e-postalar gönderilemez.
+> Şifreli veriler ve imzalar bu değerden türetilir. Değişirse iki adımlı doğrulama anahtarları ve kurtarma
+> kodları geçersiz olur (sıfırlama gerekir: "Sorun giderme" bölümü) ve kuyruktaki e-postalar gönderilemez;
+> öğrencilerin takip bağlantıları açılmaya devam eder. Sızarsa ya da silinirse yapılacaklar
+> [OLAY-MUDAHALE.md](OLAY-MUDAHALE.md) bölüm 3'te.
 
 **YouTube anahtarı** (isteğe bağlı; yoksa videolar panelden elle eklenir, canlı yayın panelden bitirilir):
 

@@ -100,19 +100,49 @@ notları işinin göçü bu yüzden `0014`'e kayar.
 
 ## Faz 4: İşletim (kod değil; çoğu depo sahibinin kararı)
 
-Durum: başlanmadı.
+Durum: belgeler ve test tamamlandı, 13 Aralık'ta `main`'e gönderildi; kararlar depo sahibinde.
 
-- Olay müdahale kontrol listeleri: yönetici Google hesabı, GitHub hesabı, `HASH_SECRET`, Cloudflare hesabı ele
-  geçirilirse ne yapılır; KVKK'daki 72 saatlik ihlal bildirimi. Yarım sayfalık listeler (`docs/OLAY-MUDAHALE.md`).
-- Canlıda Workers Logs açık mı (panelden bakılır; kapalıysa `wrangler.jsonc` → `env.production.observability`).
-- Workers Builds günlüğünde npm sürümü.
-- Depo sahibinin kararları: `HASH_SECRET`'in çevrimdışı kopyası (bugünkü karar: kopya yok); Workers Builds'e test
-  kapısı; GitHub'da `main` için silme ve zorla gönderme kapalı kuralı ve hesabın iki adımlı doğrulaması; deponun gizliye
-  alınması; DMARC'ın sıkılaştırılması (önce raporla izleme, sonra `quarantine`); Cloudflare'de hız sınırı kuralı; DNSSEC
-  DS kaydı (kurulum kaydında "DNSSEC"); CAA kaydı; kurulum token'ının silinmesi ve Cloudflare girişinin devri (kurulum
-  kaydında "Kapanışta yapılacaklar"); KVKK metninin hukukçuya okutulması.
+1. **Olay müdahalesi:** [OLAY-MUDAHALE.md](OLAY-MUDAHALE.md). Yönetici Google hesabı, GitHub hesabı, `HASH_SECRET`,
+   Cloudflare hesabı ele geçirilirse ve site kötüye kullanılırsa ne yapılır; KVKK'daki 72 saatlik ihlal bildirimi.
+   Kaynakla denetlenen bir düzeltme: `HASH_SECRET` değişse de öğrencilerin takip bağlantıları açılır (veritabanında
+   bağlantı anahtarının SHA-256 özeti durur); YAYINA-ALMA ve kurulum kaydındaki aksi yöndeki cümle düzeltildi.
+2. **Workers Logs:** canlıda açık (kurulum kaydında "Yayın: Workers Builds"). İstek günlüğü ziyaretçinin IP adresini,
+   tarayıcı bilgisini ve yaklaşık konumunu açık yazar; çerez, Access belirteci ve yöneticinin e-postası gizlenir.
+   Kayıtlar 9 Aralık'tan beri duruyordu. Karar aşağıda (6. madde).
+3. **Workers Builds'te npm 10.9.2:** `allowScripts` uygulanmıyor. Bugün etkisi yok (betikli paketler esbuild ve
+   workerd, ikisi de onaylı). Betikli yeni paket ya da sürüm gelirse `test/unit/supply-chain.test.ts` durur.
+
+Depo sahibinin kararları (Claude'un önerisiyle):
+
+1. **`HASH_SECRET`'in çevrimdışı kopyası** (bugün yok). Kopyasız kalmanın bedeli bilinir ve sınırlıdır
+   (OLAY-MUDAHALE bölüm 3); kopya tutulursa parola yöneticisinde tek bir yerde durmalı. Öneri: bugünkü gibi kopyasız.
+2. **Workers Builds'e test kapısı.** Derleme komutuna denetimler yazılırsa testten geçmeyen kod canlıya çıkmaz. npm 10
+   yüzünden `npm run check` çalışmaz; araçlar doğrudan çağrılır: `node scripts/build.mjs && ./node_modules/.bin/biome
+   check . && ./node_modules/.bin/tsc --noEmit && ./node_modules/.bin/tsc --noEmit -p src/client &&
+   ./node_modules/.bin/vitest run`. Her yayın 2–3 dakika uzar; ilk kez denenirken izlenmeli. Öneri: eklenmesi.
+3. **GitHub:** `main` için silme ve zorla gönderme kapalı kuralı (Settings → Rules → Rulesets; teslim yine doğrudan
+   `main`'e olur) ve hesapta iki adımlı doğrulama (tercihen geçiş anahtarı). Öneri: ikisi de.
+4. **Deponun gizliye alınması** (kapanış listesinde). Cloudflare'in GitHub uygulamasının erişimi sürmeli.
+5. **DMARC:** bugün `p=none` ve rapor adresi yok. Önce bir rapor adresiyle (`rua`) 2–4 hafta izlenir, sonra
+   `quarantine`. Rapor adresi depo sahibinin seçeceği bir posta kutusudur.
+6. **Workers Logs ve KVKK:** (a) açık kalır, KVKK metnine "siteye yapılan isteklerin teknik kayıtları (IP adresi,
+   tarayıcı bilgisi, istenen sayfa) güvenlik ve hata takibi için Cloudflare'de birkaç gün tutulur" gibi bir cümle eklenir
+   (canlıda panelden: **Sayfa metinleri → KVKK aydınlatma metni**; hukukçuya da okutulur) ya da (b) istek günlükleri
+   kapatılır (`wrangler.jsonc` → `observability.logs.invocation_logs: false`), yalnız sitenin kendi hata kayıtları kalır.
+   Öneri: (a), olay müdahalesinde istek günlüğü gerekir.
+7. **Cloudflare'de hız sınırı kuralı** (ücretsiz planda bir kural): oy, takip durumu ve soru formu yolları için.
+   Sitenin kendi sınırları zaten var; kural kenarda, Worker'a gelmeden keser.
+8. **DNSSEC** DS kaydının Squarespace'e girilmesi (kurulum kaydında "DNSSEC") ve **CAA kaydı** (Cloudflare kendi
+   sertifika yetkililerini ekler).
+9. **Kapanış:** kurulum token'ının silinmesi (7 Ocak 2027'ye kadar geçerli), Cloudflare girişinin ve iki adımlı
+   doğrulamanın hocaya devri, kurtarma kodlarının kasada durması (kurulum kaydında "Kapanışta yapılacaklar").
+10. **KVKK metninin hukukçuya okutulması.**
 
 ## Nerede kalındı
 
-- 13 Aralık: değerlendirme yapıldı, bu plan yazıldı. Faz 1 ve Faz 2 canlıya alındı (Faz 2: `b7a8f15`, derleme
-  `c62cedfb`). Faz 3 canlıya alındı. Sırada Faz 4 (kod değil: belgeler ve depo sahibinin kararları).
+- 13 Aralık: değerlendirme yapıldı, bu plan yazıldı. Faz 1, Faz 2 (`b7a8f15`, derleme `c62cedfb`) ve Faz 3
+  (`78b7c7a`, derleme `7a9a6b69`) canlıya alındı. Faz 4'ün belgeleri ve testi `main`'e gönderildi; kalan, depo
+  sahibinin kararları (yukarıdaki liste).
+- İnceleyen hesabın raporu bir ara rapordu: ikinci dalga (nesne düzeyinde yetki envanteri, kapsam eleştirmeni, ikinci
+  doğrulayıcı) sürüyordu. Son rapor gelince yeni bulgular aynı yolla değerlendirilir: kaynakta doğrula, fazla, tek tek
+  teslim et.

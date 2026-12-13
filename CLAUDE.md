@@ -20,6 +20,7 @@ Hono JSX sunucuda üretir, veriler D1'de, dosyalar R2'de durur. Arayüz, belgele
     gizli değerlerin kendisi değil). Teslim belgesinin kaynağıdır; kurulumda yapılan her işten sonra güncellenir.
   - [docs/DEVIR.md](docs/DEVIR.md): yarıda kalan işlerin devir notu (fazlar, durum, nerede kalındı). Açık işlere
     başlamadan önce okunur.
+  - [docs/OLAY-MUDAHALE.md](docs/OLAY-MUDAHALE.md): bir hesap ya da gizli değer ele geçirilirse yapılacaklar.
 
 ## Çalışma kuralları (depo sahibinin istekleri)
 
@@ -106,6 +107,9 @@ Bu durumda ya `npm install -g npm@11` ile npm'i güncelleyin ya da araçları do
 - **Kişisel veri.** Veri en az tutulur: IP ve cihaz bilgisi yalnız özet olarak ve 30 gün saklanır. Canlı
   sohbetteki kişisel veriler (takma ad, mesaj, onay kuyruğu, cihaz özeti, engel, soru cevapları) 24 saat dolmadan
   silinir; IP özeti hiç yazılmaz. Yeni bir kişisel veri toplanırsa KVKK metni ve kılavuz da güncellenir.
+- **Tedarik zinciri.** Kurulumda betik çalıştıran paketler `package.json` → `allowScripts`'te onaylıdır. Workers Builds
+  npm 10 ile kurar ve bu listeye bakmaz. Betikli yeni bir paket ya da sürüm gelirse `test/unit/supply-chain.test.ts`
+  durur: paket gözden geçirilmeden listeye yazılmaz.
 - **Testler.** Her değişikliğe test eklenir: saf işlevler `test/unit`, istekler `test/integration`, tarayıcıdaki
   davranış ve ölçümler (hizalama gibi) `test/e2e` altında.
 
@@ -188,7 +192,9 @@ Bu durumda ya `npm install -g npm@11` ile npm'i güncelleyin ya da araçları do
   kalanların fazlara ayrılıp tek tek teslim edilmesini istedi. Fazlar, tasarımlar ve nerede kalındığı
   [docs/DEVIR.md](docs/DEVIR.md) dosyasında: Faz 1 küçük sağlamlaştırmalar (canlıda), Faz 2 deneme sınavında sonucun
   zamanı (canlıda, göç `0012`), Faz 3 kaynak tüketimi sınırları (oy işlemlerinin günlük sayaçları, ziyaretçi
-  fotoğraflarının alanı ve günlük sınırı; canlıda, göç `0013`), Faz 4 işletim ve depo sahibinin kararları.
+  fotoğraflarının alanı ve günlük sınırı; canlıda, göç `0013`), Faz 4 işletim (olay müdahale listeleri, tedarik
+  zinciri testi, Workers Logs ve derleme ortamının denetimi; `main`'de). Depo sahibinin vereceği on karar DEVIR'de
+  Faz 4'ün altında; karar gelmedikçe uygulanmaz. İnceleyenin son raporu gelince yeni bulgular aynı yolla ele alınır.
 - **Kendini Dene.** 4. aşama 10 Aralık'ta, deneme sınavı türü 12 Aralık'ta canlıya alındı (kurulum kaydında "Yayından
   sonraki değişiklikler"). Canlıdaki örnek soruları depo sahibi kendi soruları gelince silecek; onaysız silinmez.
   Deneme sınavı süreli olabilir; doğru cevaplar ve puan sınav bitince görünür. Kurallar [docs/MIMARI.md](docs/MIMARI.md)

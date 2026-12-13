@@ -43,6 +43,18 @@ Kurulum token'ı bu ortamda `api.cloudflare.com` için ağ gizli değeri olarak 
   başarılı. Access koruması ve Google girişi tarayıcıda denendi.
 - `main` dalına ilk gönderim (`823caac`, 9 Aralık) derlemeyi kendiliğinden başlattı ve bir dakikada yayına çıktı.
 - Alan adına geçiş derlemesi önce başarısız oldu, ikinci denemede yayına çıktı (aşağıda "Siteye geçiş").
+- **Derleme ortamı** (13 Aralık'taki derleme günlüğünden): Node 24.24.0, npm 10.9.2. Kurulum `npm clean-install`, sonra
+  `wrangler.jsonc`'deki derleme komutu (`node scripts/build.mjs`). npm 10, `package.json`'daki `allowScripts` listesine
+  bakmaz: kilit dosyasındaki bütün kurulum betikleri çalışır. Bugün betikli paketler yalnız esbuild ve workerd (ikisi de
+  listede; fsevents yalnız macOS'ta kurulur). Betikli yeni bir paket ya da sürüm gelirse
+  `test/unit/supply-chain.test.ts` durur. npm 10'da `npm run …` komutları `devEngines` yüzünden çalışmaz; derlemede
+  araçlar doğrudan çağrılır.
+- **Günlükler (Workers Logs):** açık. `wrangler.jsonc`'deki üst düzey `observability` ayarı canlıya da geçer; 13 Aralık'ta
+  API'den denetlendi: bütün istekler kaydediliyor (örnekleme 1), Logpush yok. İstek günlüğünde adres, yanıt ve istek
+  başlıkları durur: ziyaretçinin IP adresi, tarayıcı bilgisi ve yaklaşık konumu açık yazılır; çerezler, Access belirteci ve
+  yöneticinin e-postası gizlenir (`REDACTED`). 13 Aralık'ta 9 Aralık'tan (ilk yayın) beri bütün kayıtlar duruyordu.
+  Günlükleri yalnız Cloudflare hesabına girebilenler okur. KVKK metninde ayrıca anılmaz (depo sahibinin kararı bekleniyor,
+  [DEVIR.md](DEVIR.md) Faz 4).
 
 ## Gizli değerler
 
@@ -50,13 +62,13 @@ Kurulum token'ı bu ortamda `api.cloudflare.com` için ağ gizli değeri olarak 
 2026'da Claude, Cloudflare API'siyle girdi. Değerler ekrana, sohbete ya da dosyaya yazılmadı. Girişten sonra Worker
 kayıtlarında (Observability) ayar hatası kalmadı ve site bakım sayfasından çıktı.
 
-| Ad                     | Değerin kaynağı                                                                                                    | Değiştirmek gerekirse                                                                                                                                                 |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `HASH_SECRET`          | Claude'un ürettiği 64 karakterlik kriptografik rastgele değer. **Kopyası yok** (depo sahibinin kararı).            | Değiştirilmez. Kaybolur ya da değişirse yöneticilerin iki adımlı doğrulaması sıfırlanır, öğrencilerin takip bağlantıları açılmaz, kuyruktaki e-postalar gönderilemez. |
-| `ADMIN_EMAILS`         | Access "Yönetim paneli" uygulamasının "Yöneticiler" kuralındaki iki adres: iletişim adresi ve hocanın Gmail adresi | Access kuralıyla birlikte değiştirilir; iki listede birden olmayan adres panele giremez.                                                                              |
-| `NOTIFY_EMAIL`         | Email Routing'de doğrulanmış adres: iletişim adresi                                                                | Yeni adres önce **Email Routing → Destination addresses**'ta doğrulanır.                                                                                              |
-| `TURNSTILE_SECRET_KEY` | Turnstile'daki `kadirbasar.com` kaydının secret key'i                                                              | Turnstile'da yenilenirse burada da güncellenir.                                                                                                                       |
-| `YOUTUBE_API_KEY`      | Girilmedi (isteğe bağlı)                                                                                           | [YAYINA-ALMA.md](YAYINA-ALMA.md) bölüm 7.2                                                                                                                            |
+| Ad                     | Değerin kaynağı                                                                                                    | Değiştirmek gerekirse                                                                                                                                                                                                                |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `HASH_SECRET`          | Claude'un ürettiği 64 karakterlik kriptografik rastgele değer. **Kopyası yok** (depo sahibinin kararı).            | Değiştirilmez. Kaybolur ya da değişirse yöneticilerin iki adımlı doğrulaması sıfırlanır, kuyruktaki e-postalar gönderilemez (öğrencilerin takip bağlantıları açılır); ne yapılacağı [OLAY-MUDAHALE.md](OLAY-MUDAHALE.md) bölüm 3'te. |
+| `ADMIN_EMAILS`         | Access "Yönetim paneli" uygulamasının "Yöneticiler" kuralındaki iki adres: iletişim adresi ve hocanın Gmail adresi | Access kuralıyla birlikte değiştirilir; iki listede birden olmayan adres panele giremez.                                                                                                                                             |
+| `NOTIFY_EMAIL`         | Email Routing'de doğrulanmış adres: iletişim adresi                                                                | Yeni adres önce **Email Routing → Destination addresses**'ta doğrulanır.                                                                                                                                                             |
+| `TURNSTILE_SECRET_KEY` | Turnstile'daki `kadirbasar.com` kaydının secret key'i                                                              | Turnstile'da yenilenirse burada da güncellenir.                                                                                                                                                                                      |
+| `YOUTUBE_API_KEY`      | Girilmedi (isteğe bağlı)                                                                                           | [YAYINA-ALMA.md](YAYINA-ALMA.md) bölüm 7.2                                                                                                                                                                                           |
 
 ## Alan adı ve DNS
 
@@ -507,6 +519,8 @@ panelden girilmiş gibidir: her biri için **İşlem kaydı**'nda bir "Kayıt ek
   - **Göç `0013`** (`vote_counts`, `visitor_photo_bytes` ve dört tetikleyici) canlı veritabanına koddan önce
     uygulandı (22.40). Ziyaretçi fotoğraflarının toplamı var olan fotoğraflardan başlatıldı: 438.253 bayt, fotoğrafların
     gerçek toplamıyla aynı (bugünün satırı 148.709 bayt).
+  - **Yayın:** `78b7c7a`, derleme `7a9a6b69` başarılı (23.00). Canlıda denendi: menüdeki bütün sayfalar ve bir soru
+    sayfası açılıyor; yayından sonra ziyaretçi fotoğraflarının toplamı gerçek toplamla aynı (438.253 bayt).
   - **Canlı içerik:** değiştirilmedi.
 - **Önizleme güncellenmedi:** aşağıda Kapanışta yapılacaklar.
 
