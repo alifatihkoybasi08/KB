@@ -118,7 +118,8 @@ Bu durumda ya `npm install -g npm@11` ile npm'i güncelleyin ya da araçları do
   deneme sınavına (`0007_deneme_sinavi.sql`), cevap videolarına (`0008_video_cevap.sql`), ses ile cevaba
   (`0009_ses_cevap.sql`), cevaplara yoruma (`0010_yorumlar.sql`), gönderim kaydına (`0011_gonderim_kaydi.sql`) ve
   sınav sonucunun zamanına (`0012_sinav_sonuc_zamani.sql`) verildi (12–13 Aralık); bu iş kendi göçünü
-  (`0007_ders_notlari.sql`) `main`'deki sıradaki boş numaraya (şu an `0013`) taşır.
+  (`0007_ders_notlari.sql`) `main`'deki sıradaki boş numaraya taşır: `0013` ikinci güvenlik incelemesinin Faz 3'üne
+  ayrıldı ([docs/DEVIR.md](docs/DEVIR.md)), sıradaki `0014`.
 - **Soru setleri (canlı yayın) yapıldı.** Depo sahibinin isteği (10 Aralık): hoca yayından önce panelde soru setleri
   hazırlar (**Canlı yayın → Soru setleri**, **Set soruları**). Yayında Canlı sohbet ekranında seti seçip "Sırayla ver"
   der, sorular sırayla gelir: sette süre varsa kendiliğinden (izleyici kalan süreyi görür), yoksa "Sıradaki soru"

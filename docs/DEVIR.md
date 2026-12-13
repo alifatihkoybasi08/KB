@@ -58,14 +58,38 @@ Depo sahibinin sorunu: bir denemede biri sonuca gelip doğru cevapları öğrenm
 
 ## Faz 3: Kaynak tüketimi sınırları
 
-Durum: başlanmadı.
+Durum: yapılıyor (tasarım aşağıda; göç `0013`). Ders notları işinin göçü bu yüzden `0014`'e kayar.
 
-1. Oyu değiştirmeye ve geri almaya da sınır (bağlantı ve cihaz başına) ve sayfaların önbellekten silinmesinin
-   seyreltilmesi (`src/services/votes.ts`). Bugün yalnız yeni oy sınırlı.
-2. Ziyaretçi fotoğraflarına (soru ve yorum) ayrı bir depolama payı ve site geneli günlük bayt sınırı. Hocanın video ve
-   ses yüklemesi ziyaretçi fotoğrafları yüzünden reddedilmemeli. Paneldeki depolama göstergesi (**Öğrenciler → Cevap
-   dosyaları**) ziyaretçi fotoğraflarını ayrı gösterir (`storageUsage`, `src/services/videos.ts`).
-   Göç gerekip gerekmediği tasarıma bağlı; gerekirse sıradaki boş numara.
+1. **Oylar** (`src/services/votes.ts`). Bugün yalnız yeni oy sınırlı; değiştirmek ve geri almak sınırsız ve her biri
+   birkaç satır yazar.
+   - Göç `0013`: `vote_counts (scope, hash, day, actions)` (`scope` `device`, `ip` ya da `site`; site satırının özeti
+     boş metin; `day` UTC günü). Kendini Dene'deki `quiz_ip_counts` ve `quiz_day_counts` ile aynı düzen: denetim
+     birkaç satır okur, satırlar ertesi gün bakım göreviyle silinir.
+   - `castVote`: ilk sorgu soru, cihazın şimdiki oyu ve üç sayacı okur. Oy değişmiyorsa hiçbir şey yazılmaz ve
+     sayılmaz. Sayaçlardan biri sınırdaysa 429 (yazma yok). Yeni oyda bugünkü ağ sınırları (`question_votes`'tan
+     sayılan) olduğu gibi kalır. Oy değişince üç sayaç oyla aynı `batch` içinde bir artar.
+   - Sınırlar `LIMITS.votes`: cihaz başına günde 100, ağ başına günde 600, bütün sitede günde 3000 oy işlemi.
+   - Oyda sayfalar önbellekten silinmez (`purgePages` çağrısı kalkar). Gerekçe: önbellek veri merkezi başınadır, silmek
+     zaten yalnız o merkezi tazeler; sayılar en geç `PUBLIC_CACHE_SECONDS` (canlıda 2 dakika) sonra tazelenir; oy veren
+     kendi oyunu ve güncel sayıları tarayıcısındaki kayıttan görür (`src/client/site.ts`, oylar bölümü). Silinmeyen
+     kopya, veritabanı aksarsa sunulacak yedek olarak da kalır.
+2. **Ziyaretçi fotoğrafları** (soru ve yorum). Hocanın video ve ses yüklemesi ziyaretçi fotoğrafları yüzünden
+   reddedilmemeli.
+   - Göç `0013`: `visitor_photo_bytes (period, bytes)`; `period` `all` (bütün ziyaretçi fotoğrafları) ya da UTC günü
+     (o gün yüklenenler). `question_images` (`kind = 'question'`) ve `comment_images` üzerindeki tetikleyiciler
+     (trigger) eklemede iki satırı artırır, silmede `all` satırını azaltır; bütün silme yolları (ziyaretçi, panel,
+     bakım, sorunun silinmesiyle zincirleme silme) kendiliğinden sayılır. Göç `all` satırını var olan fotoğraflardan
+     başlatır.
+   - Ayarlar → Soru alma: **Ziyaretçi fotoğraflarına ayrılan alan (MB)** (varsayılan 2000) ve **Bir günde yüklenebilecek
+     ziyaretçi fotoğrafı (MB)** (varsayılan 200); ikisi de soru ve yorum fotoğraflarını birlikte sayar
+     (`settings.questions.photoShareMb`, `photoDailyMb`). Aşılırsa gönderim fotoğraf alanında hatayla döner; ziyaretçi
+     fotoğrafı çıkarıp gönderebilir.
+   - Paneldeki depolama göstergesi (**Öğrenciler → Cevap dosyaları**) ziyaretçi fotoğraflarını ve payı ayrı gösterir
+     (`storageUsage`, `src/lib/videos.ts`; kovadaki `sorular/` ve `yorumlar/` önekleri).
+3. Testler: birim (sınır yardımcıları), entegrasyon (oy sayaçları ve 429, önbellek silinmemesi, fotoğraf payı ve
+   günlük sınır, tetikleyicilerin silmede azaltması, panel ayarları), tarayıcı (gösterge). Belgeler: MIMARI (oylar,
+   soru-cevap), kılavuz (Soru alma, Cevap dosyaları), CLAUDE.md (Ders notları göçü `0014`), kurulum kaydı. Kişisel veri
+   eklenmez (özetler en çok iki gün durur, KVKK metnindeki 30 günün içinde).
 
 ## Faz 4: İşletim (kod değil; çoğu depo sahibinin kararı)
 
@@ -83,4 +107,5 @@ Durum: başlanmadı.
 
 ## Nerede kalındı
 
-- 13 Aralık: değerlendirme yapıldı, bu plan yazıldı. Faz 1 ve Faz 2 canlıya alındı. Sırada Faz 3.
+- 13 Aralık: değerlendirme yapıldı, bu plan yazıldı. Faz 1 ve Faz 2 canlıya alındı (Faz 2: `b7a8f15`, derleme
+  `c62cedfb`). Faz 3 tasarlandı (yukarıda); kodlamaya başlandı, henüz depoda değil.

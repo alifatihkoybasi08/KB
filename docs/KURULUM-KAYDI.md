@@ -496,13 +496,16 @@ panelden girilmiş gibidir: her biri için **İşlem kaydı**'nda bir "Kayıt ek
   - **Canlı içerik:** değiştirilmedi. Kendini Dene yazılarının canlıda kayıtlı bir kopyası yok (varsayılanlar
     kullanılıyor): sınavın giriş yazısındaki "Cevapların ve sonucun sınavı bitirince görünür." cümlesi ayrı bir
     yazıya taşındı (**Sayfa metinleri → Kendini Dene**), görünüş aynı kaldı.
+  - **Yayın:** `b7a8f15`, derleme `c62cedfb` başarılı (22.26). Canlıda denendi: ana sayfa, Kendini Dene ve kategori
+    sayfası açılıyor, sayfa yeni betiği yüklüyor; iki kategoride `results_at` boş.
 - **Önizleme güncellenmedi:** aşağıda Kapanışta yapılacaklar.
 
 ## Diğer kayıtlar (gizli değil)
 
 - **D1:** `kadirbasar` (`d1b4ebf9-c6a8-4a3b-b015-812781c5f735`). Göçler: 0001–0003 8 Aralık 2026'da, 0004 10 Aralık
   02.30'da, 0005 10 Aralık 15.42'de, 0006 10 Aralık 19.42'de, 0007 12 Aralık 13.00'te, 0008 12 Aralık
-  21.53'te, 0009 13 Aralık 03.52'de, 0010 13 Aralık 16.51'de uygulandı.
+  21.53'te, 0009 13 Aralık 03.52'de, 0010 13 Aralık 16.51'de, 0011 13 Aralık 18.54'te, 0012 13 Aralık 22.19'da
+  uygulandı.
 - **Durable Object:** `kadirbasar-production_ChatRoom` (sınıf `ChatRoom`, SQLite depolamalı, göç etiketi `v1`). Canlı
   sohbetin odaları; 9 Aralık 2026 20.46'daki yayınla kuruldu.
 - **R2:** `kadirbasar-uploads`, `kadirbasar-media`. Herkese kapalı; r2.dev adresi ve özel alan adı yok.
