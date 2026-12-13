@@ -1,20 +1,23 @@
-// Logonun solundaki animasyon: yerleşim (logoyla ve menüyle çakışmaz, rahat sığmadığı genişlikte gizlenir), oynatma
-// (sayfa açılınca birkaç tur oynayıp son karede durur, üstüne gelince ya da dokununca yeniden oynar), "hareketi azalt"
-// ve panelden dosya değiştirme (Ayarlar → Görünüm).
+// Logonun solundaki animasyon: yerleşim (telefonda ve tablette solda animasyon, ortada logo, sağda menü düğmesi;
+// masaüstünde logoyla ve menüyle çakışmaz, rahat sığmadığı genişlikte gizlenir), oynatma (sayfa açılınca birkaç tur
+// oynayıp son karede durur, üstüne gelince ya da dokununca yeniden oynar), "hareketi azalt" ve panelden dosya
+// değiştirme (Ayarlar → Görünüm).
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { ASSETS } from "../../src/generated/assets.ts";
 import { JPEG_24x16, WEBP_ANIM_24x16 } from "../fixtures/images.ts";
 import { expectNoHorizontalOverflow, signInAdmin, watchErrors } from "./support.ts";
 
-/** Animasyonun görünmesi gereken genişlikler (src/styles/site.css): imza logosu yazıdan geniştir. */
-const visibleAt = (width: number, signature: boolean) =>
-  (width >= 360 && width <= 960) || width >= (signature ? 1250 : 1200);
+/**
+ * Animasyonun görünmesi gereken genişlikler (src/styles/site.css): telefonda ve tablette her zaman, masaüstünde
+ * menüyle arasında yer kaldığında. İmza logosu yazıdan geniştir.
+ */
+const visibleAt = (width: number, signature: boolean) => width <= 960 || width >= (signature ? 1250 : 1200);
 /** Kutunun boyu: telefonda clamp(44px, 16vw - 8px, 56px), masaüstünde 88 piksel. */
 const sizeAt = (width: number) => (width <= 960 ? Math.min(56, Math.max(44, 0.16 * width - 8)) : 88);
 
 const WIDTHS = [
-  320, 359, 360, 375, 390, 412, 600, 768, 960, 961, 1024, 1100, 1120, 1121, 1180, 1199, 1200, 1249, 1250, 1280, 1366,
-  1440, 1920,
+  320, 344, 359, 360, 375, 390, 412, 430, 600, 768, 960, 961, 1024, 1100, 1120, 1121, 1180, 1199, 1200, 1249, 1250,
+  1280, 1366, 1440, 1920,
 ];
 
 async function measure(page: Page) {
@@ -39,7 +42,28 @@ async function measure(page: Page) {
   });
 }
 
-/** Bütün genişliklerde üst bölüm: animasyon yalnız rahat sığdığı yerde, logonun solunda ve ortada durur. */
+type Measured = Awaited<ReturnType<typeof measure>>;
+type Box = NonNullable<Measured["logo"]>;
+
+/**
+ * Telefonda ve tablette (960 piksel ve altı) üst bölüm üç sütundur: logo tam ortada, menü düğmesi sağ kenarda,
+ * animasyon (varsa) sol kenarda. Logoyla yanındakiler arasında en az 8 piksel kalır.
+ */
+function expectCentered(logo: Box, header: Box, button: Box, mascot: Box | null, at: string): void {
+  const middle = (box: Box) => box.left + box.width / 2;
+  expect(Math.abs(middle(logo) - middle(header)), at).toBeLessThanOrEqual(1);
+  expect(Math.abs(button.right - header.right), at).toBeLessThanOrEqual(0.5);
+  expect(button.left - logo.right, at).toBeGreaterThanOrEqual(7.5);
+  if (mascot) {
+    expect(Math.abs(mascot.left - header.left), at).toBeLessThanOrEqual(0.5);
+    expect(logo.left - mascot.right, at).toBeGreaterThanOrEqual(7.5);
+  }
+}
+
+/**
+ * Bütün genişliklerde üst bölüm. Telefonda ve tablette logo ortada, animasyon solda, menü düğmesi sağda; logo yalnız
+ * en dar telefonlarda küçülür. Masaüstünde animasyon yalnız rahat sığdığı yerde, logonun solunda durur.
+ */
 async function checkWidths(page: Page, signature: boolean): Promise<void> {
   for (const width of WIDTHS) {
     await page.setViewportSize({ width, height: 800 });
@@ -48,7 +72,13 @@ async function checkWidths(page: Page, signature: boolean): Promise<void> {
     if (!m.logo || !m.neighbour || !m.header) throw new Error(`Üst bölüm ölçülemedi (${at}).`);
     expect(Boolean(m.mascot), at).toBe(visibleAt(width, signature));
     const gap = m.neighbour.left - (m.logo.left + m.logo.width);
-    expect(gap, at).toBeGreaterThanOrEqual(24);
+    if (width <= 960) {
+      expectCentered(m.logo, m.header, m.neighbour, m.mascot, at);
+      // Logo 360 piksel ve üstünde tam boyundadır (yazı logosunda yay 184, imzada en az 180 piksel).
+      if (width >= 360) expect(m.logo.width, at).toBeGreaterThanOrEqual(180);
+    } else {
+      expect(gap, at).toBeGreaterThanOrEqual(24);
+    }
     if (m.mascot) {
       expect(Math.abs(m.mascot.height - sizeAt(width)), at).toBeLessThanOrEqual(0.5);
       // Yer daralınca kutu küçülebilir; çizim telefonda 44, masaüstünde 88 pikselden küçük kalmaz.
@@ -68,7 +98,7 @@ async function checkWidths(page: Page, signature: boolean): Promise<void> {
   }
 }
 
-test("animasyon logonun solunda; her genişlikte logo ve menüyle çakışmaz, rahat sığmadığı yerde gizlenir", async ({
+test("telefonda ve tablette logo ortada, animasyon solda, menü sağda; masaüstünde animasyon logonun solunda, rahat sığmadığı yerde gizlenir", async ({
   page,
   isMobile,
 }, testInfo) => {
@@ -81,22 +111,39 @@ test("animasyon logonun solunda; her genişlikte logo ve menüyle çakışmaz, r
   // Canlıdaki gibi yazı logosu: panelden imza kapatılır, ölçülür, sonra imzaya dönülür.
   const panel = await page.context().newPage();
   await signInAdmin(panel, testInfo);
-  const signatureBox = async (on: boolean) => {
+  const appearanceBox = async (label: string, on: boolean) => {
     await panel.goto("/yonetim/ayarlar");
-    const box = panel.locator("#form-gorunum").getByLabel("Logo olarak imzamı göster", { exact: false });
+    const box = panel.locator("#form-gorunum").getByLabel(label, { exact: false });
     await (on ? box.check() : box.uncheck());
     await panel.locator("#form-gorunum").getByRole("button", { name: "Kaydet" }).click();
     await expect(panel.locator(".flash")).toContainText("“Görünüm” kaydedildi.");
   };
-  await signatureBox(false);
+  await appearanceBox("Logo olarak imzamı göster", false);
   try {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto("/");
     await expect(page.locator(".site-header .logo__name")).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
     await checkWidths(page, false);
+
+    // Animasyon kapalıyken de logo telefonda ve tablette ortada durur.
+    await appearanceBox("Logonun solunda animasyonu göster", false);
+    try {
+      await page.goto("/");
+      await expect(page.locator(".site-header .mascot")).toHaveCount(0);
+      await page.evaluate(() => document.fonts.ready);
+      for (const width of [320, 412, 768]) {
+        await page.setViewportSize({ width, height: 800 });
+        const m = await measure(page);
+        if (!m.logo || !m.neighbour || !m.header) throw new Error(`Üst bölüm ölçülemedi (${width}px).`);
+        expectCentered(m.logo, m.header, m.neighbour, null, `${width}px, animasyon kapalı`);
+        await expectNoHorizontalOverflow(page);
+      }
+    } finally {
+      await appearanceBox("Logonun solunda animasyonu göster", true);
+    }
   } finally {
-    await signatureBox(true);
+    await appearanceBox("Logo olarak imzamı göster", true);
   }
   expect(errors).toEqual([]);
 });

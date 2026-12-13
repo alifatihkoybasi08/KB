@@ -305,9 +305,10 @@ p {
   aspect-ratio: 737 / 170;
 }
 
-/* Logonun solundaki animasyon (Ayarlar → Görünüm): kare bir kutuda durur. Yer daralınca yalnız o küçülür; logo ve
-   menü küçülmez, kaymaz. Kutunun genişliği içeriğinden değil yerden gelir (contain), çok küçük kalacağı
-   genişliklerde gizlenir (aşağıdaki medya sorguları; ölçümleri test/e2e/maskot.spec.ts denetler). */
+/* Logonun solundaki animasyon (Ayarlar → Görünüm): kare bir kutuda durur. Masaüstünde yer daralınca yalnız o küçülür;
+   logo ve menü küçülmez, kaymaz. Kutunun genişliği içeriğinden değil yerden gelir (contain), çok küçük kalacağı
+   masaüstü genişliklerinde gizlenir. Telefonda ve tablette üst bölüm üç sütundur (aşağıda, 960 piksel ve altı).
+   Ölçümleri test/e2e/maskot.spec.ts denetler. */
 .brand {
   display: flex;
   flex: 1 1 auto;
@@ -335,10 +336,9 @@ p {
   object-fit: contain;
 }
 
-/* Animasyonun rahat sığmadığı genişliklerde gizlenir: çok dar telefonlar ve menünün altı bağlantıyla en geniş olduğu dar
-   masaüstü (logo ile menü arası yazı logosunda 1200, daha geniş olan imzada 1250 pikselden önce 40 pikselin altına
-   iner). */
-@media (max-width: 359px), (min-width: 961px) and (max-width: 1199px) {
+/* Animasyonun rahat sığmadığı dar masaüstünde gizlenir: menü altı bağlantıyla en geniştir, logo ile menü arası yazı
+   logosunda 1200, daha geniş olan imzada 1250 pikselden önce 40 pikselin altına iner. */
+@media (min-width: 961px) and (max-width: 1199px) {
   .mascot {
     display: none;
   }
@@ -416,8 +416,15 @@ p {
   display: none;
 }
 
+/* Telefonda ve tablette üst bölüm üç sütundur: solda animasyon, ortada logo, sağda menü düğmesi. Yan sütunlar eşit
+   genişlikte olduğu için logo, animasyon kapalıyken de ekranın tam ortasında durur. Yan sütunda en az 60 piksel kalır
+   (52 piksellik menü düğmesi ve logoyla arasında 8 piksel). Buna yer kalmayan en dar telefonlarda (yaklaşık 345
+   pikselin altı) logo aynı oranla küçülür: yazı logosunun ölçüleri bu yüzden em ile yazılır, genişliği 11,5em'dir. */
 @media (max-width: 960px) {
   .site-header__inner {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    gap: 0;
     min-height: 92px;
   }
 
@@ -425,25 +432,39 @@ p {
     display: none;
   }
 
-  .mobile-nav {
-    display: block;
-  }
-
-  .logo__arc {
-    width: 184px;
-    height: 26px;
-  }
-
-  .logo__signature {
-    width: clamp(180px, 30vw + 80px, 250px);
-  }
-
   .brand {
-    gap: 8px;
+    display: contents;
   }
 
   .mascot {
     --mascot-size: clamp(44px, 16vw - 8px, 56px);
+    grid-column: 1;
+    justify-self: start;
+    width: var(--mascot-size);
+  }
+
+  .brand .logo {
+    grid-column: 2;
+    font-size: min(1rem, (100vw - 2 * var(--gutter) - 120px) / 11.5);
+  }
+
+  .logo__arc {
+    width: 11.5em;
+    height: 1.625em;
+  }
+
+  .logo__name {
+    font-size: clamp(2em, 1.6em + 1.4vw, 2.6em);
+  }
+
+  .logo__signature {
+    width: min(clamp(180px, 30vw + 80px, 250px), 100vw - 2 * var(--gutter) - 120px);
+  }
+
+  .mobile-nav {
+    display: block;
+    grid-column: 3;
+    justify-self: end;
   }
 }
 

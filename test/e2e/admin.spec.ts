@@ -1,8 +1,8 @@
-// Yönetim paneli: giriş, iki adımlı doğrulama kurulumu, kılavuz, bir sorunun cevaplanıp yayınlanması ve
-// sitenin renk temasının değiştirilmesi.
+// Yönetim paneli: giriş, iki adımlı doğrulama kurulumu, kılavuz, bir sorunun cevaplanıp yayınlanması, sitenin renk
+// temasının değiştirilmesi ve menünün üstünde kaydırma.
 import { expect, test } from "@playwright/test";
 import { base32Decode, currentStep, totpCode } from "../../src/lib/totp.ts";
-import { adminEmail, askQuestion, rememberTotp, watchErrors } from "./support.ts";
+import { adminEmail, askQuestion, rememberTotp, signInAdmin, swipeUp, watchErrors } from "./support.ts";
 
 test("öğretmen giriş yapar, doğrulamayı kurar ve gelen soruyu cevaplayıp yayınlar", async ({
   page,
@@ -98,5 +98,59 @@ test("öğretmen giriş yapar, doğrulamayı kurar ve gelen soruyu cevaplayıp y
   await publicPage.goto("/");
   await expect(publicPage.locator("html")).toHaveAttribute("data-theme", "lacivert");
   await visitor.close();
+  expect(errors).toEqual([]);
+});
+
+test("menünün üstündeyken de sayfa kayar: telefonda parmakla, bilgisayarda tekerlekle", async ({
+  page,
+  isMobile,
+}, testInfo) => {
+  await signInAdmin(page, testInfo);
+  const errors = watchErrors(page);
+  const menu = page.locator("#yan-menu");
+  const scrollY = () => page.evaluate(() => window.scrollY);
+
+  if (isMobile) {
+    // Telefonda menü düğmeyle açılır ve sayfanın bir parçasıdır: kendi kaydırması yoktur.
+    await page.goto("/yonetim");
+    await page.getByRole("button", { name: "Menü" }).click();
+    await expect(menu).toBeVisible();
+    expect(await menu.evaluate((element) => getComputedStyle(element).overflowY)).toBe("visible");
+    const box = await menu.boundingBox();
+    if (!box) throw new Error("Menü görünmüyor.");
+    const viewport = page.viewportSize();
+    if (!viewport) throw new Error("Ekran boyu yok.");
+    // Parmak menünün ortasında: menü ekranın altına kadar uzanır, parmağın altındaki her yer menüdür.
+    expect(box.y + box.height).toBeGreaterThan(viewport.height);
+    await swipeUp(page, box.x + box.width / 2, viewport.height * 0.7, 300);
+    await expect.poll(scrollY).toBeGreaterThan(200);
+    // Menünün sonuna kadar inilir: son bağlantı da ekrana gelir. Son bağlantı ekranın altındayken menü de ekranın altına
+    // uzanır, yani parmak her seferinde menünün üstündedir.
+    const last = menu.locator(".sidebar__link").last();
+    const lastBottom = () => last.evaluate((element) => element.getBoundingClientRect().bottom);
+    for (let swipe = 0; swipe < 8 && (await lastBottom()) > viewport.height; swipe++) {
+      await swipeUp(page, box.x + box.width / 2, viewport.height * 0.7, 250);
+      await page.waitForTimeout(300);
+    }
+    await expect(last).toBeInViewport();
+  } else {
+    // Ekran menünün tamamını alacak kadar yüksekken menü kaymaz; tekerlek, fare menünün üstündeyken de sayfayı kaydırır.
+    await page.goto("/yonetim/kilavuz");
+    const menuHeight = await menu.evaluate((element) => element.scrollHeight);
+    await page.setViewportSize({ width: 1280, height: menuHeight + 80 });
+    expect(await menu.evaluate((element) => element.scrollHeight - element.clientHeight)).toBe(0);
+    await page.mouse.move(120, 300);
+    await page.mouse.wheel(0, 400);
+    await expect.poll(scrollY).toBeGreaterThan(200);
+
+    // Kısa ekranda menü önce kendisi kayar; sonuna gelince kaydırma sayfaya geçer.
+    await page.setViewportSize({ width: 1280, height: 600 });
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.mouse.move(120, 300);
+    await page.mouse.wheel(0, 300);
+    await expect.poll(() => menu.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+    for (let turn = 0; turn < 8; turn++) await page.mouse.wheel(0, 400);
+    await expect.poll(scrollY).toBeGreaterThan(0);
+  }
   expect(errors).toEqual([]);
 });

@@ -692,8 +692,13 @@ stillerde sabit renk yoktur.
   gelen istekler yok sayılır, hareketi azaltmayı seçenlerde oynatmaz. **Ayarlar → Görünüm**'de animasyon kapatılır
   (`mascot`) ya da değiştirilir: panel yüklenen WebP ya da APNG dosyasını aynı kurallarla hazırlar (en çok 400 KB,
   bir turu en çok 5 saniye), iki dosyayı `MEDIA` kovasına yazar; ilk karenin adresi ve oynama süresi
-  `mascotStillKey` ile `mascotPlayMs` alanlarına girer. Üst bölümde yer dar olduğunda (360 pikselden dar ekranlar,
-  961–1199 piksel; imza logosuyla 1249 piksele kadar) animasyon gizlenir; menü hiç daralmaz.
+  `mascotStillKey` ile `mascotPlayMs` alanlarına girer. Telefonda ve tablette (960 piksel ve altı) üst bölüm üç
+  sütunlu bir ızgaradır (`minmax(0, 1fr) auto minmax(0, 1fr)`, `.brand` için `display: contents`): solda animasyon,
+  ortada logo, sağda menü düğmesi. Yan sütunlar eşit olduğu için logo animasyon kapalıyken de ortadadır. Yan sütunda
+  en az 60 piksel kalır (52 piksellik menü düğmesi ve arada 8 piksel). Yaklaşık 345 pikselden dar ekranlarda logo aynı
+  oranla küçülür: yazı logosunun ölçüleri em iledir, `font-size` ekran genişliğinden hesaplanır; imzanın genişliği de
+  aynı sınırla küçülür. Masaüstünde yer dar olduğunda (961–1199 piksel; imza logosuyla 1249 piksele kadar) animasyon
+  gizlenir, menü hiç daralmaz.
 - **Okunabilirlik:** `test/unit/themes.test.ts`, her temada sitede birlikte kullanılan yazı/zemin çiftlerinin
   WCAG AA kontrastını (yazı 4,5:1, arayüz öğeleri 3:1) denetler.
 - **Yeni tema:** `THEMES` listesine bir kayıt eklemek yeter; panel listesi, ayarın izinli değerleri, stiller ve
@@ -787,8 +792,10 @@ kalır. YouTube eşitlemesi 50 videoluk her sayfa için iki sorgu yapar ve bir t
   mikrofonun kapanması, kayıt sürerken formun gönderilmemesi, 10 dakikada kendiliğinden bitme, ayna görüntü ve iki
   kamerada çevirme, izin verilmemesi, sitenin biçiminde kaydeden tarayıcıda ses kaydının ve videonun yüklenmesi),
   logonun solundaki animasyon (320–1920
-  piksel genişliklerde boyutu, gizlendiği aralıklar ve menüyle arasının ölçülmesi; durması, yeniden oynaması, hareketi
-  azaltma; panelden değiştirme), yorumlar (fotoğraflı yorum, takip sayfası ve kutuların arasının ölçülmesi,
+  piksel genişliklerde boyutu; telefonda ve tablette logonun ortada, animasyonla menü düğmesinin kenarlarda durması,
+  animasyon kapalıyken de; masaüstünde gizlendiği aralıklar ve menüyle arasının ölçülmesi; durması, yeniden oynaması,
+  hareketi azaltma; panelden değiştirme), panel menüsünün üstünde kaydırma (telefonda parmakla, bilgisayarda
+  tekerlekle sayfanın kayması), yorumlar (fotoğraflı yorum, takip sayfası ve kutuların arasının ölçülmesi,
   "Sorularım", hocanın yazıyla ve gerçek bir ses kaydı yükleyerek cevap vermesi, sitede çalma, başka bir ziyaretçinin
   yoruma cevabı ve girintisi).
 - `scripts/sohbet-yuk-testi.mjs`: canlı sohbetin ve canlı sorunun yük testi; elle çalıştırılır (yukarıda).

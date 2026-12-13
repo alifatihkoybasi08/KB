@@ -128,9 +128,10 @@ Bu durumda ya `npm install -g npm@11` ile npm'i güncelleyin ya da araçları do
 - **Logonun solundaki animasyon yapıldı.** Depo sahibinin isteği (12 Aralık): kendi hazırladığı taslak animasyon
   (tahtanın yanındaki çizgi karakter; yüzü değiştirilmedi) logonun solunda, yerinde durur. Sayfa açılınca iki tur oynar
   (4 saniye) ve başparmak karesinde durur; üstüne gelince ya da dokununca yeniden oynar; hareketi azaltmayı seçenler
-  ilk kareyi görür. Telefonda küçüktür; 360 pikselden dar ekranlarda ve 961–1199 piksel (imza logosuyla 1249)
-  arasında gizlenir. Panelde **Ayarlar → Görünüm** (kapatma, dosya değiştirme). Kurallar
-  [docs/MIMARI.md](docs/MIMARI.md) "Renk temaları" bölümünde. Göç gerekmedi. Yalnız Chromium'da denendi; Safari'de ve
+  ilk kareyi görür. Telefonda ve tablette üst bölüm üç sütundur: solda animasyon, ortada logo, sağda menü düğmesi
+  (depo sahibinin isteği, 13 Aralık: bütün telefon boylarında; en dar telefonlarda logo biraz küçülür). Masaüstünde
+  961–1199 piksel (imza logosuyla 1249) arasında gizlenir. Panelde **Ayarlar → Görünüm** (kapatma, dosya
+  değiştirme). Kurallar [docs/MIMARI.md](docs/MIMARI.md) "Renk temaları" bölümünde. Göç gerekmedi. Yalnız Chromium'da denendi; Safari'de ve
   Firefox'ta durduğu kareye depo sahibi bir kez bakmalı. Taslaktaki iki kusur dosyada olduğu gibi duruyor: 2. ve son
   karede kıvılcımların yanında tahtanın sol çerçevesi kesik, tur başa dönerken tahtadaki tik kaybolur. Düzeltilmiş
   dosya gelirse `src/assets/maskot.webp` değiştirilir. Depo sahibi 13 Aralık'ta telefonda "masaüstü görünümü"nde

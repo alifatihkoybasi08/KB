@@ -104,12 +104,14 @@ p {
   min-height: 100vh;
 }
 
+/* Menü ekrana sığmazsa kendisi kayar, sonuna gelince kaydırma sayfaya geçer. overscroll-behavior: contain
+   kullanılmaz: Chrome taşmayan kutuda da kaydırmayı sayfaya geçirmez, fare ya da parmak menünün üstündeyken sayfa
+   kaymaz (test/e2e/admin.spec.ts). */
 .sidebar {
   position: sticky;
   top: 0;
   height: 100dvh;
   overflow-y: auto;
-  overscroll-behavior: contain;
   padding: 22px 18px;
   background: var(--navy);
   color: var(--cream);
@@ -248,10 +250,13 @@ p {
     grid-template-columns: minmax(0, 1fr);
   }
 
+  /* Dar ekranda açılan menü sayfanın bir parçasıdır, kendi kaydırması yoktur: parmak menünün üstündeyken de sayfa
+     kayar. */
   .sidebar {
     display: none;
     position: static;
     height: auto;
+    overflow: visible;
   }
 
   .sidebar.is-open {
