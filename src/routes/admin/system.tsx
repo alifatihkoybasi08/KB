@@ -63,6 +63,7 @@ systemRoutes.get("/", async (c) => {
     db
       .prepare(
         `SELECT (SELECT COUNT(*) FROM questions WHERE status = 'pending') AS pending,
+                (SELECT COUNT(*) FROM question_comments WHERE status = 'pending') AS pendingComments,
                 (SELECT COUNT(*) FROM questions WHERE status = 'published') AS published,
                 (SELECT COUNT(*) FROM questions WHERE answered_at >= ?) AS answeredWeek,
                 (SELECT COUNT(*) FROM contact_messages WHERE status = 'new') AS newMessages,
@@ -84,6 +85,7 @@ systemRoutes.get("/", async (c) => {
   const data: DashboardData = {
     counts: (counts?.results[0] as DashboardData["counts"] | undefined) ?? {
       pending: 0,
+      pendingComments: 0,
       published: 0,
       answeredWeek: 0,
       newMessages: 0,

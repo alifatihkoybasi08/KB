@@ -470,3 +470,11 @@ Depo sahibinin kararıyla (9 Aralık 2026):
     yeniden oynuyor mu. Claude'un ortamında yalnız Chromium olduğu için denenemedi. Taslaktaki iki kusur dosyada
     olduğu gibi duruyor (2. ve son karede tahtanın sol çerçevesi kıvılcımların yanında kesik; tur başa dönerken tik
     kaybolur); düzeltilmiş dosya **Ayarlar → Görünüm → Logonun solundaki animasyon**'dan yüklenebilir.
+  - Cevaplara yorum (13 Aralık 2026'da canlıya alındı): gerçek telefonda (iPhone'da Safari, Android'de Chrome) bir kez
+    denenmeli. Yayındaki bir sorunun sayfasında **Yorum yaz** ile fotoğraflı bir yorum gönderilir ve verilen takip
+    bağlantısı açılır. Panelde **Öğrenciler → Yorumlar**'da yorum açılır; fotoğrafı görünmeli. Yoruma yazıyla ve bir
+    dosyayla (**Ses ya da video ekle**) cevap verilip **Yayınla**'ya basılır. Soru sayfasında yorum, fotoğrafı ve cevap
+    görünmeli, dosya oynamalı; yorumun altındaki **Cevap yaz** ile bir cevap da yazılır. Bildirim adresine "yeni yorum"
+    e-postası gelmeli (**Giden posta**'da "Size: yeni yorum"). Deneme bitince yorum panelden **Kalıcı olarak sil** ile
+    silinir; cevapları ve dosyası da silinir. Claude'un ortamında yalnız Linux'ta Chromium var: telefon fotoğrafının
+    küçültülmesi ve telefondan dosya yükleme orada denenemedi.

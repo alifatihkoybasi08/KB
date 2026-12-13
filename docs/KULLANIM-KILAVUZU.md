@@ -2,7 +2,7 @@
 
 Bu kılavuz, kadirbasar.com yönetim panelinde yapabileceğiniz her şeyi adım adım anlatır. Panelde kaybolursanız sol menünün en altındaki **Kullanım kılavuzu** bağlantısıyla bu sayfaya dönebilirsiniz.
 
-Kısaca: sitenin **yapısı** (menüler, sayfa düzeni) sabittir; **içindeki her şey** (yazılar, fotoğraflar, kitaplar, videolar, canlı yayınlar, soru-cevaplar, Kendini Dene soruları, duyurular, sosyal medya hesapları) bu panelden değiştirilebilir. Sitenin renklerini de hazır temalardan biriyle değiştirebilirsiniz (13. bölüm).
+Kısaca: sitenin **yapısı** (menüler, sayfa düzeni) sabittir; **içindeki her şey** (yazılar, fotoğraflar, kitaplar, videolar, canlı yayınlar, soru-cevaplar ve yorumları, Kendini Dene soruları, duyurular, sosyal medya hesapları) bu panelden değiştirilebilir. Sitenin renklerini de hazır temalardan biriyle değiştirebilirsiniz (13. bölüm).
 
 ## 1. Panele giriş
 
@@ -39,11 +39,11 @@ Panelde oturumunuz 12 saat açık kalır; 3 saat hiçbir işlem yapmazsanız dah
 
 Girişten sonra ilk gördüğünüz ekrandır:
 
-- **Cevap bekleyen soru** ve **okunmamış mesaj** sayıları turuncu kutularda görünür. Kutuya tıklayınca ilgili listeye gidersiniz.
+- **Cevap bekleyen soru**, **onay bekleyen yorum** ve **okunmamış mesaj** sayıları turuncu kutularda görünür. Kutuya tıklayınca ilgili listeye gidersiniz.
 - **Cevap bekleyen sorular** kutusunda en eski 5 soru listelenir: önce bekleyeni cevaplamanız için.
 - **Hızlı işlemler** ile sık yaptığınız işlere tek tıkla ulaşırsınız.
 
-Sol menüde **Sorular** ve **Mesajlar**ın yanındaki sayı, bekleyen iş sayısıdır.
+Sol menüde **Sorular**, **Yorumlar** ve **Mesajlar**ın yanındaki sayı, bekleyen iş sayısıdır.
 
 ## 3. Soruları cevaplamak
 
@@ -140,9 +140,9 @@ Yayında bir soruyu açın, değiştirin ve yeniden **Cevapla ve sitede yayınla
 
 Formun altındaki kırmızı çizgili bölümde:
 
-- **Yayından kaldır:** Soru sitede görünmez olur ama öğrenci cevabı görmeye devam eder (soru “Özel cevap” olur).
-- **İstenmeyen olarak işaretle:** Reklam, hakaret gibi kötüye kullanım için. Fotoğrafları ve cevap dosyası (video ya da ses kaydı) hemen silinir.
-- **Kalıcı olarak sil:** Soru, fotoğrafları, cevap dosyası ve cevabı geri dönüşsüz silinir.
+- **Yayından kaldır:** Soru sitede görünmez olur ama öğrenci cevabı görmeye devam eder (soru “Özel cevap” olur). Soruya yazılan yorumlar da sitede görünmez; silinmez, soru yeniden yayınlanınca yerlerine döner.
+- **İstenmeyen olarak işaretle:** Reklam, hakaret gibi kötüye kullanım için. Fotoğrafları, cevap dosyası (video ya da ses kaydı) ve soruya yazılan yorumlar hemen silinir.
+- **Kalıcı olarak sil:** Soru, fotoğrafları, cevap dosyası, cevabı ve soruya yazılan yorumlar geri dönüşsüz silinir.
 
 ### Soru kartları
 
@@ -172,6 +172,40 @@ Bir öğrenci günde en çok **3** soru sorabilir (Ayarlar’dan değiştirilebi
 ### İki yönetici aynı anda aynı soruyu cevaplarsa
 
 Biriniz kaydettikten sonra diğeriniz kaydetmeye çalışırsa site “Bu soru siz düzenlerken başka bir oturumda değiştirildi” uyarısı verir ve hiçbir şeyin üzerine yazmaz. Sayfayı yenileyip son hâline bakın.
+
+### Yorumlar
+
+Yayındaki her sorunun sayfasında, cevabın altında **Yorumlar** bölümü vardır. Ziyaretçiler üye olmadan cevaba yorum yazar; her yorumun altındaki **Cevap yaz** bağlantısıyla birbirlerinin yorumlarına da cevap yazabilirler. Yorumlar ve cevaplar siz onaylamadan sitede görünmez.
+
+- **Ne yazılabilir?** En çok 1000 karakterlik bir yazı, isteğe bağlı bir fotoğraf ve bir takma ad (boş bırakılırsa “Bir öğrenci” yazar). Cevaplara cevap yazılmaz: bir yoruma yazılan bütün cevaplar o yorumun altında sırayla görünür.
+- **Sınır:** Bir kişi günde en çok 5 yorum ya da cevap yazabilir; aynı internet bağlantısından günde en çok 30 (**Ayarlar → Yorumlar**). Yasaklı kelimeler (13. bölüm) yorumlarda da geçerlidir.
+- **Size bildirim:** Yeni bir yorum ya da cevap gelince size e-posta gelir; e-postadaki bağlantı yorum listesini açar. Paneldeki **Onay bekleyen yorum** kutusu ve sol menüde **Yorumlar**ın yanındaki sayı da bekleyenleri gösterir. E-postayı istemezseniz **Ayarlar → Yorumlar** bölümünden kapatın.
+
+**Yorum listesi:** Sol menüde **Öğrenciler → Yorumlar**. Sekmeler: **Bekleyen** (en eskisi en üstte), **Yayında**, **Yayınlanmayan** ve **Hepsi**. Arama kutusuyla yorum metninde arama yapabilirsiniz. Bir yoruma yazılan cevabın altında “Yorum #12 için cevap” gibi bir not durur. Soru ekranındaki bilgilerde **Yorumlar** satırı (örnek: “3 yorum, 1 onay bekliyor”) yalnız o sorunun yorumlarını açar.
+
+**Bir yorumu onaylamak:** Listede yorumun üzerine tıklayın. Solda yazanın özgün metni, takma adı, gönderdiği fotoğraf ve yorumun hangi soruya (cevapsa hangi yoruma) yazıldığı görünür. Sağdaki formda:
+
+1. **Yorum metni:** Sitede görünecek metin. Yazım hatasını düzeltebilir, kişisel bilgileri (ad soyad, telefon) çıkarabilirsiniz. Özgün metin değişmez; solda durur.
+2. **Takma ad:** Uygunsuzsa değiştirin ya da silin.
+3. **Fotoğraf:** Fotoğrafın altındaki **Yayında göster** kutusu işaretliyse fotoğraf yorumla birlikte sitede görünür. Göstermek istemezseniz işareti kaldırın: fotoğrafı yalnız siz ve yazan kişi görürsünüz.
+4. **Cevabınız:** İsterseniz yoruma yazıyla cevap verin. Yazının yanına bir video ya da ses kaydı da ekleyebilirsiniz (**Ses ya da video ekle**; soru cevabındaki gibi, bir yoruma bir dosya, en çok 10 dakika, yüklenince ayrıca kaydetmeniz gerekmez). Cevabınız sitede yorumun altında adınızla görünür. Yorumu yayınlamasanız da yazan kişi cevabınızı takip bağlantısında görür.
+
+Sonra aşağıdaki düğmelerden birine basın:
+
+| Düğme                 | Ne olur?                                                                                                                      |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| **Yayınla**           | Yorum sitede görünür. Sitede görünen tarih, yorumu yayınladığınız gündür.                                                     |
+| **Kaydet**            | Değişiklikler kaydedilir; yorumun durumu değişmez (bekleyen beklemeye, yayındaki yayında kalır).                              |
+| **Yayınlama**         | Yorum sitede görünmez; “Yayınlanmayan” sekmesine geçer. Yazan kişi takip bağlantısında bu durumu görür.                       |
+| **Yayından kaldır**   | Yalnız yayındaki yorumda görünür. Yorum sitede görünmez olur; altındaki cevaplar da görünmez. **Yayınla** ile geri gelir.     |
+| **Kalıcı olarak sil** | Yorum, fotoğrafı, cevabınız (dosyasıyla) ve yoruma yazılan bütün cevaplar geri dönüşsüz silinir. Formun altındaki bölümdedir. |
+
+- **Yorumu yazan kişi:** Yazan kişiye e-posta gitmez. Gönderince bir takip bağlantısı alır; yorumunun durumunu ve cevaplarını o bağlantıdan izler, aynı tarayıcıdan **Sorularım** sayfasında da bulur. Yorumunu bu bağlantıdan kendisi silebilir.
+- **Ne zaman görünmez?** Bir yoruma yazılan cevap, o yorum yayında değilken sitede görünmez. Soru yayında değilse (yayından kaldırılan soru) yorumları da görünmez; soru yeniden yayınlanınca yerlerine döner.
+- **Saklama:** Onay bekleyen yorumlar gönderildikleri günden, yayınlamadığınız ya da yayından kaldırdığınız yorumlar bu karardan 90 gün sonra kendiliğinden silinir. Yayındaki yorumlar siz ya da yazan kişi silene kadar durur. Soru silinince ya da istenmeyen olarak işaretlenince yorumları da silinir.
+- **Yorum alımını durdurmak:** **Ayarlar → Yorumlar** bölümünde **Yorum formu açık** kutusunun işaretini kaldırıp **Kaydet**e basın. Yayındaki yorumlar görünmeye devam eder; yeni yorum ve cevap yazılamaz.
+- Yorumlar bölümünün yazıları (başlık, açıklama, **Yorum yaz** ve **Cevap yaz** düğmeleri, formun ve gönderimden sonraki sayfanın yazıları) **Sayfa metinleri → Soru-Cevap** bölümündedir.
+- İki yönetici aynı yorumu aynı anda kaydederse sorulardaki gibi uyarı çıkar ve hiçbir şeyin üzerine yazılmaz.
 
 ## 4. Mesajlar
 
@@ -486,19 +520,19 @@ Sitenin alt bölümünde (alt bilgide) görünen hesaplarınız. Üst menüde ve
 
 **Sayfa metinleri** bölümünden sitedeki yazıları değiştirirsiniz:
 
-| Sayfa                     | Neler var?                                                                                   |
-| ------------------------- | -------------------------------------------------------------------------------------------- |
-| **Ana sayfa**             | Karşılama başlığı ve yazısı, fotoğrafınız, bölüm başlıkları ve yazıları, Kendini Dene şeridi |
-| **Hakkımda**              | Biyografiniz ve fotoğrafınız                                                                 |
-| **Soru sor**              | Soru formunun üstündeki açıklama, gönderimden sonraki mesaj                                  |
-| **İletişim**              | Formun üstündeki açıklama                                                                    |
-| **KVKK aydınlatma metni** | Formların altında bağlantısı verilen yasal metin                                             |
-| **Genel bilgiler**        | Site adı, kısa tanıtım, Google’da görünen açıklama, alt bilgi notu                           |
-| **Canlı yayın**           | Geri sayım penceresinin ve yayın sayfasının yazıları, geçmiş kayıtların serisi               |
-| **Canlı sohbet**          | Sohbetin yazıları ve kuralları, yönetici mesajlarında görünen ad ve rozet                    |
-| **Canlı soru**            | Soru kartının yazıları; şıklı cevapların sohbette görünmesi ve doğru şıkkın gösterilmesi     |
-| **Kendini Dene**          | Kendini Dene sayfalarının yazıları ve düğmeleri                                              |
-| **Soru-Cevap**            | Soru kartlarındaki etiketler (Fotoğraflı, Cevaplandı…), cevaptaki ses ve video başlıkları    |
+| Sayfa                     | Neler var?                                                                                                                               |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| **Ana sayfa**             | Karşılama başlığı ve yazısı, fotoğrafınız, bölüm başlıkları ve yazıları, Kendini Dene şeridi                                             |
+| **Hakkımda**              | Biyografiniz ve fotoğrafınız                                                                                                             |
+| **Soru sor**              | Soru formunun üstündeki açıklama, gönderimden sonraki mesaj                                                                              |
+| **İletişim**              | Formun üstündeki açıklama                                                                                                                |
+| **KVKK aydınlatma metni** | Formların altında bağlantısı verilen yasal metin                                                                                         |
+| **Genel bilgiler**        | Site adı, kısa tanıtım, Google’da görünen açıklama, alt bilgi notu                                                                       |
+| **Canlı yayın**           | Geri sayım penceresinin ve yayın sayfasının yazıları, geçmiş kayıtların serisi                                                           |
+| **Canlı sohbet**          | Sohbetin yazıları ve kuralları, yönetici mesajlarında görünen ad ve rozet                                                                |
+| **Canlı soru**            | Soru kartının yazıları; şıklı cevapların sohbette görünmesi ve doğru şıkkın gösterilmesi                                                 |
+| **Kendini Dene**          | Kendini Dene sayfalarının yazıları ve düğmeleri                                                                                          |
+| **Soru-Cevap**            | Soru kartlarındaki etiketler (Fotoğraflı, Cevaplandı…), cevaptaki ses ve video başlıkları, yorumlar bölümünün ve yorum formunun yazıları |
 
 Her sayfada **Kaydet**ten sonra **Sitede gör** bağlantısıyla sonucu kontrol edin.
 
@@ -510,11 +544,11 @@ Her sayfada **Kaydet**ten sonra **Sitede gör** bağlantısıyla sonucu kontrol 
 
 **Fotoğrafınız:** Ana sayfaya fotoğraf yüklemezseniz karşılama bölümünde “Ana sayfada göster” işaretli ilk üç kitabın kapağı gösterilir. Dikey ya da kare, yüzünüzün net göründüğü bir portre en iyi sonucu verir.
 
-**KVKK metni** yasal bir metindir; değiştirirseniz bir hukukçuya kontrol ettirmeniz önerilir. Hazır metin, soru oylamasını (oy kayıtlarında cihaz ve bağlantı özeti, 30 gün), canlı yayın sohbetini (takma ad ve mesajlar, en çok 24 saat), canlı yayında sorulan sorulara verilen cevapları (en çok 24 saat) ve Kendini Dene cevaplarını (cihaz özeti 30 gün, bağlantı özeti yalnız günlük sayaçta ve ertesi güne kadar) da anlatır. KVKK metnini panelden daha önce değiştirip kaydettiyseniz bu paragraflar sizin metninize kendiliğinden eklenmez; metninizde oylamanın, sohbetin, canlı sorunun ve Kendini Dene'nin anlatıldığından emin olun.
+**KVKK metni** yasal bir metindir; değiştirirseniz bir hukukçuya kontrol ettirmeniz önerilir. Hazır metin, soru oylamasını (oy kayıtlarında cihaz ve bağlantı özeti, 30 gün), canlı yayın sohbetini (takma ad ve mesajlar, en çok 24 saat), canlı yayında sorulan sorulara verilen cevapları (en çok 24 saat), Kendini Dene cevaplarını (cihaz özeti 30 gün, bağlantı özeti yalnız günlük sayaçta ve ertesi güne kadar) ve soru-cevaplara yazılan yorumları (takma ad, yorum ve fotoğraf; onay bekleyen ve yayınlanmayan yorumlar en çok 90 gün) da anlatır. KVKK metnini panelden daha önce değiştirip kaydettiyseniz bu paragraflar sizin metninize kendiliğinden eklenmez; metninizde oylamanın, sohbetin, canlı sorunun, Kendini Dene'nin ve yorumların anlatıldığından emin olun.
 
 ## 13. Ayarlar
 
-**Ayarlar** sayfasında beş bölüm vardır; her biri kendi **Kaydet** düğmesiyle kaydedilir:
+**Ayarlar** sayfasında altı bölüm vardır; her biri kendi **Kaydet** düğmesiyle kaydedilir:
 
 - **Görünüm:** Sitenin renk teması, üst bölümdeki logo ve logonun solundaki animasyon. Sekiz hazır tema vardır; hepsinde yazıların rahat okunduğu denetlenmiştir. Listede “ilk renkler” etiketiyle gösterilen **Lacivert**, sitenin ilk tasarımındaki renklerdir.
   1. Bir temanın altındaki **Önizle** bağlantısına basın. Site o renklerle yeni sekmede açılır; sayfalar arasında gezebilirsiniz. Üstteki şerit önizlemede olduğunuzu hatırlatır. Ziyaretçiler bu sırada hiçbir değişiklik görmez.
@@ -527,16 +561,17 @@ Her sayfada **Kaydet**ten sonra **Sitede gör** bağlantısıyla sonucu kontrol 
      - Sitenin kendi animasyonuna dönmek için **Sitenin kendi animasyonuna dön** kutusunu işaretleyip **Kaydet**e basın. Yüklediğiniz dosya silinir.
   6. **Site simgesi:** Tarayıcı sekmesinde, sayfanın en altında ve siteyi telefonunun ana ekranına ekleyenlerde imzanızdaki dolma kalemin ucu görünür: temanın koyu renginde bir daire, içinde açık renkte kalem ucu. Renkleri temayla birlikte değişir; çizimi sitenin bir parçasıdır, panelden değiştirilmez. Tarayıcılar sekme simgesini bir süre hatırlar; tema değişince sekmedeki simge birkaç gün eski renklerde kalabilir.
 - **Soru alma:** Soru formunu geçici olarak kapatabilir (örnek: tatildeyken), kapalıyken gösterilecek mesajı yazabilir, öğrenci başına günlük soru sınırını değiştirebilir, yeni soru gelince e-posta alıp almayacağınızı ve soruların sorulduğu günün sitede görünüp görünmeyeceğini seçebilirsiniz (bkz. 3. bölüm, “Soru kartları”).
+- **Yorumlar:** Soru-Cevap'taki yorum formunu geçici olarak kapatabilir, kapalıyken gösterilecek mesajı yazabilir, bir kişinin ve aynı internet bağlantısının günde en çok kaç yorum yazabileceğini değiştirebilir, yeni yorum gelince e-posta alıp almayacağınızı seçebilirsiniz (bkz. 3. bölüm, “Yorumlar”). Form kapalıyken yayındaki yorumlar görünmeye devam eder.
 - **İletişim formu:** Aynı seçenekler iletişim formu için.
-- **Yasaklı kelimeler:** Site yaygın küfür ve hakaretleri zaten tanır ve bu sözcükleri içeren soruları, mesajları, canlı sohbet mesajlarını ve takma adlarını kabul etmez. Buraya yalnız ek kelimeler yazın; her satıra bir kelime. Kaydettiğiniz kelime açık sohbetlerde hemen geçerli olur:
+- **Yasaklı kelimeler:** Site yaygın küfür ve hakaretleri zaten tanır ve bu sözcükleri içeren soruları, yorumları, mesajları, canlı sohbet mesajlarını ve takma adlarını kabul etmez. Buraya yalnız ek kelimeler yazın; her satıra bir kelime. Kaydettiğiniz kelime açık sohbetlerde hemen geçerli olur:
   - `kelime`: yalnız bu kelimeyi yakalar.
   - `+kök`: kelimenin ekli hallerini de yakalar (örnek: `+reklam` → reklamlar, reklamcı…). En az 4 harf olmalı.
   - `!kelime`: yanlışlıkla engellenen masum bir kelimeye izin verir.
-- **Saklama süreleri:** Kişisel verilerin gereğinden uzun tutulmaması için (KVKK) eski kayıtlar her gece kendiliğinden silinir. Cevaplanmamış sorular ve iletişim mesajlarının kaç gün saklanacağını buradan ayarlayın.
+- **Saklama süreleri:** Kişisel verilerin gereğinden uzun tutulmaması için (KVKK) eski kayıtlar her gece kendiliğinden silinir. Cevaplanmamış sorular ve iletişim mesajlarının kaç gün saklanacağını buradan ayarlayın. Onay bekleyen ve yayınlanmayan yorumların süresi sabittir (90 gün; 3. bölüm, “Yorumlar”).
 
 ## 14. Giden posta
 
-Sitenin gönderdiği bütün e-postaların listesidir: öğrencilere “sorunuz cevaplandı” bildirimleri ve size gelen “yeni soru”, “yeni mesaj” bildirimleri.
+Sitenin gönderdiği bütün e-postaların listesidir: öğrencilere “sorunuz cevaplandı” bildirimleri ve size gelen “yeni soru”, “yeni yorum”, “yeni mesaj” bildirimleri.
 
 - **Gönderildi:** E-posta alıcısına ulaştı. Gizlilik gereği içeriği silinir, yalnız özeti kalır.
 - **Sırada:** Birkaç dakika içinde gönderilecek.
@@ -607,6 +642,9 @@ Takip bağlantısı yalnız öğrencide olan gizli bir anahtardır; sitede bir k
 
 **Uygunsuz bir soru geldi.**
 Soruyu açıp **İstenmeyen olarak işaretle** deyin. Fotoğrafları hemen silinir, soru hiçbir yerde görünmez.
+
+**Uygunsuz bir yorum geldi.**
+Yorumu açıp **Yayınlama** deyin (yayındaysa **Yayından kaldır**); 90 gün sonra kendiliğinden silinir. Hemen silmek için **Kalıcı olarak sil**e basın. Aynı kişi sık sık uygunsuz yorum yazıyorsa sözcüklerini **Ayarlar → Yasaklı kelimeler** bölümüne ekleyin.
 
 **Bir öğrenci sohbete katılamıyor.**
 Öğrenci, takma adın altında nedenini görür. Sık nedenler: ad başka biri tarafından alınmış ya da kurallara uymuyor (başka bir ad seçmeli); tarayıcı bu sitenin çerez kaydetmesine izin vermiyor (katılmak için gerekir); öğrenci bu yayının sohbetinde engellenmiş (**Canlı sohbet → Engellenenler**). Sohbet modu **Yorum kapalı** ya da **Sadece yönetici** ise öğrenciler katılamaz.

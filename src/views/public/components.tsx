@@ -232,6 +232,21 @@ export function VideoCard(props: { config: AppConfig; video: VideoSummary; meta?
 }
 
 /** Soran kişinin görünen adı: takma ad yoksa ya da gizlenmişse "Bir öğrenci". */
+/** Öğrencinin (soran, yorum yazan) baş harfi: avatarda. */
+export function initial(name: string): string {
+  return name.trim().charAt(0).toLocaleUpperCase("tr") || "?";
+}
+
+/** Hocanın adının baş harfleri (en çok iki): avatarda. */
+export function teacherInitials(name: string): string {
+  return name
+    .split(/\s+/)
+    .map((part) => part.charAt(0))
+    .join("")
+    .slice(0, 2)
+    .toLocaleUpperCase("tr");
+}
+
 export function askerName(question: { nickname: string; show_nickname: number }): string {
   return question.show_nickname === 1 && question.nickname ? question.nickname : "Bir öğrenci";
 }

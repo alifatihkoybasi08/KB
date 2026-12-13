@@ -55,6 +55,14 @@ export const SETTINGS_SCHEMAS = {
     /** Soru kartlarında ve soru sayfasında sorunun sorulduğu gün görünsün mü (cevap tarihi her zaman görünür). */
     showAskedDate: z.boolean(),
   }),
+  /** Cevaplara yorum (Soru-Cevap): formun açık olup olmadığı, günlük sınırlar ve hocaya e-posta. */
+  comments: z.object({
+    open: z.boolean(),
+    closedMessage: text(300),
+    perDevicePerDay: z.number().int().min(1).max(50),
+    perIpPerDay: z.number().int().min(1).max(500),
+    notifyTeacher: z.boolean(),
+  }),
   contactForm: z.object({
     open: z.boolean(),
     perIpPerDay: z.number().int().min(1).max(100),
@@ -200,6 +208,15 @@ export const SETTINGS_SCHEMAS = {
     /** Soru sayfasında cevabın ses kaydının ve videosunun başlığı. */
     audioLabel: text(40).min(1),
     videoLabel: text(40).min(1),
+    /** Soru sayfasındaki yorumlar bölümü (cevaplara yorum). */
+    commentsTitle: text(60).min(1),
+    commentsIntro: text(300),
+    commentsEmpty: text(200).min(1),
+    commentButton: text(30).min(1),
+    replyButton: text(30).min(1),
+    /** Yorum formunun üstündeki açıklama ve yorum gönderildikten sonraki mesaj. */
+    commentFormMd: text(2000),
+    commentAfterSubmitMd: text(2000),
   }),
 } as const;
 
@@ -259,7 +276,7 @@ export const DEFAULT_SETTINGS: Settings = {
   },
   kvkk: {
     bodyMd: DEFAULT_KVKK_MD,
-    updatedOn: "10 Aralık 2026",
+    updatedOn: "13 Aralık 2026",
   },
   questions: {
     open: true,
@@ -268,6 +285,13 @@ export const DEFAULT_SETTINGS: Settings = {
     perIpPerDay: 10,
     notifyTeacher: true,
     showAskedDate: true,
+  },
+  comments: {
+    open: true,
+    closedMessage: "Yorum alımına kısa bir ara verdim. Lütfen daha sonra tekrar deneyin.",
+    perDevicePerDay: 5,
+    perIpPerDay: 30,
+    notifyTeacher: true,
   },
   contactForm: {
     open: true,
@@ -405,6 +429,15 @@ export const DEFAULT_SETTINGS: Settings = {
     videoAnsweredLabel: "Videolu Cevaplandı",
     audioLabel: "Sesli anlatım",
     videoLabel: "Videolu anlatım",
+    commentsTitle: "Yorumlar",
+    commentsIntro: "Cevapla ilgili düşünceni ya da takıldığın yeri yazabilirsin. Yorumlar onaylandıktan sonra görünür.",
+    commentsEmpty: "Henüz yorum yok.",
+    commentButton: "Yorum yaz",
+    replyButton: "Cevap yaz",
+    commentFormMd:
+      "Onayladığımda soru sayfasında görünür. Kendini ya da başkalarını tanıtan bilgiler (ad soyad, telefon, adres) yazma.",
+    commentAfterSubmitMd:
+      "Onayladığımda soru sayfasında görünecek. Durumunu ve sana yazılan cevapları aşağıdaki takip bağlantısından görebilirsin.",
   },
 };
 

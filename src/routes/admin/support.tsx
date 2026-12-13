@@ -67,6 +67,7 @@ export async function adminChrome(c: AdminCtx): Promise<AdminChrome> {
     db
       .prepare(
         `SELECT (SELECT COUNT(*) FROM questions WHERE status = 'pending') AS pendingQuestions,
+                (SELECT COUNT(*) FROM question_comments WHERE status = 'pending') AS pendingComments,
                 (SELECT COUNT(*) FROM contact_messages WHERE status = 'new') AS newMessages,
                 (SELECT COUNT(*) FROM email_outbox WHERE status = 'failed') AS failedEmails`,
       )
@@ -78,7 +79,7 @@ export async function adminChrome(c: AdminCtx): Promise<AdminChrome> {
     email: admin.email,
     csrf: admin.csrf,
     path: new URL(c.req.url).pathname.replace(/\/+$/, "") || "/yonetim",
-    counts: counts ?? { pendingQuestions: 0, newMessages: 0, failedEmails: 0 },
+    counts: counts ?? { pendingQuestions: 0, pendingComments: 0, newMessages: 0, failedEmails: 0 },
     siteName: settings.site.name,
   };
 }

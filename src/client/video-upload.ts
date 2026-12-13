@@ -86,7 +86,13 @@ const ONE_FILE_MESSAGES: Record<AnswerMediaKind, string> = {
   video: "Bu sorunun zaten bir cevap videosu var. Yenisini eklemek için önce şimdikini silin.",
   audio: "Bu sorunun zaten bir ses kaydı var. Yenisini eklemek için önce şimdikini silin.",
 };
+/** Hocanın bir yoruma cevabında da bir dosya (yorum ekranı). */
+const COMMENT_ONE_FILE_MESSAGES: Record<AnswerMediaKind, string> = {
+  video: "Bu yoruma cevabınızın zaten bir videosu var. Yenisini eklemek için önce şimdikini silin.",
+  audio: "Bu yoruma cevabınızın zaten bir ses kaydı var. Yenisini eklemek için önce şimdikini silin.",
+};
 const MANY_FILES_MESSAGE = "Bir soruya yalnız bir dosya eklenebilir. Tek bir dosya seçin.";
+const COMMENT_MANY_FILES_MESSAGE = "Bir yoruma yalnız bir dosya eklenebilir. Tek bir dosya seçin.";
 const SESSION_MESSAGE = "Oturumunuz sona ermiş. Sayfayı yenileyip yeniden giriş yapın; sonra dosyayı yeniden seçin.";
 const NETWORK_MESSAGE = "Sunucuya ulaşılamadı. Bağlantınızı denetleyip dosyayı yeniden seçin.";
 const BUSY_MESSAGE = "Dosya yükleniyor. Yükleme bitince ya da Vazgeç'e basınca kaydedebilirsiniz.";
@@ -220,6 +226,10 @@ function initMediaField(): void {
   const flipButton = $<HTMLButtonElement>("[data-recorder-flip]");
   const closeButton = $<HTMLButtonElement>("[data-recorder-close]");
   const questionId = field.dataset.question ?? "";
+  // Yorum ekranında dosya hocanın o yoruma cevabına eklenir; sunucu yorumun ekrandaki soruya ait olduğunu denetler.
+  const commentId = field.dataset.comment ?? "";
+  const oneFileMessages = commentId ? COMMENT_ONE_FILE_MESSAGES : ONE_FILE_MESSAGES;
+  const manyFilesMessage = commentId ? COMMENT_MANY_FILES_MESSAGE : MANY_FILES_MESSAGE;
   const csrf = field.dataset.csrf ?? "";
 
   let current: AnswerMediaKind | null = isKind(field.dataset.current) ? field.dataset.current : null;
@@ -785,6 +795,7 @@ function initMediaField(): void {
       showStep(`${noun} yükleniyor…`, 0);
       const fields: Record<string, string> = {
         soru: questionId,
+        ...(commentId ? { yorum: commentId } : {}),
         boyut: String(prepared.parts.size),
         sure: String(prepared.durationMs),
         ad: file.name.slice(0, 200),
@@ -841,7 +852,7 @@ function initMediaField(): void {
   function blocked(): boolean {
     if (job || rec) return true;
     if (current) {
-      showNotice(ONE_FILE_MESSAGES[current]);
+      showNotice(oneFileMessages[current]);
       return true;
     }
     return false;
@@ -854,7 +865,7 @@ function initMediaField(): void {
     const file = files[0];
     if (files.length > 1 || !file) {
       input.value = "";
-      showNotice(MANY_FILES_MESSAGE);
+      showNotice(manyFilesMessage);
       return;
     }
     if (blocked()) {
@@ -1138,7 +1149,7 @@ function initMediaField(): void {
     const kind = state.kind;
     closeRecorder();
     if (current) {
-      showNotice(ONE_FILE_MESSAGES[current]);
+      showNotice(oneFileMessages[current]);
       return;
     }
     void run(kind, file);
@@ -1166,7 +1177,7 @@ function initMediaField(): void {
     if (job || rec) return;
     if (current) {
       setOptions(false);
-      showNotice(ONE_FILE_MESSAGES[current]);
+      showNotice(oneFileMessages[current]);
       return;
     }
     notice.hidden = true;

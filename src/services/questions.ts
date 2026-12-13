@@ -15,6 +15,7 @@ import { signedImageUrl } from "../lib/media.ts";
 import type { Settings } from "../lib/settings.ts";
 import {
   discardAnswerMediaStatements,
+  discardCommentImageFilesStatements,
   discardImageFilesStatements,
   forgetStatements,
   purge,
@@ -60,7 +61,8 @@ export type SubmitResult =
   | { kind: "limited"; message: string }
   | { kind: "closed" };
 
-const IMAGE_MESSAGES: Record<string, string> = {
+/** Fotoğraf doğrulama hatalarının öğrenciye gösterilen açıklamaları (soru ve yorum formu). */
+export const IMAGE_MESSAGES: Record<string, string> = {
   unsupported: "yalnız JPEG, PNG veya WebP fotoğraf yüklenebilir",
   corrupt: "dosya bozuk görünüyor",
   too_large: "dosya çok büyük",
@@ -68,28 +70,38 @@ const IMAGE_MESSAGES: Record<string, string> = {
   too_many_pixels: "fotoğrafın çözünürlüğü çok yüksek",
 };
 
-function filterFor(settings: Settings) {
+export function filterFor(settings: Settings) {
   return createContentFilter(CONTENT_FILTER_DATA, settings.moderation.extraWords);
+}
+
+/** Takma adın kuralları (soru ve yorum formu): boşsa hata yok. Hata varsa açıklaması döner. */
+export function nicknameError(
+  nickname: string,
+  filter: ReturnType<typeof filterFor>,
+  limits: { nicknameMin: number; nicknameMax: number } = LIMITS.question,
+): string | null {
+  if (!nickname) return null;
+  if (nickname.length < limits.nicknameMin || nickname.length > limits.nicknameMax) {
+    return `Takma ad ${limits.nicknameMin}-${limits.nicknameMax} karakter olmalı.`;
+  }
+  if (/[@/\\<>]|https?:|www\./i.test(nickname) || nickname.includes("\n")) {
+    return "Takma ad bağlantı, e-posta ya da özel karakter içeremez.";
+  }
+  if (filter.contains(nickname)) return "Takma adda uygunsuz bir ifade var.";
+  return null;
 }
 
 function validateText(input: QuestionInput, settings: Settings): Record<string, string> {
   const errors: Record<string, string> = {};
   const filter = filterFor(settings);
-  const { bodyMin, bodyMax, nicknameMin, nicknameMax, bookPageMax } = LIMITS.question;
+  const { bodyMin, bodyMax, bookPageMax } = LIMITS.question;
 
   if (input.body.length < bodyMin) errors.soru = `Sorun en az ${bodyMin} karakter olmalı.`;
   else if (input.body.length > bodyMax) errors.soru = `Sorun en çok ${bodyMax} karakter olabilir.`;
   else if (filter.contains(input.body)) errors.soru = "Sorunda uygunsuz bir ifade var. Lütfen düzeltip tekrar gönder.";
 
-  if (input.nickname) {
-    if (input.nickname.length < nicknameMin || input.nickname.length > nicknameMax) {
-      errors.takma_ad = `Takma ad ${nicknameMin}-${nicknameMax} karakter olmalı.`;
-    } else if (/[@/\\<>]|https?:|www\./i.test(input.nickname) || input.nickname.includes("\n")) {
-      errors.takma_ad = "Takma ad bağlantı, e-posta ya da özel karakter içeremez.";
-    } else if (filter.contains(input.nickname)) {
-      errors.takma_ad = "Takma adda uygunsuz bir ifade var.";
-    }
-  }
+  const nickname = nicknameError(input.nickname, filter);
+  if (nickname) errors.takma_ad = nickname;
   if (input.bookPage.length > bookPageMax) errors.sayfa = `En çok ${bookPageMax} karakter yazabilirsin.`;
   else if (input.bookPage.includes("\n")) errors.sayfa = "Tek satır olmalı.";
   else if (input.bookPage && filter.contains(input.bookPage)) errors.sayfa = "Bu alanda uygunsuz bir ifade var.";
@@ -341,8 +353,8 @@ export async function findQuestionByToken(
        FROM questions q
        LEFT JOIN books b ON b.id = q.book_id AND b.status = 'published'
        LEFT JOIN videos v ON v.id = q.answer_video_id
-       LEFT JOIN answer_videos av ON av.question_id = q.id AND av.status = 'ready'
-       LEFT JOIN answer_audios aa ON aa.question_id = q.id AND aa.status = 'ready'
+       LEFT JOIN answer_videos av ON av.question_id = q.id AND av.comment_id IS NULL AND av.status = 'ready'
+       LEFT JOIN answer_audios aa ON aa.question_id = q.id AND aa.comment_id IS NULL AND aa.status = 'ready'
       WHERE q.tracking_hash = ?`,
   )
     .bind(trackingHash)
@@ -394,8 +406,13 @@ export async function deleteQuestionByToken(
   const uploads = await questionMediaUploads(db, question.id);
   const discard = [
     // Önce bütün fotoğraflar ve cevap dosyaları (video, ses kaydı) "silinecek" diye işaretlenir (aynı işlemde), sonra
-    // satırlar silinir (question_images, answer_videos ve answer_audios soruyla birlikte silinir: ON DELETE CASCADE).
+    // satırlar silinir (question_images, answer_videos, answer_audios, yorumlar ve yorumların fotoğrafları soruyla
+    // birlikte silinir: ON DELETE CASCADE). Hocanın yorumlara cevaplarının dosyaları da sorunun cevap dosyalarıyladır.
     ...discardImageFilesStatements(db, { sql: "question_id = ?", params: [question.id] }, "all"),
+    ...discardCommentImageFilesStatements(db, {
+      sql: "comment_id IN (SELECT id FROM question_comments WHERE question_id = ?)",
+      params: [question.id],
+    }),
     ...discardAnswerMediaStatements(db, { sql: "question_id = ?", params: [question.id] }),
   ];
   const results = await db.batch([

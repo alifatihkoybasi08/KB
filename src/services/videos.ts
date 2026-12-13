@@ -7,6 +7,9 @@
 // 12 Aralık 2026). Yenisi eskisinin yerine geçmez; önce şimdiki silinir. Kural iki yerde denetlenir: yükleme başlarken
 // (anlaşılır uyarı için) ve tamamlanırken, koşullu sorguyla (iki sekmeden aynı anda yükleme yapılsa da yalnız biri
 // hazır olur; diğeri iptal edilir ve dosyası silinir).
+//
+// Hocanın bir yoruma cevabının dosyası da aynı yoldan yüklenir (hedef: yorum). Satırda comment_id dolu olur; question_id
+// yorumun sorusudur. Kural aynıdır: bir yoruma en çok bir dosya.
 import type { Bindings } from "../bindings.ts";
 import { auditStatement, PREVIOUS_CHANGED } from "../lib/audit.ts";
 import { nowIso, type SqlGuard } from "../lib/db.ts";
@@ -49,33 +52,84 @@ const NOUNS: Record<AnswerMediaKind, string> = { video: "Video", audio: "Ses kay
 
 const MISSING_UPLOAD = "Yükleme bulunamadı: iptal edilmiş ya da süresi dolmuş olabilir. Dosyayı yeniden seçin.";
 
+/** Cevap dosyasının sahibi: sorunun kendisi (commentId null) ya da hocanın cevap verdiği yorum. */
+export interface MediaTarget {
+  questionId: number;
+  commentId: number | null;
+}
+
+/** Hedefin dosyalarını seçen koşul (answer_videos ya da answer_audios üzerinde, tablo adı yazılmadan). */
+function targetWhere(target: MediaTarget): SqlGuard {
+  return target.commentId === null
+    ? { sql: "question_id = ? AND comment_id IS NULL", params: [target.questionId] }
+    : { sql: "comment_id = ?", params: [target.commentId] };
+}
+
 /** Soruda zaten bir cevap dosyası varken yeni yükleme başlatılırsa ya da tamamlanırsa. */
 export const ONE_FILE_MESSAGES: Record<AnswerMediaKind, string> = {
   video: "Bu sorunun zaten bir cevap videosu var. Yenisini eklemek için önce şimdikini silin.",
   audio: "Bu sorunun zaten bir ses kaydı var. Yenisini eklemek için önce şimdikini silin.",
 };
 
-/** Soruda hazır bir cevap dosyası varsa türü. */
-export async function existingAnswerMedia(db: D1Database, questionId: number): Promise<AnswerMediaKind | null> {
+/** Yoruma cevapta zaten bir dosya varken. */
+export const COMMENT_ONE_FILE_MESSAGES: Record<AnswerMediaKind, string> = {
+  video: "Bu yoruma cevabınızın zaten bir videosu var. Yenisini eklemek için önce şimdikini silin.",
+  audio: "Bu yoruma cevabınızın zaten bir ses kaydı var. Yenisini eklemek için önce şimdikini silin.",
+};
+
+function oneFileMessage(kind: AnswerMediaKind, target: MediaTarget): string {
+  return (target.commentId === null ? ONE_FILE_MESSAGES : COMMENT_ONE_FILE_MESSAGES)[kind];
+}
+
+/** Hedefte (soruda ya da yoruma cevapta) hazır bir cevap dosyası varsa türü. */
+export async function existingAnswerMedia(db: D1Database, target: MediaTarget): Promise<AnswerMediaKind | null> {
+  const where = targetWhere(target);
   const row = await db
     .prepare(
-      `SELECT 'video' AS kind FROM answer_videos WHERE question_id = ? AND status = 'ready'
+      `SELECT 'video' AS kind FROM answer_videos WHERE ${where.sql} AND status = 'ready'
        UNION ALL
-       SELECT 'audio' AS kind FROM answer_audios WHERE question_id = ? AND status = 'ready'
+       SELECT 'audio' AS kind FROM answer_audios WHERE ${where.sql} AND status = 'ready'
        LIMIT 1`,
     )
-    .bind(questionId, questionId)
+    .bind(...where.params, ...where.params)
     .first<{ kind: AnswerMediaKind }>();
   return row?.kind ?? null;
 }
 
-/** Koşullu sorgularda: soruda hazır bir cevap dosyası (video ya da ses kaydı) yok. İki parametre: soru, soru. */
-const NO_READY_MEDIA_SQL = `NOT EXISTS (SELECT 1 FROM answer_videos WHERE question_id = ? AND status = 'ready')
-   AND NOT EXISTS (SELECT 1 FROM answer_audios WHERE question_id = ? AND status = 'ready')`;
+/** Koşullu sorgularda: hedefte hazır bir cevap dosyası (video ya da ses kaydı) yok. */
+function noReadyMedia(target: MediaTarget): SqlGuard {
+  const where = targetWhere(target);
+  return {
+    sql: `NOT EXISTS (SELECT 1 FROM answer_videos WHERE ${where.sql} AND status = 'ready')
+      AND NOT EXISTS (SELECT 1 FROM answer_audios WHERE ${where.sql} AND status = 'ready')`,
+    params: [...where.params, ...where.params],
+  };
+}
+
+/**
+ * Yükleme formundaki hedef: yorum verildiyse yorumun kendisi (sorusu yorumdan okunur), yoksa soru. Yorum bulunamazsa
+ * 404.
+ */
+export async function resolveMediaTarget(
+  db: D1Database,
+  input: { questionId: number; commentId: number | null },
+): Promise<MediaTarget> {
+  if (input.commentId === null) return { questionId: input.questionId, commentId: null };
+  const comment = await db
+    .prepare("SELECT question_id FROM question_comments WHERE id = ?")
+    .bind(input.commentId)
+    .first<{ question_id: number }>();
+  // Yorum, ekrandaki soruya ait olmalı (sayfa eskiyse ya da istek elle yazıldıysa yanlış hedefe dosya eklenmesin).
+  if (!comment || comment.question_id !== input.questionId) {
+    throw new HttpError(404, "Yorum bulunamadı; silinmiş olabilir.");
+  }
+  return { questionId: comment.question_id, commentId: input.commentId };
+}
 
 interface UploadingRow {
   id: number;
   question_id: number;
+  comment_id: number | null;
   key: string;
   poster_key: string | null;
   upload_id: string | null;
@@ -88,7 +142,7 @@ function uploadingRow(db: D1Database, kind: AnswerMediaKind, id: number): Promis
   const poster = kind === "video" ? "poster_key" : "NULL AS poster_key";
   return db
     .prepare(
-      `SELECT id, question_id, ${key} AS key, ${poster}, upload_id, byte_size, file_name
+      `SELECT id, question_id, comment_id, ${key} AS key, ${poster}, upload_id, byte_size, file_name
          FROM ${table} WHERE id = ? AND status = 'uploading'`,
     )
     .bind(id)
@@ -99,20 +153,35 @@ function discardFiles(db: D1Database, kind: AnswerMediaKind, where: SqlGuard) {
   return kind === "video" ? discardVideoFilesStatements(db, where) : discardAudioFilesStatements(db, where);
 }
 
-/** Yükleme başlamadan önceki denetimler: soru, dosyanın bilgileri, soruda başka cevap dosyası ve depodaki boş yer. */
+/** Hedefin (soru ya da yorum) satırı eklenemedi: bu arada silinmiş. */
+function missingTarget(target: MediaTarget): HttpError {
+  return new HttpError(
+    404,
+    target.commentId === null ? "Soru bulunamadı; silinmiş olabilir." : "Yorum bulunamadı; silinmiş olabilir.",
+  );
+}
+
+/**
+ * Yükleme başlamadan önceki denetimler: soru (ve yorum), dosyanın bilgileri, hedefte başka cevap dosyası ve depodaki
+ * boş yer.
+ */
 async function checkStart(
   env: Bindings,
   kind: AnswerMediaKind,
-  questionId: number,
+  target: MediaTarget,
   size: number,
   factsError: string | null,
 ): Promise<void> {
   const db = env.DB;
   const question = await db
-    .prepare("SELECT status FROM questions WHERE id = ?")
-    .bind(questionId)
-    .first<{ status: QuestionStatus }>();
-  if (!question) throw new HttpError(404, "Soru bulunamadı; silinmiş olabilir.");
+    .prepare(
+      `SELECT q.status, (? IS NULL OR EXISTS (
+                SELECT 1 FROM question_comments c WHERE c.id = ? AND c.question_id = q.id)) AS has_target
+         FROM questions q WHERE q.id = ?`,
+    )
+    .bind(target.commentId, target.commentId, target.questionId)
+    .first<{ status: QuestionStatus; has_target: number }>();
+  if (question?.has_target !== 1) throw missingTarget(target);
   if (question.status === "spam") {
     throw new HttpError(
       422,
@@ -120,8 +189,8 @@ async function checkStart(
     );
   }
   if (factsError) throw new HttpError(422, factsError);
-  const existing = await existingAnswerMedia(db, questionId);
-  if (existing) throw new HttpError(409, ONE_FILE_MESSAGES[existing]);
+  const existing = await existingAnswerMedia(db, target);
+  if (existing) throw new HttpError(409, oneFileMessage(existing, target));
 
   const usage = await storageUsage(env);
   if (usage.usedBytes + size > STORAGE_LIMIT_BYTES) {
@@ -134,7 +203,7 @@ async function checkStart(
 }
 
 export interface StartInput extends VideoFacts {
-  questionId: number;
+  target: MediaTarget;
   fileName: string;
 }
 
@@ -146,19 +215,20 @@ export interface StartedUpload {
 
 /** Video yüklemesini başlatır: denetimlerden sonra çok parçalı yükleme açılır. */
 export async function startVideoUpload(env: Bindings, input: StartInput): Promise<StartedUpload> {
-  await checkStart(env, "video", input.questionId, input.size, videoFactsError(input));
+  await checkStart(env, "video", input.target, input.size, videoFactsError(input));
   const keys = newVideoKeys();
   const upload = await env.UPLOADS.createMultipartUpload(keys.video, {
     httpMetadata: { contentType: "video/mp4" },
   });
   try {
     const row = await env.DB.prepare(
-      `INSERT INTO answer_videos (question_id, status, video_key, poster_key, upload_id, byte_size, duration_ms, width,
-                                  height, file_name)
-       VALUES (?, 'uploading', ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+      `INSERT INTO answer_videos (question_id, comment_id, status, video_key, poster_key, upload_id, byte_size,
+                                  duration_ms, width, height, file_name)
+       VALUES (?, ?, 'uploading', ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
     )
       .bind(
-        input.questionId,
+        input.target.questionId,
+        input.target.commentId,
         keys.video,
         keys.poster,
         upload.uploadId,
@@ -173,34 +243,43 @@ export async function startVideoUpload(env: Bindings, input: StartInput): Promis
     return { id: row.id, partBytes: VIDEO_PART_BYTES, parts: videoPartCount(input.size) };
   } catch (error) {
     await abortMultipartUploads(env, [{ key: keys.video, upload_id: upload.uploadId }]);
-    // Soru bu arada silindiyse yabancı anahtar hatası: kullanıcıya anlaşılır bir yanıt.
-    if (String(error).includes("FOREIGN KEY")) throw new HttpError(404, "Soru bulunamadı; silinmiş olabilir.");
+    // Soru (ya da yorum) bu arada silindiyse yabancı anahtar hatası: kullanıcıya anlaşılır bir yanıt.
+    if (String(error).includes("FOREIGN KEY")) throw missingTarget(input.target);
     throw error;
   }
 }
 
 export interface AudioStartInput extends AudioFacts {
-  questionId: number;
+  target: MediaTarget;
   fileName: string;
 }
 
 /** Ses kaydı yüklemesini başlatır. Kayıt küçüktür (çoğu zaman tek parça); yükleme yolu videonunkiyle aynıdır. */
 export async function startAudioUpload(env: Bindings, input: AudioStartInput): Promise<StartedUpload> {
-  await checkStart(env, "audio", input.questionId, input.size, audioFactsError(input));
+  await checkStart(env, "audio", input.target, input.size, audioFactsError(input));
   const key = newAudioKey();
   const upload = await env.UPLOADS.createMultipartUpload(key, { httpMetadata: { contentType: "audio/mp4" } });
   try {
     const row = await env.DB.prepare(
-      `INSERT INTO answer_audios (question_id, status, audio_key, upload_id, byte_size, duration_ms, file_name)
-       VALUES (?, 'uploading', ?, ?, ?, ?, ?) RETURNING id`,
+      `INSERT INTO answer_audios (question_id, comment_id, status, audio_key, upload_id, byte_size, duration_ms,
+                                  file_name)
+       VALUES (?, ?, 'uploading', ?, ?, ?, ?, ?) RETURNING id`,
     )
-      .bind(input.questionId, key, upload.uploadId, input.size, input.durationMs, input.fileName.slice(0, 200))
+      .bind(
+        input.target.questionId,
+        input.target.commentId,
+        key,
+        upload.uploadId,
+        input.size,
+        input.durationMs,
+        input.fileName.slice(0, 200),
+      )
       .first<{ id: number }>();
     if (!row) throw new Error("answer_audios satırı eklenemedi");
     return { id: row.id, partBytes: VIDEO_PART_BYTES, parts: videoPartCount(input.size) };
   } catch (error) {
     await abortMultipartUploads(env, [{ key, upload_id: upload.uploadId }]);
-    if (String(error).includes("FOREIGN KEY")) throw new HttpError(404, "Soru bulunamadı; silinmiş olabilir.");
+    if (String(error).includes("FOREIGN KEY")) throw missingTarget(input.target);
     throw error;
   }
 }
@@ -290,15 +369,24 @@ export interface CompletedVideo {
   video: AnswerVideoRow;
   /** Soru yayındaysa sayfası (önbellekten silinir). */
   publicPath: string | null;
+  /** Dosya sitede görünüyor mu (soru, yoruma cevabın dosyasıysa yorum da yayında). */
+  visible: boolean;
 }
 
 export interface CompletedAudio {
   audio: AnswerAudioRow;
   publicPath: string | null;
+  visible: boolean;
+}
+
+/** Dosyanın etiketi (işlem kaydı ve liste): dosya adı ya da hedefi. */
+function mediaLabel(row: { file_name: string; question_id: number; comment_id: number | null }): string {
+  if (row.file_name) return row.file_name;
+  return row.comment_id === null ? `Soru #${row.question_id}` : `Yorum #${row.comment_id}`;
 }
 
 /**
- * Yüklemeyi tamamlar: parçalar birleşir, dosyanın boyutu ve MP4 (videoda MP4, seste M4A) olduğu denetlenir. Soruda
+ * Yüklemeyi tamamlar: parçalar birleşir, dosyanın boyutu ve MP4 (videoda MP4, seste M4A) olduğu denetlenir. Hedefte
  * bu arada hazır olmuş başka bir cevap dosyası varsa yükleme iptal edilir (409); yoksa dosya hazır olur.
  */
 async function completeUpload(
@@ -307,7 +395,7 @@ async function completeUpload(
   actor: string,
   id: number,
   partsValue: string,
-): Promise<{ row: UploadingRow; readyAt: string; hasPoster: boolean; publicPath: string | null }> {
+): Promise<{ row: UploadingRow; readyAt: string; hasPoster: boolean; publicPath: string | null; visible: boolean }> {
   const db = env.DB;
   const { table } = TABLES[kind];
   const noun = NOUNS[kind];
@@ -340,13 +428,15 @@ async function completeUpload(
   const hasPoster = row.poster_key ? (await env.UPLOADS.head(row.poster_key)) !== null : false;
 
   const now = nowIso();
+  const target: MediaTarget = { questionId: row.question_id, commentId: row.comment_id };
+  const free = noReadyMedia(target);
   const poster = kind === "video" ? ", poster_key = CASE WHEN ? THEN poster_key ELSE NULL END" : "";
   const update = db
     .prepare(
       `UPDATE ${table} SET status = 'ready', ready_at = ?, upload_id = NULL${poster}
-        WHERE id = ? AND status = 'uploading' AND ${NO_READY_MEDIA_SQL}`,
+        WHERE id = ? AND status = 'uploading' AND ${free.sql}`,
     )
-    .bind(now, ...(kind === "video" ? [hasPoster ? 1 : 0] : []), id, row.question_id, row.question_id);
+    .bind(now, ...(kind === "video" ? [hasPoster ? 1 : 0] : []), id, ...free.params);
   const results = await db.batch([
     update,
     auditStatement(
@@ -355,17 +445,21 @@ async function completeUpload(
       kind === "video" ? "video.upload" : "audio.upload",
       table,
       id,
-      { label: row.file_name || `Soru #${row.question_id}`, question: row.question_id },
+      {
+        label: mediaLabel(row),
+        question: row.question_id,
+        ...(row.comment_id === null ? {} : { comment: row.comment_id }),
+      },
       { sql: `EXISTS (SELECT 1 FROM ${table} WHERE id = ? AND status = 'ready')`, params: [id] },
     ),
   ]);
   if ((results[0]?.meta.changes ?? 0) === 0) {
     const still = await db.prepare(`SELECT 1 FROM ${table} WHERE id = ? AND status = 'uploading'`).bind(id).first();
     if (still) {
-      // Soruya bu arada (başka bir sekmede) başka bir cevap dosyası eklendi: bu yükleme ve dosyası silinir.
+      // Hedefe bu arada (başka bir sekmede) başka bir cevap dosyası eklendi: bu yükleme ve dosyası silinir.
       await removeUploadingRow(env, kind, id);
-      const existing = await existingAnswerMedia(db, row.question_id);
-      throw new HttpError(409, ONE_FILE_MESSAGES[existing ?? kind]);
+      const existing = await existingAnswerMedia(db, target);
+      throw new HttpError(409, oneFileMessage(existing ?? kind, target));
     }
     // Satır bu arada silinmiş (soru silindi ya da yükleme iptal edildi): birleşen dosya da silinir.
     await purge(env, [
@@ -375,14 +469,22 @@ async function completeUpload(
     throw new HttpError(404, MISSING_UPLOAD);
   }
   const question = await db
-    .prepare("SELECT id, slug, status FROM questions WHERE id = ?")
-    .bind(row.question_id)
-    .first<{ id: number; slug: string; status: QuestionStatus }>();
+    .prepare(
+      `SELECT q.id, q.slug, q.status, (? IS NULL OR EXISTS (
+                SELECT 1 FROM question_comments c
+                 WHERE c.id = ? AND c.status = 'published' AND (c.parent_id IS NULL OR EXISTS (
+                       SELECT 1 FROM question_comments r WHERE r.id = c.parent_id AND r.status = 'published')))) AS shown
+         FROM questions q WHERE q.id = ?`,
+    )
+    .bind(row.comment_id, row.comment_id, row.question_id)
+    .first<{ id: number; slug: string; status: QuestionStatus; shown: number }>();
+  const published = question?.status === "published";
   return {
     row,
     readyAt: now,
     hasPoster,
-    publicPath: question?.status === "published" ? publicPathFor(question) : null,
+    publicPath: published && question ? publicPathFor(question) : null,
+    visible: published && question?.shown === 1,
   };
 }
 
@@ -395,7 +497,7 @@ export async function completeVideoUpload(
   const done = await completeUpload(env, "video", actor, id, partsValue);
   const video = await env.DB.prepare("SELECT * FROM answer_videos WHERE id = ?").bind(id).first<AnswerVideoRow>();
   if (!video) throw new HttpError(404, MISSING_UPLOAD);
-  return { video, publicPath: done.publicPath };
+  return { video, publicPath: done.publicPath, visible: done.visible };
 }
 
 export async function completeAudioUpload(
@@ -407,41 +509,44 @@ export async function completeAudioUpload(
   const done = await completeUpload(env, "audio", actor, id, partsValue);
   const audio = await env.DB.prepare("SELECT * FROM answer_audios WHERE id = ?").bind(id).first<AnswerAudioRow>();
   if (!audio) throw new HttpError(404, MISSING_UPLOAD);
-  return { audio, publicPath: done.publicPath };
+  return { audio, publicPath: done.publicPath, visible: done.visible };
 }
 
 /**
  * Hazır dosya, cevaplanmış sorunun cevabındaki tek içerik mi (metin, çözüm fotoğrafı ve YouTube videosu yok)? Öyleyse
  * silinmez: cevap boş kalırdı (cevaplarken de aynı kural: src/services/answers.ts, validateEdits). Koşul dosyanın
  * satırı üzerindedir ve silme sorgularının içinde değerlendirilir: arada başka bir sekmede cevabın metni silinse de
- * kural bozulmaz.
+ * kural bozulmaz. Yoruma cevabın dosyası bu kurala girmez: dosya silinince yalnız yoruma cevap (varsa yazısıyla) kalır.
  */
 function onlyContentSql(kind: AnswerMediaKind): string {
   const { table, other } = TABLES[kind];
-  return `${table}.status = 'ready' AND EXISTS (
+  return `${table}.comment_id IS NULL AND ${table}.status = 'ready' AND EXISTS (
   SELECT 1 FROM questions q
    WHERE q.id = ${table}.question_id AND q.status IN ('published', 'private') AND trim(q.answer_md) = ''
      AND q.answer_video_id IS NULL
      AND NOT EXISTS (SELECT 1 FROM question_images qi WHERE qi.question_id = q.id AND qi.kind = 'answer')
-     AND NOT EXISTS (SELECT 1 FROM ${other} o WHERE o.question_id = q.id AND o.status = 'ready'))`;
+     AND NOT EXISTS (SELECT 1 FROM ${other} o WHERE o.question_id = q.id AND o.comment_id IS NULL AND o.status = 'ready'))`;
 }
 
 function onlyContentMessage(kind: AnswerMediaKind): string {
   return `Bu ${kind === "video" ? "video" : "ses kaydı"} cevabın tek içeriği; silinirse cevap boş kalır. Önce cevaba metin ya da çözüm fotoğrafı ekleyip kaydedin.`;
 }
 
-/** Cevap dosyasını siler (hazır ya da yarıda kalmış). Silinen dosyanın sorusunu döner; dosya yoksa null. */
+/**
+ * Cevap dosyasını siler (hazır ya da yarıda kalmış). Silinen dosyanın sorusunu (yoruma cevabın dosyasıysa yorumu da)
+ * döner; dosya yoksa null.
+ */
 export async function deleteAnswerMedia(
   env: Bindings,
   kind: AnswerMediaKind,
   actor: string,
   id: number,
-): Promise<{ questionId: number; publicPath: string | null } | null> {
+): Promise<{ questionId: number; commentId: number | null; publicPath: string | null } | null> {
   const db = env.DB;
   const { table, key } = TABLES[kind];
   const row = await db
     .prepare(
-      `SELECT m.id, m.question_id, m.status, m.${key} AS key, m.upload_id, m.file_name,
+      `SELECT m.id, m.question_id, m.comment_id, m.status, m.${key} AS key, m.upload_id, m.file_name,
               q.slug AS question_slug, q.status AS question_status
          FROM ${table} m JOIN questions q ON q.id = m.question_id WHERE m.id = ?`,
     )
@@ -449,6 +554,7 @@ export async function deleteAnswerMedia(
     .first<{
       id: number;
       question_id: number;
+      comment_id: number | null;
       status: VideoStatus;
       key: string;
       upload_id: string | null;
@@ -469,7 +575,11 @@ export async function deleteAnswerMedia(
       kind === "video" ? "video.delete" : "audio.delete",
       table,
       id,
-      { label: row.file_name || `Soru #${row.question_id}`, question: row.question_id },
+      {
+        label: mediaLabel(row),
+        question: row.question_id,
+        ...(row.comment_id === null ? {} : { comment: row.comment_id }),
+      },
       PREVIOUS_CHANGED,
     ),
   ]);
@@ -481,6 +591,7 @@ export async function deleteAnswerMedia(
   }
   return {
     questionId: row.question_id,
+    commentId: row.comment_id,
     publicPath:
       row.status === "ready" && row.question_status === "published"
         ? publicPathFor({ id: row.question_id, slug: row.question_slug })
@@ -498,6 +609,8 @@ export interface MediaListItem {
   created_at: string;
   ready_at: string | null;
   question_id: number;
+  /** Hocanın bir yoruma cevabının dosyasıysa yorum. */
+  comment_id: number | null;
   question_status: QuestionStatus;
   question_text: string;
 }
@@ -522,11 +635,12 @@ export async function listAnswerMedia(db: D1Database, order: VideoOrder): Promis
   const rows = await db
     .prepare(
       `SELECT 'video' AS kind, v.id AS id, v.status AS status, v.byte_size AS byte_size, v.duration_ms AS duration_ms,
-              v.file_name AS file_name, v.created_at AS created_at, v.ready_at AS ready_at, ${question}
+              v.file_name AS file_name, v.created_at AS created_at, v.ready_at AS ready_at,
+              v.comment_id AS comment_id, ${question}
          FROM answer_videos v JOIN questions q ON q.id = v.question_id
        UNION ALL
        SELECT 'audio' AS kind, a.id, a.status, a.byte_size, a.duration_ms, a.file_name, a.created_at, a.ready_at,
-              ${question}
+              a.comment_id, ${question}
          FROM answer_audios a JOIN questions q ON q.id = a.question_id
         ORDER BY ${VIDEO_ORDERS[order]} LIMIT 500`,
     )

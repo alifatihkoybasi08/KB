@@ -467,7 +467,7 @@ export function MyQuestionsPage() {
     <>
       <PageHead
         title="Sorularım"
-        lead="Bu cihazdan gönderdiğin sorular. Liste yalnız bu tarayıcıda saklanır; başka bir cihazdan göremezsin."
+        lead="Bu cihazdan gönderdiğin sorular ve yorumlar. Liste yalnız bu tarayıcıda saklanır; başka bir cihazdan göremezsin."
         narrow
       />
       <section class="section section--tight">
@@ -475,8 +475,8 @@ export function MyQuestionsPage() {
           <noscript>
             <Notice kind="warning">
               <p>
-                Bu sayfa JavaScript ile çalışır. Takip bağlantın varsa <a href="/soru-takip">soru takibi</a> sayfasını
-                kullanabilirsin.
+                Bu sayfa JavaScript ile çalışır. Takip bağlantın varsa <a href="/soru-takip">soru takibi</a> ya da{" "}
+                <a href="/yorum-takip">yorum takibi</a> sayfasını kullanabilirsin.
               </p>
             </Notice>
           </noscript>
@@ -489,8 +489,13 @@ export function MyQuestionsPage() {
               </a>
             </p>
           </div>
+          <div class="my-comments" data-my-comments-section hidden>
+            <h2 class="my-comments__title">Yorumlarım</h2>
+            <ul class="my-questions" data-my-comments hidden />
+          </div>
           <p class="form-note my-questions-note">
-            Takip bağlantın başka bir yerde kayıtlıysa <a href="/soru-takip">soru takibi</a> sayfasından açabilirsin.
+            Takip bağlantın başka bir yerde kayıtlıysa <a href="/soru-takip">soru takibi</a> ya da{" "}
+            <a href="/yorum-takip">yorum takibi</a> sayfasından açabilirsin.
           </p>
         </div>
       </section>

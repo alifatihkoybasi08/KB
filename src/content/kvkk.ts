@@ -1,7 +1,7 @@
 // KVKK aydınlatma metninin varsayılanı. Yönetim panelinden değiştirilebilir. Metin bir hukukçuya
 // gözden geçirtilmelidir (docs/YAYINA-ALMA.md). Metin değişirse src/shared/limits.ts içindeki
 // CONSENT_VERSION da güncellenir.
-export const DEFAULT_KVKK_MD = `Bu metin, 6698 sayılı Kişisel Verilerin Korunması Kanunu'nun ("KVKK") 10. maddesi ile Aydınlatma Yükümlülüğünün Yerine Getirilmesinde Uyulacak Usul ve Esaslar Hakkında Tebliğ uyarınca, kadirbasar.com internet sitesini ziyaret eden, sitede soru soran, canlı yayın sohbetine katılan, canlı yayında sorulan soruları cevaplayan, Kendini Dene bölümündeki soruları cevaplayan veya iletişim formunu kullanan kişileri bilgilendirmek amacıyla hazırlanmıştır.
+export const DEFAULT_KVKK_MD = `Bu metin, 6698 sayılı Kişisel Verilerin Korunması Kanunu'nun ("KVKK") 10. maddesi ile Aydınlatma Yükümlülüğünün Yerine Getirilmesinde Uyulacak Usul ve Esaslar Hakkında Tebliğ uyarınca, kadirbasar.com internet sitesini ziyaret eden, sitede soru soran, soru-cevaplara yorum yazan, canlı yayın sohbetine katılan, canlı yayında sorulan soruları cevaplayan, Kendini Dene bölümündeki soruları cevaplayan veya iletişim formunu kullanan kişileri bilgilendirmek amacıyla hazırlanmıştır.
 
 ## 1. Veri sorumlusu
 
@@ -17,6 +17,13 @@ Kişisel verileriniz, veri sorumlusu sıfatıyla Kadir Başar ("Veri Sorumlusu")
 - Paylaşmanız hâlinde, yalnız sorunuz cevaplandığında size haber verilmesi için e-posta adresiniz.
 - Formu gönderirken verdiğiniz açık rızaya ilişkin kayıt.
 
+**Soru-cevaplara yorum yazarken** (bir yoruma cevap yazarken de):
+
+- Yorumunuzun metni ve yorumunuzun hangi soruya ya da hangi yoruma yazıldığı.
+- Paylaşmanız hâlinde takma adınız. Adınız, soyadınız, e-posta adresiniz veya telefon numaranız istenmez.
+- Eklemeniz hâlinde yorumunuzun fotoğrafı. Fotoğraftaki konum, cihaz ve çekim zamanı gibi gömülü bilgiler (EXIF/üst veri) fotoğraf sunucuya kaydedilmeden önce silinir.
+- Formu gönderirken verdiğiniz açık rızaya ilişkin kayıt.
+
 **İletişim formunda:** adınız ve soyadınız, e-posta adresiniz, paylaşmanız hâlinde telefon numaranız, mesajınızın içeriği ve açık rızanıza ilişkin kayıt.
 
 **Soruları oylarken:** verdiğiniz oy (beğendim ya da beğenmedim).
@@ -27,15 +34,17 @@ Kişisel verileriniz, veri sorumlusu sıfatıyla Kadir Başar ("Veri Sorumlusu")
 
 **İşlem güvenliği bilgisi:** formları gönderdiğinizde, canlı yayın sohbetine bağlandığınızda, yayında ya da Kendini Dene bölümünde sorulan bir soruyu cevapladığınızda veya bir soruyu oyladığınızda, kötüye kullanımı önlemek için IP adresiniz ve tarayıcınıza verilen rastgele bir cihaz kimliği. Bu bilgiler açık hâliyle saklanmaz; yalnız geri çevrilemeyen bir özetleri (HMAC) tutulur.
 
-Mesajınızda veya sorunuzda sağlık, din, siyasi düşünce gibi özel nitelikli kişisel verilerinize ve başkalarına ait kişisel verilere yer vermemeniz rica olunur.
+Mesajınızda, sorunuzda veya yorumunuzda sağlık, din, siyasi düşünce gibi özel nitelikli kişisel verilerinize ve başkalarına ait kişisel verilere yer vermemeniz rica olunur.
 
 ## 3. İşleme amaçları ve hukuki sebepler
 
 - **Sorunuzu almak, cevaplamak ve cevabı size göstermek.** Hukuki sebep: Veri Sorumlusunun meşru menfaati (KVKK m.5/2-f).
 - **Sorunuzun ve cevabının, takma adınız ve seçerseniz fotoğraflarınızla birlikte sitede yayınlanması.** Hukuki sebep: açık rızanız (KVKK m.5/1). Yayın öncesinde soru metniniz kişisel bilgilerden arındırılacak biçimde düzenlenebilir.
 - **Sorunuz cevaplandığında size e-posta ile haber verilmesi.** Hukuki sebep: açık rızanız (KVKK m.5/1).
+- **Yorumunuzu almak, yayından önce incelemek, gerektiğinde cevaplamak; yorumunuzun durumunu ve cevabını size takip bağlantısında göstermek.** Hukuki sebep: Veri Sorumlusunun meşru menfaati (KVKK m.5/2-f).
+- **Yorumunuzun, onaylanması hâlinde takma adınız ve seçerseniz fotoğrafınızla birlikte soru sayfasında yayınlanması.** Hukuki sebep: açık rızanız (KVKK m.5/1). Yayın öncesinde yorumunuzun metni kişisel bilgilerden arındırılacak biçimde düzenlenebilir; fotoğrafınız yayında gösterilmeyebilir.
 - **İletişim formundaki mesajınızı almak ve size yanıt vermek.** Hukuki sebep: Veri Sorumlusunun meşru menfaati (KVKK m.5/2-f); mesajınız bir iş veya hizmet talebine ilişkinse bir sözleşmenin kurulması veya ifasıyla doğrudan ilgili olması (KVKK m.5/2-c).
-- **Formların otomatik (bot) ve istenmeyen gönderimlere karşı korunması, kişi başına soru sınırının uygulanması.** Hukuki sebep: Veri Sorumlusunun meşru menfaati (KVKK m.5/2-f).
+- **Formların otomatik (bot) ve istenmeyen gönderimlere karşı korunması, kişi başına soru ve yorum sınırlarının uygulanması.** Hukuki sebep: Veri Sorumlusunun meşru menfaati (KVKK m.5/2-f).
 - **Soru-cevapların ziyaretçi oylarıyla değerlendirilmesi; bir soruya aynı cihazdan birden çok oy verilmesinin ve toplu sahte oyların önlenmesi.** Hukuki sebep: Veri Sorumlusunun meşru menfaati (KVKK m.5/2-f).
 - **Canlı yayın sohbetinin yürütülmesi: mesajlarınızın takma adınızla yayın sayfasındaki izleyicilere gösterilmesi, gerektiğinde yayından önce yöneticinin onayına sunulması, kurallara uymayan mesajların silinmesi ve yazanlarının engellenmesi, mesaj sınırlarının uygulanması.** Hukuki sebep: Veri Sorumlusunun meşru menfaati (KVKK m.5/2-f).
 - **Canlı yayında sorulan sorulara verdiğiniz cevapların alınması, bir soruya aynı cihazdan tek cevap verilmesinin sağlanması, toplu sonucun izleyicilere gösterilmesi, yazdığınız cevabın sohbetin ayarına göre sohbette ya da yalnız yöneticiye gösterilmesi.** Hukuki sebep: Veri Sorumlusunun meşru menfaati (KVKK m.5/2-f).
@@ -45,7 +54,7 @@ Mesajınızda veya sorunuzda sağlık, din, siyasi düşünce gibi özel nitelik
 
 ## 4. Toplama yöntemi
 
-Kişisel verileriniz, sitedeki soru ve iletişim formlarını doldurup göndermeniz, canlı yayın sohbetine katılıp mesaj yazmanız, yayında sorulan soruları cevaplamanız, Kendini Dene bölümündeki soruları cevaplamanız ve soruları oylamanız yoluyla elektronik ortamda toplanır. İşlem güvenliği bilgileri, formu gönderdiğinizde, sohbete bağlandığınızda, yayındaki ya da Kendini Dene bölümündeki bir soruyu cevapladığınızda veya oy verdiğinizde otomatik yollarla toplanır.
+Kişisel verileriniz, sitedeki soru, yorum ve iletişim formlarını doldurup göndermeniz, canlı yayın sohbetine katılıp mesaj yazmanız, yayında sorulan soruları cevaplamanız, Kendini Dene bölümündeki soruları cevaplamanız ve soruları oylamanız yoluyla elektronik ortamda toplanır. İşlem güvenliği bilgileri, formu gönderdiğinizde, sohbete bağlandığınızda, yayındaki ya da Kendini Dene bölümündeki bir soruyu cevapladığınızda veya oy verdiğinizde otomatik yollarla toplanır.
 
 ## 5. Aktarım ve yurt dışına aktarım
 
@@ -62,6 +71,8 @@ Kişisel verileriniz ayrıca, hukuki bir yükümlülük bulunması hâlinde ve t
 - Cevap bekleyen sorular en geç 1 yıl sonra silinir.
 - Yayınlanan sorular yayında kaldıkları sürece saklanır. Sorunuzu, size verilen takip bağlantısından istediğiniz an kendiniz silebilirsiniz.
 - Bildirim için verdiğiniz e-posta adresi şifreli olarak saklanır ve bildirim gönderildiği anda silinir.
+- Onay bekleyen yorumlar gönderildikleri günden, yayınlanmamasına karar verilen yorumlar bu karardan en geç 90 gün sonra silinir.
+- Yayınlanan yorumlar yayında kaldıkları sürece saklanır. Yorumunuzu, size verilen takip bağlantısından istediğiniz an kendiniz silebilirsiniz. Bir yorum silindiğinde ona yazılan cevaplar, bir soru silindiğinde ona yazılan yorumlar da silinir.
 - İletişim formu mesajları en geç 2 yıl sonra silinir.
 - IP adresi ve cihaz kimliği özetleri, oy kayıtları dahil, 30 gün sonra silinir. Soruların toplam oy sayıları kimseyle ilişkilendirilmeden saklanır.
 - Kendini Dene bölümündeki cevap kayıtları (seçtiğiniz şık ya da cevabınızın doğru olup olmadığı, cihaz kimliği özetiyle birlikte) 30 gün sonra silinir. Aynı ağdan gelen cevapların günlük sayısı, IP adresi özetiyle yalnız o günün sınırı için tutulur ve ertesi gün silinir. Soruların toplu sonuçları (toplam cevap sayısı, her şıkkı kaç kişinin seçtiği, doğru cevap sayısı) kimseyle ilişkilendirilmeden saklanır.
@@ -71,7 +82,7 @@ Süresi dolan veriler otomatik görevlerle silinir.
 
 ## 7. Çerezler, istatistik ve dış içerikler
 
-Site, yalnız işleyiş için zorunlu çerezler kullanır: soru gönderdiğinizde, bir soruyu oyladığınızda, canlı yayın sohbetine katıldığınızda veya yayında ya da Kendini Dene bölümünde sorulan bir soruyu cevapladığınızda, kişi başına soru sınırını uygulamak, bir soruya aynı cihazdan tek oy ya da tek cevap verilmesini (Kendini Dene'de istatistiğe tek cevap sayılmasını) sağlamak ve sohbette sizi takma adınızla tanımak için tarayıcınıza rastgele bir cihaz kimliği yazılır. Verdiğiniz oylar, düğmelerde gösterilebilmesi için ayrıca yalnız tarayıcınızda saklanır. Kendini Dene bölümündeki cevaplarınız da, kaldığınız yerden devam edebilmeniz ve sonucunuzu görebilmeniz için yalnız tarayıcınızda saklanır; bölümün sonundaki düğmeyle ya da tarayıcınızın site verilerini temizleyerek silebilirsiniz. Reklam veya izleme çerezi kullanılmaz.
+Site, yalnız işleyiş için zorunlu çerezler kullanır: soru ya da yorum gönderdiğinizde, bir soruyu oyladığınızda, canlı yayın sohbetine katıldığınızda veya yayında ya da Kendini Dene bölümünde sorulan bir soruyu cevapladığınızda, kişi başına soru ve yorum sınırlarını uygulamak, bir soruya aynı cihazdan tek oy ya da tek cevap verilmesini (Kendini Dene'de istatistiğe tek cevap sayılmasını) sağlamak ve sohbette sizi takma adınızla tanımak için tarayıcınıza rastgele bir cihaz kimliği yazılır. Verdiğiniz oylar, düğmelerde gösterilebilmesi için ayrıca yalnız tarayıcınızda saklanır. Gönderdiğiniz soruların ve yorumların takip bağlantıları da, "Sorularım" sayfasında listelenebilmesi için yalnız tarayıcınızda saklanır; o sayfadaki "Listeden çıkar" düğmesiyle ya da tarayıcınızın site verilerini temizleyerek silebilirsiniz. Kendini Dene bölümündeki cevaplarınız da, kaldığınız yerden devam edebilmeniz ve sonucunuzu görebilmeniz için yalnız tarayıcınızda saklanır; bölümün sonundaki düğmeyle ya da tarayıcınızın site verilerini temizleyerek silebilirsiniz. Reklam veya izleme çerezi kullanılmaz.
 
 Ziyaretçi istatistikleri, çerez kullanmayan ve ziyaretçileri tek tek izlemeyen Cloudflare Web Analytics ile toplu olarak tutulur.
 
@@ -91,8 +102,8 @@ KVKK'nın 11. maddesi uyarınca Veri Sorumlusuna başvurarak:
 - g) İşlenen verilerin münhasıran otomatik sistemler vasıtasıyla analiz edilmesi suretiyle aleyhinize bir sonucun ortaya çıkmasına itiraz etme,
 - ğ) Kişisel verilerinizin kanuna aykırı olarak işlenmesi sebebiyle zarara uğramanız hâlinde zararın giderilmesini talep etme
 
-haklarına sahipsiniz. Açık rızanızı dilediğiniz zaman geri alabilirsiniz; bu durumda sorunuz yayından kaldırılır ve silinir.
+haklarına sahipsiniz. Açık rızanızı dilediğiniz zaman geri alabilirsiniz; bu durumda sorunuz ya da yorumunuz yayından kaldırılır ve silinir.
 
 ## 9. Başvuru
 
-Taleplerinizi, Veri Sorumlusuna Başvuru Usul ve Esasları Hakkında Tebliğ'e uygun olarak info@kadirbasar.com adresine iletebilirsiniz. Soru-Cevap bölümündeki bir sorunuzla ilgili başvurularda, kimliğinizi doğrulayabilmemiz için sorunuzun takip bağlantısını da paylaşmanız gerekir; takip bağlantısı olmadan bir sorunun kime ait olduğu tespit edilemez. Başvurunuz en geç otuz gün içinde ücretsiz olarak sonuçlandırılır.`;
+Taleplerinizi, Veri Sorumlusuna Başvuru Usul ve Esasları Hakkında Tebliğ'e uygun olarak info@kadirbasar.com adresine iletebilirsiniz. Soru-Cevap bölümündeki bir sorunuzla ya da yorumunuzla ilgili başvurularda, kimliğinizi doğrulayabilmemiz için takip bağlantısını da paylaşmanız gerekir; takip bağlantısı olmadan bir sorunun ya da yorumun kime ait olduğu tespit edilemez. Başvurunuz en geç otuz gün içinde ücretsiz olarak sonuçlandırılır.`;

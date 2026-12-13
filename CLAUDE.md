@@ -105,10 +105,10 @@ Bu durumda ya `npm install -g npm@11` ile npm'i güncelleyin ya da araçları do
 - **Ders notları yapılıyor.** Depo sahibinin isteği (10 Aralık): hocanın ders notları sitede spiral defter görünümünde
   okunur; indirme, kopyalama ve yazdırma kapalıdır. Bölüm menüde ve ana sayfada (Kendini Dene şeridinin yarısında) yer
   alır. İş `claude/exciting-darwin-sqy5ln` dalında yürüyor. Kararlar, tasarım ve nerede kalındığı o daldaki
-  `docs/DURUM-DERS-NOTLARI.md` dosyasında. Bu işin göçü canlıda değil. `0007`, `0008` ve `0009` numaraları `main`'de
-  deneme sınavına (`0007_deneme_sinavi.sql`), cevap videolarına (`0008_video_cevap.sql`) ve ses ile cevaba
-  (`0009_ses_cevap.sql`) verildi (12–13 Aralık); bu iş kendi göçünü (`0007_ders_notlari.sql`) `main`'deki sıradaki
-  numaraya (`0010`) taşır.
+  `docs/DURUM-DERS-NOTLARI.md` dosyasında. Bu işin göçü canlıda değil. `0007`–`0010` numaraları `main`'de
+  deneme sınavına (`0007_deneme_sinavi.sql`), cevap videolarına (`0008_video_cevap.sql`), ses ile cevaba
+  (`0009_ses_cevap.sql`) ve cevaplara yoruma (`0010_yorumlar.sql`) verildi (12–13 Aralık); bu iş kendi göçünü
+  (`0007_ders_notlari.sql`) `main`'deki sıradaki numaraya (`0011`) taşır.
 - **Soru setleri (canlı yayın) yapıldı.** Depo sahibinin isteği (10 Aralık): hoca yayından önce panelde soru setleri
   hazırlar (**Canlı yayın → Soru setleri**, **Set soruları**). Yayında Canlı sohbet ekranında seti seçip "Sırayla ver"
   der, sorular sırayla gelir: sette süre varsa kendiliğinden (izleyici kalan süreyi görür), yoksa "Sıradaki soru"
@@ -151,10 +151,18 @@ Bu durumda ya `npm install -g npm@11` ile npm'i güncelleyin ya da araçları do
   kayıt hiç başlamaz; hoca dosya seçmeye yönlendirilir. Gerçek telefonda kayıt ve yükleme denenmedi (Claude'un
   ortamında yalnız Linux Chromium var; AAC üretemez, testlerde kaydedici taklit edildi): depo sahibi ya da hoca
   iPhone'da Safari, Android'de Chrome ve bilgisayarda Chrome ile bir kez kaydedip yüklemeli.
-- **Cevaplara yorum (sonraki aşama) planlandı.** Depo sahibinin isteği (13 Aralık): cevabın altına yorum. Verilen
-  kararlar: ziyaretçiler de birbirine cevap yazabilir (forum gibi); her yorum yönetici onayıyla yayınlanır; yorum
-  yapan takip bağlantısıyla izler; yorumda yazı ve fotoğraf olur; hoca yazıyla ve bir dosyayla cevap verebilir.
-  Başlamadan önce kalan ayrıntılar depo sahibine sorulacak (yorum uzunluğu, fotoğraf sayısı, bildirim, KVKK metni).
+- **Cevaplara yorum yapıldı.** Depo sahibinin isteği (13 Aralık): ziyaretçiler cevabın altına yorum, yorumlara da
+  cevap yazar (iki düzey; cevaba cevap yazılmaz). Kararları: her yorum ve cevap yönetici onayıyla yayınlanır; yazan
+  takip bağlantısıyla izler (Sorularım'da da listelenir) ve kendisi silebilir; yorumda yazı (en çok sorunun yarısı,
+  1000 karakter) ve en çok bir fotoğraf olur; hoca yorumlara yazıyla ve bir dosyayla (video ya da ses kaydı) cevap
+  verir; yeni yorumda hocaya e-posta gider; KVKK paragraflarını Claude yazdı. Claude'un seçip rapor ettiği
+  varsayılanlar: günde cihaz başına 5, bağlantı başına 30 yorum (**Ayarlar → Yorumlar**); bekleyen ve yayınlanmayan
+  yorumlar 90 gün sonra silinir (sabit, `LIMITS.comment.retentionDays`); fotoğraf onaylanınca görünür (panelde
+  **Yayında göster**). Panelde **Öğrenciler → Yorumlar**; yazılar **Sayfa metinleri → Soru-Cevap**ta. Kurallar
+  [docs/MIMARI.md](docs/MIMARI.md) "Yorumlar" bölümünde. 13 Aralık'ta canlıya alındı (göç `0010` koddan önce; KVKK
+  metninin yorum paragrafları canlı metne panelden kaydedilmiş gibi eklendi; kurulum kaydında "Yayından sonraki
+  değişiklikler"). Gerçek telefonda fotoğraflı yorum göndermek ve hocanın yoruma dosyayla cevabı denenmedi (Claude'un
+  ortamında yalnız Linux Chromium var): depo sahibi bir kez denemeli (kurulum kaydında "Sonraya kalanlar").
 - **Kendini Dene.** 4. aşama 10 Aralık'ta, deneme sınavı türü 12 Aralık'ta canlıya alındı (kurulum kaydında "Yayından
   sonraki değişiklikler"). Canlıdaki örnek soruları depo sahibi kendi soruları gelince silecek; onaysız silinmez.
   Deneme sınavı süreli olabilir; doğru cevaplar ve puan sınav bitince görünür. Kurallar [docs/MIMARI.md](docs/MIMARI.md)

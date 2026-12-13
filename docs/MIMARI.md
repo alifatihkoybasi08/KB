@@ -60,6 +60,7 @@ Bu belge sitenin nasıl çalıştığını ve hangi kurallara göre yazıldığ�
 | `video_series`, `videos`, `video_exams`, `video_topics` | YouTube oynatma listeleri ve videolar                                         |
 | `questions`, `question_images`                          | Öğrenci soruları, cevaplar, soru/çözüm fotoğrafları                           |
 | `answer_videos`, `answer_audios`                        | Cevap dosyaları: video ya da ses kaydı (soruda en çok biri), süre ve boyut    |
+| `question_comments`, `comment_images`                   | Cevaplara yorumlar, yorumlara cevaplar, hocanın cevabı; yorumun fotoğrafı     |
 | `question_votes`                                        | Ziyaretçi oyları: cihaz özeti başına tek oy (30 gün; sayılar sorudadır)       |
 | `announcements`, `social_links`                         | Duyuru şeridi, sosyal medya bağlantıları                                      |
 | `live_streams`                                          | Canlı yayınlar: başlık, YouTube kimliği, saat (UTC), durum, sohbet modu       |
@@ -210,6 +211,64 @@ ses kayıtları `answer_audios` tablosundadır (göç `0009`: yalnız yeni tablo
   vardır (türüyle; en yeni, en eski ve en büyük sırasıyla), her dosyanın yanında **Sil** düğmesi durur. Soru
   ekranındaki **Cevap dosyası** alanında ekleme seçenekleri, kayıt, ilerleme, önizleme ve silme düğmesi bulunur.
   Soruda dosya varken ekle düğmesi pasiftir (`aria-disabled`); basılınca neden eklenemediği yazılır.
+
+### Yorumlar
+
+Ziyaretçiler cevabın altına yorum yazar, birbirinin yorumuna da cevap verir (13 Aralık 2026). Depo sahibinin kararları:
+her yorum ve cevap yönetici onayından sonra yayınlanır; yazan kişi takip bağlantısıyla izler; yorumda yazı (en çok
+sorunun yarısı kadar, 1000 karakter) ve en çok bir fotoğraf olur; hoca her yoruma yazıyla ve bir dosyayla (video ya da
+ses kaydı) cevap verebilir; yeni yorum gelince hocaya e-posta gider (kapatılabilir). Ziyaretçi tarafı
+`src/services/comments.ts`, panel `src/services/comment-moderation.ts` ve `src/routes/admin/comments.tsx`, görünümler
+`src/views/public/comments.tsx` ve `src/views/admin/comments.tsx` dosyalarındadır. Tablolar `question_comments` ve
+`comment_images` (göç `0010`).
+
+- **İki düzey:** Soruya yazılan yorum (`parent_id` boş) ve bir yoruma yazılan cevap. Cevaba cevap yazılmaz; cevaplar
+  yorumun altında sırayla akar. "Cevap yaz" bağlantısı yalnız yayındaki yorumlarda ve yorum formu açıkken görünür.
+  Yorum silinince cevapları da silinir.
+- **Gönderme:** Form ayrı bir sayfadadır (`/sorular/<id>/yorum`, cevapta `?cevap=<yorum>`); önbelleğe alınmaz, arama
+  motorlarına kapalıdır. Yalnız yayındaki bir soruya ve yayındaki bir yoruma yazılır. Soru göndermedeki korumalar
+  aynen uygulanır: imzalı zaman damgası, tuzak alan, Turnstile, tekrar gönderim anahtarı, içerik süzgeci ve günlük
+  sınırlar (son 24 saatte cihaz başına varsayılan 5, bağlantı başına 30; yorum ve cevap birlikte sayılır). Metin 2–1000
+  karakter, takma ad isteğe bağlıdır (2–30). Fotoğraf sunucuda yeniden kurulur, üst bilgileri atılır ve kapalı `UPLOADS`
+  kovasına yazılır. IP ve cihaz yalnız HMAC özeti olarak ve 30 gün tutulur.
+- **Takip:** `/yorum-takip#<bağlantı>`, soru takibindeki gibidir (veritabanında yalnız özeti durur). Yazan kişi durumu,
+  özgün metnini, fotoğrafını (yayında gizlenmiş olsa da), hocanın cevabını ve yorumuna gelen yayındaki cevapları görür;
+  cevap yazdıysa cevap yazdığı yorumu da. Yorumunu oradan kalıcı olarak siler: cevapları, fotoğrafı, hocanın cevap
+  dosyası ve kuyrukta bekleyen e-postası da silinir. "Sorularım" sayfası bu tarayıcıdan gönderilen yorumları da
+  listeler (`localStorage`'da `kb-yorumlarim`; durumlar `/api/yorumlar/durum`'dan).
+- **Panel:** **Öğrenciler → Yorumlar** (`/yonetim/yorumlar`): Bekleyen, Yayında, Yayınlanmayan ve Hepsi sekmeleri,
+  arama ve soru süzgeci (`?soru=`; soru ekranındaki "Yorumlar" satırı buraya götürür). Yorum ekranında yazanın özgün
+  metni değişmez. Hoca sitede görünecek metni (`public_body`) ve takma adı düzeltir, fotoğrafı "Yayında göster"
+  kutusuyla gizler, cevabını yazar (Markdown) ve bir dosya ekler. Dosya, cevap dosyalarıyla aynı yoldan yüklenir ve
+  aynı tablolarda `comment_id` ile durur. Yükleyici yorumla birlikte ekrandaki sorunun kimliğini de gönderir; yorum o
+  soruya ait değilse yükleme reddedilir (404). İşlemler: **Yayınla**, **Kaydet**, **Yayından kaldır** (yayında
+  değilse **Yayınlama**), **Kalıcı olarak sil**. Kayıt sürüm koşuludur (409). Menü ve pano onay bekleyenlerin
+  sayısını gösterir.
+- **Sitede:** Soru sayfasının altında "Yorumlar" bölümü. Yalnız yayındaki yorumlar ve yayındaki yorumların yayındaki
+  cevapları görünür; soru yayında değilse hiçbiri görünmez. Görünen metin `public_body`'dir; özgün metne hiç
+  dönülmez. Tarih ilk yayın günüdür (`published_at`; onayın gecikmesi görünmez), sıra da ona göredir. Bir soru
+  sayfasında en çok 300 yorum ve cevap gösterilir. Hocanın cevabı yorumun içinde, dosyası tarayıcının oynatıcısıyla
+  görünür. Cevabın günü, metnin ve dosyanın ilk hazır olduğu anların en erkenidir. Soru kartındaki cevap türü yalnız
+  sorunun kendi dosyasından gelir.
+- **Dosyalar:** Fotoğraf `/yorum-gorseli/<id>` adresinden sunulur. Yorum (cevapsa bağlı olduğu yorum da) ve sorusu
+  yayındayken ve fotoğraf yayında gösteriliyorsa adres herkese açıktır; değilse yalnız imzalıyken açılır (takip
+  sayfası, panel). İmza anahtarı soru fotoğraflarınınkinden ayrıdır. Arama motorlarına kapalıdır (`noindex`,
+  `robots.txt`). Hocanın cevap dosyası da aynı kurala uyar. Yoruma en çok bir hazır dosya eklenir (benzersiz dizin);
+  soruda tek dosya kuralı yalnız sorunun kendi dosyalarını (`comment_id` boş) kapsar.
+- **E-posta:** Yeni yorumda ve cevapta hocaya "Yeni yorum (onay bekliyor)" ya da "Yeni cevap (onay bekliyor)" gider
+  (**Ayarlar → Yorumlar**'dan kapanır). Kuyruktaki e-posta yoruma bağlıdır (`email_outbox.comment_id`): yorum
+  silinince, içinde yorumdan bir alıntı olan bekleyen e-postası da silinir.
+- **Silme ve saklama:** Soru silinince, istenmeyen işaretlenince ya da soran kişi sorusunu silince yorumları da
+  (cevapları, fotoğrafları ve dosyalarıyla) silinir. Onay bekleyen yorumlar gönderildikleri günden, yayınlanmayanlar
+  karardan 90 gün sonra silinir (`LIMITS.comment.retentionDays`; KVKK metni bölüm 6). Yayından kaldırılan yorum
+  yayınlanmayan sayılır.
+- **Ayarlar:** **Ayarlar → Yorumlar** (`comments`): formun açık olması (kapalıyken yayındaki yorumlar görünür, yeni
+  yorum ve cevap yazılamaz, form sayfası kapalı mesajını gösterir), iki günlük sınır, e-posta. Yazılar **Sayfa
+  metinleri → Soru-Cevap**'tadır; formun açıklaması ve gönderildi mesajı yorumda ve cevapta ortaktır.
+- **Göç `0010`:** Yeni tablolar ve üç boş sütun (`answer_videos.comment_id`, `answer_audios.comment_id`,
+  `email_outbox.comment_id`). Cevap dosyalarının "soruda tek hazır dosya" dizinleri yalnız sorunun kendi dosyalarını
+  kapsayacak biçimde yeniden kurulur. Arada çalışan eski kod yeni tabloları görmez; `comment_id` dolu satır olmadığı
+  için dizinlerin değişmesi onun için bir şey değiştirmez.
 
 ## Canlı yayın
 
@@ -579,7 +638,10 @@ gönderilince içerik silinir. Yerelde (`EMAIL_MODE=outbox`) e-posta gönderilme
 Herkese açık sayfalar Cloudflare Cache API ile `PUBLIC_CACHE_SECONDS` (canlıda 120 sn) boyunca kenarda tutulur
 (`src/lib/page-cache.ts`). Panelde bir değişiklik yapılınca ilgili sayfalar o veri merkezinin önbelleğinden hemen
 silinir (Cache API veri merkezine özeldir); diğer veri merkezlerinde en geç bu süre dolunca yenilenir. Bir soruya
-oy verilince de o sorunun sayfası, Soru-Cevap ve ana sayfa silinir; süzülmüş ve sayfalanmış listeler (ör.
+oy verilince de o sorunun sayfası, Soru-Cevap ve ana sayfa silinir. Sitede görünen ya da görünecek bir yorum
+yayınlanınca, yayından kalkınca, düzenlenince ya da silinince (yazanın silmesi ve hocanın cevap dosyası dahil) o
+sorunun sayfası silinir. Bütün soru sayfalarını etkileyen ayarlar (**Ayarlar → Yorumlar**, **Sayfa metinleri →
+Soru-Cevap**) soru sayfalarına en geç bu süre dolunca yansır; süzülmüş ve sayfalanmış listeler (ör.
 `/sorular?konu=paragraf`) en geç bu süre dolunca yenilenir. Kendini Dene'de cevap sayfaları silmez: sayılar sayfada
 değil, cevabın yanıtındadır. Formlar,
 takip sayfası ve panel hiç önbelleğe alınmaz. Sayfa yeniden üretilirken veritabanı hata verirse son başarılı
@@ -658,7 +720,9 @@ stillerde sabit renk yoktur.
   (`src/services/maintenance.ts`). Öğrenci sorusunu takip bağlantısından kendisi de kalıcı olarak silebilir.
   Canlı sohbetin takma adları, mesajları, cihaz özetleri ve engelleri ile canlı soruya verilen cevaplar en çok 24
   saat tutulur (yukarıda). Kendini Dene cevapları cihaz özetiyle 30 gün, ağların günlük sayaçları ertesi güne kadar
-  tutulur; yazılan cevabın metni hiç saklanmaz (yukarıda).
+  tutulur; yazılan cevabın metni hiç saklanmaz (yukarıda). Onay bekleyen ve yayınlanmayan yorumlar 90 gün sonra
+  silinir, yorumlardaki IP ve cihaz özetleri 30 gün sonra boşaltılır; yazan kişi yorumunu takip bağlantısından
+  kendisi silebilir (yukarıda: "Yorumlar").
 
 ## Zamanlanmış görevler
 
@@ -698,7 +762,11 @@ kalır. YouTube eşitlemesi 50 videoluk her sayfa için iki sorgu yapar ve bir t
   kamera ve mikrofon izninin yalnız soru ekranında açık olması); soru kartının satırları (soran, gün, Fotoğraflı;
   cevaplayan, gün, cevabın türü), sorulduğu günün ayarla gizlenmesi ve etiketlerin panelden değişmesi; logonun
   solundaki animasyon (varsayılanı, kapatılması, WebP ve APNG yükleme, reddedilen
-  dosyalar, varsayılana dönüşte dosyaların silinmesi).
+  dosyalar, varsayılana dönüşte dosyaların silinmesi); yorumlar (gönderme ve tekrar gönderim, fotoğrafın imzalı ve
+  imzasız adresi, takip ve durum sorgusu, yayınlama, düzeltme, fotoğrafı gizleme, yayın tarihinin korunması, yayından
+  kaldırma, cevaplar ve cevaba cevap yazılamaması, yazanın silmesi, doğrulama ve günlük sınır, kapalı form, panelde
+  sekmeler, arama ve sürüm çakışması, yoruma ses kaydıyla cevap ve dosyanın soruya ait olması, soru silinince ve
+  saklama süresi dolunca yorumların silinmesi).
 - `test/e2e`: Playwright ile gerçek tarayıcıda masaüstü ve telefon boyutunda: menüler, kitap bağlantıları, video
   oynatıcı, fotoğraflı soru, takip ve silme, yönetici girişi (TOTP kurulumu dahil), cevaplama ve yayınlama, tema
   önizlemesi ve seçimi, canlı yayın penceresi (cihaz saati yanlışken geri sayım, küçültme, düzen kayması, betik
@@ -720,5 +788,7 @@ kalır. YouTube eşitlemesi 50 videoluk her sayfa için iki sorgu yapar ve bir t
   kamerada çevirme, izin verilmemesi, sitenin biçiminde kaydeden tarayıcıda ses kaydının ve videonun yüklenmesi),
   logonun solundaki animasyon (320–1920
   piksel genişliklerde boyutu, gizlendiği aralıklar ve menüyle arasının ölçülmesi; durması, yeniden oynaması, hareketi
-  azaltma; panelden değiştirme).
+  azaltma; panelden değiştirme), yorumlar (fotoğraflı yorum, takip sayfası ve kutuların arasının ölçülmesi,
+  "Sorularım", hocanın yazıyla ve gerçek bir ses kaydı yükleyerek cevap vermesi, sitede çalma, başka bir ziyaretçinin
+  yoruma cevabı ve girintisi).
 - `scripts/sohbet-yuk-testi.mjs`: canlı sohbetin ve canlı sorunun yük testi; elle çalıştırılır (yukarıda).

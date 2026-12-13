@@ -363,8 +363,10 @@ const QUESTION_SUMMARY_COLUMNS = `
   (SELECT COUNT(*) FROM question_images qi WHERE qi.question_id = q.id AND qi.is_public = 1) AS image_count,
   CASE
     WHEN q.answer_video_id IS NOT NULL
-      OR EXISTS (SELECT 1 FROM answer_videos xv WHERE xv.question_id = q.id AND xv.status = 'ready') THEN 'video'
-    WHEN EXISTS (SELECT 1 FROM answer_audios xa WHERE xa.question_id = q.id AND xa.status = 'ready') THEN 'audio'
+      OR EXISTS (SELECT 1 FROM answer_videos xv
+                  WHERE xv.question_id = q.id AND xv.comment_id IS NULL AND xv.status = 'ready') THEN 'video'
+    WHEN EXISTS (SELECT 1 FROM answer_audios xa
+                  WHERE xa.question_id = q.id AND xa.comment_id IS NULL AND xa.status = 'ready') THEN 'audio'
     ELSE 'text'
   END AS answer_kind`;
 
@@ -434,8 +436,8 @@ export async function getPublishedQuestion(
          LEFT JOIN topics t ON t.id = q.topic_id
          LEFT JOIN books b ON b.id = q.book_id AND b.status = 'published'
          LEFT JOIN videos v ON v.id = q.answer_video_id
-         LEFT JOIN answer_videos av ON av.question_id = q.id AND av.status = 'ready'
-         LEFT JOIN answer_audios aa ON aa.question_id = q.id AND aa.status = 'ready'
+         LEFT JOIN answer_videos av ON av.question_id = q.id AND av.comment_id IS NULL AND av.status = 'ready'
+         LEFT JOIN answer_audios aa ON aa.question_id = q.id AND aa.comment_id IS NULL AND aa.status = 'ready'
         WHERE q.id = ? AND q.status = 'published'`,
     )
     .bind(id)

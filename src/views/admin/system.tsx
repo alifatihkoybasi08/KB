@@ -25,6 +25,7 @@ import { AdminPagination, CsrfField, EmptyRow, StatusBadge } from "./layout.tsx"
 export interface DashboardData {
   counts: {
     pending: number;
+    pendingComments: number;
     published: number;
     answeredWeek: number;
     newMessages: number;
@@ -56,6 +57,12 @@ export function DashboardView(props: { config: AppConfig; data: DashboardData })
           value={counts.pending}
           label="Cevap bekleyen soru"
           alert={counts.pending > 0}
+        />
+        <Stat
+          href="/yonetim/yorumlar?durum=pending"
+          value={counts.pendingComments}
+          label="Onay bekleyen yorum"
+          alert={counts.pendingComments > 0}
         />
         <Stat
           href="/yonetim/mesajlar"
@@ -703,6 +710,7 @@ const OUTBOX_KINDS: Record<string, string> = {
   question_answered: "Öğrenciye: sorunuz cevaplandı",
   question_rejected: "Öğrenciye: sorunuz yanıtlanmayacak",
   new_question: "Size: yeni soru",
+  new_comment: "Size: yeni yorum",
   contact_message: "Size: yeni iletişim mesajı",
 };
 

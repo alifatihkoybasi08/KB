@@ -1,6 +1,7 @@
 // Cevap dosyaları (Soru-Cevap): /yonetim/videolar (cevap videoları; liste, depo göstergesi ve depodaki boş alan) ile
 // /yonetim/sesler (ses kayıtları). İkisinde de tarayıcıdaki yükleyicinin (src/client/video-upload.ts) uçları ve silme
-// aynıdır. Kurallar src/lib/videos.ts ve src/services/videos.ts'te.
+// aynıdır. Dosya bir soruya ("soru" alanı) ya da hocanın bir yoruma cevabına ("yorum" alanı) eklenir. Kurallar
+// src/lib/videos.ts ve src/services/videos.ts'te.
 //
 // Yükleme uçları JSON döner (hata: application/problem+json). Parça ve kapak PUT ile ham gövde olarak gelir: gövde
 // okunmadan R2'ye aktarılır; CSRF belirteci X-CSRF-Token başlığındadır (src/routes/admin.tsx).
@@ -15,6 +16,7 @@ import {
   deleteAnswerMedia,
   isVideoOrder,
   listAnswerMedia,
+  resolveMediaTarget,
   startAudioUpload,
   startVideoUpload,
   uploadMediaPart,
@@ -116,8 +118,12 @@ function mediaRoutes(kind: AnswerMediaKind): Hono<AppEnv> {
 
   routes.post("/yeni", async (c) => {
     const form = await adminForm(c);
+    const commentId = integer(form, "yorum");
     const common = {
-      questionId: integer(form, "soru"),
+      target: await resolveMediaTarget(c.env.DB, {
+        questionId: integer(form, "soru"),
+        commentId: commentId > 0 ? commentId : null,
+      }),
       size: integer(form, "boyut"),
       durationMs: integer(form, "sure"),
       fileName: text(form, "ad"),
@@ -160,22 +166,27 @@ function mediaRoutes(kind: AnswerMediaKind): Hono<AppEnv> {
     const parts = form.get("parcalar");
     const value = typeof parts === "string" ? parts : "";
     let publicPath: string | null;
+    let visible: boolean;
     let html: string;
+    let forComment: boolean;
     if (kind === "video") {
       const done = await completeVideoUpload(c.env, admin.email, idParam(c), value);
-      publicPath = done.publicPath;
+      ({ publicPath, visible } = done);
+      forComment = done.video.comment_id !== null;
       html = String(<VideoPreview video={await adminVideoFor(c, done.video)} />);
     } else {
       const done = await completeAudioUpload(c.env, admin.email, idParam(c), value);
-      publicPath = done.publicPath;
+      ({ publicPath, visible } = done);
+      forComment = done.audio.comment_id !== null;
       html = String(<AudioPreview audio={await adminAudioFor(c, done.audio)} />);
     }
     purgeLater(c, publicPath);
     const usage = await storageUsage(c.env);
+    const shown = forComment ? "sitedeki yorumun altında da görünüyor" : "sitedeki cevapta da görünüyor";
     return c.json({
       ok: true,
       kind,
-      message: publicPath ? `${noun} yüklendi; sitedeki cevapta da görünüyor.` : `${noun} yüklendi.`,
+      message: visible ? `${noun} yüklendi; ${shown}.` : `${noun} yüklendi.`,
       html,
       usage: usageJson(usage),
     });

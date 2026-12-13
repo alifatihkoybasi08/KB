@@ -1,6 +1,8 @@
 // Cevap dosyaları (Soru-Cevap): hocanın yüklediği videolar (answer_videos) ve ses kayıtları (answer_audios). Depodaki
 // anahtarlar, depo kullanımı, imzalı adresler, sunma (Range) ve yarıda kalan yüklemelerin temizliği. Dosyalar UPLOADS
-// kovasında (kapalı) durur; Worker sunar. Bir sorunun en çok bir cevap dosyası olur (src/services/videos.ts).
+// kovasında (kapalı) durur; Worker sunar. Bir sorunun en çok bir cevap dosyası olur (src/services/videos.ts). Hocanın bir
+// yoruma cevabının dosyası da aynı tablolarda, comment_id ile durur (yorum başına en çok bir dosya); comment_id boş olan
+// satır sorunun kendi cevap dosyasıdır.
 //
 // Depo (R2) ile veritabanı arasındaki kurallar src/lib/storage.ts'dekilerle aynıdır, bir farkla: yükleme süren
 // dosyanın satırı (status = 'uploading') dosyalarının "kullanılmazsa silinecek" işaretidir. Satır, depoya bir şey
@@ -22,6 +24,8 @@ export const AUDIO_PREFIX = "sesler/";
 export interface AnswerVideoRow {
   id: number;
   question_id: number;
+  /** Hocanın bir yoruma cevabının dosyasıysa yorum; sorunun kendi cevap dosyasıysa null. */
+  comment_id: number | null;
   status: VideoStatus;
   video_key: string;
   poster_key: string | null;
@@ -38,6 +42,7 @@ export interface AnswerVideoRow {
 export interface AnswerAudioRow {
   id: number;
   question_id: number;
+  comment_id: number | null;
   status: VideoStatus;
   audio_key: string;
   upload_id: string | null;
@@ -48,19 +53,35 @@ export interface AnswerAudioRow {
   ready_at: string | null;
 }
 
-/** Sorunun hazır videosu (en çok bir tane). */
+/** Sorunun kendi hazır videosu (en çok bir tane; yorumlara cevapların dosyaları sayılmaz). */
 export function loadQuestionVideo(db: D1Database, questionId: number): Promise<AnswerVideoRow | null> {
   return db
-    .prepare("SELECT * FROM answer_videos WHERE question_id = ? AND status = 'ready'")
+    .prepare("SELECT * FROM answer_videos WHERE question_id = ? AND comment_id IS NULL AND status = 'ready'")
     .bind(questionId)
     .first<AnswerVideoRow>();
 }
 
-/** Sorunun hazır ses kaydı (en çok bir tane). */
+/** Sorunun kendi hazır ses kaydı (en çok bir tane). */
 export function loadQuestionAudio(db: D1Database, questionId: number): Promise<AnswerAudioRow | null> {
   return db
-    .prepare("SELECT * FROM answer_audios WHERE question_id = ? AND status = 'ready'")
+    .prepare("SELECT * FROM answer_audios WHERE question_id = ? AND comment_id IS NULL AND status = 'ready'")
     .bind(questionId)
+    .first<AnswerAudioRow>();
+}
+
+/** Hocanın yoruma cevabının hazır videosu (en çok bir tane). */
+export function loadCommentVideo(db: D1Database, commentId: number): Promise<AnswerVideoRow | null> {
+  return db
+    .prepare("SELECT * FROM answer_videos WHERE comment_id = ? AND status = 'ready'")
+    .bind(commentId)
+    .first<AnswerVideoRow>();
+}
+
+/** Hocanın yoruma cevabının hazır ses kaydı (en çok bir tane). */
+export function loadCommentAudio(db: D1Database, commentId: number): Promise<AnswerAudioRow | null> {
+  return db
+    .prepare("SELECT * FROM answer_audios WHERE comment_id = ? AND status = 'ready'")
+    .bind(commentId)
     .first<AnswerAudioRow>();
 }
 
@@ -180,18 +201,31 @@ export async function verifyMediaSignature(
 // ---------------------------------------------------------------------------------------------------
 // Sunma
 
+/**
+ * Dosya herkese açık mı (1/0): sorusu yayında ve dosya bir yoruma cevabınsa yorum da (cevapsa bağlı olduğu yorum da)
+ * yayında. `alias`, answer_videos ya da answer_audios satırının sorgudaki adıdır.
+ */
+function publicMediaSql(alias: string): string {
+  return `(q.status = 'published' AND (${alias}.comment_id IS NULL OR EXISTS (
+            SELECT 1 FROM question_comments c
+             WHERE c.id = ${alias}.comment_id AND c.status = 'published'
+               AND (c.parent_id IS NULL OR EXISTS (
+                     SELECT 1 FROM question_comments r WHERE r.id = c.parent_id AND r.status = 'published')))))`;
+}
+
 export interface ServableVideo {
   id: number;
   video_key: string;
   poster_key: string | null;
   byte_size: number;
-  question_status: string;
+  /** 1: herkese açık (imzasız adresle sunulur); 0: yalnız imzalı adresle. */
+  is_public: number;
 }
 
 export function findServableVideo(db: D1Database, id: number): Promise<ServableVideo | null> {
   return db
     .prepare(
-      `SELECT v.id, v.video_key, v.poster_key, v.byte_size, q.status AS question_status
+      `SELECT v.id, v.video_key, v.poster_key, v.byte_size, ${publicMediaSql("v")} AS is_public
          FROM answer_videos v JOIN questions q ON q.id = v.question_id
         WHERE v.id = ? AND v.status = 'ready'`,
     )
@@ -203,13 +237,13 @@ export interface ServableAudio {
   id: number;
   audio_key: string;
   byte_size: number;
-  question_status: string;
+  is_public: number;
 }
 
 export function findServableAudio(db: D1Database, id: number): Promise<ServableAudio | null> {
   return db
     .prepare(
-      `SELECT a.id, a.audio_key, a.byte_size, q.status AS question_status
+      `SELECT a.id, a.audio_key, a.byte_size, ${publicMediaSql("a")} AS is_public
          FROM answer_audios a JOIN questions q ON q.id = a.question_id
         WHERE a.id = ? AND a.status = 'ready'`,
     )
@@ -338,7 +372,10 @@ export async function abortMultipartUploads(env: Bindings, rows: readonly Multip
   );
 }
 
-/** Sorunun süren yüklemeleri (video ve ses): soru silinirken toplu işlemden sonra iptal edilir. */
+/**
+ * Sorunun süren yüklemeleri (video ve ses; yorumlara cevaplarınkiler dahil): soru silinirken toplu işlemden sonra iptal
+ * edilir.
+ */
 export async function questionMediaUploads(db: D1Database, questionId: number): Promise<MultipartRef[]> {
   const rows = await db
     .prepare(

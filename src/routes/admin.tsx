@@ -32,6 +32,7 @@ import type { AppEnv } from "../types.ts";
 import { AccessDeniedPage, DevLoginPage, EnrollPage, RecoveryCodesPage, VerifyPage } from "../views/admin/auth.tsx";
 import { sendHtml } from "../views/render.tsx";
 import { chatAdminRoutes } from "./admin/chat.tsx";
+import { commentRoutes } from "./admin/comments.tsx";
 import { contentRoutes } from "./admin/content.tsx";
 import { liveQuestionRoutes } from "./admin/live-questions.tsx";
 import { questionRunRoutes } from "./admin/question-runs.tsx";
@@ -273,6 +274,7 @@ adminRoutes.post("/cikis", async (c) => {
 });
 
 adminRoutes.route("/sorular", questionRoutes);
+adminRoutes.route("/yorumlar", commentRoutes);
 adminRoutes.route("/icerik", liveQuestionRoutes);
 adminRoutes.route("/icerik", questionRunRoutes);
 adminRoutes.route("/icerik", contentRoutes);

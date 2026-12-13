@@ -9,7 +9,7 @@ export interface AdminChrome {
   email: string;
   csrf: string;
   path: string;
-  counts: { pendingQuestions: number; newMessages: number; failedEmails: number };
+  counts: { pendingQuestions: number; pendingComments: number; newMessages: number; failedEmails: number };
   siteName: string;
 }
 
@@ -24,6 +24,7 @@ const NAV: { group?: string; items: { href: string; label: string; count?: keyof
     group: "Öğrenciler",
     items: [
       { href: "/yonetim/sorular", label: "Sorular", count: "pendingQuestions" },
+      { href: "/yonetim/yorumlar", label: "Yorumlar", count: "pendingComments" },
       { href: "/yonetim/mesajlar", label: "Mesajlar", count: "newMessages" },
       { href: "/yonetim/videolar", label: "Cevap dosyaları" },
     ],

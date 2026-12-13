@@ -1,6 +1,6 @@
 // Yönetim: cevap dosyaları (Soru-Cevap): hocanın yüklediği video ya da ses kaydı. "Cevap dosyaları" sayfası (depo
-// göstergesi ve liste) ile soru ekranındaki "Cevap dosyası" alanı. Dosya seçme, tarayıcıda kayıt ve yükleme tarayıcıda
-// yapılır (src/client/video-upload.ts). Bir soruya en çok bir dosya eklenir.
+// göstergesi ve liste) ile soru ve yorum ekranlarındaki "Cevap dosyası" alanı. Dosya seçme, tarayıcıda kayıt ve yükleme
+// tarayıcıda yapılır (src/client/video-upload.ts). Bir soruya, hocanın bir yoruma cevabına da en çok bir dosya eklenir.
 import { formatDateTime, formatShortDateTime } from "../../lib/format.ts";
 import type { MediaListItem, VideoOrder } from "../../services/videos.ts";
 import { STATUS_ADMIN_LABELS } from "../../shared/status.ts";
@@ -138,6 +138,10 @@ export function MediaListView(props: { csrf: string; order: VideoOrder; items: M
                   {props.items.map((item) => {
                     const target = deleteTarget(item.kind);
                     const noun = item.kind === "video" ? "videosu" : "ses kaydı";
+                    const owner =
+                      item.comment_id === null
+                        ? `soru #${item.question_id}`
+                        : `soru #${item.question_id}, yorum #${item.comment_id}`;
                     return (
                       <tr>
                         <td class="table__primary">
@@ -145,6 +149,11 @@ export function MediaListView(props: { csrf: string; order: VideoOrder; items: M
                             <a href={`/yonetim/sorular/${item.question_id}`}>
                               #{item.question_id} · {excerpt(item.question_text, 90)}
                             </a>
+                            {item.comment_id !== null ? (
+                              <a class="video-list__comment" href={`/yonetim/yorumlar/${item.comment_id}`}>
+                                Yorum #{item.comment_id} cevabı
+                              </a>
+                            ) : null}
                             {item.status === "uploading" ? <span class="badge badge--pending">Yükleniyor</span> : null}
                           </div>
                         </td>
@@ -179,7 +188,7 @@ export function MediaListView(props: { csrf: string; order: VideoOrder; items: M
                             <button class="button button--danger button--small" type="submit">
                               Sil
                               <span class="visually-hidden">
-                                : soru #{item.question_id} {noun}
+                                : {owner} {noun}
                               </span>
                             </button>
                           </form>
@@ -285,31 +294,38 @@ export function AudioPreview(props: { audio: AdminAudio }) {
 /**
  * Cevap formundaki "Cevap dosyası" alanı. "Ses ya da video ekle" düğmesi seçenekleri açar: dosya seçmek ya da kamerayla,
  * mikrofonla kaydetmek. Dosya kutularının adı yoktur: dosya formla gönderilmez, betik hazırlayıp ayrıca yükler ve soruya
- * bağlar. Soruda dosya varsa düğme pasiftir; basılınca uyarı çıkar (bir soruya bir dosya).
+ * (yorum ekranında hocanın o yoruma cevabına) bağlar. Dosya varsa düğme pasiftir; basılınca uyarı çıkar (bir dosya).
  */
 export function MediaField(props: {
   csrf: string;
   questionId: number;
+  /** Yorum ekranı: dosya hocanın bu yoruma cevabına eklenir. */
+  commentId?: number;
   video: AdminVideo | null;
   audio: AdminAudio | null;
 }) {
   const current: AnswerMediaKind | "" = props.video ? "video" : props.audio ? "audio" : "";
+  const forComment = props.commentId !== undefined;
   return (
     <div
       class="field media-field"
       data-media-field
       data-question={String(props.questionId)}
+      data-comment={forComment ? String(props.commentId) : undefined}
       data-csrf={props.csrf}
       data-current={current}
       data-max-seconds={String(AUDIO_MAX_SECONDS)}
     >
       <span class="field__label" id="cevap-dosyasi-baslik">
-        Cevap dosyası (video ya da ses kaydı)
+        {forComment ? "Cevabınızın dosyası (video ya da ses kaydı)" : "Cevap dosyası (video ya da ses kaydı)"}
       </span>
       <p class="field__hint" id="cevap-dosyasi-ipucu">
-        Bir soruya bir dosya eklenir, en çok 10 dakika. Dosyayı cihazınızdan seçebilir ya da burada kaydedebilirsiniz.
-        Dosya tarayıcınızda küçültülüp yüklenir; bitene kadar sayfayı kapatmayın. Soru yayınlanırsa dosya da sitede
-        görünür.
+        {forComment ? "Bir yoruma bir dosya eklenir" : "Bir soruya bir dosya eklenir"}, en çok 10 dakika. Dosyayı
+        cihazınızdan seçebilir ya da burada kaydedebilirsiniz. Dosya tarayıcınızda küçültülüp yüklenir; bitene kadar
+        sayfayı kapatmayın.{" "}
+        {forComment
+          ? "Yorum yayındaysa dosya da sitede yorumun altında görünür; yayınlanmasa da yorumu yazan kişi takip bağlantısında görür."
+          : "Soru yayınlanırsa dosya da sitede görünür."}
       </p>
       <div data-media-current>
         {props.video ? <VideoPreview video={props.video} /> : null}
@@ -439,12 +455,15 @@ export function MediaField(props: {
   );
 }
 
-/** Cevap dosyasını silme düğmelerinin formu: cevap formunun dışında durur; düğme kendi adresini (formaction) verir. */
-export function MediaDeleteForm(props: { csrf: string; questionId: number }) {
+/**
+ * Cevap dosyasını silme düğmelerinin formu: cevap formunun dışında durur; düğme kendi adresini (formaction) verir.
+ * `next`: silmeden sonra dönülecek ekran (soru ya da yorum ekranı).
+ */
+export function MediaDeleteForm(props: { csrf: string; next: string }) {
   return (
     <form id={MEDIA_DELETE_FORM} method="post" action={`${MEDIA_PAGE}/sil`} hidden>
       <CsrfField token={props.csrf} />
-      <input type="hidden" name="sonra" value={`/yonetim/sorular/${props.questionId}`} />
+      <input type="hidden" name="sonra" value={props.next} />
     </form>
   );
 }

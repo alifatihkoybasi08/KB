@@ -516,6 +516,10 @@ describe("soru kartları", () => {
     form.set("photoLabel", "Fotoğraflı");
     form.set("audioLabel", "Hocanın sesinden");
     form.set("videoLabel", "Videolu anlatım");
+    form.set("commentsTitle", "Yorumlar");
+    form.set("commentsEmpty", "Henüz yorum yok.");
+    form.set("commentButton", "Yorum yaz");
+    form.set("replyButton", "Cevap yaz");
     const saved = await admin.post("/yonetim/sayfalar/soru-cevap", form);
     expect(saved.status).toBe(303);
 

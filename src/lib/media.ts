@@ -2,7 +2,8 @@
 //   MEDIA   (herkese açık): kitap/video kapakları, sayfa görselleri, yayınlanan soru ve çözüm fotoğrafları.
 //           Anahtar içerik özetini taşır (dosya değişince adres de değişir), bu yüzden süresiz önbelleğe alınır.
 //   UPLOADS (kapalı)      : öğrenci fotoğraflarının ve çözüm fotoğraflarının asıl kopyaları. Yalnız süreli,
-//           imzalı bağlantıyla (takip sayfası, yönetim paneli) açılır.
+//           imzalı bağlantıyla (takip sayfası, yönetim paneli) açılır. Yorum fotoğrafları da buradadır; yorum
+//           yayındayken Worker herkese sunar (/yorum-gorseli/<id>), açık kovaya kopyalanmaz.
 import type { Context } from "hono";
 import type { AppConfig } from "../config.ts";
 import type { AppEnv } from "../types.ts";
@@ -99,6 +100,55 @@ export async function verifyImageSignature(
   if (Number(expires) < Math.floor(nowMs / 1000)) return false;
   const expected = await hmacBase64Url(config.hashSecret, "image", `${imageId}.${expires}`);
   return timingSafeEqual(expected, signature);
+}
+
+/** Yorum fotoğrafının adresi (/yorum-gorseli/<id>). İmzasız adres yalnız yorum yayındayken açılır. */
+export function commentImagePath(imageId: number): string {
+  return `/yorum-gorseli/${imageId}`;
+}
+
+/**
+ * Yorum fotoğrafı için süreli imzalı adres (takip sayfası, panel). Soru fotoğraflarıyla ayrı tablolarda durdukları ve
+ * kimlikleri çakışabildiği için ayrı anahtarla imzalanır: bir soru fotoğrafının imzası aynı kimlikli yorum fotoğrafını
+ * açmaz.
+ */
+export async function signedCommentImageUrl(config: AppConfig, imageId: number, nowMs = Date.now()): Promise<string> {
+  const expires = Math.floor(nowMs / 1000) + SIGNED_URL_SECONDS;
+  const signature = await hmacBase64Url(config.hashSecret, "comment-image", `${imageId}.${expires}`);
+  return `${commentImagePath(imageId)}?e=${expires}&s=${signature}`;
+}
+
+export async function verifyCommentImageSignature(
+  config: AppConfig,
+  imageId: number,
+  expires: string | undefined,
+  signature: string | undefined,
+  nowMs = Date.now(),
+): Promise<boolean> {
+  if (!expires || !signature || !/^\d{10}$/.test(expires) || signature.length > 64) return false;
+  if (Number(expires) < Math.floor(nowMs / 1000)) return false;
+  const expected = await hmacBase64Url(config.hashSecret, "comment-image", `${imageId}.${expires}`);
+  return timingSafeEqual(expected, signature);
+}
+
+/**
+ * /yorum-gorseli/<id>: yorum fotoğrafı (UPLOADS'tan). Yorum yayındayken herkese açıktır; tarayıcı en çok bir saat
+ * saklar, sitenin kenar önbelleğine alınmaz (yorum yayından kalkınca hemen kapanır). Ziyaretçi fotoğrafı olduğu için
+ * arama motorlarının görsel aramasına girmez. İmzalı adresle gelindiyse paylaşılan önbelleğe de kapalıdır.
+ */
+export async function serveCommentImage(
+  c: Context<AppEnv>,
+  uploadKey: string,
+  publicAccess: boolean,
+): Promise<Response> {
+  if (!isSafeKey(uploadKey)) return c.notFound();
+  if (publicAccess) {
+    return objectResponse(c, c.env.UPLOADS, uploadKey, "public, max-age=3600", { "X-Robots-Tag": "noindex" });
+  }
+  return objectResponse(c, c.env.UPLOADS, uploadKey, "private, max-age=3600", {
+    "Referrer-Policy": "no-referrer",
+    "X-Robots-Tag": "noindex, nofollow",
+  });
 }
 
 /** /gorsel/<id>?e=..&s=..: kapalı görseller. Arama motoru, yönlendiren adresi ve paylaşılan önbellek kapalı. */

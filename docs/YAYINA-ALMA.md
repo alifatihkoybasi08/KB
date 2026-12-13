@@ -135,8 +135,8 @@ ister. Gönderen adres bu yüzden `site@bildirim.kadirbasar.com`'dur (`EMAIL_FRO
 2. Açmadan önce ve sonra DNS kayıtlarını karşılaştırın: ana alan adındaki MX, SPF ve DKIM kayıtları aynı kalmalı. Biri
    değiştiyse Email Routing'i kapatın, kayıtları geri getirin; site bildirimsiz de çalışır, hoca panele bakar.
 3. **Routing rules** (isteğe bağlı): `site@bildirim.kadirbasar.com` → hocanın Workspace adresi. İletişim formu
-   bildirimlerinde yanıt adresi ziyaretçinin adresidir; bu kural yalnız yeni soru bildirimlerine verilen yanıtların
-   kaybolmaması içindir.
+   bildirimlerinde yanıt adresi ziyaretçinin adresidir; bu kural yalnız yeni soru ve yeni yorum bildirimlerine verilen
+   yanıtların kaybolmaması içindir.
 
 > Alt alan adı açılınca panel Email Routing'i ana alan adı için **misconfigured** gösterir: ana alan adının postası
 > Google'da olduğu için beklenen durumdur. Panelin önerdiği kayıt ekleme ya da düzeltme düğmelerine basılmaz; basılırsa
@@ -144,8 +144,8 @@ ister. Gönderen adres bu yüzden `site@bildirim.kadirbasar.com`'dur (`EMAIL_FRO
 
 ### 4.2 Hocaya bildirimler (ücretsiz)
 
-Site, yeni soru ve iletişim mesajı geldiğinde hocaya e-posta gönderir. Cloudflare'in ücretsiz planında bir Worker
-yalnız hesapta doğrulanmış adreslere e-posta gönderebilir: **Email Routing → Destination addresses** →
+Site, yeni soru, yeni yorum ve iletişim mesajı geldiğinde hocaya e-posta gönderir. Cloudflare'in ücretsiz planında
+bir Worker yalnız hesapta doğrulanmış adreslere e-posta gönderebilir: **Email Routing → Destination addresses** →
 hocanın Workspace adresi eklenir ve gelen doğrulama e-postasındaki **Verify email address** bağlantısına tıklanır.
 Aynı adres `NOTIFY_EMAIL` gizli değerine yazılır (bölüm 7.2).
 
@@ -462,6 +462,9 @@ içerik (`seed/`) canlıya kendiliğinden aktarılmaz.
 - [ ] Fotoğraflı bir deneme sorusu gönderildi; takip bağlantısı açılıyor; panelde cevaplanıp yayınlandı, sitede
       görünüyor; sonra silindi.
 - [ ] Hocaya "yeni soru" e-postası geldi (panelde **Giden posta**'da "Gönderildi").
+- [ ] Yayındaki bir soruya fotoğraflı bir deneme yorumu ve ona bir cevap yazıldı; takip bağlantıları açılıyor;
+      panelde **Öğrenciler → Yorumlar**'da yayınlandı ve yoruma cevap verildi, sitede görünüyor; hocaya "yeni yorum"
+      e-postası geldi; sonra yorum silindi (cevabıyla birlikte).
 - [ ] İletişim formundan gelen mesaj panelde görünüyor ve hocaya e-postası geldi.
 - [ ] Ana alan adının MX, SPF ve DKIM kayıtları Google Workspace'inkilerle aynı; hocanın Workspace adresi
       dışarıdan e-posta alıyor. KVKK metnindeki başvuru adresine gönderilen e-posta da ulaşıyor.

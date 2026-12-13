@@ -26,6 +26,7 @@ import { markdownToText } from "../lib/markdown.ts";
 import { putPublicObject } from "../lib/media.ts";
 import {
   discardAnswerMediaStatements,
+  discardCommentImageFilesStatements,
   discardImageFilesStatements,
   discardStatements,
   forgetStatements,
@@ -219,16 +220,27 @@ export async function applyQuestionAction(
   if (action === "sil" || action === "spam") {
     const uploads = await questionMediaUploads(db, id);
     const discard = [
-      // Önce bütün dosyalar "silinecek" diye işaretlenir (arada eklenmiş olanlar dahil), sonra satırlar silinir.
+      // Önce bütün dosyalar "silinecek" diye işaretlenir (arada eklenmiş olanlar dahil), sonra satırlar silinir. Cevap
+      // dosyalarına hocanın yorumlara cevaplarının dosyaları da girer (aynı question_id).
       ...discardImageFilesStatements(db, { sql: "question_id = ?", params: [id] }, "all"),
+      ...discardCommentImageFilesStatements(db, {
+        sql: "comment_id IN (SELECT id FROM question_comments WHERE question_id = ?)",
+        params: [id],
+      }),
       ...discardAnswerMediaStatements(db, { sql: "question_id = ?", params: [id] }),
     ];
-    const results = await db.batch([
-      ...discard,
+    // Sıra: işaretler, e-posta, fotoğraflar, videolar, ses kayıtları, yorumlar, soru, işlem kaydı. İstenmeyen olarak
+    // işaretlenen soru silinmez; yorumları (fotoğraflarıyla) silinir.
+    const changes = [
       db.prepare("DELETE FROM email_outbox WHERE question_id = ? AND status IN ('pending', 'stored')").bind(id),
       db.prepare("DELETE FROM question_images WHERE question_id = ?").bind(id),
       db.prepare("DELETE FROM answer_videos WHERE question_id = ?").bind(id),
       db.prepare("DELETE FROM answer_audios WHERE question_id = ?").bind(id),
+      db.prepare("DELETE FROM question_comments WHERE question_id = ?").bind(id),
+    ];
+    const results = await db.batch([
+      ...discard,
+      ...changes,
       action === "sil"
         ? db.prepare("DELETE FROM questions WHERE id = ?").bind(id)
         : db
@@ -249,14 +261,15 @@ export async function applyQuestionAction(
     ]);
     await purge(env, returnedObjects(results.slice(0, discard.length)));
     await abortMultipartUploads(env, uploads);
-    // Sıra: işaretler, e-posta, fotoğraflar, videolar, ses kayıtları, soru.
-    if ((results[discard.length + 4]?.meta.changes ?? 0) === 0) return { ok: false, errors: { _: MISSING_MESSAGE } };
+    if ((results[discard.length + changes.length]?.meta.changes ?? 0) === 0) {
+      return { ok: false, errors: { _: MISSING_MESSAGE } };
+    }
     return {
       ok: true,
       message:
         action === "sil"
-          ? "Soru ve fotoğrafları kalıcı olarak silindi."
-          : "Soru istenmeyen olarak işaretlendi, fotoğrafları silindi.",
+          ? "Soru, fotoğrafları ve yorumları kalıcı olarak silindi."
+          : "Soru istenmeyen olarak işaretlendi; fotoğrafları, cevap dosyası ve yorumları silindi.",
       publicPath: null,
       previousPath,
       emailQueued: false,

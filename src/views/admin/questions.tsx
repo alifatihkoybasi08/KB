@@ -158,6 +158,8 @@ export function QuestionEditView(props: {
   publicPath: string | null;
   bookTitle: string | null;
   wantsEmail: boolean;
+  /** Cevaba yazılan yorumlar (yorumlara cevaplar dahil). */
+  comments: { total: number; pending: number };
   /** Öğrenciye e-posta gönderimi açık mı (STUDENT_EMAIL). */
   studentEmails: boolean;
 }) {
@@ -225,6 +227,17 @@ export function QuestionEditView(props: {
               <dt>Ziyaretçi oyları</dt>
               <dd>
                 {formatNumber(question.like_count)} beğendi · {formatNumber(question.dislike_count)} beğenmedi
+              </dd>
+            </>
+          ) : null}
+          {props.comments.total > 0 ? (
+            <>
+              <dt>Yorumlar</dt>
+              <dd>
+                <a href={`/yonetim/yorumlar?durum=hepsi&soru=${question.id}`}>
+                  {formatNumber(props.comments.total)} yorum
+                  {props.comments.pending > 0 ? `, ${formatNumber(props.comments.pending)} onay bekliyor` : ""}
+                </a>
               </dd>
             </>
           ) : null}
@@ -489,7 +502,7 @@ export function QuestionEditView(props: {
                 type="submit"
                 name="islem"
                 value="spam"
-                data-confirm="Soru istenmeyen olarak işaretlensin; fotoğrafları ve videosu silinsin mi?"
+                data-confirm="Soru istenmeyen olarak işaretlensin; fotoğrafları, cevap dosyası ve yorumları silinsin mi?"
               >
                 İstenmeyen olarak işaretle
               </button>
@@ -502,7 +515,7 @@ export function QuestionEditView(props: {
               type="submit"
               name="islem"
               value="sil"
-              data-confirm="Soru, fotoğrafları, cevap dosyası (video ya da ses kaydı) ve cevabı kalıcı olarak silinsin mi? Bu işlem geri alınamaz."
+              data-confirm="Soru, fotoğrafları, cevap dosyası (video ya da ses kaydı), cevabı ve yorumları kalıcı olarak silinsin mi? Bu işlem geri alınamaz."
             >
               Kalıcı olarak sil
             </button>
@@ -511,7 +524,7 @@ export function QuestionEditView(props: {
       </div>
       {closed ? null : (
         <>
-          <MediaDeleteForm csrf={props.csrf} questionId={question.id} />
+          <MediaDeleteForm csrf={props.csrf} next={`/yonetim/sorular/${question.id}`} />
           <script type="module" src={ASSETS.videoJs} />
         </>
       )}

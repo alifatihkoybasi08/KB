@@ -36,6 +36,15 @@ import { markdownToText } from "../lib/markdown.ts";
 import { mediaUrl } from "../lib/media.ts";
 import { purgePages } from "../lib/page-cache.ts";
 import { answerMediaPath } from "../lib/videos.ts";
+import {
+  commentName,
+  countComments,
+  deleteCommentByToken,
+  findCommentByToken,
+  loadCommentTarget,
+  publishedComments,
+  submitComment,
+} from "../services/comments.ts";
 import { submitContact } from "../services/contact.ts";
 import {
   deleteQuestionByToken,
@@ -60,6 +69,18 @@ import {
   TrackResultPage,
 } from "../views/public/ask.tsx";
 import { BookPage, BooksPage } from "../views/public/books.tsx";
+import {
+  CommentDeletedPage,
+  CommentDonePage,
+  CommentFormPage,
+  type CommentFormState,
+  type CommentFormValues,
+  CommentGonePage,
+  CommentTrackFormPage,
+  CommentTrackResultPage,
+  commentFormPath,
+  EMPTY_COMMENT_VALUES,
+} from "../views/public/comments.tsx";
 import { askerName, bookPath, questionCardMeta, questionPath, videoPath } from "../views/public/components.tsx";
 import { HomePage } from "../views/public/home.tsx";
 import { absoluteUrl, type Chrome } from "../views/public/layout.tsx";
@@ -81,6 +102,8 @@ type Ctx = Context<AppEnv>;
 const QUESTIONS_PER_PAGE = 12;
 /** Üç fotoğraf ve metin alanları için gövde sınırı (tarayıcı fotoğrafları zaten küçültür). */
 const ASK_BODY_LIMIT = LIMITS.question.imagesMax * LIMITS.question.imageMaxBytes + 256 * 1024;
+/** Yorum: bir fotoğraf ve metin alanları. */
+const COMMENT_BODY_LIMIT = LIMITS.comment.imagesMax * LIMITS.question.imageMaxBytes + 64 * 1024;
 const CONTACT_BODY_LIMIT = 64 * 1024;
 const TRACK_BODY_LIMIT = 8 * 1024;
 const VOTE_BODY_LIMIT = 1024;
@@ -495,12 +518,15 @@ publicRoutes.get("/sorular/:ref{[0-9]+(?:-[a-z0-9-]+)?}", async (c) => {
   const canonical = questionPath(question);
   // Eski ya da eksik kısa adla gelinirse kalıcı olarak doğru adrese yönlendirilir.
   if (`/sorular/${ref}` !== canonical) return c.redirect(canonical, 301);
-  const related = await listPublishedQuestions(c.env.DB, {
-    topicSlug: question.topic_slug ?? undefined,
-    examSlug: question.topic_slug ? undefined : (question.exam_slug ?? undefined),
-    excludeId: question.id,
-    limit: 3,
-  });
+  const [related, threads] = await Promise.all([
+    listPublishedQuestions(c.env.DB, {
+      topicSlug: question.topic_slug ?? undefined,
+      examSlug: question.topic_slug ? undefined : (question.exam_slug ?? undefined),
+      excludeId: question.id,
+      limit: 3,
+    }),
+    publishedComments(c.env.DB, question.id),
+  ]);
   const { config, settings } = chrome;
   if (question.answer_youtube_id) c.set("csp", { youtube: true });
   const answerText = markdownToText(question.answer_md);
@@ -541,6 +567,21 @@ publicRoutes.get("/sorular/:ref{[0-9]+(?:-[a-z0-9-]+)?}", async (c) => {
       cardMeta={questionCardMeta(settings)}
       question={question}
       thread={publicThread(config, settings, found)}
+      comments={{
+        questionId: question.id,
+        threads,
+        count: countComments(threads),
+        open: settings.comments.open,
+        closedMessage: settings.comments.closedMessage,
+        texts: {
+          title: settings.qa.commentsTitle,
+          intro: settings.qa.commentsIntro,
+          empty: settings.qa.commentsEmpty,
+          commentButton: settings.qa.commentButton,
+          replyButton: settings.qa.replyButton,
+        },
+        labels: threadLabels(settings),
+      }}
       related={related.items}
     />,
     { cacheable: true },
@@ -570,6 +611,237 @@ publicRoutes.post("/sorular/:id{[0-9]{1,12}}/oy", async (c) => {
     return c.json({ mine: result.mine, likes: result.likes, dislikes: result.dislikes, at: Date.now() });
   }
   return c.redirect(`${result.path}#oylar`, 303);
+});
+
+// ---------------------------------------------------------------------------------------------------
+// Cevaplara yorum (src/services/comments.ts): form, gönderim ve takip. Form ayrı bir sayfadadır; soru sayfası
+// önbellekte kalabilsin diye formun damgası ve anahtarı soru sayfasına girmez.
+
+/** ?cevap=<id> ya da formdaki "cevap": cevap yazılan yorum. Yoksa null, biçimi bozuksa undefined. */
+function parentParam(value: string | undefined): number | null | undefined {
+  if (value === undefined || value === "") return null;
+  return /^[0-9]{1,12}$/.test(value) ? Number(value) : undefined;
+}
+
+type LoadedTarget = NonNullable<Awaited<ReturnType<typeof loadCommentTarget>>>;
+
+async function renderCommentForm(
+  c: Ctx,
+  chrome: Chrome,
+  target: LoadedTarget,
+  state: CommentFormState,
+  status: 200 | 400 | 422 | 429 | 503 = 200,
+) {
+  const { settings } = chrome;
+  const { question, parent } = target;
+  const title = parent ? settings.qa.replyButton : settings.qa.commentButton;
+  return renderPublic(
+    c,
+    chrome,
+    {
+      title,
+      path: commentFormPath(question.id, parent?.id),
+      nav: "questions",
+      noindex: true,
+      turnstile: true,
+    },
+    <CommentFormPage
+      config={chrome.config}
+      title={title}
+      question={{ id: question.id, path: questionPath(question), text: question.public_body }}
+      parent={parent ? { id: parent.id, name: commentName(parent), text: parent.public_body } : null}
+      formMd={settings.qa.commentFormMd}
+      open={settings.comments.open}
+      closedMessage={settings.comments.closedMessage}
+      perDay={settings.comments.perDevicePerDay}
+      state={state}
+    />,
+    { status, headers: { "Cache-Control": "no-store" } },
+  );
+}
+
+/** Soru ya da cevap yazılan yorum yayında değil: soru hâlâ yayındaysa ona dönülür. */
+async function renderCommentGone(c: Ctx, chrome: Chrome, questionId: number) {
+  const question = await c.env.DB.prepare("SELECT id, slug FROM questions WHERE id = ? AND status = 'published'")
+    .bind(questionId)
+    .first<{ id: number; slug: string }>();
+  return renderPublic(
+    c,
+    chrome,
+    { title: "Bu soruya yorum yazılamıyor", path: commentFormPath(questionId), nav: "questions", noindex: true },
+    <CommentGonePage questionPath={question ? questionPath(question) : null} />,
+    { status: 404, headers: { "Cache-Control": "no-store" } },
+  );
+}
+
+publicRoutes.get("/sorular/:id{[0-9]{1,12}}/yorum", async (c) => {
+  const questionId = Number(c.req.param("id"));
+  const parentId = parentParam(c.req.query("cevap"));
+  if (parentId === undefined) throw new HttpError(404);
+  const [chrome, target] = await Promise.all([loadChrome(c), loadCommentTarget(c.env.DB, questionId, parentId)]);
+  if (!target) return renderCommentGone(c, chrome, questionId);
+  ensureDeviceCookie(c);
+  const fresh = await freshForm(c, "yorum");
+  return renderCommentForm(c, chrome, target, { values: { ...EMPTY_COMMENT_VALUES }, errors: {}, ...fresh });
+});
+
+publicRoutes.post("/sorular/:id{[0-9]{1,12}}/yorum", async (c) => {
+  const questionId = Number(c.req.param("id"));
+  const form = await readForm(c, COMMENT_BODY_LIMIT);
+  const parentId = parentParam(formText(form, "cevap"));
+  if (parentId === undefined)
+    throw new HttpError(400, "Form bozuk görünüyor. Lütfen sayfayı yenileyip tekrar deneyin.");
+  const [chrome, target] = await Promise.all([loadChrome(c), loadCommentTarget(c.env.DB, questionId, parentId)]);
+  const values: CommentFormValues = {
+    body: formText(form, "yorum"),
+    nickname: formText(form, "takma_ad"),
+    consent: formChecked(form, "onay"),
+  };
+  const files = formFiles(form, "fotograf");
+  const photoNote = files.length > 0 ? " Fotoğrafı yeniden seçmen gerekiyor." : "";
+  const retry = async (
+    status: 400 | 422 | 429 | 503,
+    errors: Record<string, string>,
+    problem?: { title: string; message: string },
+  ) => {
+    // Soru ya da cevap yazılan yorum bu arada yayından kalktıysa form yerine bilgi sayfası.
+    if (!target) return renderCommentGone(c, chrome, questionId);
+    const fresh = await freshForm(c, "yorum");
+    const withNote = problem ? { ...problem, message: problem.message + photoNote } : undefined;
+    if (!problem && photoNote && Object.keys(errors).length > 0 && !errors.fotograf) {
+      errors.fotograf = `Güvenlik nedeniyle fotoğraf formda tutulmaz.${photoNote}`;
+    }
+    return renderCommentForm(c, chrome, target, { values, errors, problem: withNote, ...fresh }, status);
+  };
+
+  const idempotencyKey = readIdempotencyKey(form);
+  if (!idempotencyKey) {
+    return retry(400, {}, { title: "Form bozuk görünüyor", message: "Lütfen sayfayı yenileyip tekrar deneyin." });
+  }
+  const guard = await guardPublicForm(c, form, "yorum");
+  if (guard?.kind === "problem")
+    return retry(guard.status as 400 | 503, {}, { title: guard.title, message: guard.message });
+  if (guard?.kind === "field") return retry(400, { [guard.field]: guard.message });
+
+  const result = await submitComment(
+    { questionId, parentId, body: values.body, nickname: values.nickname, consent: values.consent },
+    {
+      env: c.env,
+      config: c.var.config,
+      settings: chrome.settings,
+      idempotencyKey,
+      ipHash: await ipHash(c),
+      deviceHash: await deviceHash(c),
+      files,
+    },
+  );
+
+  switch (result.kind) {
+    case "closed":
+      return retry(503, {}, { title: "Yorum alımı şu an kapalı", message: chrome.settings.comments.closedMessage });
+    case "gone":
+      return renderCommentGone(c, chrome, questionId);
+    case "invalid":
+      return retry(422, result.errors);
+    case "limited":
+      return retry(429, {}, { title: "Günlük yorum sınırına ulaştın", message: result.message });
+    case "created":
+    case "repeated": {
+      if (result.kind === "created" && result.notify) {
+        c.executionCtx.waitUntil(deliverPendingEmails(c.env, c.var.config, 3).catch(() => undefined));
+      }
+      const isReply = parentId !== null;
+      return renderPublic(
+        c,
+        chrome,
+        {
+          title: isReply ? "Cevabın bana ulaştı" : "Yorumun bana ulaştı",
+          path: commentFormPath(questionId),
+          nav: "questions",
+          noindex: true,
+        },
+        <CommentDonePage
+          config={c.var.config}
+          afterSubmitMd={chrome.settings.qa.commentAfterSubmitMd}
+          token={result.token}
+          excerpt={result.excerpt}
+          createdAt={result.createdAt}
+          isReply={isReply}
+          questionPath={target ? questionPath(target.question) : null}
+          repeated={result.kind === "repeated"}
+        />,
+        { status: result.kind === "created" ? 201 : 200, headers: TRACK_HEADERS },
+      );
+    }
+  }
+});
+
+publicRoutes.get("/yorum-takip", async (c) => {
+  const chrome = await loadChrome(c);
+  return renderPublic(
+    c,
+    chrome,
+    { title: "Yorum takibi", path: "/yorum-takip", noindex: true },
+    <CommentTrackFormPage />,
+    { headers: TRACK_HEADERS },
+  );
+});
+
+publicRoutes.post("/yorum-takip", async (c) => {
+  const form = await readForm(c, TRACK_BODY_LIMIT);
+  const raw = formText(form, "takip");
+  const chrome = await loadChrome(c);
+  const token = parseTrackingInput(raw);
+  const tracked = token ? await findCommentByToken(c.env, c.var.config, token) : null;
+  if (!token || !tracked) {
+    return renderPublic(
+      c,
+      chrome,
+      { title: "Yorum takibi", path: "/yorum-takip", noindex: true },
+      <CommentTrackFormPage
+        value={raw.slice(0, 300)}
+        error={
+          raw.includes("/soru-takip")
+            ? "Bu bir soru takip bağlantısı. Sorunu soru takibi sayfasından açabilirsin."
+            : "Bu bağlantıyla eşleşen bir yorum bulamadım. Bağlantıyı eksiksiz kopyaladığından emin ol; yorum silinmiş de olabilir."
+        }
+      />,
+      { status: 404, headers: TRACK_HEADERS },
+    );
+  }
+  return renderPublic(
+    c,
+    chrome,
+    { title: tracked.isReply ? "Cevabının durumu" : "Yorumunun durumu", path: "/yorum-takip", noindex: true },
+    <CommentTrackResultPage
+      teacherName={chrome.settings.site.name}
+      labels={threadLabels(chrome.settings)}
+      token={token}
+      tracked={tracked}
+    />,
+    { headers: TRACK_HEADERS },
+  );
+});
+
+publicRoutes.post("/yorum-takip/sil", async (c) => {
+  const form = await readForm(c, TRACK_BODY_LIMIT);
+  const token = parseTrackingInput(formText(form, "takip"));
+  if (!token) throw new HttpError(400, "Takip bağlantısı geçersiz.");
+  if (!formChecked(form, "silme_onayi")) throw new HttpError(400, "Silmek için onay kutusunu işaretlemelisin.");
+  const result = await deleteCommentByToken(c.env, token);
+  if (!result.deleted)
+    throw new HttpError(404, "Bu bağlantıyla eşleşen bir yorum bulunamadı; daha önce silinmiş olabilir.");
+  if (result.path) {
+    c.executionCtx.waitUntil(purgePages(c.var.config.origin, [result.path]).catch(() => undefined));
+  }
+  const chrome = await loadChrome(c);
+  return renderPublic(
+    c,
+    chrome,
+    { title: result.isReply ? "Cevabın silindi" : "Yorumun silindi", path: "/yorum-takip", noindex: true },
+    <CommentDeletedPage token={token} isReply={result.isReply} />,
+    { headers: TRACK_HEADERS },
+  );
 });
 
 // ---------------------------------------------------------------------------------------------------
@@ -772,7 +1044,11 @@ publicRoutes.post("/soru-takip", async (c) => {
       { title: "Soru takibi", path: "/soru-takip", noindex: true },
       <TrackFormPage
         value={raw.slice(0, 300)}
-        error="Bu bağlantıyla eşleşen bir soru bulamadım. Bağlantıyı eksiksiz kopyaladığından emin ol; soru silinmiş de olabilir."
+        error={
+          raw.includes("/yorum-takip")
+            ? "Bu bir yorum takip bağlantısı. Yorumunu yorum takibi sayfasından açabilirsin."
+            : "Bu bağlantıyla eşleşen bir soru bulamadım. Bağlantıyı eksiksiz kopyaladığından emin ol; soru silinmiş de olabilir."
+        }
       />,
       { status: 404, headers: TRACK_HEADERS },
     );

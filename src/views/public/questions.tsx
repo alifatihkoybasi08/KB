@@ -3,11 +3,13 @@ import type { Exam, QuestionDetail, QuestionSummary, Topic } from "../../data/pu
 import { formatClock, formatDate, formatNumber } from "../../lib/format.ts";
 import { excerpt } from "../../shared/text.ts";
 import { Icon } from "../icon.tsx";
+import { type CommentsData, CommentsSection } from "./comments.tsx";
 import {
   Breadcrumb,
   bookPath,
   EmptyState,
   FilterChips,
+  initial,
   Markdown,
   PageHead,
   Pagination,
@@ -18,6 +20,7 @@ import {
   QuestionTags,
   QuestionVotes,
   SectionHead,
+  teacherInitials,
 } from "./components.tsx";
 
 export interface ThreadImage {
@@ -45,10 +48,6 @@ export interface ThreadData {
   } | null;
   /** Videonun ve ses kaydının başlıkları (Sayfa metinleri → Soru-Cevap). */
   labels: { video: string; audio: string };
-}
-
-function initial(name: string): string {
-  return name.trim().charAt(0).toLocaleUpperCase("tr") || "?";
 }
 
 function ImageGrid(props: { images: ThreadImage[]; label: string }) {
@@ -101,12 +100,7 @@ export function QaThread(props: { config: AppConfig; teacherName: string; thread
         <article class="qa-bubble qa-bubble--answer" aria-label="Cevap">
           <div class="qa-bubble__who">
             <span class="avatar" aria-hidden="true">
-              {props.teacherName
-                .split(/\s+/)
-                .map((part) => part.charAt(0))
-                .join("")
-                .slice(0, 2)
-                .toLocaleUpperCase("tr")}
+              {teacherInitials(props.teacherName)}
             </span>
             <div>
               <strong>{props.teacherName}</strong>
@@ -290,6 +284,8 @@ export function QuestionPage(props: {
   cardMeta: QuestionCardMeta;
   question: QuestionDetail;
   thread: ThreadData;
+  /** Cevabın altındaki yorumlar. */
+  comments: CommentsData;
   related: QuestionSummary[];
 }) {
   const { question } = props;
@@ -310,6 +306,7 @@ export function QuestionPage(props: {
           </div>
           <QaThread config={props.config} teacherName={props.teacherName} thread={props.thread} />
           <QuestionVotes question={question} />
+          <CommentsSection teacherName={props.teacherName} data={props.comments} />
           <div class="band__center question-cta">
             <p>Senin de takıldığın bir soru mu var?</p>
             <a class="button" href="/soru-sor">

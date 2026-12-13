@@ -120,6 +120,44 @@ export function discardImageFilesStatements(
 }
 
 /**
+ * comment_images satırlarının dosyalarını (yorum fotoğrafları, UPLOADS'ta) hemen silinecek diye işaretleyen sorgu;
+ * satırları silen sorgudan ÖNCE, aynı toplu işlemde çalıştırılır. `where`, comment_images üzerinde bir koşuldur
+ * (ör. "comment_id = ?").
+ */
+export function discardCommentImageFilesStatements(
+  db: D1Database,
+  where: SqlGuard,
+  nowMs = Date.now(),
+): D1PreparedStatement[] {
+  return [
+    db
+      .prepare(
+        `INSERT INTO storage_trash (bucket, key, not_before)
+         SELECT 'uploads', upload_key, ? FROM comment_images WHERE (${where.sql})
+         ${ON_CONFLICT} RETURNING bucket, key`,
+      )
+      .bind(nowIso(nowMs), ...where.params),
+  ];
+}
+
+/**
+ * Yorumların bütün dosyaları: fotoğrafları ve hocanın cevaplarındaki videolar, kapaklar ve ses kayıtları. `comments`,
+ * question_comments'tan kimlik seçen bir sorgudur (ör. "SELECT id FROM question_comments WHERE question_id = ?").
+ */
+export function discardCommentFilesStatements(
+  db: D1Database,
+  comments: SqlGuard,
+  nowMs = Date.now(),
+): D1PreparedStatement[] {
+  const where = { sql: `comment_id IN (${comments.sql})`, params: comments.params };
+  return [
+    ...discardCommentImageFilesStatements(db, where, nowMs),
+    ...discardVideoFilesStatements(db, where, nowMs),
+    ...discardAudioFilesStatements(db, where, nowMs),
+  ];
+}
+
+/**
  * answer_videos satırlarının dosyalarını (video ve kapak, UPLOADS'ta) hemen silinecek diye işaretleyen sorgular;
  * satırları silen sorgudan ÖNCE, aynı toplu işlemde çalıştırılır. `where`, answer_videos üzerinde bir koşuldur.
  */

@@ -1,8 +1,12 @@
 // Form alanı sınırları. Sunucu doğrulaması ve tarayıcıdaki maxlength/uyarılar aynı değerleri kullanır.
+
+/** Bir sorunun en uzun metni (karakter). Yorumun sınırı bundan türetilir. */
+const QUESTION_BODY_MAX = 2000;
+
 export const LIMITS = {
   question: {
     bodyMin: 10,
-    bodyMax: 2000,
+    bodyMax: QUESTION_BODY_MAX,
     nicknameMin: 2,
     nicknameMax: 30,
     bookPageMax: 60,
@@ -16,6 +20,19 @@ export const LIMITS = {
     bodyMax: 10_000,
     imagesMax: 3,
     rejectionMax: 500,
+  },
+  /**
+   * Cevaplara yorum ve yorumlara cevap. Depo sahibinin kararları (13 Aralık 2026): bir yorum en çok sorunun yarısı
+   * kadar uzun olabilir ve en çok bir fotoğraf eklenir. Göç 0010'daki CHECK ile aynı (1000 karakter).
+   */
+  comment: {
+    bodyMin: 2,
+    bodyMax: QUESTION_BODY_MAX / 2,
+    nicknameMin: 2,
+    nicknameMax: 30,
+    imagesMax: 1,
+    /** Onay bekleyen (gönderildiği günden) ve yayınlanmayan (karardan) yorumlar bu kadar gün sonra silinir; KVKK metni bölüm 6. */
+    retentionDays: 90,
   },
   contact: {
     nameMin: 2,
@@ -68,4 +85,4 @@ export const LIMITS = {
 } as const;
 
 /** KVKK aydınlatma metni sürümü: metin değiştiğinde artırılır ve her kayıtta saklanır. */
-export const CONSENT_VERSION = "2026-12-10";
+export const CONSENT_VERSION = "2026-12-13";

@@ -12,7 +12,9 @@ Türkçe öğretmeni Kadir Başar'ın kişisel sitesi. ALES ve DGS'ye hazırlana
   biçimine çevrilip (video 720p) sitenin kendi deposunda saklanır (en çok 10 dakika; panel depodaki boş yeri gösterir).
   Soru kartında soranın ve cevaplayanın adı, günler ve cevabın türü görünür. Öğrenci sorusunu kendisine verilen takip
   bağlantısından izler. Ziyaretçiler yayındaki soruları beğenir ya da beğenmez; sayılar ve beğenme oranı sorunun
-  altında görünür.
+  altında görünür. Ziyaretçiler cevaba yorum, yorumlara da cevap yazar (yazı ve bir fotoğraf, takma adla); her biri
+  hocanın onayıyla yayınlanır, yazan kişi takip bağlantısından izler. Hoca yorumlara yazıyla ve bir dosyayla cevap
+  verir.
 - **Canlı yayın:** hoca YouTube'da "Liste dışı" açtığı yayını panelden planlar; ana sayfada geri sayım penceresi
   açılır, öğrenciler yayını sitede izler. Yayının başladığı ve bittiği YouTube'dan kendiliğinden öğrenilir.
   Yayın sayfasında site içi sohbet vardır: öğrenciler takma adla katılır; sohbet kapalı, yalnız yönetici, yönetici
@@ -107,8 +109,8 @@ src/
   app.tsx           Ara katmanlar, rotalar, hata yönetimi
   config.ts         Ortam değişkenlerinin doğrulanması (eksik/hatalıysa site çalışmayı reddeder)
   routes/           Herkese açık sayfalar ve yönetim paneli rotaları
-  services/         İş kuralları: soru gönderme, cevaplama, oylar, Kendini Dene cevabı, canlı yayının durumu,
-                    soru setlerinin sırayla verilmesi, sohbet odalarının uyarılması, bakım
+  services/         İş kuralları: soru gönderme, cevaplama, oylar, yorumlar ve onayları, Kendini Dene cevabı,
+                    canlı yayının durumu, soru setlerinin sırayla verilmesi, sohbet odalarının uyarılması, bakım
   chat/             Canlı sohbet odası (Durable Object, WebSocket); canlı sorunun cevapları, sonucu ve süreli soru
                     setinin zamanlayıcısı da burada
   lib/              Altyapı: veritabanı, depo, e-posta, şifreleme, CSRF, Turnstile, Access, TOTP, görseller
