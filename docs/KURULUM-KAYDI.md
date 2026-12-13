@@ -455,9 +455,9 @@ panelden girilmiş gibidir: her biri için **İşlem kaydı**'nda bir "Kayıt ek
   - **İki adımlı doğrulama:** aynı anda gönderilen çok sayıda yanlış kod beş deneme sınırını aşabiliyordu (yerelde 20
     eşzamanlı kodun hepsi denendi). Deneme hakkı artık kod denetlenmeden önce ayrılır; ilk kurulumdaki kod da aynı
     kurala bağlı. Canlıda başarısız deneme ya da kilitli hesap yoktu.
-  - **Soru fotoğrafları:** yayından kalkan ya da silinen soru fotoğrafı kenar önbelleğinde günlerce açık kalıyordu
-    (canlıda yayındaki fotoğrafın kopyası yaklaşık 4 günlüktü). Artık kenar önbelleğine yazılmaz, tarayıcıda en çok bir
-    saat kalır.
+  - **Soru fotoğrafları:** yayından kalkan ya da silinen soru fotoğrafı kenar önbelleğinde günlerce açık kalabiliyordu
+    (`/medya` görselleri bir yıllık önbellekteydi; canlıda bir video kapağının kopyası yaklaşık 4 günlüktü). Artık soru
+    ve çözüm fotoğrafları kenar önbelleğine yazılmaz, tarayıcıda en çok bir saat kalır.
   - **Günlük sınırlar:** soru ve yorum sınırları satırların kendisinden sayıldığı için takip bağlantısıyla silinen
     gönderim sınırdan düşüyordu. Sınırlar artık gönderim kaydından sayılır (göç `0011`); soru ve yorum satırlarına cihaz
     ve bağlantı özeti yazılmaz.
