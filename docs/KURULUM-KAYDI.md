@@ -400,13 +400,42 @@ panelden girilmiş gibidir: her biri için **İşlem kaydı**'nda bir "Kayıt ek
     Cevap dosyaları sayfası Access girişine yönleniyor. Yükleme ve tarayıcıda kayıt canlıda denenmedi (panel bu
     oturumdan canlıda açılamıyor); yerelde masaüstü ve telefon boyutunda denetlendi (tarayıcı testleri dahil). Gerçek
     telefonda denenmesi Sonraya kalanlar'da.
+- **Cevaplara yorum (13 Aralık 2026 16.52, `93e73f8`, derleme `9aa7cdbb`):** ziyaretçiler yayındaki bir sorunun cevabına
+  üye olmadan yorum, yorumlara da cevap yazar (iki düzey; cevaba cevap yazılmaz). Yorumda yazı (en çok 1000 karakter),
+  en çok bir fotoğraf ve takma ad olur. Her yorum ve cevap hocanın onayıyla yayınlanır; yazan kişi takip bağlantısıyla
+  izler ve kendisi silebilir. Hoca yorumlara yazıyla ve bir dosyayla (video ya da ses kaydı) cevap verir. Panelde
+  **Öğrenciler → Yorumlar**; ayarlar **Ayarlar → Yorumlar**'da (form açık, günde cihaz başına 5, bağlantı başına 30
+  yorum, yeni yorumda e-posta), yazılar **Sayfa metinleri → Soru-Cevap**'ta (depo sahibinin kararları, 13 Aralık).
+  - **Göç (16.51):** `0010_yorumlar.sql` canlı veritabanına koddan önce uygulandı; `question_comments` ve
+    `comment_images` tabloları, cevap dosyalarının ve giden postanın yeni `comment_id` sütunları ve dizinleri
+    denetlendi, yeni tablolar boş.
+  - **Canlı veritabanı:** Yorumlar ayarı ve Soru-Cevap metinlerinin yeni alanları kayıtlı değil; eksik alanlar
+    varsayılanla dolar (yorum formu açık, sınırlar 5 ve 30, e-posta açık, yazılar koddaki gibi).
+  - **Ayarlar:** yeni bağ, gizli değer ya da ortam değişkeni yok; R2 kovaları herkese kapalı kaldı, Workers Paid'e
+    geçilmedi. Yorum fotoğrafları kapalı `kadirbasar-uploads` kovasında durur; Worker yalnız yorum, sorusu ve (cevapsa)
+    bağlı olduğu yorum yayındayken herkese sunar.
+  - **KVKK (16.52):** canlıdaki metne yorum paragrafları eklendi: toplanan veri (yorum metni, takma ad, fotoğraf;
+    cihaz ve bağlantı özeti 30 gün), amaç ve hukuki sebep (inceleme ve cevap için meşru menfaat, yayın için açık rıza;
+    formda onay kutusu var), saklama (onay bekleyen ve yayınlanmayan yorumlar 90 gün), tarayıcıdaki takip kaydı ve
+    başvuru. Son güncelleme tarihi 13 Aralık 2026. Başvuru adresi canlıdaki gibi kaldı, metnin geri kalanı koddaki
+    varsayılanla aynı. Panelden kaydedilmiş gibi yazıldı: sürüm koşullu ve **İşlem kaydı**'nda "kurulum" adıyla.
+  - **Gönderim:** canlıda süren ya da planlı yayın yoktu.
+  - **Denetim (16.53):** ana sayfa, Soru-Cevap, bir soru sayfası, yorum formu, yorum takibi ve KVKK sayfası gerçek
+    tarayıcıda masaüstü (1440) ve telefon (412) boyutunda açıldı: hepsi 200, yeni derlemenin stil dosyası yükleniyor,
+    yatay taşma yok. Soru sayfasında Yorumlar bölümü, **Yorum yaz** düğmesi ve "Henüz yorum yok." görünüyor. Yorum formu
+    ve takip sayfası arama motorlarına kapalı ve önbelleğe alınmıyor (`noindex`, `no-store`); KVKK sayfası yeni metni ve
+    tarihi gösteriyor. Konsol hatası yalnız Claude'un bulut ortamının engellediği istatistik ve Turnstile adresleri.
+    Canlıda henüz yorum yok: `/yorum-gorseli/999999` 404, bozuk imzalı adres 403. Panelin yorum adresleri Access
+    girişine yönleniyor. Yorum gönderme ve onay canlıda denenmedi (Turnstile bu ortamdan çözülemiyor, panel bu oturumdan
+    canlıda açılamıyor); yerelde masaüstü ve telefon boyutunda denetlendi (tarayıcı testleri dahil). Gerçek telefonda
+    denenmesi Sonraya kalanlar'da.
 - **Önizleme güncellenmedi:** aşağıda Kapanışta yapılacaklar.
 
 ## Diğer kayıtlar (gizli değil)
 
 - **D1:** `kadirbasar` (`d1b4ebf9-c6a8-4a3b-b015-812781c5f735`). Göçler: 0001–0003 8 Aralık 2026'da, 0004 10 Aralık
   02.30'da, 0005 10 Aralık 15.42'de, 0006 10 Aralık 19.42'de, 0007 12 Aralık 13.00'te, 0008 12 Aralık
-  21.53'te, 0009 13 Aralık 03.52'de uygulandı.
+  21.53'te, 0009 13 Aralık 03.52'de, 0010 13 Aralık 16.51'de uygulandı.
 - **Durable Object:** `kadirbasar-production_ChatRoom` (sınıf `ChatRoom`, SQLite depolamalı, göç etiketi `v1`). Canlı
   sohbetin odaları; 9 Aralık 2026 20.46'daki yayınla kuruldu.
 - **R2:** `kadirbasar-uploads`, `kadirbasar-media`. Herkese kapalı; r2.dev adresi ve özel alan adı yok.
