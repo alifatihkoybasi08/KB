@@ -38,7 +38,7 @@ import { questionRunRoutes } from "./admin/question-runs.tsx";
 import { questionRoutes } from "./admin/questions.tsx";
 import { ADMIN_BODY_LIMIT, type AdminCtx, adminForm, safeNext, text } from "./admin/support.tsx";
 import { systemRoutes } from "./admin/system.tsx";
-import { videoRoutes } from "./admin/videos.tsx";
+import { audioRoutes, videoRoutes } from "./admin/videos.tsx";
 
 export const adminRoutes = new Hono<AppEnv>();
 
@@ -75,7 +75,7 @@ adminRoutes.use("*", async (c, next) => {
   }
   c.set("admin", session);
   if (c.req.method === "PUT") {
-    // Video parçası gibi ham gövdeli yüklemeler (src/routes/admin/videos.tsx): gövde form değildir, okunmaz;
+    // Video ve ses parçası gibi ham gövdeli yüklemeler (src/routes/admin/videos.tsx): gövde form değildir, okunmaz;
     // belirteç başlıkta gelir.
     if (!(await verifyCsrfToken(c.var.config.hashSecret, session.sessionId, c.req.header("X-CSRF-Token")))) {
       throw new HttpError(403, "Güvenlik belirteci geçersiz. Sayfayı yenileyip tekrar deneyin.");
@@ -278,4 +278,5 @@ adminRoutes.route("/icerik", questionRunRoutes);
 adminRoutes.route("/icerik", contentRoutes);
 adminRoutes.route("/canli-sohbet", chatAdminRoutes);
 adminRoutes.route("/videolar", videoRoutes);
+adminRoutes.route("/sesler", audioRoutes);
 adminRoutes.route("/", systemRoutes);

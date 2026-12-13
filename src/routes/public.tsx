@@ -35,7 +35,7 @@ import { HttpError } from "../lib/http.ts";
 import { markdownToText } from "../lib/markdown.ts";
 import { mediaUrl } from "../lib/media.ts";
 import { purgePages } from "../lib/page-cache.ts";
-import { answerVideoPath } from "../lib/videos.ts";
+import { answerMediaPath } from "../lib/videos.ts";
 import { submitContact } from "../services/contact.ts";
 import {
   deleteQuestionByToken,
@@ -60,7 +60,7 @@ import {
   TrackResultPage,
 } from "../views/public/ask.tsx";
 import { BookPage, BooksPage } from "../views/public/books.tsx";
-import { askerName, bookPath, questionPath, videoPath } from "../views/public/components.tsx";
+import { askerName, bookPath, questionCardMeta, questionPath, videoPath } from "../views/public/components.tsx";
 import { HomePage } from "../views/public/home.tsx";
 import { absoluteUrl, type Chrome } from "../views/public/layout.tsx";
 import { LiveNote, LivePopup } from "../views/public/live.tsx";
@@ -289,6 +289,7 @@ publicRoutes.get("/yayinlar/:slug{[a-z0-9-]+}", async (c) => {
     },
     <BookPage
       config={config}
+      cardMeta={questionCardMeta(settings)}
       book={book}
       exams={exams}
       questions={questions.items}
@@ -420,6 +421,7 @@ publicRoutes.get("/sorular", async (c) => {
       noindex: Boolean(search || exam || topic),
     },
     <QuestionsPage
+      cardMeta={questionCardMeta(chrome.settings)}
       questions={result.items}
       total={result.total}
       page={page}
@@ -432,8 +434,14 @@ publicRoutes.get("/sorular", async (c) => {
   );
 });
 
+/** Soru sayfasında videonun ve ses kaydının başlıkları (Sayfa metinleri → Soru-Cevap). */
+function threadLabels(settings: Chrome["settings"]): ThreadData["labels"] {
+  return { video: settings.qa.videoLabel, audio: settings.qa.audioLabel };
+}
+
 function publicThread(
   config: Chrome["config"],
+  settings: Chrome["settings"],
   question: Awaited<ReturnType<typeof getPublishedQuestion>>,
 ): ThreadData {
   if (!question) throw new Error("unreachable");
@@ -445,7 +453,8 @@ function publicThread(
   });
   return {
     askerName: askerName(q),
-    askedAt: q.published_at,
+    // Sorulduğu gün; hoca panelden gizleyebilir (Ayarlar → Soru alma).
+    askedAt: settings.questions.showAskedDate ? q.created_at : null,
     body: q.public_body,
     questionImages: images.filter((image) => image.kind === "question").map(toImage),
     book: q.book_title ? { slug: q.book_slug, title: q.book_title, page: q.book_page } : null,
@@ -456,7 +465,7 @@ function publicThread(
       video: q.answer_youtube_id
         ? {
             youtubeId: q.answer_youtube_id,
-            title: q.answer_video_title ?? "Videolu anlatım",
+            title: q.answer_video_title ?? settings.qa.videoLabel,
             thumbnailKey: q.answer_video_thumb,
             start: q.answer_video_start,
           }
@@ -464,13 +473,15 @@ function publicThread(
       upload:
         q.upload_video_id !== null
           ? {
-              src: answerVideoPath(q.upload_video_id, "video"),
-              poster: q.upload_video_poster ? answerVideoPath(q.upload_video_id, "poster") : null,
+              src: answerMediaPath(q.upload_video_id, "video"),
+              poster: q.upload_video_poster ? answerMediaPath(q.upload_video_id, "poster") : null,
               width: q.upload_video_width ?? 1280,
               height: q.upload_video_height ?? 720,
             }
           : null,
+      audio: q.upload_audio_id !== null ? { src: answerMediaPath(q.upload_audio_id, "audio") } : null,
     },
+    labels: threadLabels(settings),
   };
 }
 
@@ -527,8 +538,9 @@ publicRoutes.get("/sorular/:ref{[0-9]+(?:-[a-z0-9-]+)?}", async (c) => {
     <QuestionPage
       config={config}
       teacherName={settings.site.name}
+      cardMeta={questionCardMeta(settings)}
       question={question}
-      thread={publicThread(config, found)}
+      thread={publicThread(config, settings, found)}
       related={related.items}
     />,
     { cacheable: true },
@@ -711,7 +723,7 @@ publicRoutes.get("/soru-takip", async (c) => {
   });
 });
 
-function trackThread(question: TrackedQuestion): ThreadData {
+function trackThread(question: TrackedQuestion, settings: Chrome["settings"]): ThreadData {
   const toImage = (image: TrackedQuestion["images"][number]) => ({
     src: image.src,
     width: image.width,
@@ -734,14 +746,16 @@ function trackThread(question: TrackedQuestion): ThreadData {
           video: question.video_youtube_id
             ? {
                 youtubeId: question.video_youtube_id,
-                title: question.video_title ?? "Videolu anlatım",
+                title: question.video_title ?? settings.qa.videoLabel,
                 thumbnailKey: question.video_thumb,
                 start: question.answer_video_start,
               }
             : null,
           upload: question.upload,
+          audio: question.audio,
         }
       : null,
+    labels: threadLabels(settings),
   };
 }
 
@@ -776,7 +790,7 @@ publicRoutes.post("/soru-takip", async (c) => {
       createdAt={question.created_at}
       rejectionReason={question.rejection_reason}
       publicPath={question.status === "published" ? questionPath(question) : null}
-      thread={trackThread(question)}
+      thread={trackThread(question, chrome.settings)}
     />,
     { headers: TRACK_HEADERS },
   );

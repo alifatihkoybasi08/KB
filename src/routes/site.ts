@@ -5,7 +5,13 @@ import { ASSETS } from "../generated/assets.ts";
 import { HttpError } from "../lib/http.ts";
 import { serveMedia, serveUpload, verifyImageSignature } from "../lib/media.ts";
 import { loadSettings } from "../lib/settings.ts";
-import { findServableVideo, serveVideoFile, type VideoFile, verifyVideoSignature } from "../lib/videos.ts";
+import {
+  findServableAudio,
+  findServableVideo,
+  serveAudioFile,
+  serveVideoFile,
+  verifyMediaSignature,
+} from "../lib/videos.ts";
 import { WEB_MANIFEST_PATH, WEB_MANIFEST_TYPE, webManifest } from "../lib/web-manifest.ts";
 import { statusesForTokens } from "../services/questions.ts";
 import { LIVE_PATH } from "../shared/live.ts";
@@ -31,26 +37,37 @@ siteRoutes.get("/gorsel/:id{[0-9]{1,12}}", async (c) => {
   return serveUpload(c, row.upload_key);
 });
 
-// Cevap videoları (src/lib/videos.ts): soru yayındaysa herkese, değilse yalnız imzalı adresle (takip sayfası, panel).
-async function videoFile(c: Context<AppEnv>, file: VideoFile): Promise<Response> {
-  const id = Number(c.req.param("id"));
+// Cevap videoları ve ses kayıtları (src/lib/videos.ts): soru yayındaysa herkese, değilse yalnız imzalı adresle (takip
+// sayfası, panel).
+const EXPIRED_LINK = "Bağlantının süresi dolmuş. Sayfayı yenileyip tekrar deneyin.";
+
+/** İmzalı adresle mi gelindi? İmza geçersizse 403; imza yoksa false (yalnız yayındaki sorunun dosyası sunulur). */
+async function signedRequest(c: Context<AppEnv>, file: "video" | "poster" | "audio", id: number): Promise<boolean> {
   const expires = c.req.query("e");
   const signature = c.req.query("s");
-  if (expires !== undefined || signature !== undefined) {
-    if (!(await verifyVideoSignature(c.var.config, id, expires, signature))) {
-      throw new HttpError(403, "Bağlantının süresi dolmuş. Sayfayı yenileyip tekrar deneyin.");
-    }
-    const video = await findServableVideo(c.env.DB, id);
-    if (!video) throw new HttpError(404);
-    return serveVideoFile(c, video, file, false);
-  }
+  if (expires === undefined && signature === undefined) return false;
+  if (!(await verifyMediaSignature(c.var.config, file, id, expires, signature))) throw new HttpError(403, EXPIRED_LINK);
+  return true;
+}
+
+async function videoFile(c: Context<AppEnv>, file: "video" | "poster"): Promise<Response> {
+  const id = Number(c.req.param("id"));
+  const signed = await signedRequest(c, file, id);
   const video = await findServableVideo(c.env.DB, id);
-  if (video?.question_status !== "published") throw new HttpError(404);
-  return serveVideoFile(c, video, file, true);
+  if (!video || (!signed && video.question_status !== "published")) throw new HttpError(404);
+  return serveVideoFile(c, video, file, !signed);
 }
 
 siteRoutes.get("/video/:id{[0-9]{1,12}}", (c) => videoFile(c, "video"));
 siteRoutes.get("/video/:id{[0-9]{1,12}}/kapak", (c) => videoFile(c, "poster"));
+
+siteRoutes.get("/ses/:id{[0-9]{1,12}}", async (c) => {
+  const id = Number(c.req.param("id"));
+  const signed = await signedRequest(c, "audio", id);
+  const audio = await findServableAudio(c.env.DB, id);
+  if (!audio || (!signed && audio.question_status !== "published")) throw new HttpError(404);
+  return serveAudioFile(c, audio, !signed);
+});
 
 const MAX_TOKENS = 30;
 

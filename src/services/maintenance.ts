@@ -9,29 +9,29 @@
 //     sitenin günlük cevap sayaçları (ağınki IP özetiyle; yalnız günlük sınır için) gün bitince silinir.
 //   * Bildirim e-postası (şifreli): cevap verildiğinde silinir; unutulan kalırsa 365 gün sonra boşaltılır.
 //   * Giden e-posta kayıtları 30 gün, süresi dolan oturumlar hemen, işlem kaydı 2 yıl sonra silinir.
-//   * Silinen soruların fotoğrafları ve cevap videoları aynı işlemde "silinecek" diye işaretlenir; depodan kuyruk
-//     görevi siler.
+//   * Silinen soruların fotoğrafları ve cevap dosyaları (video, ses kaydı) aynı işlemde "silinecek" diye işaretlenir;
+//     depodan kuyruk görevi siler.
 import type { Bindings } from "../bindings.ts";
 import { addDays, nowIso } from "../lib/db.ts";
 import { loadSettings } from "../lib/settings.ts";
-import { discardImageFilesStatements, discardVideoFilesStatements } from "../lib/storage.ts";
+import { discardAnswerMediaStatements, discardImageFilesStatements } from "../lib/storage.ts";
 import { quizDay } from "./quiz.ts";
 
 const BATCH = 200;
 
 /**
- * Koşula uyan soruları (en çok BATCH tane) fotoğrafları ve cevap videolarıyla siler ve silinen soru sayısını döner.
+ * Koşula uyan soruları (en çok BATCH tane) fotoğrafları ve cevap dosyalarıyla siler ve silinen soru sayısını döner.
  * Silinecek sorular toplu işlemin içinde seçilir: bütün sorgular aynı kümeyi görür ve seçimden sonra cevaplanan bir
  * soru silinmez. Dosyalar aynı işlemde "silinecek" diye işaretlenir; depodan kuyruk görevi siler (lib/storage.ts).
- * (Cevaplanmadan bırakılan ya da reddedilen soruya hoca video yüklemiş olabilir.) O anda süren bir video yüklemesi
- * varsa yarım kalan parçalarını R2 yedi gün içinde kendisi siler (lib/videos.ts).
+ * (Cevaplanmadan bırakılan ya da reddedilen soruya hoca video ya da ses kaydı yüklemiş olabilir.) O anda süren bir
+ * yükleme varsa yarım kalan parçalarını R2 yedi gün içinde kendisi siler (lib/videos.ts).
  */
 async function deleteQuestions(env: Bindings, where: string, params: (string | number)[]): Promise<number> {
   const db = env.DB;
   const target = `SELECT id FROM questions WHERE ${where} ORDER BY id LIMIT ${BATCH}`;
   const results = await db.batch([
     ...discardImageFilesStatements(db, { sql: `question_id IN (${target})`, params }, "all"),
-    ...discardVideoFilesStatements(db, { sql: `question_id IN (${target})`, params }),
+    ...discardAnswerMediaStatements(db, { sql: `question_id IN (${target})`, params }),
     db.prepare(`DELETE FROM email_outbox WHERE question_id IN (${target})`).bind(...params),
     // RETURNING ile sayılır: D1'in "changes" değeri zincirleme silinen fotoğraf satırlarını da sayabilir.
     db.prepare(`DELETE FROM questions WHERE id IN (${target}) RETURNING id`).bind(...params),

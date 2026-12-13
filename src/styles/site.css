@@ -1348,13 +1348,20 @@ p {
 .qa-card__footer {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-end;
   justify-content: space-between;
   gap: 8px;
   margin-top: auto;
   padding-top: 6px;
   color: var(--muted);
   font-size: 0.9rem;
+}
+
+/* Kartın alt satırları: üstte soru (soran, gün), altta cevap (cevaplayan, gün, cevabın türü). */
+.qa-card__meta {
+  display: grid;
+  gap: 2px;
+  margin: 0;
 }
 
 /* ---------- Soru oyları (beğen / beğenme) ---------- */
@@ -1573,6 +1580,12 @@ p {
   max-height: 80vh;
   border-radius: var(--radius);
   background: var(--ink-deep);
+}
+
+/* Hocanın ses kaydı: tarayıcının oynatıcısı, cevabın genişliğinde. */
+.qa-audio__file {
+  display: block;
+  width: 100%;
 }
 
 .question-head {

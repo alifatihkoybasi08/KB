@@ -52,6 +52,8 @@ export const SETTINGS_SCHEMAS = {
     perDevicePerDay: z.number().int().min(1).max(50),
     perIpPerDay: z.number().int().min(1).max(500),
     notifyTeacher: z.boolean(),
+    /** Soru kartlarında ve soru sayfasında sorunun sorulduğu gün görünsün mü (cevap tarihi her zaman görünür). */
+    showAskedDate: z.boolean(),
   }),
   contactForm: z.object({
     open: z.boolean(),
@@ -187,6 +189,18 @@ export const SETTINGS_SCHEMAS = {
     ungradedCountLabel: text(30).min(1),
     reviewTitle: text(60).min(1),
   }),
+  /** Soru-Cevap kartlarındaki ve soru sayfasındaki yazılar. */
+  qa: z.object({
+    /** Kartta fotoğraflı sorunun etiketi. */
+    photoLabel: text(30).min(1),
+    /** Kartın cevap satırındaki cevap türleri. */
+    answeredLabel: text(40).min(1),
+    audioAnsweredLabel: text(40).min(1),
+    videoAnsweredLabel: text(40).min(1),
+    /** Soru sayfasında cevabın ses kaydının ve videosunun başlığı. */
+    audioLabel: text(40).min(1),
+    videoLabel: text(40).min(1),
+  }),
 } as const;
 
 export type SettingsKey = keyof typeof SETTINGS_SCHEMAS;
@@ -253,6 +267,7 @@ export const DEFAULT_SETTINGS: Settings = {
     perDevicePerDay: 3,
     perIpPerDay: 10,
     notifyTeacher: true,
+    showAskedDate: true,
   },
   contactForm: {
     open: true,
@@ -382,6 +397,14 @@ export const DEFAULT_SETTINGS: Settings = {
     netLabel: "Net",
     ungradedCountLabel: "Değerlendirilmeyen",
     reviewTitle: "Cevapların",
+  },
+  qa: {
+    photoLabel: "Fotoğraflı",
+    answeredLabel: "Cevaplandı",
+    audioAnsweredLabel: "Sesli Cevaplandı",
+    videoAnsweredLabel: "Videolu Cevaplandı",
+    audioLabel: "Sesli anlatım",
+    videoLabel: "Videolu anlatım",
   },
 };
 

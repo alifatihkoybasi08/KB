@@ -39,9 +39,9 @@ export async function waitForFormDelay(openedAt: number): Promise<void> {
 /**
  * Öğrenci gibi soru gönderir; takip bağlantısını döner.
  *
- * Sunucu aynı bağlantıdan (IP) günde en çok 10 soru kabul eder (varsayılan ayar; silinen sorular sayılmaz) ve bütün
- * testler 127.0.0.1'den gelir. Testler bu sınırı tam dolduruyor (iki projede 5'er soru): yeni bir test soru
- * sordurursa son testler "çok sayıda soru gönderildi" ile düşer. Yeni test var olan bir testin sorusunu kullanmalı.
+ * Bütün testler 127.0.0.1'den gelir. Varsayılan "aynı bağlantıdan günde 10 soru" sınırı testlerin toplamına yetmediği
+ * için test sunucusu bu sınırı 500'e çıkarır (scripts/e2e-server.mjs). Cihaz sınırı (günde 3) çereze bağlıdır; her
+ * test kendi tarayıcı bağlamıyla geldiği için ona takılmaz, ama bir bağlamdan 3'ten çok soru sorulamaz.
  */
 export async function askQuestion(page: Page, text: string, options: { photo?: boolean } = {}): Promise<string> {
   await page.goto("/soru-sor");

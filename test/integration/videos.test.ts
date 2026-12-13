@@ -1,201 +1,43 @@
 // Cevap videoları (5. aşama): panelden parça parça yükleme, güvenlik denetimleri, depo sınırı, sitede ve takip
 // sayfasında sunma (Range), silme, soru silinince temizlik ve yarıda kalan yüklemelerin bakım göreviyle silinmesi.
+// Ses kayıtları ve bir soruya bir dosya kuralı test/integration/audios.test.ts'te.
 // Kurallar: src/lib/videos.ts, src/services/videos.ts, src/routes/admin/videos.tsx.
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
 import { loadConfig } from "../../src/config.ts";
 import { HttpError } from "../../src/lib/http.ts";
 import { purgeDue } from "../../src/lib/storage.ts";
-import { cleanupStaleVideoUploads, STALE_UPLOAD_MS } from "../../src/lib/videos.ts";
+import { cleanupStaleMediaUploads, STALE_UPLOAD_MS } from "../../src/lib/videos.ts";
 import { applyQuestionAction, type QuestionEdits } from "../../src/services/answers.ts";
 import { runRetention } from "../../src/services/maintenance.ts";
-import { deleteAnswerVideo } from "../../src/services/videos.ts";
+import { deleteAnswerMedia } from "../../src/services/videos.ts";
 import { VIDEO_PART_BYTES } from "../../src/shared/video.ts";
 import { fromBase64, JPEG_24x16, PNG_24x16 } from "../fixtures/images.ts";
-import { Browser, freshDatabase, hiddenValue, insertExam, publicForm, signedInAdmin } from "./helpers.ts";
-
-const QUESTION = "Hocam, paragrafta ana düşünce ile yardımcı düşünceyi nasıl ayırt edebilirim?";
-const ANSWER = "Ana düşünce paragrafın bütününe yayılır; yardımcı düşünceler onu destekler.";
+import { Browser, freshDatabase, hiddenValue, insertExam, signedInAdmin } from "./helpers.ts";
+import {
+  ANSWER,
+  answer,
+  ask,
+  editPage,
+  listKeys,
+  mp4,
+  postJson,
+  put,
+  QUESTION,
+  questionPath,
+  racingEnv,
+  signedSrc,
+  start,
+  trashCount,
+  uploadParts,
+  uploadVideo,
+  videoRows,
+} from "./media-support.ts";
 
 beforeEach(async () => {
   await freshDatabase();
   await insertExam();
 });
-
-interface VideoRow {
-  id: number;
-  question_id: number;
-  status: string;
-  video_key: string;
-  poster_key: string | null;
-  upload_id: string | null;
-  byte_size: number;
-}
-
-/** İki parçalık (8 MiB + 4 KB) sahte MP4: sunucu yalnız başlığı ("ftyp") ve boyutu denetler. */
-function mp4(size = VIDEO_PART_BYTES + 4096, seed = 7): Uint8Array {
-  const bytes = new Uint8Array(size);
-  bytes.set([0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6f, 0x6d].slice(0, size));
-  for (let index = 12; index < size; index += 1024) bytes[index] = seed;
-  return bytes;
-}
-
-async function ask(): Promise<{ id: number; token: string; student: Browser }> {
-  const student = new Browser("203.0.113.50");
-  await student.get("/soru-sor");
-  const form = await publicForm("soru", { sinav: "ales", soru: QUESTION, onay: "1" });
-  const created = await student.post("/soru-sor", form);
-  const html = await created.text();
-  expect(created.status, html.slice(0, 300)).toBe(201);
-  const token = /\/soru-takip#([A-Za-z0-9_-]{43})/.exec(html)?.[1] ?? "";
-  const row = await env.DB.prepare("SELECT id FROM questions ORDER BY id DESC").first<{ id: number }>();
-  return { id: row?.id ?? 0, token, student };
-}
-
-async function editPage(admin: Browser, id: number): Promise<string> {
-  const response = await admin.get(`/yonetim/sorular/${id}`);
-  expect(response.status).toBe(200);
-  return response.text();
-}
-
-async function answer(
-  admin: Browser,
-  id: number,
-  action: "yayinla" | "ozel" | "kaydet" | "kaldir" | "sil" | "spam",
-  text = ANSWER,
-): Promise<Response> {
-  const page = await editPage(admin, id);
-  const form = new FormData();
-  form.set("_csrf", hiddenValue(page, "_csrf"));
-  form.set("islem", action);
-  if (action !== "kaldir" && action !== "sil" && action !== "spam") {
-    form.set("surum", hiddenValue(page, "surum"));
-    form.set("public_body", QUESTION);
-    form.set("answer_md", text);
-  }
-  return admin.post(`/yonetim/sorular/${id}`, form);
-}
-
-function put(admin: Browser, path: string, csrf: string | null, body: Uint8Array, type = "application/octet-stream") {
-  const headers: Record<string, string> = {
-    Accept: "application/json",
-    "Content-Type": type,
-    "Content-Length": String(body.byteLength),
-  };
-  if (csrf !== null) headers["X-CSRF-Token"] = csrf;
-  return admin.fetch(path, { method: "PUT", body, headers });
-}
-
-function postJson(admin: Browser, path: string, fields: Record<string, string>): Promise<Response> {
-  const form = new FormData();
-  for (const [name, value] of Object.entries(fields)) form.set(name, value);
-  return admin.fetch(path, { method: "POST", body: form, headers: { Accept: "application/json" } });
-}
-
-function start(admin: Browser, csrf: string, questionId: number, size: number, fields: Record<string, string> = {}) {
-  return postJson(admin, "/yonetim/videolar/yeni", {
-    _csrf: csrf,
-    soru: String(questionId),
-    boyut: String(size),
-    sure: "245000",
-    genislik: "1280",
-    yukseklik: "720",
-    ad: "cevap.mp4",
-    ...fields,
-  });
-}
-
-async function uploadParts(
-  admin: Browser,
-  csrf: string,
-  id: number,
-  bytes: Uint8Array,
-): Promise<{ n: number; etag: string }[]> {
-  const parts: { n: number; etag: string }[] = [];
-  for (let n = 1; (n - 1) * VIDEO_PART_BYTES < bytes.byteLength; n += 1) {
-    const chunk = bytes.subarray((n - 1) * VIDEO_PART_BYTES, n * VIDEO_PART_BYTES);
-    const response = await put(admin, `/yonetim/videolar/${id}/parca/${n}`, csrf, chunk);
-    expect(response.status, await response.clone().text()).toBe(200);
-    parts.push({ n, etag: ((await response.json()) as { etag: string }).etag });
-  }
-  return parts;
-}
-
-/** Bütün akış: başlat, kapak, parçalar (ters sırayla da olabilir), tamamla. */
-async function uploadVideo(
-  admin: Browser,
-  csrf: string,
-  questionId: number,
-  bytes = mp4(),
-  options: { poster?: boolean } = {},
-): Promise<{ id: number; complete: Response }> {
-  const started = await start(admin, csrf, questionId, bytes.byteLength);
-  expect(started.status, await started.clone().text()).toBe(200);
-  const { id, parts, partBytes } = (await started.json()) as { id: number; parts: number; partBytes: number };
-  expect(partBytes).toBe(VIDEO_PART_BYTES);
-  expect(parts).toBe(Math.ceil(bytes.byteLength / VIDEO_PART_BYTES));
-  if (options.poster !== false) {
-    const poster = await put(admin, `/yonetim/videolar/${id}/kapak`, csrf, fromBase64(JPEG_24x16), "image/jpeg");
-    expect(poster.status, await poster.clone().text()).toBe(200);
-  }
-  const uploaded = await uploadParts(admin, csrf, id, bytes);
-  const complete = await postJson(admin, `/yonetim/videolar/${id}/tamamla`, {
-    _csrf: csrf,
-    parcalar: JSON.stringify(uploaded.reverse()),
-  });
-  return { id, complete };
-}
-
-async function videoRows(): Promise<VideoRow[]> {
-  const rows = await env.DB.prepare(
-    "SELECT id, question_id, status, video_key, poster_key, upload_id, byte_size FROM answer_videos ORDER BY id",
-  ).all<VideoRow>();
-  return rows.results;
-}
-
-async function listKeys(bucket: R2Bucket, prefix: string): Promise<string[]> {
-  return (await bucket.list({ prefix })).objects.map((object) => object.key);
-}
-
-async function trashCount(): Promise<number> {
-  const row = await env.DB.prepare("SELECT COUNT(*) AS n FROM storage_trash").first<{ n: number }>();
-  return row?.n ?? 0;
-}
-
-async function questionPath(id: number): Promise<string> {
-  const row = await env.DB.prepare("SELECT slug FROM questions WHERE id = ?").bind(id).first<{ slug: string }>();
-  return `/sorular/${id}-${row?.slug ?? ""}`;
-}
-
-/**
- * Yarış: başka bir sekmenin kaydı (`other`), bu isteğin okumasından sonra ama toplu yazmasından hemen önce
- * veritabanına yazılır.
- */
-function racingEnv(other: () => Promise<unknown>): typeof env {
-  let raced = false;
-  const db = new Proxy(env.DB, {
-    get(target, property) {
-      if (property === "batch") {
-        return async (statements: D1PreparedStatement[]) => {
-          if (!raced) {
-            raced = true;
-            await other();
-          }
-          return target.batch(statements);
-        };
-      }
-      const value = Reflect.get(target, property, target);
-      return typeof value === "function" ? value.bind(target) : value;
-    },
-  });
-  return { ...env, DB: db };
-}
-
-function signedSrc(html: string, id: number): string {
-  const match = new RegExp(`src="(/video/${id}\\?e=\\d+&amp;s=[^"]+)"`).exec(html);
-  if (!match?.[1]) throw new Error("İmzalı video adresi bulunamadı.");
-  return match[1].replace(/&amp;/g, "&");
-}
 
 describe("video yükleme", () => {
   it("parçalar yüklenip tamamlanınca video soruya bağlanır; yayındaki soruda herkes izler", async () => {
@@ -204,7 +46,7 @@ describe("video yükleme", () => {
     expect((await answer(admin, questionId, "yayinla")).status).toBe(303);
     const page = await editPage(admin, questionId);
     expect(page).toContain(`data-question="${questionId}"`);
-    expect(page).toContain('id="video-sil-formu"');
+    expect(page).toContain('id="cevap-dosyasi-sil-formu"');
     const csrf = hiddenValue(page, "_csrf");
     const bytes = mp4();
 
@@ -212,9 +54,10 @@ describe("video yükleme", () => {
     expect(complete.status, await complete.clone().text()).toBe(200);
     const done = (await complete.json()) as { ok: boolean; message: string; html: string; usage: { summary: string } };
     expect(done.ok).toBe(true);
-    expect(done.message).toBe("Video kaydedildi; sitedeki cevapta da görünüyor.");
+    expect(done.message).toBe("Video yüklendi; sitedeki cevapta da görünüyor.");
     expect(done.html).toContain(`src="/video/${id}?e=`);
-    expect(done.html).toContain('form="video-sil-formu"');
+    expect(done.html).toContain('form="cevap-dosyasi-sil-formu"');
+    expect(done.html).toContain('formaction="/yonetim/videolar/sil"');
     expect(done.usage.summary).toMatch(/^10 GB'ın .+'ı kullanılıyor; .+ boş\.$/);
 
     const [row] = await videoRows();
@@ -313,7 +156,7 @@ describe("video yükleme", () => {
     const csrf = hiddenValue(await editPage(admin, questionId), "_csrf");
     const { id, complete } = await uploadVideo(admin, csrf, questionId);
     expect(complete.status).toBe(200);
-    expect(((await complete.json()) as { message: string }).message).toBe("Video kaydedildi.");
+    expect(((await complete.json()) as { message: string }).message).toBe("Video yüklendi.");
 
     expect((await new Browser().get(`/video/${id}`)).status).toBe(404);
     expect((await new Browser().get(`/video/${id}/kapak`)).status).toBe(404);
@@ -351,26 +194,72 @@ describe("video yükleme", () => {
     expect((await new Browser().get(`/video/${id}`)).status).toBe(404);
   });
 
-  it("yeni video eskisinin yerine geçer; eskisinin dosyaları silinir", async () => {
+  it("soruda video varken yenisi yüklenmez; silinince yenisi eklenir", async () => {
     const { id: questionId } = await ask();
     const admin = await signedInAdmin();
     const csrf = hiddenValue(await editPage(admin, questionId), "_csrf");
     const first = await uploadVideo(admin, csrf, questionId, mp4(VIDEO_PART_BYTES + 100, 1));
     expect(first.complete.status).toBe(200);
-    const [old] = await videoRows();
+    // Panelde ekle düğmesi pasif: soruda dosya var.
+    const page = await editPage(admin, questionId);
+    expect(page).toContain('data-current="video"');
+    expect(page).toMatch(/aria-disabled="true"[^>]*data-media-toggle/);
+
+    const refused = await start(admin, csrf, questionId, 5000);
+    expect(refused.status).toBe(409);
+    expect(((await refused.json()) as { detail: string }).detail).toBe(
+      "Bu sorunun zaten bir cevap videosu var. Yenisini eklemek için önce şimdikini silin.",
+    );
+    expect((await videoRows()).map((row) => row.id)).toEqual([first.id]);
+
+    const form = new FormData();
+    form.set("_csrf", csrf);
+    form.set("video", String(first.id));
+    form.set("sonra", `/yonetim/sorular/${questionId}`);
+    expect((await admin.post("/yonetim/videolar/sil", form)).status).toBe(303);
+    const empty = await editPage(admin, questionId);
+    expect(empty).toContain('data-current=""');
+    expect(empty).not.toMatch(/aria-disabled="true"[^>]*data-media-toggle/);
+
     const second = await uploadVideo(admin, csrf, questionId, mp4(5000, 2), { poster: false });
     expect(second.complete.status).toBe(200);
-
     const rows = await videoRows();
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ id: second.id, status: "ready", poster_key: null, byte_size: 5000 });
-    const keys = await listKeys(env.UPLOADS, "videolar/");
-    expect(keys).toEqual([rows[0]?.video_key]);
-    expect(keys).not.toContain(old?.video_key);
+    expect(await listKeys(env.UPLOADS, "videolar/")).toEqual([rows[0]?.video_key]);
     expect(await trashCount()).toBe(0);
     // Kapaksız video ilk karesi için yalnız başını indirir.
-    const page = await editPage(admin, questionId);
-    expect(page).toContain('preload="metadata"');
+    expect(await editPage(admin, questionId)).toContain('preload="metadata"');
+  });
+
+  it("aynı anda iki yükleme sürerse önce biten kalır; ötekinin dosyaları silinir", async () => {
+    const { id: questionId } = await ask();
+    const admin = await signedInAdmin();
+    const csrf = hiddenValue(await editPage(admin, questionId), "_csrf");
+    // İki sekmede iki yükleme: ikisi de başlar (soruda henüz dosya yok).
+    const bytes = mp4(5000, 3);
+    const late = (await (await start(admin, csrf, questionId, bytes.byteLength)).json()) as { id: number };
+    expect(
+      (await put(admin, `/yonetim/videolar/${late.id}/kapak`, csrf, fromBase64(JPEG_24x16), "image/jpeg")).status,
+    ).toBe(200);
+    const lateParts = await uploadParts(admin, csrf, late.id, bytes);
+    const first = await uploadVideo(admin, csrf, questionId);
+    expect(first.complete.status).toBe(200);
+
+    const lost = await postJson(admin, `/yonetim/videolar/${late.id}/tamamla`, {
+      _csrf: csrf,
+      parcalar: JSON.stringify(lateParts),
+    });
+    expect(lost.status).toBe(409);
+    expect(((await lost.json()) as { detail: string }).detail).toBe(
+      "Bu sorunun zaten bir cevap videosu var. Yenisini eklemek için önce şimdikini silin.",
+    );
+    const rows = await videoRows();
+    expect(rows.map((row) => [row.id, row.status])).toEqual([[first.id, "ready"]]);
+    expect((await listKeys(env.UPLOADS, "videolar/")).sort()).toEqual([rows[0]?.video_key, rows[0]?.poster_key].sort());
+    expect(await trashCount()).toBe(0);
+    const audit = await env.DB.prepare("SELECT action, entity_id FROM audit_log WHERE action LIKE 'video.%'").all();
+    expect(audit.results).toEqual([{ action: "video.upload", entity_id: String(first.id) }]);
   });
 });
 
@@ -514,10 +403,10 @@ describe("yükleme denetimleri", () => {
     const refused = await start(admin, csrf, questionId, 1_000_000);
     expect(refused.status).toBe(422);
     expect(((await refused.json()) as { detail: string }).detail).toBe(
-      "Depoda yer yok: video 1 MB, boş alan 0 B. Cevap videoları sayfasından eski videoları silerek yer açabilirsiniz.",
+      "Depoda yer yok: video 1 MB, boş alan 0 B. Cevap dosyaları sayfasından eski videoları ve ses kayıtlarını silerek yer açabilirsiniz.",
     );
     const list = await (await admin.get("/yonetim/videolar")).text();
-    expect(list).toContain("Depo dolu: yeni video yüklenemez.");
+    expect(list).toContain("Depo dolu: yeni dosya yüklenemez.");
     expect(list).toContain("10 GB&#39;ın 10,2 GB&#39;ı kullanılıyor; 0 B boş.");
     expect(list).toContain("Süren yüklemeler");
     expect(list).toContain("Yükleniyor");
@@ -525,7 +414,7 @@ describe("yükleme denetimleri", () => {
 });
 
 describe("silme ve temizlik", () => {
-  it("Cevap videoları sayfası videoları listeler; silinen video sitede de kalkar", async () => {
+  it("Cevap dosyaları sayfası videoları listeler; silinen video sitede de kalkar", async () => {
     const { id: questionId } = await ask();
     const admin = await signedInAdmin();
     expect((await answer(admin, questionId, "yayinla")).status).toBe(303);
@@ -540,7 +429,10 @@ describe("silme ve temizlik", () => {
     expect(html).toContain("8,4 MB");
     expect(html).toContain("4:05");
     expect(html).toContain('aria-current="page">En büyük');
-    expect(html).toContain("1 video, toplam 8,4 MB.");
+    expect(html).toContain("<h1>Cevap dosyaları</h1>");
+    expect(html).toContain('href="/yonetim/videolar" aria-current="page"><span>Cevap dosyaları</span>');
+    expect(html).toContain('<td class="video-list__kind" data-label="Tür">Video</td>');
+    expect(html).toContain("1 dosya (1 video), toplam 8,4 MB.");
     // Depo dökümünde videolar kapaklarıyla birlikte sayılır.
     expect(html).toMatch(/<dt>Cevap videoları ve kapakları<\/dt>\s*<dd>8,4 MB<\/dd>/);
     expect(html).toContain('href="/yonetim/videolar"');
@@ -605,7 +497,7 @@ describe("silme ve temizlik", () => {
     const emptied = racingEnv(() =>
       env.DB.prepare("UPDATE questions SET answer_md = '' WHERE id = ?").bind(questionId).run(),
     );
-    const refused = await deleteAnswerVideo(emptied, "test", id).catch((error: unknown) => error);
+    const refused = await deleteAnswerMedia(emptied, "video", "test", id).catch((error: unknown) => error);
     expect(refused).toBeInstanceOf(HttpError);
     expect((refused as HttpError).status).toBe(422);
     expect((refused as HttpError).detail).toContain("Bu video cevabın tek içeriği");
@@ -649,10 +541,10 @@ describe("silme ve temizlik", () => {
     for (const action of ["sil", "spam"] as const) {
       const { id: questionId } = await ask();
       const csrf = hiddenValue(await editPage(admin, questionId), "_csrf");
+      // Bir de yarıda kalmış yükleme (hazır video yüklenmeden önce başlamış)
+      expect((await start(admin, csrf, questionId, 5000)).status).toBe(200);
       const { complete } = await uploadVideo(admin, csrf, questionId);
       expect(complete.status).toBe(200);
-      // Bir de yarıda kalmış yükleme
-      expect((await start(admin, csrf, questionId, 5000)).status).toBe(200);
       expect(await videoRows()).toHaveLength(2);
 
       expect((await answer(admin, questionId, action)).status).toBe(303);
@@ -698,16 +590,17 @@ describe("silme ve temizlik", () => {
     const { id: questionId } = await ask();
     const admin = await signedInAdmin();
     const csrf = hiddenValue(await editPage(admin, questionId), "_csrf");
-    expect((await uploadVideo(admin, csrf, questionId)).complete.status).toBe(200);
+    // Yarıda kalan yükleme, hazır video yüklenmeden önce başlamıştı.
     const { id } = (await (await start(admin, csrf, questionId, VIDEO_PART_BYTES + 10)).json()) as { id: number };
     expect((await put(admin, `/yonetim/videolar/${id}/kapak`, csrf, fromBase64(JPEG_24x16), "image/jpeg")).status).toBe(
       200,
     );
     expect((await put(admin, `/yonetim/videolar/${id}/parca/1`, csrf, mp4(VIDEO_PART_BYTES))).status).toBe(200);
+    expect((await uploadVideo(admin, csrf, questionId)).complete.status).toBe(200);
 
-    expect(await cleanupStaleVideoUploads(env, Date.now())).toBe(0);
+    expect(await cleanupStaleMediaUploads(env, Date.now())).toBe(0);
     expect(await videoRows()).toHaveLength(2);
-    expect(await cleanupStaleVideoUploads(env, Date.now() + STALE_UPLOAD_MS + 60_000)).toBe(1);
+    expect(await cleanupStaleMediaUploads(env, Date.now() + STALE_UPLOAD_MS + 60_000)).toBe(1);
     const rows = await videoRows();
     expect(rows.map((row) => row.status)).toEqual(["ready"]);
     expect((await listKeys(env.UPLOADS, "videolar/")).sort()).toEqual([rows[0]?.video_key, rows[0]?.poster_key].sort());

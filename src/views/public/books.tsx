@@ -12,6 +12,7 @@ import {
   Markdown,
   PageHead,
   QuestionCard,
+  type QuestionCardMeta,
   SectionHead,
 } from "./components.tsx";
 
@@ -64,6 +65,7 @@ export function BooksPage(props: {
 
 export function BookPage(props: {
   config: AppConfig;
+  cardMeta: QuestionCardMeta;
   book: BookDetail;
   exams: Exam[];
   questions: QuestionSummary[];
@@ -139,7 +141,7 @@ export function BookPage(props: {
             </SectionHead>
             <div class="qa-grid">
               {props.questions.map((question) => (
-                <QuestionCard question={question} />
+                <QuestionCard question={question} meta={props.cardMeta} />
               ))}
             </div>
           </div>

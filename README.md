@@ -7,10 +7,12 @@ Türkçe öğretmeni Kadir Başar'ın kişisel sitesi. ALES ve DGS'ye hazırlana
   “Satın al” mağaza seçtiren bir pencere açar).
 - **Videolar:** YouTube videoları sitede izlenir (gizlilik dostu, tıklanınca yüklenen oynatıcı) ya da YouTube'da açılır.
 - **Soru-Cevap:** üye olmadan, fotoğraflı soru sorulur. Hoca cevaplayınca soru sitede yayınlanır ya da yalnız
-  soran kişiye özel kalır. Hoca cevaba metin, çözüm fotoğrafı ve video ekler: videoyu panelden tek düğmeyle yükler,
-  video tarayıcıda 720p'ye küçültülüp sitenin kendi deposunda saklanır (en çok 10 dakika; panel depodaki boş yeri
-  gösterir). Öğrenci sorusunu kendisine verilen takip bağlantısından izler. Ziyaretçiler yayındaki soruları beğenir
-  ya da beğenmez; sayılar ve beğenme oranı sorunun altında görünür.
+  soran kişiye özel kalır. Hoca cevaba metin, çözüm fotoğrafı ve bir cevap dosyası (video ya da ses kaydı) ekler:
+  dosyayı cihazdan seçer ya da kamerayla, mikrofonla panelde kaydedip önizler ve yükler. Dosya tarayıcıda sitenin
+  biçimine çevrilip (video 720p) sitenin kendi deposunda saklanır (en çok 10 dakika; panel depodaki boş yeri gösterir).
+  Soru kartında soranın ve cevaplayanın adı, günler ve cevabın türü görünür. Öğrenci sorusunu kendisine verilen takip
+  bağlantısından izler. Ziyaretçiler yayındaki soruları beğenir ya da beğenmez; sayılar ve beğenme oranı sorunun
+  altında görünür.
 - **Canlı yayın:** hoca YouTube'da "Liste dışı" açtığı yayını panelden planlar; ana sayfada geri sayım penceresi
   açılır, öğrenciler yayını sitede izler. Yayının başladığı ve bittiği YouTube'dan kendiliğinden öğrenilir.
   Yayın sayfasında site içi sohbet vardır: öğrenciler takma adla katılır; sohbet kapalı, yalnız yönetici, yönetici
@@ -112,8 +114,8 @@ src/
   lib/              Altyapı: veritabanı, depo, e-posta, şifreleme, CSRF, Turnstile, Access, TOTP, görseller
   views/            Sunucuda üretilen sayfalar (JSX)
   admin/            Panelde düzenlenen içerik türlerinin ve ayar formlarının tanımları
-  client/           Tarayıcıda çalışan betikler (fotoğraf küçültme, cevap videosunun çevrilip yüklenmesi, video
-                    oynatıcı, menü, geri sayım, sohbet, canlı soru, Kendini Dene)
+  client/           Tarayıcıda çalışan betikler (fotoğraf küçültme, cevap dosyasının kaydı, çevrilmesi ve
+                    yüklenmesi, video oynatıcı, menü, geri sayım, sohbet, canlı soru, Kendini Dene)
   styles/           Site ve panel stilleri
   shared/           Sunucu ve tarayıcının ortak kodu (metin işleme, sınırlar, içerik filtresi, renk temaları)
   generated/        Derlemenin ürettikleri (tema stilleri, derlenen dosyaların adları, kılavuz); depoya girmez

@@ -28,7 +28,7 @@ import {
   requireAdmin,
   text,
 } from "./support.tsx";
-import { adminVideoFor } from "./videos.tsx";
+import { adminAudioFor, adminVideoFor } from "./videos.tsx";
 
 export const questionRoutes = new Hono<AppEnv>();
 
@@ -100,7 +100,7 @@ async function editPage(
   const db = c.env.DB;
   const loaded = await loadAdminQuestion(db, id);
   if (!loaded) throw new HttpError(404, "Soru bulunamadı; silinmiş olabilir.");
-  const { question, images, video } = loaded;
+  const { question, images, video, audio } = loaded;
   const [exams, topics, books, videos, book] = await db.batch<unknown>([
     db.prepare("SELECT id AS value, name AS label FROM exams ORDER BY sort_order, id"),
     db.prepare("SELECT id AS value, name AS label FROM topics ORDER BY sort_order, id"),
@@ -117,10 +117,13 @@ async function editPage(
       value: String(row.value),
       label: row.label,
     }));
-  const [withUrls, adminVideo] = await Promise.all([
+  const [withUrls, adminVideo, adminAudio] = await Promise.all([
     Promise.all(images.map(async (image) => ({ ...image, src: await signedImageUrl(c.var.config, image.id) }))),
     video ? adminVideoFor(c, video) : null,
+    audio ? adminAudioFor(c, audio) : null,
   ]);
+  // Cevaba ses ya da video kaydı bu sayfada yapılır: kamera, mikrofon ve kaydın önizlemesi yalnız burada açılır.
+  c.set("csp", { ...c.var.csp, recorder: true });
   return renderAdmin(
     c,
     {
@@ -138,6 +141,7 @@ async function editPage(
       question={question}
       images={withUrls}
       video={adminVideo}
+      audio={adminAudio}
       exams={toOptions(exams)}
       topics={toOptions(topics)}
       books={toOptions(books)}

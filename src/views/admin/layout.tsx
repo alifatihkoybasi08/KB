@@ -25,7 +25,7 @@ const NAV: { group?: string; items: { href: string; label: string; count?: keyof
     items: [
       { href: "/yonetim/sorular", label: "Sorular", count: "pendingQuestions" },
       { href: "/yonetim/mesajlar", label: "Mesajlar", count: "newMessages" },
-      { href: "/yonetim/videolar", label: "Cevap videoları" },
+      { href: "/yonetim/videolar", label: "Cevap dosyaları" },
     ],
   },
   {

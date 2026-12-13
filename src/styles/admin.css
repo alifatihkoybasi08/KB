@@ -2166,6 +2166,11 @@ p {
   font-variant-numeric: tabular-nums;
 }
 
+/* Tür ("Ses kaydı") tek satırda kalır. */
+.video-list__kind {
+  white-space: nowrap;
+}
+
 .video-preview {
   display: grid;
   gap: 10px;
@@ -2214,6 +2219,139 @@ p {
 .video-field__done {
   margin: 0;
   font-weight: 700;
+}
+
+/* ---------- Cevap dosyası alanı: ekle düğmesi, seçenekler, tarayıcıda kayıt ---------- */
+
+.media-field [hidden] {
+  display: none;
+}
+
+.audio-preview__file {
+  display: block;
+  width: 100%;
+}
+
+.media-add {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+}
+
+/* Soruda dosya varken düğme pasif görünür ama basılabilir: basılınca neden eklenemediği yazılır. */
+.media-add__toggle[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.media-add__toggle[aria-disabled="true"]:hover {
+  background: transparent;
+}
+
+.media-add__toggle[aria-expanded="true"] {
+  background: var(--navy-soft);
+}
+
+.media-add__options {
+  display: grid;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper);
+}
+
+/* Başlık ve düğmeler yan yana; sığmazsa iki düğme birlikte başlığın altına geçer. */
+.media-add__group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+
+.media-add__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+}
+
+.media-add__title {
+  min-width: 5.5em;
+  font-size: 0.9rem;
+  font-weight: 800;
+}
+
+.media-field__notice {
+  margin: 0;
+  padding: 10px 14px;
+  border-left: 6px solid var(--terracotta);
+  border-radius: 10px;
+  background: var(--terracotta-soft);
+  font-weight: 700;
+}
+
+.recorder {
+  display: grid;
+  gap: 10px;
+  max-width: 560px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--cream);
+}
+
+.recorder__title {
+  margin: 0;
+  font-weight: 800;
+}
+
+.recorder__live,
+.recorder__review {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 420px;
+  border-radius: 12px;
+  background: var(--navy);
+}
+
+/* Ön kamera ayna gibi gösterilir; kaydın kendisi çevrilmez. */
+.recorder__live--mirror {
+  transform: scaleX(-1);
+}
+
+.recorder__review-audio {
+  display: block;
+  width: 100%;
+}
+
+.recorder__status {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+/* Kayıt sürerken süre yazısının önünde kırmızı nokta. */
+.recorder--recording .recorder__status::before {
+  content: "";
+  display: inline-block;
+  width: 0.7em;
+  height: 0.7em;
+  margin-right: 0.5em;
+  border-radius: 50%;
+  background: var(--danger);
+  vertical-align: 0.05em;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .recorder--recording .recorder__status::before {
+    animation: recorder-blink 1.4s ease-in-out infinite;
+  }
+}
+
+@keyframes recorder-blink {
+  50% {
+    opacity: 0.25;
+  }
 }
 
 @media print {

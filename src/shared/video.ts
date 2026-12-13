@@ -1,5 +1,11 @@
-// Soru-Cevap'ta cevap videoları: sınırlar ve saf yardımcılar. Sunucu (src/lib/videos.ts), panel sayfaları ve
-// tarayıcıdaki yükleyici (src/client/video-upload.ts) birlikte kullanır.
+// Soru-Cevap'ta cevap videoları ve ses kayıtları: sınırlar ve saf yardımcılar. Sunucu (src/lib/videos.ts), panel
+// sayfaları ve tarayıcıdaki yükleyici (src/client/video-upload.ts) birlikte kullanır.
+
+/**
+ * Cevap dosyasının türü: hocanın yüklediği video ya da ses kaydı. Bir sorunun en çok bir cevap dosyası olur
+ * (depo sahibinin kararı, 12 Aralık 2026): yenisi için önce şimdiki silinir.
+ */
+export type AnswerMediaKind = "video" | "audio";
 
 /** En uzun video: 10 dakika (depo sahibinin kararı, 12 Aralık 2026). */
 export const VIDEO_MAX_SECONDS = 10 * 60;
@@ -157,10 +163,76 @@ export function formatBytes(bytes: number): string {
   return `${value} B`;
 }
 
-/** Videonun süresi: "4:05" ya da "10:00". */
+/** Videonun ya da ses kaydının süresi: "4:05" ya da "10:00". */
 export function formatVideoDuration(durationMs: number): string {
   const total = Math.max(0, Math.round(durationMs / 1000));
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Ses kaydıyla cevap
+
+/** En uzun ses kaydı: videoyla aynı, 10 dakika (depo sahibinin kararı, 12 Aralık 2026). */
+export const AUDIO_MAX_SECONDS = VIDEO_MAX_SECONDS;
+/**
+ * Bir ses kaydının en büyük boyutu. Çevrilen 10 dakikalık kayıt yaklaşık 7 MB'tır; çeviremeyen tarayıcıda zaten AAC
+ * olan kayıt olduğu gibi yüklenir, onun için pay bırakılır. Göç 0009'daki CHECK ile aynı.
+ */
+export const AUDIO_MAX_BYTES = 40 * 1000 * 1000;
+/**
+ * Tarayıcıdaki çevirmenin hedefi: AAC, tek kanal (konuşma kaydı), 48 kHz, 96 kbit/sn. Windows'un AAC kodlayıcısı
+ * yalnız 96, 128, 160 ve 192 kbit/sn'yi kabul eder; en küçüğü seçildi.
+ */
+export const AUDIO_TARGET = { bitrate: 96_000, numberOfChannels: 1, sampleRate: 48_000 } as const;
+
+export interface AudioFacts {
+  size: number;
+  durationMs: number;
+}
+
+/** Yüklemeye başlamadan önce ses kaydının bilgileri denetlenir; hata yoksa null. */
+export function audioFactsError(facts: AudioFacts): string | null {
+  const { size, durationMs } = facts;
+  if (![size, durationMs].every((value) => Number.isSafeInteger(value) && value > 0)) {
+    return "Ses kaydının bilgileri okunamadı.";
+  }
+  if (durationMs > AUDIO_MAX_SECONDS * 1000) return "Ses kaydı en çok 10 dakika olabilir.";
+  if (size > AUDIO_MAX_BYTES) return `Ses kaydı en çok ${formatBytes(AUDIO_MAX_BYTES)} olabilir.`;
+  return null;
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Tarayıcıda kayıt (kamera ya da mikrofon)
+
+/**
+ * Kaydedicinin (MediaRecorder) denenen biçimleri, en uygun olandan başlayarak. Sitede saklanan biçim H.264 görüntü ve
+ * AAC ses (MP4): tarayıcı doğrudan bunu kaydedebiliyorsa (Safari, bazı Chrome'lar) kayıt yeniden çevrilmeden yüklenir;
+ * kaydedemiyorsa (WebM) yükleyici çevirir.
+ */
+export const RECORDER_TYPES: Record<AnswerMediaKind, readonly string[]> = {
+  video: [
+    "video/mp4;codecs=avc1.42E01E,mp4a.40.2",
+    "video/mp4;codecs=avc1,mp4a.40.2",
+    "video/mp4",
+    "video/webm;codecs=vp9,opus",
+    "video/webm;codecs=vp8,opus",
+    "video/webm",
+  ],
+  audio: ["audio/mp4;codecs=mp4a.40.2", "audio/mp4", "audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus"],
+};
+
+/** Tarayıcının kaydedebildiği ilk biçim; hiçbiri yoksa "" (tarayıcı kendi varsayılanını seçer). */
+export function pickRecorderType(kind: AnswerMediaKind, isSupported: (type: string) => boolean): string {
+  return RECORDER_TYPES[kind].find((type) => isSupported(type)) ?? "";
+}
+
+/** Kaydın dosya adı (panelde ve işlem kaydında görünür): "ses-kaydi-20261212-2340.webm". */
+export function recordingFileName(kind: AnswerMediaKind, mimeType: string, date: Date): string {
+  const two = (value: number) => String(value).padStart(2, "0");
+  const stamp = `${date.getFullYear()}${two(date.getMonth() + 1)}${two(date.getDate())}-${two(date.getHours())}${two(date.getMinutes())}`;
+  const base = mimeType.split(";")[0]?.trim().toLowerCase() ?? "";
+  const extension = base.endsWith("/mp4") ? (kind === "audio" ? "m4a" : "mp4") : base.endsWith("/ogg") ? "ogg" : "webm";
+  return `${kind === "audio" ? "ses" : "video"}-kaydi-${stamp}.${extension}`;
 }
 
 export interface StorageUsage {
@@ -168,6 +240,8 @@ export interface StorageUsage {
   usedBytes: number;
   /** Cevap videoları ve kapakları (hazır olanlar). */
   videoBytes: number;
+  /** Cevap ses kayıtları (hazır olanlar). */
+  audioBytes: number;
   /** Süren yüklemelerin ayırdığı alan. */
   uploadingBytes: number;
   limitBytes: number;

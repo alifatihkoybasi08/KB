@@ -1,12 +1,21 @@
-// Cevap videolarının saf kuralları (src/shared/video.ts): parça boyutları, hazırlanan videonun parçalara yazılması,
-// video bilgilerinin denetimi, çevirme boyutu, Range başlığı, boyut ve süre yazımı, depo özeti; yüklenen parçaların
-// listesi (src/services/videos.ts).
+// Cevap videolarının ve ses kayıtlarının saf kuralları (src/shared/video.ts): parça boyutları, hazırlanan videonun
+// parçalara yazılması, video ve ses kaydı bilgilerinin denetimi, çevirme boyutu, tarayıcıda kaydın biçimi ve dosya adı,
+// Range başlığı, boyut ve süre yazımı, depo özeti; yüklenen parçaların listesi (src/services/videos.ts); kamera ve
+// mikrofon izni (src/lib/security-headers.ts).
 import { describe, expect, it } from "vitest";
+import { permissionsPolicy } from "../../src/lib/security-headers.ts";
 import { parseUploadedParts } from "../../src/services/videos.ts";
 import {
+  AUDIO_MAX_BYTES,
+  AUDIO_MAX_SECONDS,
+  AUDIO_TARGET,
+  audioFactsError,
   formatBytes,
   formatVideoDuration,
   parseByteRange,
+  pickRecorderType,
+  RECORDER_TYPES,
+  recordingFileName,
   STORAGE_LIMIT_BYTES,
   type StorageUsage,
   storageFree,
@@ -211,6 +220,7 @@ describe("depo", () => {
   const usage = (usedBytes: number): StorageUsage => ({
     usedBytes,
     videoBytes: 0,
+    audioBytes: 0,
     uploadingBytes: 0,
     limitBytes: STORAGE_LIMIT_BYTES,
   });
@@ -265,5 +275,73 @@ describe("parseUploadedParts", () => {
     expect(parseUploadedParts("{bozuk", 1)).toBeNull();
     expect(parseUploadedParts(JSON.stringify({ n: 1, etag: "a" }), 1)).toBeNull();
     expect(parseUploadedParts("x".repeat(20_001), 1)).toBeNull();
+  });
+});
+
+describe("ses kaydı", () => {
+  it("bilgileri denetlenir: en çok 10 dakika ve 40 MB", () => {
+    expect(audioFactsError({ size: 7 * MB, durationMs: AUDIO_MAX_SECONDS * 1000 })).toBeNull();
+    expect(audioFactsError({ size: 7 * MB, durationMs: AUDIO_MAX_SECONDS * 1000 + 1 })).toBe(
+      "Ses kaydı en çok 10 dakika olabilir.",
+    );
+    expect(audioFactsError({ size: AUDIO_MAX_BYTES, durationMs: 1000 })).toBeNull();
+    expect(audioFactsError({ size: AUDIO_MAX_BYTES + 1, durationMs: 1000 })).toBe("Ses kaydı en çok 40 MB olabilir.");
+    for (const [size, durationMs] of [
+      [0, 1000],
+      [1.5, 1000],
+      [1000, 0],
+      [1000, Number.NaN],
+      [-5, 1000],
+    ] as const) {
+      expect(audioFactsError({ size, durationMs })).toBe("Ses kaydının bilgileri okunamadı.");
+    }
+  });
+
+  it("10 dakikalık kayıt, çevrilince sınırın çok altında kalır (yaklaşık 7 MB)", () => {
+    const bytes = (AUDIO_TARGET.bitrate / 8) * AUDIO_MAX_SECONDS;
+    expect(formatBytes(bytes)).toBe("7,2 MB");
+    expect(bytes).toBeLessThan(AUDIO_MAX_BYTES / 4);
+    // Windows'un AAC kodlayıcısı yalnız bu bit hızlarını kabul eder.
+    expect([96_000, 128_000, 160_000, 192_000]).toContain(AUDIO_TARGET.bitrate);
+  });
+});
+
+describe("tarayıcıda kayıt", () => {
+  const only =
+    (...types: string[]) =>
+    (type: string) =>
+      types.includes(type);
+
+  it("kaydedicinin desteklediği ilk biçim seçilir; sitenin biçimi (MP4, AAC) önce denenir", () => {
+    expect(RECORDER_TYPES.audio[0]).toBe("audio/mp4;codecs=mp4a.40.2");
+    expect(RECORDER_TYPES.video[0]).toBe("video/mp4;codecs=avc1.42E01E,mp4a.40.2");
+    expect(pickRecorderType("audio", only("audio/webm;codecs=opus", "audio/mp4"))).toBe("audio/mp4");
+    expect(pickRecorderType("audio", only("audio/mp4", "audio/mp4;codecs=mp4a.40.2"))).toBe(
+      "audio/mp4;codecs=mp4a.40.2",
+    );
+    expect(pickRecorderType("audio", only("audio/ogg;codecs=opus"))).toBe("audio/ogg;codecs=opus");
+    expect(pickRecorderType("video", only("video/webm;codecs=vp8,opus", "video/mp4"))).toBe("video/mp4");
+    expect(pickRecorderType("video", only("video/webm"))).toBe("video/webm");
+    expect(pickRecorderType("video", () => false)).toBe("");
+  });
+
+  it("kaydın dosya adı türünü, gününü ve biçimini taşır", () => {
+    const date = new Date(2026, 11, 12, 9, 5);
+    expect(recordingFileName("audio", "audio/mp4;codecs=mp4a.40.2", date)).toBe("ses-kaydi-20261212-0905.m4a");
+    expect(recordingFileName("audio", "audio/webm;codecs=opus", date)).toBe("ses-kaydi-20261212-0905.webm");
+    expect(recordingFileName("audio", "audio/ogg;codecs=opus", date)).toBe("ses-kaydi-20261212-0905.ogg");
+    expect(recordingFileName("video", "video/mp4;codecs=avc1,opus", date)).toBe("video-kaydi-20261212-0905.mp4");
+    expect(recordingFileName("video", "video/webm;codecs=vp9,opus", date)).toBe("video-kaydi-20261212-0905.webm");
+    expect(recordingFileName("video", "", date)).toBe("video-kaydi-20261212-0905.webm");
+  });
+
+  it("kamera ve mikrofon yalnız kayıt yapılan sayfada (sitenin kendisine) açılır", () => {
+    expect(permissionsPolicy({})).toContain("camera=(), ");
+    expect(permissionsPolicy({})).toContain("microphone=(), ");
+    expect(permissionsPolicy({ youtube: true, chat: true })).toBe(permissionsPolicy({}));
+    const recorder = permissionsPolicy({ recorder: true });
+    expect(recorder).toContain("camera=(self), ");
+    expect(recorder).toContain("microphone=(self), ");
+    expect(recorder).toContain("geolocation=(), ");
   });
 });

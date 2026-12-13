@@ -105,9 +105,10 @@ Bu durumda ya `npm install -g npm@11` ile npm'i güncelleyin ya da araçları do
 - **Ders notları yapılıyor.** Depo sahibinin isteği (10 Aralık): hocanın ders notları sitede spiral defter görünümünde
   okunur; indirme, kopyalama ve yazdırma kapalıdır. Bölüm menüde ve ana sayfada (Kendini Dene şeridinin yarısında) yer
   alır. İş `claude/exciting-darwin-sqy5ln` dalında yürüyor. Kararlar, tasarım ve nerede kalındığı o daldaki
-  `docs/DURUM-DERS-NOTLARI.md` dosyasında. Bu işin göçü canlıda değil. `0007` ve `0008` numaraları `main`'de deneme
-  sınavına (`0007_deneme_sinavi.sql`) ve cevap videolarına (`0008_video_cevap.sql`) verildi (12 Aralık); bu iş kendi
-  göçünü (`0007_ders_notlari.sql`) `main`'deki sıradaki numaraya (`0009`) taşır.
+  `docs/DURUM-DERS-NOTLARI.md` dosyasında. Bu işin göçü canlıda değil. `0007`, `0008` ve `0009` numaraları `main`'de
+  deneme sınavına (`0007_deneme_sinavi.sql`), cevap videolarına (`0008_video_cevap.sql`) ve ses ile cevaba
+  (`0009_ses_cevap.sql`) verildi (12–13 Aralık); bu iş kendi göçünü (`0007_ders_notlari.sql`) `main`'deki sıradaki
+  numaraya (`0010`) taşır.
 - **Soru setleri (canlı yayın) yapıldı.** Depo sahibinin isteği (10 Aralık): hoca yayından önce panelde soru setleri
   hazırlar (**Canlı yayın → Soru setleri**, **Set soruları**). Yayında Canlı sohbet ekranında seti seçip "Sırayla ver"
   der, sorular sırayla gelir: sette süre varsa kendiliğinden (izleyici kalan süreyi görür), yoksa "Sıradaki soru"
@@ -118,9 +119,9 @@ Bu durumda ya `npm install -g npm@11` ile npm'i güncelleyin ya da araçları do
 - **Video ile cevap (5. aşama) yapıldı.** Depo sahibinin isteği (10 Aralık): hoca Soru-Cevap'ta bir soruya video ile
   cevap verir; panelde tek düğmeyle yükler. Depo sahibi 12 Aralık'ta sitenin kendi deposunu (R2) seçti. Kararları:
   video en çok 10 dakika; panel kullanılan ve kalan depolama alanını (R2'nin ücretsiz 10 GB'ı) gösterir, hoca eski
-  videoları silerek yer açar (**Öğrenciler → Cevap videoları**); güvenlik ve performans sorunu olmamalı. Alan dolunca
+  videoları silerek yer açar (**Öğrenciler → Cevap dosyaları**); güvenlik ve performans sorunu olmamalı. Alan dolunca
   yükleme durur, site ücret yazmaz. Video tarayıcıda 720p H.264'e çevrilir (Mediabunny) ve parçalar hâlinde kapalı
-  `UPLOADS` kovasına yüklenir; Worker sunar. Kurallar [docs/MIMARI.md](docs/MIMARI.md) "Cevap videoları" bölümünde.
+  `UPLOADS` kovasına yüklenir; Worker sunar. Kurallar [docs/MIMARI.md](docs/MIMARI.md) "Cevap dosyaları" bölümünde.
   12 Aralık'ta canlıya alındı (göç `0008` koddan önce; kurulum kaydında "Yayından sonraki değişiklikler"). Gerçek
   telefonda (iPhone'da Safari, Android'de Chrome) yükleme denenmedi: Claude'un ortamında yalnız Chromium var. Depo
   sahibi ya da hoca bir kez denemeli; sorun çıkarsa ekrandaki uyarı ve cihaz/tarayıcı sürümü yeterli.
@@ -132,7 +133,28 @@ Bu durumda ya `npm install -g npm@11` ile npm'i güncelleyin ya da araçları do
   [docs/MIMARI.md](docs/MIMARI.md) "Renk temaları" bölümünde. Göç gerekmedi. Yalnız Chromium'da denendi; Safari'de ve
   Firefox'ta durduğu kareye depo sahibi bir kez bakmalı. Taslaktaki iki kusur dosyada olduğu gibi duruyor: 2. ve son
   karede kıvılcımların yanında tahtanın sol çerçevesi kesik, tur başa dönerken tahtadaki tik kaybolur. Düzeltilmiş
-  dosya gelirse `src/assets/maskot.webp` değiştirilir.
+  dosya gelirse `src/assets/maskot.webp` değiştirilir. Depo sahibi 13 Aralık'ta telefonda "masaüstü görünümü"nde
+  animasyonu göremediğini bildirdi: o görünümde sayfa yaklaşık 980 piksel genişlikte açılır, 961–1199 aralığına düşer.
+  Değerlendirme verildi (gizli kalması önerildi; göstermek, küçük dizüstü ekranlarında menüyü sıkıştırır). Karar
+  gelmedikçe değiştirilmez.
+- **Ses ile cevap ve tarayıcıda kayıt yapıldı.** Depo sahibinin isteği (13 Aralık): hoca bir soruyu ses kaydıyla da
+  cevaplar. Soru ekranındaki "Ses ya da video ekle" düğmesi seçenekleri açar: video ya da ses kaydı için cihazdan
+  dosya seçmek ya da kamerayla, mikrofonla orada kaydetmek; kayıt yüklenmeden önce önizlenir. Kararlar: bir soruya bir
+  dosya (video ya da ses kaydı); dosya varken düğme pasif, basılınca "zaten yüklü" uyarısı; ses kaydı da en çok 10
+  dakika. Ses kaydı AAC'ye (M4A) çevrilir, `answer_audios` tablosunda durur, `/ses/<id>` adresinden sunulur. Soru
+  kartının altına ikinci satır eklendi: site adı, cevabın yayınlandığı gün ve cevabın türü ("Cevaplandı", "Sesli
+  Cevaplandı", "Videolu Cevaplandı"); ilk satırda "Fotoğraflı" büyük harfle başlar. Sorulduğu gün **Ayarlar → Soru
+  alma**dan gizlenebilir (depo sahibinin isteği: cevaplama süresi uzarsa ziyaretçi görmesin; yalnız sorulduğu gün
+  gizlenir). Etiketler **Sayfa metinleri → Soru-Cevap**ta. Kurallar [docs/MIMARI.md](docs/MIMARI.md) "Cevap
+  dosyaları" bölümünde. 13 Aralık'ta canlıya alındı (göç `0009` koddan önce; kurulum kaydında "Yayından sonraki
+  değişiklikler"). Kaydı sitenin biçiminde (AAC) yapamayan tarayıcıda (ör. Linux'taki Chrome; Firefox'ta denenmedi)
+  kayıt hiç başlamaz; hoca dosya seçmeye yönlendirilir. Gerçek telefonda kayıt ve yükleme denenmedi (Claude'un
+  ortamında yalnız Linux Chromium var; AAC üretemez, testlerde kaydedici taklit edildi): depo sahibi ya da hoca
+  iPhone'da Safari, Android'de Chrome ve bilgisayarda Chrome ile bir kez kaydedip yüklemeli.
+- **Cevaplara yorum (sonraki aşama) planlandı.** Depo sahibinin isteği (13 Aralık): cevabın altına yorum. Verilen
+  kararlar: ziyaretçiler de birbirine cevap yazabilir (forum gibi); her yorum yönetici onayıyla yayınlanır; yorum
+  yapan takip bağlantısıyla izler; yorumda yazı ve fotoğraf olur; hoca yazıyla ve bir dosyayla cevap verebilir.
+  Başlamadan önce kalan ayrıntılar depo sahibine sorulacak (yorum uzunluğu, fotoğraf sayısı, bildirim, KVKK metni).
 - **Kendini Dene.** 4. aşama 10 Aralık'ta, deneme sınavı türü 12 Aralık'ta canlıya alındı (kurulum kaydında "Yayından
   sonraki değişiklikler"). Canlıdaki örnek soruları depo sahibi kendi soruları gelince silecek; onaysız silinmez.
   Deneme sınavı süreli olabilir; doğru cevaplar ve puan sınav bitince görünür. Kurallar [docs/MIMARI.md](docs/MIMARI.md)

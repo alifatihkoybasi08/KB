@@ -139,6 +139,35 @@ export function discardVideoFilesStatements(
   );
 }
 
+/** answer_audios satırları için aynısı (ses dosyası, UPLOADS'ta). `where`, answer_audios üzerinde bir koşuldur. */
+export function discardAudioFilesStatements(
+  db: D1Database,
+  where: SqlGuard,
+  nowMs = Date.now(),
+): D1PreparedStatement[] {
+  return [
+    db
+      .prepare(
+        `INSERT INTO storage_trash (bucket, key, not_before)
+         SELECT 'uploads', audio_key, ? FROM answer_audios WHERE (${where.sql})
+         ${ON_CONFLICT} RETURNING bucket, key`,
+      )
+      .bind(nowIso(nowMs), ...where.params),
+  ];
+}
+
+/**
+ * Bir sorunun (ya da soruların) bütün cevap dosyaları: videolar, kapakları ve ses kayıtları. `where` iki tabloda da
+ * geçerli bir koşuldur (ör. "question_id = ?").
+ */
+export function discardAnswerMediaStatements(
+  db: D1Database,
+  where: SqlGuard,
+  nowMs = Date.now(),
+): D1PreparedStatement[] {
+  return [...discardVideoFilesStatements(db, where, nowMs), ...discardAudioFilesStatements(db, where, nowMs)];
+}
+
 /** Toplu işlem sonuçlarından RETURNING bucket, key satırlarını toplar. */
 export function returnedObjects(results: readonly D1Result<unknown>[]): StoredObject[] {
   return results.flatMap((result) => (result.results ?? []) as StoredObject[]);

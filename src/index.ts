@@ -5,7 +5,7 @@ import { loadConfig } from "./config.ts";
 import { DAILY_CRON, LIVE_CRON, QUEUE_CRON } from "./crons.ts";
 import { deliverPendingEmails } from "./lib/email.ts";
 import { purgeDue } from "./lib/storage.ts";
-import { cleanupStaleVideoUploads } from "./lib/videos.ts";
+import { cleanupStaleMediaUploads } from "./lib/videos.ts";
 import { syncYouTube } from "./lib/youtube.ts";
 import { pollLiveStreams } from "./services/live.ts";
 import { runRetention } from "./services/maintenance.ts";
@@ -36,16 +36,16 @@ export default {
     if (controller.cron === QUEUE_CRON) {
       // Kuyruklar birbirinden bağımsızdır: biri hata verse de diğerleri çalışır.
       // Ücretsiz planda bir çağrı en çok 50 veritabanı sorgusu yapabilir: e-posta başına iki sorgu (sahiplenme ve
-      // sonuç) + bir okuma ile 15 e-posta 31 sorgu, depo temizliği en çok 3, yarıda kalan video yüklemelerinin
-      // temizliği en çok 3 sorgu tutar (depoya en çok 6 istek: 5 yüklemenin iptali ve bir silme). Kalanlar sonraki
-      // turda.
+      // sonuç) + bir okuma ile 15 e-posta 31 sorgu, depo temizliği en çok 3, yarıda kalan video ve ses yüklemelerinin
+      // temizliği tablo başına en çok 3 sorgu tutar (depoya tablo başına en çok 6 istek: 5 yüklemenin iptali ve bir
+      // silme). Kalanlar sonraki turda.
       const [email, storage, videos] = await Promise.allSettled([
         deliverPendingEmails(env, config, EMAILS_PER_RUN),
         purgeDue(env),
-        cleanupStaleVideoUploads(env),
+        cleanupStaleMediaUploads(env),
       ]);
       if (videos.status === "fulfilled" && videos.value > 0) {
-        console.log(JSON.stringify({ msg: "video_upload_cleanup", removed: videos.value }));
+        console.log(JSON.stringify({ msg: "media_upload_cleanup", removed: videos.value }));
       }
       if (email.status === "fulfilled" && email.value.sent + email.value.retried + email.value.failed > 0) {
         console.log(JSON.stringify({ msg: "email_delivery", ...email.value }));

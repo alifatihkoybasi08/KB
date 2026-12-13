@@ -1,61 +1,21 @@
-// Soru-Cevap'ta video ile cevap (5. aşama): hoca soru ekranında video seçer; video tarayıcıda 720p'ye çevrilir,
-// kapağı çıkarılır, parça parça yüklenir ve cevaba bağlanır. Sitede tarayıcının oynatıcısıyla oynar. Video olmayan
-// ve 10 dakikadan uzun dosyalar yüklenmez; videoyu çeviremeyen tarayıcı uygun videoyu küçültmeden yükler.
-import path from "node:path";
-import { expect, type Page, test } from "@playwright/test";
-import { askQuestion, expectNoHorizontalOverflow, PHOTO, signInAdmin, watchErrors } from "./support.ts";
-
-const FIXTURES = path.resolve("test/fixtures/videos");
-/** 2 saniyelik 1920×1080 H.264 + AAC video; başlık ve konum üst bilgisi var (çevrilince atılmalı). */
-const VIDEO_1080P = path.join(FIXTURES, "cevap-1080p.mp4");
-/** 10 dakika 2 saniyelik küçük video. */
-const VIDEO_LONG = path.join(FIXTURES, "uzun.mp4");
-
-interface PlayedFile {
-  width: number;
-  height: number;
-  duration: number;
-  hasTitle: boolean;
-  moovFirst: boolean;
-}
-
-/** Videoyu yükletir, boyutlarını okur ve dosyanın kendisini indirip üst bilgilere bakar. */
-function inspectVideo(page: Page, selector: string): Promise<PlayedFile> {
-  return page.locator(selector).evaluate(async (element) => {
-    const video = element as HTMLVideoElement;
-    video.preload = "auto";
-    video.load();
-    await new Promise((resolve, reject) => {
-      video.addEventListener("loadedmetadata", resolve, { once: true });
-      video.addEventListener("error", () => reject(new Error(`video açılamadı: ${video.error?.message ?? ""}`)), {
-        once: true,
-      });
-    });
-    const bytes = new Uint8Array(await (await fetch(video.currentSrc)).arrayBuffer());
-    const text = new TextDecoder("latin1").decode(bytes);
-    return {
-      width: video.videoWidth,
-      height: video.videoHeight,
-      duration: video.duration,
-      hasTitle: text.includes("Deneme videosu"),
-      moovFirst: text.indexOf("moov") >= 0 && text.indexOf("moov") < text.indexOf("mdat"),
-    };
-  });
-}
-
-/** Öğrenci soruyu gönderir, hoca panelde sorunun ekranını açar. */
-async function openNewQuestion(page: Page, browser: import("@playwright/test").Browser, text: string, project: string) {
-  const student = await browser.newContext({ locale: "tr-TR" });
-  await askQuestion(await student.newPage(), text);
-  await student.close();
-  // Arama: bekleyen soru çoksa yeni soru ilk sayfada olmayabilir.
-  await page.goto(`/yonetim/sorular?durum=hepsi&ara=${encodeURIComponent(text.slice(7, 40))}`);
-  await page
-    .locator("main a", { hasText: text.slice(7, 40) })
-    .filter({ hasText: project })
-    .click();
-  await expect(page).toHaveURL(/\/yonetim\/sorular\/\d+$/);
-}
+// Soru-Cevap'ta video ile cevap: hoca soru ekranında "Ses ya da video ekle" ile video seçer; video tarayıcıda 720p'ye
+// çevrilir, kapağı çıkarılır, parça parça yüklenir ve cevaba bağlanır. Sitede tarayıcının oynatıcısıyla oynar. Video
+// olmayan ve 10 dakikadan uzun dosyalar yüklenmez; videoyu çeviremeyen tarayıcı uygun videoyu küçültmeden yükler. Bir
+// soruya bir dosya: dosya varken ekle düğmesi pasiftir.
+import { expect, test } from "@playwright/test";
+import {
+  addButton,
+  cardLines,
+  chooseFile,
+  DATE,
+  expectOptionLayout,
+  inspectMedia,
+  mediaField,
+  openNewQuestion,
+  VIDEO_1080P,
+  VIDEO_LONG,
+} from "./media-support.ts";
+import { expectNoHorizontalOverflow, PHOTO, signInAdmin, watchErrors } from "./support.ts";
 
 test("hoca cevaba video yükler; video 720p'ye çevrilir, kapağı çıkar ve sitede oynar", async ({
   page,
@@ -68,18 +28,30 @@ test("hoca cevaba video yükler; video 720p'ye çevrilir, kapağı çıkar ve si
   await signInAdmin(page, testInfo);
   await openNewQuestion(page, browser, question, project);
 
-  const field = page.locator("[data-video-field]");
-  const input = field.locator("#cevap-videosu");
-  await expect(field.getByLabel("Cevap videosu")).toBeVisible();
+  const field = mediaField(page);
+  const toggle = addButton(page);
+  await expect(field.getByText("Cevap dosyası (video ya da ses kaydı)")).toBeVisible();
   // Depodaki boş alan sayfa açılınca yazılır.
-  await expect(field.locator("[data-video-space]")).toContainText("Depo: 10 GB'ın");
+  await expect(field.locator("[data-media-space]")).toContainText("Depo: 10 GB'ın");
+  await expect(toggle).not.toHaveAttribute("aria-disabled", /.*/);
   await expectNoHorizontalOverflow(page);
 
-  await input.setInputFiles(VIDEO_1080P);
-  await expect(field.locator("[data-video-done]")).toHaveText("Video kaydedildi.", { timeout: 60_000 });
-  await expect(field.locator("[data-video-error]")).toBeHidden();
-  await expect(field.locator("[data-video-progress]")).toBeHidden();
-  await expect(input).toBeEnabled();
+  // Seçenekler: her grubun iki düğmesi yan yana (dar ekranda başlığın altında). Esc ile ve dışına basınca kapanır.
+  await toggle.click();
+  await expect(field.locator("#cevap-dosyasi-secenekler")).toBeVisible();
+  await expectNoHorizontalOverflow(page);
+  await expectOptionLayout(page);
+  await page.keyboard.press("Escape");
+  await expect(field.locator("#cevap-dosyasi-secenekler")).toBeHidden();
+  await expect(toggle).toBeFocused();
+  await toggle.click();
+  await page.locator("h1").click();
+  await expect(field.locator("#cevap-dosyasi-secenekler")).toBeHidden();
+
+  await chooseFile(page, "Video", VIDEO_1080P);
+  await expect(field.locator("[data-media-done]")).toHaveText("Video yüklendi.", { timeout: 60_000 });
+  await expect(field.locator("[data-media-error]")).toBeHidden();
+  await expect(field.locator("[data-media-progress]")).toBeHidden();
   const preview = field.locator("video.video-preview__file");
   await expect(preview).toHaveAttribute("width", "1280");
   await expect(preview).toHaveAttribute("height", "720");
@@ -88,14 +60,23 @@ test("hoca cevaba video yükler; video 720p'ye çevrilir, kapağı çıkar ve si
   await expect(field.locator(".video-preview")).toContainText("0:02");
   await expect(field.getByRole("button", { name: "Videoyu sil" })).toBeVisible();
 
+  // Bir soruya bir dosya: düğme pasif; basılınca neden eklenemediği yazılır, seçenekler açılmaz. (Pasif düğme
+  // tarayıcıda basılabilir; Playwright aria-disabled düğmeyi kapalı saydığı için tıklama zorlanır.)
+  await expect(toggle).toHaveAttribute("aria-disabled", "true");
+  await toggle.click({ force: true });
+  await expect(field.locator("[data-media-notice]")).toHaveText(
+    "Bu sorunun zaten bir cevap videosu var. Yenisini eklemek için önce şimdikini silin.",
+  );
+  await expect(field.locator("#cevap-dosyasi-secenekler")).toBeHidden();
+
   // Kapak bir JPEG görsel; video 1280×720, 2 saniye, üst bilgileri atılmış ve oynatma bilgisi başta.
   const posterType = await preview.evaluate(async (element) => {
     const response = await fetch((element as HTMLVideoElement).poster);
     return `${response.status} ${response.headers.get("Content-Type")}`;
   });
   expect(posterType).toBe("200 image/jpeg");
-  const converted = await inspectVideo(page, "video.video-preview__file");
-  expect(converted).toMatchObject({ width: 1280, height: 720, hasTitle: false, moovFirst: true });
+  const converted = await inspectMedia(preview);
+  expect(converted).toMatchObject({ width: 1280, height: 720, hasTitle: false, hasLocation: false, moovFirst: true });
   expect(converted.duration).toBeGreaterThan(1.9);
   expect(converted.duration).toBeLessThan(2.2);
 
@@ -104,11 +85,15 @@ test("hoca cevaba video yükler; video 720p'ye çevrilir, kapağı çıkar ve si
   await expect(page.locator(".flash")).toContainText("Cevap kaydedildi ve soru sitede yayınlandı.");
   await expect(page.locator("video.video-preview__file")).toBeVisible();
 
-  // Sitede herkes izler: kapak görünür, video oynatılana kadar indirilmez.
+  // Sitede herkes izler: kapak görünür, video oynatılana kadar indirilmez. Kartta "Videolu Cevaplandı" yazar.
   const visitor = await browser.newContext();
   const publicPage = await visitor.newPage();
   const visitorErrors = watchErrors(publicPage);
   await publicPage.goto("/sorular");
+  await expect(cardLines(publicPage, question, project)).toHaveText([
+    new RegExp(`^Deneme · ${DATE}$`),
+    new RegExp(`^Kadir Başar · ${DATE} · Videolu Cevaplandı$`),
+  ]);
   await publicPage
     .locator('main a[href^="/sorular/"]', { hasText: "fiilimsiler" })
     .filter({ hasText: project })
@@ -138,11 +123,12 @@ test("hoca cevaba video yükler; video 720p'ye çevrilir, kapağı çıkar ve si
   expect(visitorErrors).toEqual([]);
   await visitor.close();
 
-  // Cevap videoları sayfası depoyu ve videoyu gösterir.
+  // Cevap dosyaları sayfası depoyu ve videoyu gösterir.
   await page.goto("/yonetim/videolar");
-  await expect(page.locator("h1")).toHaveText("Cevap videoları");
+  await expect(page.locator("h1")).toHaveText("Cevap dosyaları");
   await expect(page.locator(".storage__summary")).toContainText("10 GB'ın");
   const row = page.locator("tbody tr", { hasText: "fiilimsiler" }).filter({ hasText: project });
+  await expect(row.locator('td[data-label="Tür"]')).toHaveText("Video");
   await expect(row).toContainText("0:02");
   await expect(row).toContainText("Yayında");
   await expectNoHorizontalOverflow(page);
@@ -157,27 +143,27 @@ test("video olmayan dosya ve 10 dakikadan uzun video yüklenmez; yarıda kalan y
   const question = `Hocam, ünlü düşmesi hangi durumlarda olur? (${project} hatalı video)`;
   const errors = watchErrors(page);
   await signInAdmin(page, testInfo);
-  await openNewQuestion(page, browser, question, project);
-  const questionId = Number(/\/yonetim\/sorular\/(\d+)$/.exec(page.url())?.[1]);
+  const questionId = await openNewQuestion(page, browser, question, project);
   const csrf = await page.locator('input[name="_csrf"]').first().inputValue();
-  const field = page.locator("[data-video-field]");
+  const field = mediaField(page);
   const input = field.locator("#cevap-videosu");
-  const error = field.locator("[data-video-error]");
+  const error = field.locator("[data-media-error]");
 
   await input.setInputFiles({ ...PHOTO, name: "video.mp4", mimeType: "video/mp4" });
   await expect(error).toHaveText("Bu dosya okunamadı. MP4, MOV ya da WebM biçiminde bir video seçin.");
-  await expect(input).toBeEnabled();
+  await expect(addButton(page)).toBeEnabled();
 
   await input.setInputFiles(VIDEO_LONG);
   await expect(error).toHaveText("Video en çok 10 dakika olabilir; seçilen video 10:02 dakika.");
-  await expect(field.locator("video")).toHaveCount(0);
-  await expect(field.locator("[data-video-progress]")).toBeHidden();
+  await expect(field.locator("[data-media-current] video")).toHaveCount(0);
+  await expect(field.locator("[data-media-progress]")).toBeHidden();
+  await expect(addButton(page)).not.toHaveAttribute("aria-disabled", /.*/);
 
   await page.goto("/yonetim/videolar");
   const row = page.locator("tbody tr", { hasText: "ünlü düşmesi" }).filter({ hasText: project });
   await expect(row).toHaveCount(0);
 
-  // Yarıda kalan yükleme (sekme kapanmış ya da bağlantı kopmuş gibi): panelin video betiği gibi başlatılır, parçası
+  // Yarıda kalan yükleme (sekme kapanmış ya da bağlantı kopmuş gibi): panelin betiği gibi başlatılır, parçası
   // gönderilmez. Listede "Yükleniyor" etiketiyle görünür; etiket sorunun yanında durur ya da (dar ekranda) alt satıra
   // girintisiz geçer. Vazgeçilince satır kalkar.
   const post = (url: string, fields: Record<string, string>) =>
@@ -221,7 +207,7 @@ test("video olmayan dosya ve 10 dakikadan uzun video yüklenmez; yarıda kalan y
   expect(errors).toEqual([]);
 });
 
-test("çeviremeyen tarayıcı uygun videoyu küçültmeden yükler; betik geç gelse de seçim kaybolmaz; video silinir", async ({
+test("çeviremeyen tarayıcı uygun videoyu küçültmeden yükler; video silinince yenisi eklenebilir", async ({
   page,
   browser,
 }, testInfo) => {
@@ -235,32 +221,21 @@ test("çeviremeyen tarayıcı uygun videoyu küçültmeden yükler; betik geç g
   });
   const errors = watchErrors(page);
   await signInAdmin(page, testInfo);
-  // Yavaş bağlantı: video, sayfanın video betiği gelmeden seçilir; seçim kaybolmamalı.
-  let release: () => void = () => undefined;
-  const held = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  await page.route(/\/assets\/js\/video-[A-Z0-9]+\.js$/, async (route) => {
-    await held;
-    await route.continue();
-  });
   await openNewQuestion(page, browser, question, project);
-  const field = page.locator("[data-video-field]");
+  const field = mediaField(page);
 
-  await field.locator("#cevap-videosu").setInputFiles(VIDEO_1080P);
-  await expect(field.locator("[data-video-space]")).toHaveText("");
-  release();
-  await expect(field.locator("[data-video-done]")).toHaveText("Video kaydedildi.", { timeout: 60_000 });
+  await chooseFile(page, "Video", VIDEO_1080P);
+  await expect(field.locator("[data-media-done]")).toHaveText("Video yüklendi.", { timeout: 60_000 });
   const preview = field.locator("video.video-preview__file");
   await expect(preview).toHaveAttribute("width", "1920");
   await expect(preview).toHaveAttribute("height", "1080");
   // Kapak çıkarılamadı: video ilk karesi için yalnız başını indirir.
   await expect(preview).not.toHaveAttribute("poster", /.+/);
   await expect(preview).toHaveAttribute("preload", "metadata");
-  const copied = await inspectVideo(page, "video.video-preview__file");
-  expect(copied).toMatchObject({ width: 1920, height: 1080, hasTitle: false, moovFirst: true });
+  const copied = await inspectMedia(preview);
+  expect(copied).toMatchObject({ width: 1920, height: 1080, hasTitle: false, hasLocation: false, moovFirst: true });
 
-  // Silme: onay sorusundan sonra video kalkar.
+  // Silme: onay sorusundan sonra video kalkar; düğme yeniden etkin olur.
   let confirmText = "";
   page.once("dialog", (dialog) => {
     confirmText = dialog.message();
@@ -269,6 +244,10 @@ test("çeviremeyen tarayıcı uygun videoyu küçültmeden yükler; betik geç g
   await field.getByRole("button", { name: "Videoyu sil" }).click();
   await expect(page.locator(".flash")).toHaveText("Video silindi.");
   expect(confirmText).toContain("Video kalıcı olarak silinsin mi?");
-  await expect(page.locator("[data-video-field] video")).toHaveCount(0);
+  await expect(mediaField(page).locator("[data-media-current] video")).toHaveCount(0);
+  await expect(addButton(page)).not.toHaveAttribute("aria-disabled", /.*/);
+  await addButton(page).click();
+  await expect(mediaField(page).locator("#cevap-dosyasi-secenekler")).toBeVisible();
+  await expect(mediaField(page).locator("[data-media-notice]")).toBeHidden();
   expect(errors).toEqual([]);
 });

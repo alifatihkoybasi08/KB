@@ -1,23 +1,27 @@
-// /yonetim/videolar: cevap videoları (Soru-Cevap, 5. aşama). Liste ve depo göstergesi, tarayıcıdaki yükleyicinin
-// (src/client/video-upload.ts) uçları ve silme. Kurallar src/lib/videos.ts ve src/services/videos.ts'te.
+// Cevap dosyaları (Soru-Cevap): /yonetim/videolar (cevap videoları; liste, depo göstergesi ve depodaki boş alan) ile
+// /yonetim/sesler (ses kayıtları). İkisinde de tarayıcıdaki yükleyicinin (src/client/video-upload.ts) uçları ve silme
+// aynıdır. Kurallar src/lib/videos.ts ve src/services/videos.ts'te.
 //
 // Yükleme uçları JSON döner (hata: application/problem+json). Parça ve kapak PUT ile ham gövde olarak gelir: gövde
 // okunmadan R2'ye aktarılır; CSRF belirteci X-CSRF-Token başlığındadır (src/routes/admin.tsx).
 import { Hono } from "hono";
 import { HttpError } from "../../lib/http.ts";
 import { purgePages } from "../../lib/page-cache.ts";
-import { type AnswerVideoRow, signedVideoUrl, storageUsage } from "../../lib/videos.ts";
+import { type AnswerAudioRow, type AnswerVideoRow, signedMediaUrl, storageUsage } from "../../lib/videos.ts";
 import {
-  cancelVideoUpload,
+  cancelMediaUpload,
+  completeAudioUpload,
   completeVideoUpload,
-  deleteAnswerVideo,
+  deleteAnswerMedia,
   isVideoOrder,
-  listAnswerVideos,
+  listAnswerMedia,
+  startAudioUpload,
   startVideoUpload,
-  uploadVideoPart,
+  uploadMediaPart,
   uploadVideoPoster,
 } from "../../services/videos.ts";
 import {
+  type AnswerMediaKind,
   formatBytes,
   POSTER_MAX_BYTES,
   type StorageUsage,
@@ -26,7 +30,14 @@ import {
   storageSummary,
 } from "../../shared/video.ts";
 import type { AppEnv } from "../../types.ts";
-import { type AdminVideo, VIDEO_PAGE, VideoListView, VideoPreview } from "../../views/admin/videos.tsx";
+import {
+  type AdminAudio,
+  type AdminVideo,
+  AudioPreview,
+  MEDIA_PAGE,
+  MediaListView,
+  VideoPreview,
+} from "../../views/admin/videos.tsx";
 import {
   type AdminCtx,
   adminForm,
@@ -37,8 +48,6 @@ import {
   safeNext,
   text,
 } from "./support.tsx";
-
-export const videoRoutes = new Hono<AppEnv>();
 
 function usageJson(usage: StorageUsage) {
   const free = storageFree(usage);
@@ -55,8 +64,8 @@ function usageJson(usage: StorageUsage) {
 /** Panelde oynatılacak video: soru yayında olmasa da oynasın diye adresler imzalı. */
 export async function adminVideoFor(c: AdminCtx, video: AnswerVideoRow): Promise<AdminVideo> {
   const [src, poster] = await Promise.all([
-    signedVideoUrl(c.var.config, video.id, "video"),
-    video.poster_key ? signedVideoUrl(c.var.config, video.id, "poster") : null,
+    signedMediaUrl(c.var.config, video.id, "video"),
+    video.poster_key ? signedMediaUrl(c.var.config, video.id, "poster") : null,
   ]);
   return {
     id: video.id,
@@ -70,44 +79,29 @@ export async function adminVideoFor(c: AdminCtx, video: AnswerVideoRow): Promise
   };
 }
 
-function purgeLater(c: AdminCtx, path: string | null): void {
-  if (path) c.executionCtx.waitUntil(purgePages(c.var.config.origin, [path]).catch(() => undefined));
+/** Panelde dinlenecek ses kaydı (adres imzalı). */
+export async function adminAudioFor(c: AdminCtx, audio: AnswerAudioRow): Promise<AdminAudio> {
+  return {
+    id: audio.id,
+    src: await signedMediaUrl(c.var.config, audio.id, "audio"),
+    durationMs: audio.duration_ms,
+    byteSize: audio.byte_size,
+    readyAt: audio.ready_at ?? audio.created_at,
+  };
 }
 
-videoRoutes.get("/", async (c) => {
-  const raw = c.req.query("sira");
-  const order = isVideoOrder(raw) ? raw : "yeni";
-  const [items, usage] = await Promise.all([listAnswerVideos(c.env.DB, order), storageUsage(c.env)]);
-  return renderAdmin(
-    c,
-    {
-      title: "Cevap videoları",
-      lead: "Soru-Cevap'ta cevaplara yüklediğiniz videolar. Depo dolunca yeni video yüklenemez; eski videoları silerek yer açabilirsiniz.",
-    },
-    <VideoListView csrf={requireAdmin(c).csrf} order={order} items={items} usage={usage} />,
-  );
-});
-
-/** Depodaki boş alan (soru ekranı, video seçilmeden önce). */
-videoRoutes.get("/alan", async (c) => c.json(usageJson(await storageUsage(c.env))));
+/**
+ * Cevap dosyası eklenince ya da silinince sorunun sayfası ve soru kartlarının göründüğü sayfalar (kartta cevabın türü
+ * yazar) önbellekten silinir.
+ */
+function purgeLater(c: AdminCtx, path: string | null): void {
+  if (path) c.executionCtx.waitUntil(purgePages(c.var.config.origin, ["/", "/sorular", path]).catch(() => undefined));
+}
 
 function integer(form: FormData, name: string): number {
   const value = Number(text(form, name));
   return Number.isSafeInteger(value) ? value : 0;
 }
-
-videoRoutes.post("/yeni", async (c) => {
-  const form = await adminForm(c);
-  const started = await startVideoUpload(c.env, {
-    questionId: integer(form, "soru"),
-    size: integer(form, "boyut"),
-    durationMs: integer(form, "sure"),
-    width: integer(form, "genislik"),
-    height: integer(form, "yukseklik"),
-    fileName: text(form, "ad"),
-  });
-  return c.json(started);
-});
 
 /** Gövdenin bildirilen uzunluğu; yoksa -1 (parça ve kapakta uzunluk tam olarak bilinmeli). */
 function contentLength(c: AdminCtx): number {
@@ -115,60 +109,129 @@ function contentLength(c: AdminCtx): number {
   return Number.isSafeInteger(value) ? value : -1;
 }
 
-videoRoutes.put("/:id{[0-9]+}/parca/:n{[0-9]{1,4}}", async (c) => {
-  const result = await uploadVideoPart(c.env, idParam(c), Number(c.req.param("n")), contentLength(c), c.req.raw.body);
-  return c.json(result);
-});
+/** Yükleme ve silme uçları: video için /yonetim/videolar, ses kaydı için /yonetim/sesler altında. */
+function mediaRoutes(kind: AnswerMediaKind): Hono<AppEnv> {
+  const routes = new Hono<AppEnv>();
+  const noun = kind === "video" ? "Video" : "Ses kaydı";
 
-videoRoutes.put("/:id{[0-9]+}/kapak", async (c) => {
-  const length = contentLength(c);
-  if (length < 1 || length > POSTER_MAX_BYTES) throw new HttpError(422, "Kapak görseli geçersiz.");
-  await uploadVideoPoster(c.env, idParam(c), await c.req.arrayBuffer());
-  return c.json({ ok: true });
-});
-
-videoRoutes.post("/:id{[0-9]+}/tamamla", async (c) => {
-  const admin = requireAdmin(c);
-  const form = await adminForm(c);
-  const parts = form.get("parcalar");
-  const { video, publicPath } = await completeVideoUpload(
-    c.env,
-    admin.email,
-    idParam(c),
-    typeof parts === "string" ? parts : "",
-  );
-  purgeLater(c, publicPath);
-  const [preview, usage] = await Promise.all([adminVideoFor(c, video), storageUsage(c.env)]);
-  const html = String(<VideoPreview video={preview} />);
-  return c.json({
-    ok: true,
-    message: publicPath ? "Video kaydedildi; sitedeki cevapta da görünüyor." : "Video kaydedildi.",
-    html,
-    usage: usageJson(usage),
+  routes.post("/yeni", async (c) => {
+    const form = await adminForm(c);
+    const common = {
+      questionId: integer(form, "soru"),
+      size: integer(form, "boyut"),
+      durationMs: integer(form, "sure"),
+      fileName: text(form, "ad"),
+    };
+    const started =
+      kind === "video"
+        ? await startVideoUpload(c.env, {
+            ...common,
+            width: integer(form, "genislik"),
+            height: integer(form, "yukseklik"),
+          })
+        : await startAudioUpload(c.env, common);
+    return c.json(started);
   });
-});
 
-videoRoutes.post("/:id{[0-9]+}/iptal", async (c) => {
-  await cancelVideoUpload(c.env, idParam(c));
-  return c.json({ ok: true });
-});
+  routes.put("/:id{[0-9]+}/parca/:n{[0-9]{1,4}}", async (c) => {
+    const result = await uploadMediaPart(
+      c.env,
+      kind,
+      idParam(c),
+      Number(c.req.param("n")),
+      contentLength(c),
+      c.req.raw.body,
+    );
+    return c.json(result);
+  });
 
-videoRoutes.post("/sil", async (c) => {
-  const admin = requireAdmin(c);
-  const form = await adminForm(c);
-  const next = safeNext(text(form, "sonra") || VIDEO_PAGE);
-  const id = integer(form, "video");
-  let deleted: Awaited<ReturnType<typeof deleteAnswerVideo>>;
-  try {
-    deleted = id > 0 ? await deleteAnswerVideo(c.env, admin.email, id) : null;
-  } catch (error) {
-    if (error instanceof HttpError && error.status === 422) {
-      return redirectWith(c, next, { kind: "error", message: error.detail ?? "Video silinemedi." });
-    }
-    throw error;
+  if (kind === "video") {
+    routes.put("/:id{[0-9]+}/kapak", async (c) => {
+      const length = contentLength(c);
+      if (length < 1 || length > POSTER_MAX_BYTES) throw new HttpError(422, "Kapak görseli geçersiz.");
+      await uploadVideoPoster(c.env, idParam(c), await c.req.arrayBuffer());
+      return c.json({ ok: true });
+    });
   }
-  if (!deleted)
-    return redirectWith(c, next, { kind: "error", message: "Video bulunamadı; daha önce silinmiş olabilir." });
-  purgeLater(c, deleted.publicPath);
-  return redirectWith(c, next, { kind: "success", message: "Video silindi." });
+
+  routes.post("/:id{[0-9]+}/tamamla", async (c) => {
+    const admin = requireAdmin(c);
+    const form = await adminForm(c);
+    const parts = form.get("parcalar");
+    const value = typeof parts === "string" ? parts : "";
+    let publicPath: string | null;
+    let html: string;
+    if (kind === "video") {
+      const done = await completeVideoUpload(c.env, admin.email, idParam(c), value);
+      publicPath = done.publicPath;
+      html = String(<VideoPreview video={await adminVideoFor(c, done.video)} />);
+    } else {
+      const done = await completeAudioUpload(c.env, admin.email, idParam(c), value);
+      publicPath = done.publicPath;
+      html = String(<AudioPreview audio={await adminAudioFor(c, done.audio)} />);
+    }
+    purgeLater(c, publicPath);
+    const usage = await storageUsage(c.env);
+    return c.json({
+      ok: true,
+      kind,
+      message: publicPath ? `${noun} yüklendi; sitedeki cevapta da görünüyor.` : `${noun} yüklendi.`,
+      html,
+      usage: usageJson(usage),
+    });
+  });
+
+  routes.post("/:id{[0-9]+}/iptal", async (c) => {
+    await cancelMediaUpload(c.env, kind, idParam(c));
+    return c.json({ ok: true });
+  });
+
+  routes.post("/sil", async (c) => {
+    const admin = requireAdmin(c);
+    const form = await adminForm(c);
+    const next = safeNext(text(form, "sonra") || MEDIA_PAGE);
+    const id = integer(form, kind === "video" ? "video" : "ses");
+    let deleted: Awaited<ReturnType<typeof deleteAnswerMedia>>;
+    try {
+      deleted = id > 0 ? await deleteAnswerMedia(c.env, kind, admin.email, id) : null;
+    } catch (error) {
+      if (error instanceof HttpError && error.status === 422) {
+        return redirectWith(c, next, { kind: "error", message: error.detail ?? `${noun} silinemedi.` });
+      }
+      throw error;
+    }
+    if (!deleted) {
+      return redirectWith(c, next, {
+        kind: "error",
+        message: `${noun} bulunamadı; daha önce silinmiş olabilir.`,
+      });
+    }
+    purgeLater(c, deleted.publicPath);
+    return redirectWith(c, next, { kind: "success", message: `${noun} silindi.` });
+  });
+
+  return routes;
+}
+
+export const videoRoutes = new Hono<AppEnv>();
+
+videoRoutes.get("/", async (c) => {
+  const raw = c.req.query("sira");
+  const order = isVideoOrder(raw) ? raw : "yeni";
+  const [items, usage] = await Promise.all([listAnswerMedia(c.env.DB, order), storageUsage(c.env)]);
+  return renderAdmin(
+    c,
+    {
+      title: "Cevap dosyaları",
+      lead: "Soru-Cevap'ta cevaplara yüklediğiniz videolar ve ses kayıtları. Depo dolunca yeni dosya yüklenemez; eskileri silerek yer açabilirsiniz.",
+    },
+    <MediaListView csrf={requireAdmin(c).csrf} order={order} items={items} usage={usage} />,
+  );
 });
+
+/** Depodaki boş alan (soru ekranı, dosya seçilmeden önce). */
+videoRoutes.get("/alan", async (c) => c.json(usageJson(await storageUsage(c.env))));
+
+videoRoutes.route("/", mediaRoutes("video"));
+
+export const audioRoutes = mediaRoutes("audio");

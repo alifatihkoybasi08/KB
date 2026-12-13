@@ -8,7 +8,7 @@ import { type QuestionStatus, STATUS_ADMIN_LABELS } from "../../shared/status.ts
 import { excerpt } from "../../shared/text.ts";
 import { SelectField, TextAreaField, TextField } from "../public/components.tsx";
 import { AdminPagination, CsrfField, EmptyRow, StatusBadge } from "./layout.tsx";
-import { type AdminVideo, VideoDeleteForm, VideoField } from "./videos.tsx";
+import { type AdminAudio, type AdminVideo, MediaDeleteForm, MediaField } from "./videos.tsx";
 
 export interface AdminQuestionListItem {
   id: number;
@@ -130,8 +130,9 @@ export function QuestionEditView(props: {
   csrf: string;
   question: AdminQuestionRow;
   images: (AdminImageRow & { src: string })[];
-  /** Panelden yüklenen cevap videosu (src/views/admin/videos.tsx). */
+  /** Panelden yüklenen cevap videosu ya da ses kaydı (src/views/admin/videos.tsx); en çok biri olur. */
   video: AdminVideo | null;
+  audio: AdminAudio | null;
   exams: Option[];
   topics: Option[];
   books: Option[];
@@ -396,7 +397,9 @@ export function QuestionEditView(props: {
             {errors.answer_images ? <p class="field__error">{errors.answer_images}</p> : null}
           </div>
 
-          {closed ? null : <VideoField csrf={props.csrf} questionId={question.id} video={props.video} />}
+          {closed ? null : (
+            <MediaField csrf={props.csrf} questionId={question.id} video={props.video} audio={props.audio} />
+          )}
 
           <div class="form-grid">
             <SelectField
@@ -499,7 +502,7 @@ export function QuestionEditView(props: {
               type="submit"
               name="islem"
               value="sil"
-              data-confirm="Soru, fotoğrafları, videosu ve cevabı kalıcı olarak silinsin mi? Bu işlem geri alınamaz."
+              data-confirm="Soru, fotoğrafları, cevap dosyası (video ya da ses kaydı) ve cevabı kalıcı olarak silinsin mi? Bu işlem geri alınamaz."
             >
               Kalıcı olarak sil
             </button>
@@ -508,7 +511,7 @@ export function QuestionEditView(props: {
       </div>
       {closed ? null : (
         <>
-          <VideoDeleteForm csrf={props.csrf} questionId={question.id} />
+          <MediaDeleteForm csrf={props.csrf} questionId={question.id} />
           <script type="module" src={ASSETS.videoJs} />
         </>
       )}

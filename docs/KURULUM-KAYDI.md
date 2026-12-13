@@ -428,10 +428,14 @@ Depo sahibinin kararıyla (9 Aralık 2026):
     Deneme sınavı yapılmak istenirse **Kendini Dene → Kategoriler → kategori → Tür**'den çevrilir; süre ve "4 yanlış 1
     doğruyu götürür" aynı formdadır. Kategorinin açıklaması da düzeltilir: şimdiki açıklama "cevaptan sonra yalnız
     doğru mu yanlış mı olduğu görünür" diyor, deneme sınavında sonuç sınavın sonunda görünür.
-  - Cevap videosu (12 Aralık 2026'da canlıya alındı): gerçek telefonda (iPhone'da Safari, Android'de Chrome) bir kez
-    denenmeli: **Öğrenciler → Sorular → soru → Cevap videosu**. Claude'un ortamında yalnız Chromium olduğu için
-    denenemedi. Deneme için yüklenen video sonra **Öğrenciler → Cevap videoları**'ndan silinebilir. Sorun çıkarsa
-    ekrandaki uyarı ile cihazın ve tarayıcının sürümü yeterli.
+  - Cevap dosyası (video 12 Aralık, ses kaydı ve tarayıcıda kayıt 13 Aralık 2026'da canlıya alındı): gerçek telefonda
+    (iPhone'da Safari, Android'de Chrome) ve bilgisayarda Chrome ile bir kez denenmeli: **Öğrenciler → Sorular → soru →
+    Cevap dosyası → Ses ya da video ekle**. Dosya seçerek video ve ses kaydı yüklemek, kamerayla ve mikrofonla orada
+    kaydedip önizleyerek yüklemek ayrı ayrı denenir. Claude'un ortamında yalnız Linux'ta Chromium var; bu tarayıcı
+    kaydı sitenin biçiminde (AAC) yapamadığı için tarayıcıda kayıt ancak taklit edilerek denenebildi. Bir soruya bir
+    dosya eklenebildiği için her deneme ayrı bir soruda yapılır ya da deneme dosyası silinip sıradakine geçilir.
+    Deneme dosyaları sonra **Öğrenciler → Cevap dosyaları**'ndan silinebilir. Sorun çıkarsa ekrandaki uyarı ile
+    cihazın ve tarayıcının sürümü yeterli.
   - Logonun solundaki animasyon (12 Aralık 2026'da canlıya alındı): iPhone'da Safari'de ve bilgisayarda Firefox'ta bir
     kez bakılmalı: sayfa açılınca iki tur oynayıp başparmak karesinde duruyor mu, üstüne gelince ya da dokununca
     yeniden oynuyor mu. Claude'un ortamında yalnız Chromium olduğu için denenemedi. Taslaktaki iki kusur dosyada

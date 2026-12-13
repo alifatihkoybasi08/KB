@@ -1,31 +1,48 @@
-// Yönetim: cevap videoları (Soru-Cevap, 5. aşama). "Cevap videoları" sayfası (depo göstergesi ve liste) ile soru
-// ekranındaki video alanı. Yükleme tarayıcıda yapılır (src/client/video-upload.ts).
+// Yönetim: cevap dosyaları (Soru-Cevap): hocanın yüklediği video ya da ses kaydı. "Cevap dosyaları" sayfası (depo
+// göstergesi ve liste) ile soru ekranındaki "Cevap dosyası" alanı. Dosya seçme, tarayıcıda kayıt ve yükleme tarayıcıda
+// yapılır (src/client/video-upload.ts). Bir soruya en çok bir dosya eklenir.
 import { formatDateTime, formatShortDateTime } from "../../lib/format.ts";
-import type { VideoListItem, VideoOrder } from "../../services/videos.ts";
+import type { MediaListItem, VideoOrder } from "../../services/videos.ts";
 import { STATUS_ADMIN_LABELS } from "../../shared/status.ts";
 import { excerpt } from "../../shared/text.ts";
 import {
+  type AnswerMediaKind,
+  AUDIO_MAX_SECONDS,
   formatBytes,
   formatVideoDuration,
   type StorageUsage,
   storageLevel,
   storageSummary,
-  VIDEO_MAX_SECONDS,
 } from "../../shared/video.ts";
 import { CsrfField, EmptyRow, StatusBadge } from "./layout.tsx";
 
-export const VIDEO_PAGE = "/yonetim/videolar";
-/** Soru ekranındaki "Videoyu sil" düğmelerinin gönderdiği form (cevap formunun dışında; iç içe form olmaz). */
-export const VIDEO_DELETE_FORM = "video-sil-formu";
+/** Cevap dosyaları sayfası; videoların uçları da bunun altındadır. */
+export const MEDIA_PAGE = "/yonetim/videolar";
+/** Ses kayıtlarının uçları. */
+export const AUDIO_BASE = "/yonetim/sesler";
+/** Soru ekranındaki "sil" düğmelerinin gönderdiği form (cevap formunun dışında; iç içe form olmaz). */
+export const MEDIA_DELETE_FORM = "cevap-dosyasi-sil-formu";
 
-const DELETE_CONFIRM = "Video kalıcı olarak silinsin mi? Sitedeki cevaptan da kalkar. Bu işlem geri alınamaz.";
+const KIND_LABELS: Record<AnswerMediaKind, string> = { video: "Video", audio: "Ses kaydı" };
+
+const DELETE_CONFIRMS: Record<AnswerMediaKind, string> = {
+  video: "Video kalıcı olarak silinsin mi? Sitedeki cevaptan da kalkar. Bu işlem geri alınamaz.",
+  audio: "Ses kaydı kalıcı olarak silinsin mi? Sitedeki cevaptan da kalkar. Bu işlem geri alınamaz.",
+};
+
+/** Silme formunun adresi ve kimliğin alan adı. */
+function deleteTarget(kind: AnswerMediaKind): { action: string; field: string } {
+  return kind === "video"
+    ? { action: `${MEDIA_PAGE}/sil`, field: "video" }
+    : { action: `${AUDIO_BASE}/sil`, field: "ses" };
+}
 
 /** Deponun doluluğu: çubuk, özet ve dökümü. Alan dolmak üzereyse uyarı. */
 export function StorageMeter(props: { usage: StorageUsage }) {
   const { usage } = props;
   const level = storageLevel(usage);
   const percent = Math.min(100, (usage.usedBytes / usage.limitBytes) * 100);
-  const other = Math.max(0, usage.usedBytes - usage.videoBytes - usage.uploadingBytes);
+  const other = Math.max(0, usage.usedBytes - usage.videoBytes - usage.audioBytes - usage.uploadingBytes);
   return (
     <section class={`card storage storage--${level}`} aria-labelledby="depo-baslik">
       <h2 class="card__title" id="depo-baslik">
@@ -36,6 +53,8 @@ export function StorageMeter(props: { usage: StorageUsage }) {
       <dl class="meta-list">
         <dt>Cevap videoları ve kapakları</dt>
         <dd>{formatBytes(usage.videoBytes)}</dd>
+        <dt>Cevap ses kayıtları</dt>
+        <dd>{formatBytes(usage.audioBytes)}</dd>
         <dt>Fotoğraflar ve diğer dosyalar</dt>
         <dd>{formatBytes(other)}</dd>
         {usage.uploadingBytes > 0 ? (
@@ -47,10 +66,10 @@ export function StorageMeter(props: { usage: StorageUsage }) {
       </dl>
       {level === "full" ? (
         <p class="storage__note" role="alert">
-          Depo dolu: yeni video yüklenemez. Eski videoları silerek yer açın.
+          Depo dolu: yeni dosya yüklenemez. Eski videoları ve ses kayıtlarını silerek yer açın.
         </p>
       ) : level === "warning" ? (
-        <p class="storage__note">Depo dolmak üzere. Eski videoları silerek yer açabilirsiniz.</p>
+        <p class="storage__note">Depo dolmak üzere. Eski videoları ve ses kayıtlarını silerek yer açabilirsiniz.</p>
       ) : null}
     </section>
   );
@@ -62,22 +81,30 @@ const ORDER_TABS: { key: VideoOrder; label: string }[] = [
   { key: "buyuk", label: "En büyük" },
 ];
 
-export function videoListHref(order: VideoOrder): string {
-  return order === "yeni" ? VIDEO_PAGE : `${VIDEO_PAGE}?sira=${order}`;
+export function mediaListHref(order: VideoOrder): string {
+  return order === "yeni" ? MEDIA_PAGE : `${MEDIA_PAGE}?sira=${order}`;
 }
 
-export function VideoListView(props: { csrf: string; order: VideoOrder; items: VideoListItem[]; usage: StorageUsage }) {
+/** "3 dosya (2 video, 1 ses kaydı)". */
+function countText(items: MediaListItem[]): string {
+  const videos = items.filter((item) => item.kind === "video").length;
+  const audios = items.length - videos;
+  const parts = [videos > 0 ? `${videos} video` : "", audios > 0 ? `${audios} ses kaydı` : ""].filter(Boolean);
+  return `${items.length} dosya (${parts.join(", ")})`;
+}
+
+export function MediaListView(props: { csrf: string; order: VideoOrder; items: MediaListItem[]; usage: StorageUsage }) {
   const total = props.items.reduce((sum, item) => sum + item.byte_size, 0);
-  const next = videoListHref(props.order);
+  const next = mediaListHref(props.order);
   return (
     <>
       <StorageMeter usage={props.usage} />
       <div class="video-list">
-        <h2 class="video-list__title">Videolar</h2>
+        <h2 class="video-list__title">Dosyalar</h2>
         <ul class="tabs" aria-label="Sıralama">
           {ORDER_TABS.map((tab) => (
             <li>
-              <a href={videoListHref(tab.key)} aria-current={tab.key === props.order ? "page" : undefined}>
+              <a href={mediaListHref(tab.key)} aria-current={tab.key === props.order ? "page" : undefined}>
                 {tab.label}
               </a>
             </li>
@@ -85,7 +112,10 @@ export function VideoListView(props: { csrf: string; order: VideoOrder; items: V
         </ul>
         {props.items.length === 0 ? (
           <EmptyRow>
-            <p>Henüz cevap videosu yok. Video, sorunun cevap ekranındaki "Cevap videosu" alanından yüklenir.</p>
+            <p>
+              Henüz cevap dosyası yok. Video ya da ses kaydı, sorunun cevap ekranındaki "Cevap dosyası" alanından
+              eklenir.
+            </p>
           </EmptyRow>
         ) : (
           <>
@@ -94,6 +124,7 @@ export function VideoListView(props: { csrf: string; order: VideoOrder; items: V
                 <thead>
                   <tr>
                     <th scope="col">Soru</th>
+                    <th scope="col">Tür</th>
                     <th scope="col">Süre</th>
                     <th scope="col">Boyut</th>
                     <th scope="col">Yüklenme</th>
@@ -104,51 +135,64 @@ export function VideoListView(props: { csrf: string; order: VideoOrder; items: V
                   </tr>
                 </thead>
                 <tbody>
-                  {props.items.map((item) => (
-                    <tr>
-                      <td class="table__primary">
-                        <div class="video-list__question">
-                          <a href={`/yonetim/sorular/${item.question_id}`}>
-                            #{item.question_id} · {excerpt(item.question_text, 90)}
-                          </a>
-                          {item.status === "uploading" ? <span class="badge badge--pending">Yükleniyor</span> : null}
-                        </div>
-                      </td>
-                      <td class="video-list__number" data-label="Süre">
-                        {formatVideoDuration(item.duration_ms)}
-                      </td>
-                      <td class="video-list__number" data-label="Boyut">
-                        {formatBytes(item.byte_size)}
-                      </td>
-                      <td class="table__muted" data-label="Yüklenme">
-                        {formatShortDateTime(item.ready_at ?? item.created_at)}
-                      </td>
-                      <td data-label="Soru durumu">
-                        <StatusBadge status={item.question_status} label={STATUS_ADMIN_LABELS[item.question_status]} />
-                      </td>
-                      <td class="table__actions">
-                        <form
-                          method="post"
-                          action={`${VIDEO_PAGE}/sil`}
-                          class="inline-form"
-                          data-confirm={DELETE_CONFIRM}
-                        >
-                          <CsrfField token={props.csrf} />
-                          <input type="hidden" name="video" value={String(item.id)} />
-                          <input type="hidden" name="sonra" value={next} />
-                          <button class="button button--danger button--small" type="submit">
-                            Sil<span class="visually-hidden">: soru #{item.question_id} videosu</span>
-                          </button>
-                        </form>
-                      </td>
-                    </tr>
-                  ))}
+                  {props.items.map((item) => {
+                    const target = deleteTarget(item.kind);
+                    const noun = item.kind === "video" ? "videosu" : "ses kaydı";
+                    return (
+                      <tr>
+                        <td class="table__primary">
+                          <div class="video-list__question">
+                            <a href={`/yonetim/sorular/${item.question_id}`}>
+                              #{item.question_id} · {excerpt(item.question_text, 90)}
+                            </a>
+                            {item.status === "uploading" ? <span class="badge badge--pending">Yükleniyor</span> : null}
+                          </div>
+                        </td>
+                        <td class="video-list__kind" data-label="Tür">
+                          {KIND_LABELS[item.kind]}
+                        </td>
+                        <td class="video-list__number" data-label="Süre">
+                          {formatVideoDuration(item.duration_ms)}
+                        </td>
+                        <td class="video-list__number" data-label="Boyut">
+                          {formatBytes(item.byte_size)}
+                        </td>
+                        <td class="table__muted" data-label="Yüklenme">
+                          {formatShortDateTime(item.ready_at ?? item.created_at)}
+                        </td>
+                        <td data-label="Soru durumu">
+                          <StatusBadge
+                            status={item.question_status}
+                            label={STATUS_ADMIN_LABELS[item.question_status]}
+                          />
+                        </td>
+                        <td class="table__actions">
+                          <form
+                            method="post"
+                            action={target.action}
+                            class="inline-form"
+                            data-confirm={DELETE_CONFIRMS[item.kind]}
+                          >
+                            <CsrfField token={props.csrf} />
+                            <input type="hidden" name={target.field} value={String(item.id)} />
+                            <input type="hidden" name="sonra" value={next} />
+                            <button class="button button--danger button--small" type="submit">
+                              Sil
+                              <span class="visually-hidden">
+                                : soru #{item.question_id} {noun}
+                              </span>
+                            </button>
+                          </form>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
             <p class="field__hint">
-              {props.items.length} video, toplam {formatBytes(total)}. Silinen video sitedeki cevaptan da kalkar;
-              cevabın metni ve fotoğrafları yerinde kalır.
+              {countText(props.items)}, toplam {formatBytes(total)}. Silinen dosya sitedeki cevaptan da kalkar; cevabın
+              metni ve fotoğrafları yerinde kalır.
             </p>
           </>
         )}
@@ -169,10 +213,36 @@ export interface AdminVideo {
   readyAt: string;
 }
 
+/** Soru ekranında dinlenen ses kaydı (adresi imzalı). */
+export interface AdminAudio {
+  id: number;
+  src: string;
+  durationMs: number;
+  byteSize: number;
+  readyAt: string;
+}
+
+function DeleteButton(props: { kind: AnswerMediaKind; id: number }) {
+  const target = deleteTarget(props.kind);
+  return (
+    <button
+      class="button button--danger button--small"
+      type="submit"
+      form={MEDIA_DELETE_FORM}
+      formaction={target.action}
+      name={target.field}
+      value={String(props.id)}
+      data-confirm={DELETE_CONFIRMS[props.kind]}
+    >
+      {props.kind === "video" ? "Videoyu sil" : "Ses kaydını sil"}
+    </button>
+  );
+}
+
 export function VideoPreview(props: { video: AdminVideo }) {
   const { video } = props;
   return (
-    <div class="video-preview">
+    <div class="video-preview" data-media-kind="video">
       {/* biome-ignore lint/a11y/useMediaCaption: Hocanın yüklediği videoların altyazı dosyası yok (önizleme). */}
       <video
         class="video-preview__file"
@@ -189,74 +259,190 @@ export function VideoPreview(props: { video: AdminVideo }) {
         <p class="field__hint">
           {formatVideoDuration(video.durationMs)} · {formatBytes(video.byteSize)} · {formatDateTime(video.readyAt)}
         </p>
-        <button
-          class="button button--danger button--small"
-          type="submit"
-          form={VIDEO_DELETE_FORM}
-          name="video"
-          value={String(video.id)}
-          data-confirm={DELETE_CONFIRM}
-        >
-          Videoyu sil
-        </button>
+        <DeleteButton kind="video" id={video.id} />
+      </div>
+    </div>
+  );
+}
+
+export function AudioPreview(props: { audio: AdminAudio }) {
+  const { audio } = props;
+  return (
+    <div class="video-preview" data-media-kind="audio">
+      {/* biome-ignore lint/a11y/useMediaCaption: Hocanın yüklediği ses kayıtlarının yazıya dökümü yok (önizleme). */}
+      <audio class="audio-preview__file" src={audio.src} preload="metadata" controls aria-label="Yüklenen ses kaydı" />
+      <div class="video-preview__meta">
+        <p class="field__hint">
+          Ses kaydı · {formatVideoDuration(audio.durationMs)} · {formatBytes(audio.byteSize)} ·{" "}
+          {formatDateTime(audio.readyAt)}
+        </p>
+        <DeleteButton kind="audio" id={audio.id} />
       </div>
     </div>
   );
 }
 
 /**
- * Cevap formundaki video alanı. Dosya kutusunun adı yoktur: video formla gönderilmez, seçilince betik çevirip ayrıca
- * yükler ve soruya bağlar.
+ * Cevap formundaki "Cevap dosyası" alanı. "Ses ya da video ekle" düğmesi seçenekleri açar: dosya seçmek ya da kamerayla,
+ * mikrofonla kaydetmek. Dosya kutularının adı yoktur: dosya formla gönderilmez, betik hazırlayıp ayrıca yükler ve soruya
+ * bağlar. Soruda dosya varsa düğme pasiftir; basılınca uyarı çıkar (bir soruya bir dosya).
  */
-export function VideoField(props: { csrf: string; questionId: number; video: AdminVideo | null }) {
+export function MediaField(props: {
+  csrf: string;
+  questionId: number;
+  video: AdminVideo | null;
+  audio: AdminAudio | null;
+}) {
+  const current: AnswerMediaKind | "" = props.video ? "video" : props.audio ? "audio" : "";
   return (
     <div
-      class="field video-field"
-      data-video-field
+      class="field media-field"
+      data-media-field
       data-question={String(props.questionId)}
       data-csrf={props.csrf}
-      data-max-seconds={String(VIDEO_MAX_SECONDS)}
+      data-current={current}
+      data-max-seconds={String(AUDIO_MAX_SECONDS)}
     >
-      <label class="field__label" for="cevap-videosu">
-        Cevap videosu
-      </label>
-      <p class="field__hint" id="cevap-videosu-ipucu">
-        En çok 10 dakika. Video seçilince tarayıcınızda küçültülür (720p) ve yüklenir; bitene kadar sayfayı kapatmayın.
-        Soru yayınlanırsa video da sitede görünür.
+      <span class="field__label" id="cevap-dosyasi-baslik">
+        Cevap dosyası (video ya da ses kaydı)
+      </span>
+      <p class="field__hint" id="cevap-dosyasi-ipucu">
+        Bir soruya bir dosya eklenir, en çok 10 dakika. Dosyayı cihazınızdan seçebilir ya da burada kaydedebilirsiniz.
+        Dosya tarayıcınızda küçültülüp yüklenir; bitene kadar sayfayı kapatmayın. Soru yayınlanırsa dosya da sitede
+        görünür.
       </p>
-      <div data-video-current>{props.video ? <VideoPreview video={props.video} /> : null}</div>
-      <input
-        type="file"
-        id="cevap-videosu"
-        accept="video/*"
-        aria-describedby="cevap-videosu-ipucu cevap-videosu-alan"
-        data-video-input
-      />
-      <div class="video-upload" data-video-progress hidden>
-        <p class="video-upload__step" aria-live="polite" data-video-step />
-        <progress class="video-upload__bar" max={100} value={0} aria-hidden="true" data-video-bar />
-        <p class="field__hint video-upload__detail" data-video-detail />
-        <button class="button button--outline button--small" type="button" data-video-cancel>
+      <div data-media-current>
+        {props.video ? <VideoPreview video={props.video} /> : null}
+        {props.audio ? <AudioPreview audio={props.audio} /> : null}
+      </div>
+      <div class="media-add">
+        <button
+          class="button button--outline media-add__toggle"
+          type="button"
+          aria-expanded="false"
+          aria-controls="cevap-dosyasi-secenekler"
+          aria-disabled={current ? "true" : undefined}
+          aria-describedby="cevap-dosyasi-ipucu cevap-dosyasi-alan"
+          data-media-toggle
+        >
+          Ses ya da video ekle
+        </button>
+        <div class="media-add__options" id="cevap-dosyasi-secenekler" hidden data-media-options>
+          {/* Düğmeler kendi kutusunda: dar ekranda ikisi birlikte başlığın altına geçer. İki "Dosya seç" düğmesi
+              ekran okuyucuda başlığıyla (açıklama olarak) ayırt edilir. */}
+          <div class="media-add__group">
+            <span class="media-add__title" id="cevap-dosyasi-video">
+              Video
+            </span>
+            <div class="media-add__buttons">
+              <button
+                class="button button--outline button--small"
+                type="button"
+                aria-describedby="cevap-dosyasi-video"
+                data-media-pick="video"
+              >
+                Dosya seç
+              </button>
+              <button
+                class="button button--outline button--small"
+                type="button"
+                aria-describedby="cevap-dosyasi-video"
+                data-media-record="video"
+              >
+                Kamerayla kaydet
+              </button>
+            </div>
+          </div>
+          <div class="media-add__group">
+            <span class="media-add__title" id="cevap-dosyasi-ses">
+              Ses kaydı
+            </span>
+            <div class="media-add__buttons">
+              <button
+                class="button button--outline button--small"
+                type="button"
+                aria-describedby="cevap-dosyasi-ses"
+                data-media-pick="audio"
+              >
+                Dosya seç
+              </button>
+              <button
+                class="button button--outline button--small"
+                type="button"
+                aria-describedby="cevap-dosyasi-ses"
+                data-media-record="audio"
+              >
+                Mikrofonla kaydet
+              </button>
+            </div>
+          </div>
+        </div>
+        <input type="file" id="cevap-videosu" accept="video/*" hidden data-media-input="video" />
+        <input type="file" id="cevap-sesi" accept="audio/*" hidden data-media-input="audio" />
+      </div>
+      <p class="media-field__notice" role="alert" data-media-notice hidden />
+      <div class="recorder" data-recorder hidden>
+        <p class="recorder__title" data-recorder-title />
+        {/* Kameranın canlı görüntüsü: sesi kapalı (hoparlörden geri dönmesin). Kayıt bitince önizleme oynatıcısı gelir. */}
+        <video class="recorder__live" muted playsinline aria-label="Kameranın görüntüsü" hidden data-recorder-live />
+        {/* biome-ignore lint/a11y/useMediaCaption: Kaydın önizlemesi; yazıya dökümü yok. */}
+        <video
+          class="recorder__review"
+          controls
+          playsinline
+          aria-label="Kaydın önizlemesi"
+          hidden
+          data-recorder-video
+        />
+        {/* biome-ignore lint/a11y/useMediaCaption: Kaydın önizlemesi; yazıya dökümü yok. */}
+        <audio class="recorder__review-audio" controls aria-label="Kaydın önizlemesi" hidden data-recorder-audio />
+        <p class="recorder__status" aria-live="polite" data-recorder-status />
+        <div class="button-row">
+          <button class="button" type="button" hidden data-recorder-start>
+            Kaydı başlat
+          </button>
+          <button class="button" type="button" hidden data-recorder-stop>
+            Kaydı bitir
+          </button>
+          <button class="button" type="button" hidden data-recorder-use>
+            Yükle
+          </button>
+          <button class="button button--outline" type="button" hidden data-recorder-again>
+            Yeniden kaydet
+          </button>
+          <button class="button button--outline" type="button" hidden data-recorder-flip>
+            Kamerayı çevir
+          </button>
+          <button class="button button--outline" type="button" data-recorder-close>
+            Vazgeç
+          </button>
+        </div>
+      </div>
+      <div class="video-upload" data-media-progress hidden>
+        <p class="video-upload__step" aria-live="polite" data-media-step />
+        <progress class="video-upload__bar" max={100} value={0} aria-hidden="true" data-media-bar />
+        <p class="field__hint video-upload__detail" data-media-detail />
+        <button class="button button--outline button--small" type="button" data-media-cancel>
           Vazgeç
         </button>
       </div>
-      <p class="field__error" role="alert" data-video-error hidden />
-      <p class="video-field__done" role="status" data-video-done hidden />
-      <p class="field__hint" id="cevap-videosu-alan">
-        <span data-video-space />
-        <a href={VIDEO_PAGE}>Cevap videoları</a> sayfasında depodaki boş alanı görür, eski videoları silebilirsiniz.
+      <p class="field__error" role="alert" data-media-error hidden />
+      <p class="video-field__done" role="status" data-media-done hidden />
+      <p class="field__hint" id="cevap-dosyasi-alan">
+        <span data-media-space />
+        <a href={MEDIA_PAGE}>Cevap dosyaları</a> sayfasında depodaki boş alanı görür, eski dosyaları silebilirsiniz.
       </p>
       <noscript>
-        <p class="field__error">Video yüklemek için tarayıcınızda JavaScript açık olmalı.</p>
+        <p class="field__error">Dosya eklemek için tarayıcınızda JavaScript açık olmalı.</p>
       </noscript>
     </div>
   );
 }
 
-/** "Videoyu sil" düğmelerinin formu: cevap formunun dışında durur. */
-export function VideoDeleteForm(props: { csrf: string; questionId: number }) {
+/** Cevap dosyasını silme düğmelerinin formu: cevap formunun dışında durur; düğme kendi adresini (formaction) verir. */
+export function MediaDeleteForm(props: { csrf: string; questionId: number }) {
   return (
-    <form id={VIDEO_DELETE_FORM} method="post" action={`${VIDEO_PAGE}/sil`} hidden>
+    <form id={MEDIA_DELETE_FORM} method="post" action={`${MEDIA_PAGE}/sil`} hidden>
       <CsrfField token={props.csrf} />
       <input type="hidden" name="sonra" value={`/yonetim/sorular/${props.questionId}`} />
     </form>
