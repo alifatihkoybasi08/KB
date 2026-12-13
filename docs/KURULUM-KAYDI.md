@@ -429,6 +429,23 @@ panelden girilmiş gibidir: her biri için **İşlem kaydı**'nda bir "Kayıt ek
     girişine yönleniyor. Yorum gönderme ve onay canlıda denenmedi (Turnstile bu ortamdan çözülemiyor, panel bu oturumdan
     canlıda açılamıyor); yerelde masaüstü ve telefon boyutunda denetlendi (tarayıcı testleri dahil). Gerçek telefonda
     denenmesi Sonraya kalanlar'da.
+- **Ortalı üst bölüm ve panelde kaydırma (13 Aralık 2026 17.41, `d014d15`, derleme `ab9ec84e`):** depo sahibinin
+  bildirimi ve isteği (13 Aralık, ekran görüntüsüyle).
+  - **Panel:** telefonda menü açıkken parmak menünün üstündeyse sayfa kaymıyordu. Bilgisayarda da menü ekrana
+    sığdığında, fare menünün üstündeyken tekerlek sayfayı kaydırmıyordu. Nedeni yan menüdeki
+    `overscroll-behavior: contain` idi; kural kaldırıldı, telefonda menünün kendi kaydırması yok.
+  - **Üst bölüm:** 960 piksel ve altında solda animasyon, ortada logo, sağda menü düğmesi; logo animasyon kapalıyken
+    de ortada. Animasyon artık 360 pikselden dar telefonlarda da görünür; yaklaşık 345 pikselden dar ekranlarda logo
+    aynı oranla küçülür. Masaüstü değişmedi.
+  - **Canlı veritabanı ve ayarlar:** değişiklik gerekmedi, göç yok.
+  - **Gönderim:** canlıda süren ya da planlı yayın yoktu.
+  - **Denetim (17.41–17.44):** ana sayfa, Soru-Cevap, bir soru sayfası, yorum formu, Hakkımda ve Yayınlar gerçek
+    tarayıcıda masaüstü (1440) ve telefon (412) boyutunda açıldı: hepsi 200, yeni stil dosyası yükleniyor, yatay
+    taşma yok. Konsol hatası yalnız Claude'un bulut ortamının engellediği istatistik ve Turnstile adresleri. Üst bölüm
+    320–960 piksel arasında 10 genişlikte ölçüldü: logo tam ortada, animasyon ve menü düğmesi kenarlarda, taşma yok.
+    Masaüstünde 1024 pikselde animasyon gizli, 1280 ve 1440'ta görünüyor. Panelin yeni stil dosyası yayında: yan
+    menüde kaydırmayı tutan kural yok. Panel Access girişine yönleniyor; panelde kaydırma canlıda denenmedi (panel bu
+    oturumdan açılamıyor), yerelde tarayıcı testleriyle telefonda ve masaüstünde denetlendi.
 - **Önizleme güncellenmedi:** aşağıda Kapanışta yapılacaklar.
 
 ## Diğer kayıtlar (gizli değil)
@@ -477,8 +494,8 @@ Depo sahibinin kararıyla (9 Aralık 2026):
 - **Depo sahibinin bakacakları:**
   - Kitapların satın alma bağlantıları: **Kitaplar → kitap → Satın alma bağlantıları**.
   - KVKK metninin bir hukukçuya okutulması: **Sayfa metinleri → KVKK aydınlatma metni**.
-  - Hocanın fotoğrafı: **Sayfa metinleri → Ana sayfa → Fotoğrafınız** ve **Sayfa metinleri → Hakkımda → Fotoğraf**.
-    Fotoğraf yoksa ana sayfada kitap kapakları görünür.
+  - Hocanın fotoğrafı: ana sayfada var (9 Aralık 2026'da panelden yüklendi). Hakkımda sayfasında fotoğraf yok:
+    **Sayfa metinleri → Hakkımda → Fotoğraf**.
   - Kendini Dene'deki örnek sorular ve kategoriler (10 Aralık 2026'da eklendi): kendi sorular eklendikten sonra
     **Kendini Dene → Sorular** ve **Kendini Dene → Kategoriler**'den silinir. Sorusu olan kategori silinemez; önce
     sorular silinir.
@@ -493,12 +510,15 @@ Depo sahibinin kararıyla (9 Aralık 2026):
     kaydı sitenin biçiminde (AAC) yapamadığı için tarayıcıda kayıt ancak taklit edilerek denenebildi. Bir soruya bir
     dosya eklenebildiği için her deneme ayrı bir soruda yapılır ya da deneme dosyası silinip sıradakine geçilir.
     Deneme dosyaları sonra **Öğrenciler → Cevap dosyaları**'ndan silinebilir. Sorun çıkarsa ekrandaki uyarı ile
-    cihazın ve tarayıcının sürümü yeterli.
+    cihazın ve tarayıcının sürümü yeterli. Depo sahibi 12 Aralık gecesi panelden iki video yükleyip sildi (İşlem
+    kaydı; hangi cihazdan olduğu belirtilmedi). Ses kaydı ve tarayıcıda kayıt canlıda henüz denenmedi.
   - Logonun solundaki animasyon (12 Aralık 2026'da canlıya alındı): iPhone'da Safari'de ve bilgisayarda Firefox'ta bir
     kez bakılmalı: sayfa açılınca iki tur oynayıp başparmak karesinde duruyor mu, üstüne gelince ya da dokununca
-    yeniden oynuyor mu. Claude'un ortamında yalnız Chromium olduğu için denenemedi. Taslaktaki iki kusur dosyada
-    olduğu gibi duruyor (2. ve son karede tahtanın sol çerçevesi kıvılcımların yanında kesik; tur başa dönerken tik
-    kaybolur); düzeltilmiş dosya **Ayarlar → Görünüm → Logonun solundaki animasyon**'dan yüklenebilir.
+    yeniden oynuyor mu. iPhone'da aynı bakışta üst bölümün ortalı hâli de görülür (13 Aralık 2026'dan beri telefonda
+    solda animasyon, ortada logo, sağda menü düğmesi). Claude'un ortamında yalnız Chromium olduğu için denenemedi.
+    Taslaktaki iki kusur dosyada olduğu gibi duruyor (2. ve son karede tahtanın sol çerçevesi kıvılcımların yanında
+    kesik; tur başa dönerken tik kaybolur); düzeltilmiş dosya **Ayarlar → Görünüm → Logonun solundaki animasyon**'dan
+    yüklenebilir.
   - Cevaplara yorum (13 Aralık 2026'da canlıya alındı): gerçek telefonda (iPhone'da Safari, Android'de Chrome) bir kez
     denenmeli. Yayındaki bir sorunun sayfasında **Yorum yaz** ile fotoğraflı bir yorum gönderilir ve verilen takip
     bağlantısı açılır. Panelde **Öğrenciler → Yorumlar**'da yorum açılır; fotoğrafı görünmeli. Yoruma yazıyla ve bir
