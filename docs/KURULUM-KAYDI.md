@@ -446,8 +446,9 @@ panelden girilmiş gibidir: her biri için **İşlem kaydı**'nda bir "Kayıt ek
     Masaüstünde 1024 pikselde animasyon gizli, 1280 ve 1440'ta görünüyor. Panelin yeni stil dosyası yayında: yan
     menüde kaydırmayı tutan kural yok. Panel Access girişine yönleniyor; panelde kaydırma canlıda denenmedi (panel bu
     oturumdan açılamıyor), yerelde tarayıcı testleriyle telefonda ve masaüstünde denetlendi.
-- **Güvenlik denetiminin bulguları (13 Aralık 2026):** depo sahibinin bağımsız bir hesaba yaptırdığı güvenlik
-  denetiminin (`c67fd97` üzerinde) doğrulanan altı bulgusu düzeltildi (depo sahibinin isteği, 13 Aralık).
+- **Güvenlik denetiminin bulguları (13 Aralık 2026 18.56, `0d7280d`, derleme `857195e0`):** depo sahibinin bağımsız
+  bir hesaba yaptırdığı güvenlik denetiminin (`c67fd97` üzerinde) doğrulanan altı bulgusu düzeltildi (depo sahibinin
+  isteği, 13 Aralık).
   - **Açık yönlendirme:** `kadirbasar.com//ornek.com/` gibi bir adres `//ornek.com`'a, yani başka bir siteye
     yönlendiriyordu (canlıda görüldü). Yönlendirme artık aynı sitede kalır (`/ornek.com`).
   - **Bozuk adres:** `/medya/%FF` gibi bozuk yüzde kodlamalı adresler 500 veriyordu (canlıda görüldü); artık 404.
@@ -467,7 +468,17 @@ panelden girilmiş gibidir: her biri için **İşlem kaydı**'nda bir "Kayıt ek
   - **KVKK:** metin değişmedi. Özetlerin amacı (kötüye kullanımı önleme, günlük sınır) ve en çok 30 günlük süresi aynı;
     yeni kişisel veri yok, soru ve yorum satırlarında artık özet tutulmuyor (eski satırlardakiler 30 günde boşalır).
   - **Ayarlar:** yeni bağ, gizli değer ya da ortam değişkeni yok; R2 kovaları herkese kapalı kaldı.
-  - **Gönderim:** canlıda süren ya da planlı yayın yoktu.
+  - **Gönderim (18.55):** canlıda süren ya da planlı yayın yoktu.
+  - **Denetim (18.56–18.57):** `//example.com/`, `///example.com//` ve `//example.com/yol/?a=1` aynı sitede kalıyor
+    (301, `/example.com`, `/example.com/yol?a=1`); `/yayinlar/` → `/yayinlar`. `/medya/%FF` ve `/medya/a%C3` 404
+    (sonu yarım kalan `%A` gibi kodlamaları Cloudflare Worker'a ulaşmadan 400 ile reddediyor). Yayındaki soru
+    fotoğrafı `public, max-age=3600` ile ve kenar önbelleğinden değil, depodan geliyor (iki istekte de önbellek başlığı
+    yok). Content-Length'siz 8,8 KB'lık gövde `/api/sorular/durum`'da 413, küçük istek 200. Ana sayfa, Soru-Cevap,
+    Kendini Dene, KVKK, Hakkımda, Soru sor ve Sorularım 200; yeni derlemenin betik dosyası yükleniyor. Soru takibi ve
+    yorum takibi bozuk bağlantıyla (`#%FF`) gerçek tarayıcıda masaüstü (1440) ve telefon (412) boyutunda açıldı: betik
+    hatası yok, takip alanı boş geliyor, yatay taşma yok. Konsol hatası yalnız Claude'un bulut ortamının engellediği
+    istatistik adresi. İki adımlı doğrulama ve günlük sınırlar canlıda denenmedi (panel bu oturumdan açılamıyor,
+    Turnstile çözülemiyor); yerelde testlerle denetlendi.
 - **Önizleme güncellenmedi:** aşağıda Kapanışta yapılacaklar.
 
 ## Diğer kayıtlar (gizli değil)
