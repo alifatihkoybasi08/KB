@@ -18,6 +18,8 @@ Hono JSX sunucuda üretir, veriler D1'de, dosyalar R2'de durur. Arayüz, belgele
   - [docs/KULLANIM-KILAVUZU.md](docs/KULLANIM-KILAVUZU.md): hocanın panel kılavuzu. Derlemede panele gömülür.
   - [docs/KURULUM-KAYDI.md](docs/KURULUM-KAYDI.md): canlı kurulumun kaydı (hangi ayar ve değer nerede, nereden geldi;
     gizli değerlerin kendisi değil). Teslim belgesinin kaynağıdır; kurulumda yapılan her işten sonra güncellenir.
+  - [docs/DEVIR.md](docs/DEVIR.md): yarıda kalan işlerin devir notu (fazlar, durum, nerede kalındı). Açık işlere
+    başlamadan önce okunur.
 
 ## Çalışma kuralları (depo sahibinin istekleri)
 
@@ -181,18 +183,23 @@ Bu durumda ya `npm install -g npm@11` ile npm'i güncelleyin ya da araçları do
   Canlıda kötüye kullanım izi görülmedi. Kurallar [docs/MIMARI.md](docs/MIMARI.md) "İstek akışı", "Yönetim paneline
   giriş", "Soru-cevap" ve "Güvenlik ve kişisel veriler" bölümlerinde. 13 Aralık'ta canlıya alındı (göç `0011` koddan
   önce; kurulum kaydında "Yayından sonraki değişiklikler").
+- **İkinci güvenlik incelemesi ve fazlar.** Depo sahibi 13 Aralık'ta ikinci bir incelemenin ara raporunu iletti ve
+  kalanların fazlara ayrılıp tek tek teslim edilmesini istedi. Fazlar, tasarımlar ve nerede kalındığı
+  [docs/DEVIR.md](docs/DEVIR.md) dosyasında: Faz 1 küçük sağlamlaştırmalar, Faz 2 deneme sınavında sonucun zamanı
+  (onaylandı, göç `0012`), Faz 3 kaynak tüketimi sınırları, Faz 4 işletim ve depo sahibinin kararları.
 - **Kendini Dene.** 4. aşama 10 Aralık'ta, deneme sınavı türü 12 Aralık'ta canlıya alındı (kurulum kaydında "Yayından
   sonraki değişiklikler"). Canlıdaki örnek soruları depo sahibi kendi soruları gelince silecek; onaysız silinmez.
   Deneme sınavı süreli olabilir; doğru cevaplar ve puan sınav bitince görünür. Kurallar [docs/MIMARI.md](docs/MIMARI.md)
   "Kendini Dene" bölümünde. Depo sahibinin kararları: "4 yanlış 1 doğruyu götürür" kategori başına panelden seçilir;
   her denemede yalnız soruların sırası karışır, şıkların harfleri değişmez. Canlıdaki "Yazım kuralları denemesi"
   kategorisi alıştırma olarak kaldı (canlı içerik onaysız değiştirilmez); deneme sınavına çevirmek isterse depo sahibi
-  panelden çevirir (**Kendini Dene → Kategoriler → Tür**). **Karar bekleniyor:** depo sahibi 13 Aralık'ta doğru
-  cevapların sınav biter bitmez görünmesini sordu (biri sonuca gelip cevapları öğrenir, başkası onlarla tam puan alır;
+  panelden çevirir (**Kendini Dene → Kategoriler → Tür**). **Onaylandı, yapılacak (Faz 2, docs/DEVIR.md):** depo
+  sahibi 13 Aralık'ta doğru cevapların sınav biter bitmez görünmesini sordu (biri sonuca gelip cevapları öğrenir, başkası onlarla tam puan alır;
   "Doğru cevabı göster" açıkken boş bırakılan soruların cevabı da görünür). Claude'un önerisi: kategori başına "Sonuç
   ve cevaplar: sınav bitince / belirlediğim zamanda" ayarı. Zaman gelene kadar gönderim sayılır ama yalnız "cevapların
   kaydedildi" görünür; sonuç aynı tarayıcıda sayfa yeniden açılınca ya da kişisel sonuç bağlantısıyla (cevaplar `#`
-  sonrasında) açılır, sunucuda yeni veri tutulmaz. Göç gerekir; onaylanırsa ayrı teslim.
+  sonrasında) açılır, sunucuda yeni veri tutulmaz. Göç gerekir (`0012`); depo sahibi onayladı ("Önerin mantıklı.
+  Ekle.").
 - **Kurulumun kalanı.** Site canlıda. Yapılanlar ve kullanılan değerler [docs/KURULUM-KAYDI.md](docs/KURULUM-KAYDI.md)
   dosyasına yazılır. Hazır olanlar (8–9 Aralık 2026): Cloudflare hesabı, D1 (`database_id` `wrangler.jsonc`'de, göçler
   canlı veritabanına uygulandı), iki kapalı R2 kovası, Turnstile, Zero Trust ve Google girişi, Access uygulaması
