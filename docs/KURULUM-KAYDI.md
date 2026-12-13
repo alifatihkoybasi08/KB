@@ -371,13 +371,42 @@ panelden girilmiş gibidir: her biri için **İşlem kaydı**'nda bir "Kayıt ek
     "Hareketi azalt" ayarında ilk kare görünüyor; 1100 piksel genişlikte gizli. İki dosya 200 dönüyor (`image/webp`,
     67.798 ve 8.332 bayt, bir yıllık değişmez önbellek). Konsol hatası yalnız Claude'un bulut ortamının engellediği
     istatistik adresi. Yalnız Chromium'da denendi; Safari ve Firefox Sonraya kalanlar'da.
+- **Ses ile cevap ve tarayıcıda kayıt (13 Aralık 2026 03.53, `f2e6f51`, derleme `fed9f915`):** hoca Soru-Cevap'ta bir
+  soruyu ses kaydıyla da cevaplar. Soru ekranındaki **Ses ya da video ekle** düğmesi seçenekleri açar: video ya da ses
+  kaydı için cihazdan dosya seçmek ya da kamerayla, mikrofonla orada kaydetmek; kayıt yüklenmeden önce dinlenir ya da
+  izlenir. Bir soruya bir cevap dosyası eklenir (video ya da ses kaydı); dosya varken düğme pasif görünür, basılınca
+  uyarı verir. Ses kaydı tarayıcıda AAC'li M4A'ya çevrilir, en çok 10 dakikadır, kapalı `kadirbasar-uploads` kovasına
+  yüklenir ve `/ses/<id>` adresinden sunulur. **Öğrenciler → Cevap videoları** sayfasının adı **Cevap dosyaları** oldu
+  (videolar ve ses kayıtları birlikte). Soru kartının altına ikinci satır geldi: site adı, cevabın yayınlandığı gün ve
+  cevabın türü (Cevaplandı, Sesli Cevaplandı, Videolu Cevaplandı); ilk satırdaki "Fotoğraflı" büyük harfle başlar.
+  Sorulduğu gün **Ayarlar → Soru alma**dan gizlenebilir; etiketler **Sayfa metinleri → Soru-Cevap**ta (depo sahibinin
+  kararları, 13 Aralık).
+  - **Göç (03.52):** `0009_ses_cevap.sql` canlı veritabanına koddan önce uygulandı; `answer_audios` tablosu ve üç
+    dizini denetlendi, tablo boş.
+  - **Canlı veritabanı:** başka değişiklik gerekmedi. Soru alma ve Soru-Cevap ayarlarının yeni alanları kayıtlı
+    değil; eksik alanlar varsayılanla dolar (sorulduğu gün görünür, etiketler yukarıdaki gibi).
+  - **Ayarlar:** yeni bağ, gizli değer ya da ortam değişkeni yok; R2 kovaları herkese kapalı kaldı, Workers Paid'e
+    geçilmedi. Kamera ve mikrofon izni yalnız panelin soru ekranında açılır (Access arkasında); sitenin diğer
+    sayfalarında kapalıdır.
+  - **KVKK:** ziyaretçilerden yeni kişisel veri toplanmıyor. Ses kaydı hocanın içeriğidir; kayıt hocanın tarayıcısında
+    yapılır, yalnız yüklenen dosya saklanır, dosyanın konum gibi üst bilgileri yüklemeden önce atılır. Metin
+    değişmedi.
+  - **Gönderim:** canlıda süren ya da planlı yayın yoktu.
+  - **Denetim (03.53):** ana sayfa, Soru-Cevap ve bir soru sayfası gerçek tarayıcıda masaüstü (1440) ve telefon (412)
+    boyutunda açıldı: yeni derlemenin stil dosyası yükleniyor, yatay taşma yok; yayındaki sorunun kartında iki satır
+    doğru (soran, sorduğu gün, Fotoğraflı; site adı, cevabın günü, Cevaplandı). Konsol hatası yalnız Claude'un bulut
+    ortamının engellediği istatistik adresi. Canlıda henüz ses kaydı yok: `/ses/999999` 404, bozuk imzalı adres 403.
+    Sitenin sayfalarında kamera ve mikrofon izni kapalı (`camera=()`, `microphone=()`), `media-src 'self'`. Panelin
+    Cevap dosyaları sayfası Access girişine yönleniyor. Yükleme ve tarayıcıda kayıt canlıda denenmedi (panel bu
+    oturumdan canlıda açılamıyor); yerelde masaüstü ve telefon boyutunda denetlendi (tarayıcı testleri dahil). Gerçek
+    telefonda denenmesi Sonraya kalanlar'da.
 - **Önizleme güncellenmedi:** aşağıda Kapanışta yapılacaklar.
 
 ## Diğer kayıtlar (gizli değil)
 
 - **D1:** `kadirbasar` (`d1b4ebf9-c6a8-4a3b-b015-812781c5f735`). Göçler: 0001–0003 8 Aralık 2026'da, 0004 10 Aralık
   02.30'da, 0005 10 Aralık 15.42'de, 0006 10 Aralık 19.42'de, 0007 12 Aralık 13.00'te, 0008 12 Aralık
-  21.53'te uygulandı.
+  21.53'te, 0009 13 Aralık 03.52'de uygulandı.
 - **Durable Object:** `kadirbasar-production_ChatRoom` (sınıf `ChatRoom`, SQLite depolamalı, göç etiketi `v1`). Canlı
   sohbetin odaları; 9 Aralık 2026 20.46'daki yayınla kuruldu.
 - **R2:** `kadirbasar-uploads`, `kadirbasar-media`. Herkese kapalı; r2.dev adresi ve özel alan adı yok.
