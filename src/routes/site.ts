@@ -3,7 +3,8 @@
 import { type Context, Hono } from "hono";
 import { sitemapEntries } from "../data/public.ts";
 import { ASSETS } from "../generated/assets.ts";
-import { HttpError } from "../lib/http.ts";
+import { readBounded } from "../lib/forms.ts";
+import { decodePathPart, HttpError } from "../lib/http.ts";
 import {
   serveCommentImage,
   serveMedia,
@@ -30,8 +31,9 @@ import type { AppEnv } from "../types.ts";
 export const siteRoutes = new Hono<AppEnv>();
 
 siteRoutes.get("/medya/*", (c) => {
-  const key = decodeURIComponent(new URL(c.req.url).pathname.slice("/medya/".length));
-  return serveMedia(c, key);
+  // Bozuk yüzde kodlaması (ör. "%FF") hata değil, bulunamayan adrestir.
+  const key = decodePathPart(new URL(c.req.url).pathname.slice("/medya/".length));
+  return key === null ? c.notFound() : serveMedia(c, key);
 });
 
 siteRoutes.get("/gorsel/:id{[0-9]{1,12}}", async (c) => {
@@ -108,14 +110,13 @@ const MAX_TOKENS = 30;
 async function readTokens(c: Context<AppEnv>): Promise<string[]> {
   const type = (c.req.header("Content-Type") ?? "").toLowerCase();
   if (!type.startsWith("application/json")) throw new HttpError(415, "JSON bekleniyordu.");
-  const length = Number(c.req.header("Content-Length") ?? "0");
-  if (length > 8 * 1024) throw new HttpError(413);
-  let body: unknown;
-  try {
-    body = await c.req.json();
-  } catch {
-    throw new HttpError(400, "Gövde geçerli JSON değil.");
-  }
+  const body = await readBounded(c.req.raw, 8 * 1024, undefined, async (raw): Promise<unknown> => {
+    try {
+      return await raw.json();
+    } catch {
+      throw new HttpError(400, "Gövde geçerli JSON değil.");
+    }
+  });
   const tokens = (body as { tokens?: unknown } | null)?.tokens;
   if (!Array.isArray(tokens) || tokens.length > MAX_TOKENS || !tokens.every((token) => typeof token === "string")) {
     throw new HttpError(422, `"tokens" en çok ${MAX_TOKENS} metinden oluşan bir dizi olmalı.`);

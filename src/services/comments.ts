@@ -11,7 +11,7 @@ import type { Bindings } from "../bindings.ts";
 import type { AppConfig } from "../config.ts";
 import { auditStatement, PREVIOUS_CHANGED } from "../lib/audit.ts";
 import { randomBytes, sha256Hex, toHex } from "../lib/crypto.ts";
-import { addDays, errorText, nowIso, type SqlGuard } from "../lib/db.ts";
+import { errorText, nowIso, type SqlGuard } from "../lib/db.ts";
 import { enqueueEmailStatement } from "../lib/email.ts";
 import { newCommentEmail } from "../lib/email-templates.ts";
 import { ImageError, type SanitizedImage, sanitizeImage } from "../lib/images.ts";
@@ -25,6 +25,7 @@ import {
   returnedObjects,
   type StoredObject,
 } from "../lib/storage.ts";
+import { logSubmissionStatement, recentSubmissions } from "../lib/submission-log.ts";
 import { abortMultipartUploads, answerMediaPath, type MultipartRef, signedMediaUrl } from "../lib/videos.ts";
 import { CONSENT_VERSION, LIMITS } from "../shared/limits.ts";
 import type { CommentStatus, QuestionStatus } from "../shared/status.ts";
@@ -160,21 +161,15 @@ export async function submitComment(input: CommentInput, ctx: CommentContext): P
   if (Object.keys(errors).length > 0) return { kind: "invalid", errors };
 
   const nowMs = ctx.nowMs ?? Date.now();
-  const since = addDays(nowMs, -1);
-  const counts = await db
-    .prepare(
-      `SELECT (SELECT COUNT(*) FROM question_comments WHERE device_hash = ?1 AND created_at > ?3) AS device_count,
-              (SELECT COUNT(*) FROM question_comments WHERE ip_hash = ?2 AND created_at > ?3) AS ip_count`,
-    )
-    .bind(ctx.deviceHash ?? "", ctx.ipHash ?? "", since)
-    .first<{ device_count: number; ip_count: number }>();
-  if (ctx.deviceHash && (counts?.device_count ?? 0) >= settings.comments.perDevicePerDay) {
+  // Sınır gönderim kaydından sayılır: yazan kişi yorumunu silse de gönderimi o gün sayılır (src/lib/submission-log.ts).
+  const recent = await recentSubmissions(db, "comment", ctx.deviceHash, ctx.ipHash, nowMs);
+  if (ctx.deviceHash && recent.device >= settings.comments.perDevicePerDay) {
     return {
       kind: "limited",
       message: `Bir günde en çok ${settings.comments.perDevicePerDay} yorum yazabilirsin. Yarın yeniden yazabilirsin.`,
     };
   }
-  if (ctx.ipHash && (counts?.ip_count ?? 0) >= settings.comments.perIpPerDay) {
+  if (ctx.ipHash && recent.ip >= settings.comments.perIpPerDay) {
     return {
       kind: "limited",
       message: "Bu internet bağlantısından bugün çok sayıda yorum yazıldı. Lütfen yarın tekrar dene.",
@@ -216,8 +211,8 @@ export async function submitComment(input: CommentInput, ctx: CommentContext): P
     db
       .prepare(
         `INSERT INTO question_comments (question_id, parent_id, status, nickname, body, public_body, tracking_hash,
-                                        idempotency_key, device_hash, ip_hash, consent_version, created_at, updated_at)
-         SELECT ?, ?, 'pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+                                        idempotency_key, consent_version, created_at, updated_at)
+         SELECT ?, ?, 'pending', ?, ?, ?, ?, ?, ?, ?, ?
           WHERE EXISTS (SELECT 1 FROM questions WHERE id = ? AND status = 'published')
             AND (? IS NULL OR EXISTS (
                   SELECT 1 FROM question_comments p
@@ -231,8 +226,6 @@ export async function submitComment(input: CommentInput, ctx: CommentContext): P
         input.body,
         trackingHash,
         ctx.idempotencyKey,
-        ctx.deviceHash,
-        ctx.ipHash,
         CONSENT_VERSION,
         createdAt,
         createdAt,
@@ -275,7 +268,10 @@ export async function submitComment(input: CommentInput, ctx: CommentContext): P
       ),
     );
   }
-  statements.push(...forgetStatements(db, stored, written));
+  statements.push(
+    ...forgetStatements(db, stored, written),
+    logSubmissionStatement(db, "comment", ctx.deviceHash, ctx.ipHash, createdAt, written),
+  );
 
   let results: D1Result[];
   try {

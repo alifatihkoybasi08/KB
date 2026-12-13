@@ -446,6 +446,28 @@ panelden girilmiş gibidir: her biri için **İşlem kaydı**'nda bir "Kayıt ek
     Masaüstünde 1024 pikselde animasyon gizli, 1280 ve 1440'ta görünüyor. Panelin yeni stil dosyası yayında: yan
     menüde kaydırmayı tutan kural yok. Panel Access girişine yönleniyor; panelde kaydırma canlıda denenmedi (panel bu
     oturumdan açılamıyor), yerelde tarayıcı testleriyle telefonda ve masaüstünde denetlendi.
+- **Güvenlik denetiminin bulguları (13 Aralık 2026):** depo sahibinin bağımsız bir hesaba yaptırdığı güvenlik
+  denetiminin (`c67fd97` üzerinde) doğrulanan altı bulgusu düzeltildi (depo sahibinin isteği, 13 Aralık).
+  - **Açık yönlendirme:** `kadirbasar.com//ornek.com/` gibi bir adres `//ornek.com`'a, yani başka bir siteye
+    yönlendiriyordu (canlıda görüldü). Yönlendirme artık aynı sitede kalır (`/ornek.com`).
+  - **Bozuk adres:** `/medya/%FF` gibi bozuk yüzde kodlamalı adresler 500 veriyordu (canlıda görüldü); artık 404.
+  - **İki adımlı doğrulama:** aynı anda gönderilen çok sayıda yanlış kod beş deneme sınırını aşabiliyordu (yerelde 20
+    eşzamanlı kodun hepsi denendi). Deneme hakkı artık kod denetlenmeden önce ayrılır; ilk kurulumdaki kod da aynı
+    kurala bağlı. Canlıda başarısız deneme ya da kilitli hesap yoktu.
+  - **Soru fotoğrafları:** yayından kalkan ya da silinen soru fotoğrafı kenar önbelleğinde günlerce açık kalıyordu
+    (canlıda yayındaki fotoğrafın kopyası yaklaşık 4 günlüktü). Artık kenar önbelleğine yazılmaz, tarayıcıda en çok bir
+    saat kalır.
+  - **Günlük sınırlar:** soru ve yorum sınırları satırların kendisinden sayıldığı için takip bağlantısıyla silinen
+    gönderim sınırdan düşüyordu. Sınırlar artık gönderim kaydından sayılır (göç `0011`); soru ve yorum satırlarına cihaz
+    ve bağlantı özeti yazılmaz.
+  - **Gövde boyutu:** Content-Length bildirmeyen (parçalı) gönderimlerde form ve JSON gövdeleri sınırsız okunuyordu;
+    artık okunurken sayılır, sınır aşılınca 413 döner.
+  - **Göç (18.54):** `0011_gonderim_kaydi.sql` canlı veritabanına koddan önce uygulandı; `submission_log` tablosu ve
+    üç dizini denetlendi. Son 24 saatte gelen bir yorumun özetleri kayda taşındı; o süre içinde özetli soru yoktu.
+  - **KVKK:** metin değişmedi. Özetlerin amacı (kötüye kullanımı önleme, günlük sınır) ve en çok 30 günlük süresi aynı;
+    yeni kişisel veri yok, soru ve yorum satırlarında artık özet tutulmuyor (eski satırlardakiler 30 günde boşalır).
+  - **Ayarlar:** yeni bağ, gizli değer ya da ortam değişkeni yok; R2 kovaları herkese kapalı kaldı.
+  - **Gönderim:** canlıda süren ya da planlı yayın yoktu.
 - **Önizleme güncellenmedi:** aşağıda Kapanışta yapılacaklar.
 
 ## Diğer kayıtlar (gizli değil)

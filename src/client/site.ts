@@ -490,7 +490,12 @@ function initMyQuestions(): void {
 function initTrackForm(): void {
   const form = document.querySelector<HTMLFormElement>("[data-track-form]");
   if (!form) return;
-  const token = decodeURIComponent(window.location.hash.slice(1));
+  let token = "";
+  try {
+    token = decodeURIComponent(window.location.hash.slice(1));
+  } catch {
+    return; // Bozuk bağlantı (ör. "#%FF"): form boş kalır, ziyaretçi bağlantıyı kendisi yapıştırır.
+  }
   if (!TOKEN_RE.test(token)) return;
   const input = form.querySelector<HTMLInputElement>('input[name="takip"]');
   if (!input) return;

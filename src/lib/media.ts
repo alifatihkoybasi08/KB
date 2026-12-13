@@ -1,6 +1,8 @@
 // Görsellerin saklanması ve sunulması.
 //   MEDIA   (herkese açık): kitap/video kapakları, sayfa görselleri, yayınlanan soru ve çözüm fotoğrafları.
 //           Anahtar içerik özetini taşır (dosya değişince adres de değişir), bu yüzden süresiz önbelleğe alınır.
+//           Soru ve çözüm fotoğrafları (sorular/) hariç: yayından kalkınca ya da soru silinince en geç bir saatte
+//           hiçbir yerden açılmamaları için kenar önbelleğine yazılmaz, tarayıcıda bir saat tutulur (serveMedia).
 //   UPLOADS (kapalı)      : öğrenci fotoğraflarının ve çözüm fotoğraflarının asıl kopyaları. Yalnız süreli,
 //           imzalı bağlantıyla (takip sayfası, yönetim paneli) açılır. Yorum fotoğrafları da buradadır; yorum
 //           yayındayken Worker herkese sunar (/yorum-gorseli/<id>), açık kovaya kopyalanmaz.
@@ -66,9 +68,17 @@ async function objectResponse(
   return new Response(object.body, { status: 200, headers });
 }
 
-/** /medya/<anahtar>: herkese açık görseller (kenar önbelleği ile). */
+/** Soru ve çözüm fotoğraflarının (ziyaretçinin gönderdiği görseller dahil) MEDIA'daki klasörü. */
+const QUESTION_MEDIA_PREFIX = "sorular/";
+
+/**
+ * /medya/<anahtar>: herkese açık görseller (kenar önbelleği ile). Soru ve çözüm fotoğrafları kenar önbelleğine hiç
+ * uğramaz: önbellekteki kopya yalnız o veri merkezinden silinebilir ve günlerce kalır. Fotoğraf yayından kalkınca ya da
+ * soran kişi sorusunu silince yeni istekte hemen açılmaz olmalı (KVKK); tarayıcılardaki kopya en geç bir saatte eskir.
+ */
 export async function serveMedia(c: Context<AppEnv>, key: string): Promise<Response> {
   if (!isSafeKey(key)) return c.notFound();
+  if (key.startsWith(QUESTION_MEDIA_PREFIX)) return objectResponse(c, c.env.MEDIA, key, "public, max-age=3600");
   const cache = caches.default;
   const cacheKey = new Request(new URL(c.req.url).toString(), { method: "GET" });
   if (!c.req.header("If-None-Match")) {

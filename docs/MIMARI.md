@@ -43,9 +43,12 @@ Bu belge sitenin nasıl çalıştığını ve hangi kurallara göre yazıldığ�
 1. Bir istek kimliği alır; yapılandırma doğrulanır.
 2. Durum değiştiren isteklerde (POST) köken denetlenir: `Origin` aynı site değilse istek reddedilir.
    Formlarda ayrıca oturuma bağlı CSRF belirteci (panel) ya da imzalı form damgası (herkese açık formlar) vardır.
-3. Herkese açık sayfalar kenar önbelleğinden sunulabilir (aşağıda).
-4. Rota çalışır. Beklenmeyen hata kullanıcıya düzgün bir sayfayla döner, ayrıntısı istek kimliğiyle loglanır.
-5. Her yanıta güvenlik başlıkları eklenir (CSP, HSTS, `X-Content-Type-Options`, `Referrer-Policy`,
+3. Sonu eğik çizgiyle biten adres (kök dışında) aynı sitedeki eğik çizgisiz adrese 301 ile gider. Yol
+   `canonicalPath` ile kurulur (`src/lib/http.ts`): baştaki fazla eğik çizgiler de atılır, `//ornek.com/` başka bir
+   siteye değil `/ornek.com` adresine gider.
+4. Herkese açık sayfalar kenar önbelleğinden sunulabilir (aşağıda).
+5. Rota çalışır. Beklenmeyen hata kullanıcıya düzgün bir sayfayla döner, ayrıntısı istek kimliğiyle loglanır.
+6. Her yanıta güvenlik başlıkları eklenir (CSP, HSTS, `X-Content-Type-Options`, `Referrer-Policy`,
    `Permissions-Policy`, çerçeveleme yasağı).
 
 ## Veri modeli
@@ -62,6 +65,7 @@ Bu belge sitenin nasıl çalıştığını ve hangi kurallara göre yazıldığ�
 | `answer_videos`, `answer_audios`                        | Cevap dosyaları: video ya da ses kaydı (soruda en çok biri), süre ve boyut    |
 | `question_comments`, `comment_images`                   | Cevaplara yorumlar, yorumlara cevaplar, hocanın cevabı; yorumun fotoğrafı     |
 | `question_votes`                                        | Ziyaretçi oyları: cihaz özeti başına tek oy (30 gün; sayılar sorudadır)       |
+| `submission_log`                                        | Soru ve yorum sınırlarının kaydı: tür, cihaz ve bağlantı özeti (2 gün)        |
 | `announcements`, `social_links`                         | Duyuru şeridi, sosyal medya bağlantıları                                      |
 | `live_streams`                                          | Canlı yayınlar: başlık, YouTube kimliği, saat (UTC), durum, sohbet modu       |
 | `live_questions`                                        | Canlı sorular: soru, şıklar, doğru şık, durum, kapanınca toplu sonuç          |
@@ -86,7 +90,10 @@ odasında (Durable Object'in kendi SQLite deposunda) en çok 24 saat durur (aşa
    olmalıdır. Yerelde Access yerine deneme giriş ekranı vardır (`ADMIN_AUTH_MODE=dev`): canlıda yasaktır ve
    yalnız bu bilgisayardan ya da yerel ağdan açılan adreslerde çalışır.
 2. **İkinci adım:** TOTP (doğrulama uygulaması, RFC 6238) ya da tek kullanımlık kurtarma kodu. Aynı kod iki kez
-   kullanılamaz; art arda yanlış denemede hesap geçici olarak kilitlenir. TOTP gizli anahtarı şifreli tutulur.
+   kullanılamaz; 5 yanlış denemede hesap 15 dakika kilitlenir. Deneme hakkı kod denetlenmeden önce tek bir koşullu
+   sorguyla ayrılır (`reserveAttempt`, `src/lib/admin-auth.ts`): aynı anda gönderilen çok sayıda kod da sınırı aşamaz,
+   doğru kod sayacı sıfırlar. İlk kurulumdaki kod denetimi de aynı kurala bağlıdır. TOTP gizli anahtarı şifreli
+   tutulur.
 3. **Oturum:** Çerezde yalnız rastgele bir anahtar vardır (`HttpOnly`, `Secure`, `SameSite=Strict`);
    veritabanında bu anahtarın SHA-256 özeti durur. Oturum 12 saat, işlemsiz 3 saat sürer. Her istekte oturum
    sahibiyle o anki Access kimliğinin aynı kişi olduğu yeniden denetlenir.
@@ -95,11 +102,18 @@ odasında (Durable Object'in kendi SQLite deposunda) en çok 24 saat durur (aşa
 
 - **Gönderme:** Metin, 0–3 fotoğraf, sınav, isteğe bağlı kitap/sayfa, takma ad ve e-posta. Bot koruması
   (Turnstile), tuzak alan, en kısa doldurma süresi, içerik filtresi ve günlük sınırlar (cihaz başına ve
-  bağlantı başına; ayarlardan değişir) uygulanır. IP ve cihaz bilgisi yalnız HMAC özeti olarak, 30 gün tutulur.
+  bağlantı başına; ayarlardan değişir) uygulanır. Sınırlar soruların kendisinden değil, gönderim kaydından sayılır
+  (`submission_log`, `src/lib/submission-log.ts`, göç `0011`): kayıt soruyla aynı toplu işlemde yazılır, soran kişi
+  sorusunu silse de gönderim o gün sınıra sayılır. Kayıtta yalnız tür, cihazın ve bağlantının HMAC özeti ve zaman
+  vardır; 2 gün sonra silinir. Soru satırına özet yazılmaz (eski satırlardaki özetler 30 gün sonra boşaltılır).
 - **Fotoğraflar:** Tarayıcı fotoğrafı yüklemeden önce küçültür. Sunucu dosyanın türünü ilk baytlarından
   belirler, görüntüyü yeniden kurarak EXIF/GPS dahil bütün üst verileri ve dosyaya eklenmiş fazlalıkları atar
   (`src/lib/images.ts`). Ham kopya kapalı depoya yazılır; hoca yayınlamayı seçerse açık depoya bir kopyası çıkar,
-  yayından kalkınca bu kopya silinir.
+  yayından kalkınca bu kopya silinir. Açık depodaki soru ve çözüm fotoğrafları (`/medya/sorular/…`) kenar önbelleğine
+  yazılmaz, tarayıcıda en çok bir saat kalır (`serveMedia`, `src/lib/media.ts`): yayından kalkan ya da silinen soru
+  fotoğrafı en geç bir saatte hiçbir yerden açılmaz. Kenardaki kopya yalnız o veri merkezinden silinebildiği için
+  önbelleğe alınsaydı günlerce açık kalırdı. Kapakların ve sayfa görsellerinin adı içerikleriyle değiştiği için bunlar
+  bir yıl önbellekte kalır.
 - **Takip bağlantısı:** Formdaki tekrar gönderim anahtarından HMAC ile türetilir; aynı form iki kez
   gönderilirse soru ikinci kez kaydedilmez, öğrenci aynı bağlantıyı görür. Veritabanında yalnız bağlantının
   özeti durur. Bağlantı adres çubuğunda `#` sonrasında taşınır (sunucu günlüklerine ve önbelleklere girmez).
@@ -230,7 +244,9 @@ ses kaydı) cevap verebilir; yeni yorum gelince hocaya e-posta gider (kapatılab
   aynen uygulanır: imzalı zaman damgası, tuzak alan, Turnstile, tekrar gönderim anahtarı, içerik süzgeci ve günlük
   sınırlar (son 24 saatte cihaz başına varsayılan 5, bağlantı başına 30; yorum ve cevap birlikte sayılır). Metin 2–1000
   karakter, takma ad isteğe bağlıdır (2–30). Fotoğraf sunucuda yeniden kurulur, üst bilgileri atılır ve kapalı `UPLOADS`
-  kovasına yazılır. IP ve cihaz yalnız HMAC özeti olarak ve 30 gün tutulur.
+  kovasına yazılır. Sınırlar sorudaki gibi gönderim kaydından sayılır (yukarıda: "Soru-cevap"): yazan kişinin
+  sildiği yorum da o gün sınıra sayılır. Kayıt yalnız yorum gerçekten yazıldıysa yazılır (aynı koşulla, aynı toplu
+  işlemde). Yorum satırına özet yazılmaz.
 - **Takip:** `/yorum-takip#<bağlantı>`, soru takibindeki gibidir (veritabanında yalnız özeti durur). Yazan kişi durumu,
   özgün metnini, fotoğrafını (yayında gizlenmiş olsa da), hocanın cevabını ve yorumuna gelen yayındaki cevapları görür;
   cevap yazdıysa cevap yazdığı yorumu da. Yorumunu oradan kalıcı olarak siler: cevapları, fotoğrafı, hocanın cevap
@@ -712,6 +728,12 @@ stillerde sabit renk yoktur.
 - **Girdi:** Her form alanı sunucuda doğrulanır (uzunluk, biçim, izinli değerler). Markdown ham HTML'e izin
   vermeden işlenir; tehlikeli bağlantı türleri (`javascript:`, `data:` vb.) reddedilir, dış bağlantılar yeni
   sekmede `noopener noreferrer` ile açılır.
+- **Gövde boyutu:** Formlar ve JSON istekleri sınırlı okunur (`readBounded`, `src/lib/forms.ts`). Content-Length
+  bildirildiyse ona bakılır; bildirilmediyse (parçalı gönderim) baytlar okunurken sayılır, sınır aşılınca okuma durur
+  ve 413 döner. Sınırı aşan gövde hiçbir zaman bütünüyle belleğe alınmaz. Panelin sınırı 32 MB'tır (`ADMIN_BODY_LIMIT`);
+  panel formu ara katmanda (güvenlik belirteci) ve rotada aynı okumayla açılır.
+- **Adresler:** Bozuk yüzde kodlaması (ör. `/medya/%FF`) hata değil, bulunamayan adrestir (404; `decodePathPart`).
+  Sitenin kurduğu yönlendirmeler yalnız aynı siteye gider (yukarıda: "İstek akışı").
 - **Başlıklar:** Sıkı CSP (satır içi betik yok; YouTube yalnız `youtube-nocookie.com` çerçevesi, Turnstile ve
   Web Analytics dışında dış kaynak yok; WebSocket yalnız sitenin kendi `wss://` adresine), HSTS, çerçeveleme
   yasağı.
@@ -726,8 +748,9 @@ stillerde sabit renk yoktur.
   Canlı sohbetin takma adları, mesajları, cihaz özetleri ve engelleri ile canlı soruya verilen cevaplar en çok 24
   saat tutulur (yukarıda). Kendini Dene cevapları cihaz özetiyle 30 gün, ağların günlük sayaçları ertesi güne kadar
   tutulur; yazılan cevabın metni hiç saklanmaz (yukarıda). Onay bekleyen ve yayınlanmayan yorumlar 90 gün sonra
-  silinir, yorumlardaki IP ve cihaz özetleri 30 gün sonra boşaltılır; yazan kişi yorumunu takip bağlantısından
-  kendisi silebilir (yukarıda: "Yorumlar").
+  silinir; yazan kişi yorumunu takip bağlantısından kendisi silebilir (yukarıda: "Yorumlar"). Soru ve yorum
+  sınırlarının gönderim kaydı (cihaz ve bağlantı özeti) 2 gün sonra silinir; soru ve yorum satırlarında özet tutulmaz,
+  göç `0011`'den önce yazılmış satırlardaki özetler 30 gün sonra boşaltılır.
 
 ## Zamanlanmış görevler
 
@@ -750,7 +773,9 @@ kalır. YouTube eşitlemesi 50 videoluk her sayfa için iki sorgu yapar ve bir t
   boyutu, `Range` başlığı, depo göstergesi, hareketli WebP ve APNG dosyasının çözümlenmesi, tur sayısının yazılması ve
   ilk karenin çıkarılması…).
 - `test/integration`: gerçek Workers çalışma ortamında (Miniflare) uçtan uca istekler: soru gönderme, cevaplama, çakışma
-  (409), depo tutarlılığı, saklama süreleri, YouTube eşitlemesinin sorgu ve istek sayıları, tema seçimi, önizleme ve
+  (409), güvenlik (sonu eğik çizgili adresin aynı sitede kalması, bozuk yüzde kodlaması, aynı anda gönderilen yanlış
+  TOTP kodları, Content-Length'siz ve sınırı aşan gövdeler, silinen soru ve yorumun günlük sınıra sayılması), depo
+  tutarlılığı, saklama süreleri, YouTube eşitlemesinin sorgu ve istek sayıları, tema seçimi, önizleme ve
   önbellek, canlı yayın kayıtları ve dakikalık YouTube denetimi; canlı sohbet (gerçek WebSocket bağlantılarıyla:
   katılım, modlar, filtre ve sınırlar, moderasyon, yayının bitmesi, oda uykudan uyanınca süreklilik, çok izleyicide
   parça parça gönderim, kişisel verilerin 24 saat dolmadan silinmesi); canlı soru (panelde soru kaydı ve sürüm koşulu,

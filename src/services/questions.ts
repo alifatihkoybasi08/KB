@@ -7,7 +7,7 @@ import type { Bindings } from "../bindings.ts";
 import { type AppConfig, isEmail } from "../config.ts";
 import { auditStatement, PREVIOUS_CHANGED } from "../lib/audit.ts";
 import { encryptJson, randomBytes, sha256Hex, toHex } from "../lib/crypto.ts";
-import { addDays, errorText, nowIso } from "../lib/db.ts";
+import { errorText, nowIso } from "../lib/db.ts";
 import { enqueueEmailStatement } from "../lib/email.ts";
 import { newQuestionEmail } from "../lib/email-templates.ts";
 import { ImageError, type SanitizedImage, sanitizeImage } from "../lib/images.ts";
@@ -23,6 +23,7 @@ import {
   returnedObjects,
   type StoredObject,
 } from "../lib/storage.ts";
+import { logSubmissionStatement, recentSubmissions } from "../lib/submission-log.ts";
 import { abortMultipartUploads, questionMediaUploads, signedMediaUrl } from "../lib/videos.ts";
 import { createContentFilter } from "../shared/content-filter.ts";
 import { CONTENT_FILTER_DATA } from "../shared/content-filter-data.ts";
@@ -176,21 +177,15 @@ export async function submitQuestion(input: QuestionInput, ctx: SubmitContext): 
   if (Object.keys(errors).length > 0) return { kind: "invalid", errors };
 
   const nowMs = ctx.nowMs ?? Date.now();
-  const since = addDays(nowMs, -1);
-  const counts = await db
-    .prepare(
-      `SELECT (SELECT COUNT(*) FROM questions WHERE device_hash = ?1 AND created_at > ?3) AS device_count,
-              (SELECT COUNT(*) FROM questions WHERE ip_hash = ?2 AND created_at > ?3) AS ip_count`,
-    )
-    .bind(ctx.deviceHash ?? "", ctx.ipHash ?? "", since)
-    .first<{ device_count: number; ip_count: number }>();
-  if (ctx.deviceHash && (counts?.device_count ?? 0) >= settings.questions.perDevicePerDay) {
+  // Sınır gönderim kaydından sayılır: soran kişi sorusunu silse de gönderimi o gün sayılır (src/lib/submission-log.ts).
+  const recent = await recentSubmissions(db, "question", ctx.deviceHash, ctx.ipHash, nowMs);
+  if (ctx.deviceHash && recent.device >= settings.questions.perDevicePerDay) {
     return {
       kind: "limited",
       message: `Bir günde en çok ${settings.questions.perDevicePerDay} soru gönderebilirsin. Yarın yeni sorularını bekliyorum.`,
     };
   }
-  if (ctx.ipHash && (counts?.ip_count ?? 0) >= settings.questions.perIpPerDay) {
+  if (ctx.ipHash && recent.ip >= settings.questions.perIpPerDay) {
     return {
       kind: "limited",
       message: "Bu internet bağlantısından bugün çok sayıda soru gönderildi. Lütfen yarın tekrar dene.",
@@ -230,9 +225,8 @@ export async function submitQuestion(input: QuestionInput, ctx: SubmitContext): 
     db
       .prepare(
         `INSERT INTO questions (status, exam_id, book_id, book_page, nickname, show_nickname, body, public_body,
-                                tracking_hash, idempotency_key, device_hash, ip_hash, notify_enc, consent_version,
-                                created_at, updated_at)
-         VALUES ('pending', ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                                tracking_hash, idempotency_key, notify_enc, consent_version, created_at, updated_at)
+         VALUES ('pending', ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .bind(
         examId,
@@ -243,8 +237,6 @@ export async function submitQuestion(input: QuestionInput, ctx: SubmitContext): 
         input.body,
         trackingHash,
         ctx.idempotencyKey,
-        ctx.deviceHash,
-        ctx.ipHash,
         notifyEnc,
         CONSENT_VERSION,
         createdAt,
@@ -282,7 +274,10 @@ export async function submitQuestion(input: QuestionInput, ctx: SubmitContext): 
     );
   }
 
-  statements.push(...forgetStatements(db, stored));
+  statements.push(
+    ...forgetStatements(db, stored),
+    logSubmissionStatement(db, "question", ctx.deviceHash, ctx.ipHash, createdAt),
+  );
 
   try {
     await db.batch(statements);

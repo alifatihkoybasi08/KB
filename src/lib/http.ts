@@ -69,3 +69,20 @@ export function problemResponse(problem: ProblemDetails, headers: Record<string,
     headers: { "Content-Type": "application/problem+json; charset=utf-8", "Cache-Control": "no-store", ...headers },
   });
 }
+
+/**
+ * Sonu eğik çizgili adresin kanonik biçimi: sondaki eğik çizgiler atılır, baştakiler teke indirilir. Baştaki çift eğik
+ * çizgi kalsaydı ("//baska.site") tarayıcı yönlendirmeyi başka bir siteye giden adres sayardı (açık yönlendirme).
+ */
+export function canonicalPath(pathname: string): string {
+  return `/${pathname.replace(/^\/+|\/+$/g, "")}`;
+}
+
+/** Adres parçasındaki yüzde kodlamasını çözer; kodlama bozuksa (ör. "%FF") null döner. */
+export function decodePathPart(value: string): string | null {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return null;
+  }
+}

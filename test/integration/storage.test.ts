@@ -118,11 +118,19 @@ describe("soru fotoğrafları ve depo", () => {
     expect((await admin.post(`/yonetim/sorular/${id}`, publish)).status).toBe(303);
     const [published] = await images(id);
     expect(await exists(env.MEDIA, published?.media_key ?? null)).toBe(true);
+    // Soru fotoğrafı kenar önbelleğine yazılmaz, tarayıcıda bir saat tutulur.
+    const visitor = new Browser("203.0.113.51");
+    const shown = await visitor.get(`/medya/${published?.media_key}`);
+    expect(shown.status).toBe(200);
+    expect(shown.headers.get("Cache-Control")).toBe("public, max-age=3600");
+    expect((await visitor.get(`/medya/${published?.media_key}`)).status).toBe(200);
 
     expect((await simpleAction(admin, id, "kaldir")).status).toBe(303);
     const [unpublished] = await images(id);
     expect(unpublished?.media_key).toBeNull();
     expect(await exists(env.MEDIA, published?.media_key ?? null)).toBe(false);
+    // Yayından kalkan fotoğrafın adresi, daha önce açılmış olsa da artık hiçbir şey göstermez.
+    expect((await visitor.get(`/medya/${published?.media_key}`)).status).toBe(404);
     expect(await exists(env.UPLOADS, unpublished?.upload_key ?? null)).toBe(true);
     expect(await trashCount()).toBe(0);
     const status = await env.DB.prepare("SELECT status FROM questions WHERE id = ?")

@@ -12,7 +12,7 @@ import { Hono } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { loadConfig } from "./config.ts";
 import { isSameOriginRequest } from "./lib/csrf.ts";
-import { HttpError, problemResponse, statusTitle } from "./lib/http.ts";
+import { canonicalPath, HttpError, problemResponse, statusTitle } from "./lib/http.ts";
 import { pageCache } from "./lib/page-cache.ts";
 import { applySecurityHeaders } from "./lib/security-headers.ts";
 import { DEFAULT_SETTINGS } from "./lib/settings.ts";
@@ -145,7 +145,7 @@ export function createApp() {
   app.use("*", async (c, next) => {
     const url = new URL(c.req.url);
     if (url.pathname.length > 1 && url.pathname.endsWith("/") && (c.req.method === "GET" || c.req.method === "HEAD")) {
-      return c.redirect(`${url.pathname.replace(/\/+$/, "")}${url.search}`, 301);
+      return c.redirect(`${canonicalPath(url.pathname)}${url.search}`, 301);
     }
     return next();
   });

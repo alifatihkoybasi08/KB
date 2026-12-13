@@ -167,7 +167,7 @@ Yayındaki her sorunun altında **“Bu soru-cevap işine yaradı mı?”** yaz�
 
 ### Günlük soru sınırı
 
-Bir öğrenci günde en çok **3** soru sorabilir (Ayarlar’dan değiştirilebilir). Bu sınır, birkaç kişinin siteyi soruyla doldurmasını engeller.
+Bir öğrenci günde en çok **3** soru sorabilir (Ayarlar’dan değiştirilebilir). Bu sınır, birkaç kişinin siteyi soruyla doldurmasını engeller. Öğrencinin takip bağlantısıyla sildiği sorular da o günün sınırına sayılır: soruyu silip yeniden göndererek sınır aşılamaz.
 
 ### İki yönetici aynı anda aynı soruyu cevaplarsa
 
@@ -178,7 +178,7 @@ Biriniz kaydettikten sonra diğeriniz kaydetmeye çalışırsa site “Bu soru s
 Yayındaki her sorunun sayfasında, cevabın altında **Yorumlar** bölümü vardır. Ziyaretçiler üye olmadan cevaba yorum yazar; her yorumun altındaki **Cevap yaz** bağlantısıyla birbirlerinin yorumlarına da cevap yazabilirler. Yorumlar ve cevaplar siz onaylamadan sitede görünmez.
 
 - **Ne yazılabilir?** En çok 1000 karakterlik bir yazı, isteğe bağlı bir fotoğraf ve bir takma ad (boş bırakılırsa “Bir öğrenci” yazar). Cevaplara cevap yazılmaz: bir yoruma yazılan bütün cevaplar o yorumun altında sırayla görünür.
-- **Sınır:** Bir kişi günde en çok 5 yorum ya da cevap yazabilir; aynı internet bağlantısından günde en çok 30 (**Ayarlar → Yorumlar**). Yasaklı kelimeler (13. bölüm) yorumlarda da geçerlidir.
+- **Sınır:** Bir kişi günde en çok 5 yorum ya da cevap yazabilir; aynı internet bağlantısından günde en çok 30 (**Ayarlar → Yorumlar**). Yazan kişinin sonradan sildiği yorumlar da o günün sınırına sayılır. Yasaklı kelimeler (13. bölüm) yorumlarda da geçerlidir.
 - **Size bildirim:** Yeni bir yorum ya da cevap gelince size e-posta gelir; e-postadaki bağlantı yorum listesini açar. Paneldeki **Onay bekleyen yorum** kutusu ve sol menüde **Yorumlar**ın yanındaki sayı da bekleyenleri gösterir. E-postayı istemezseniz **Ayarlar → Yorumlar** bölümünden kapatın.
 
 **Yorum listesi:** Sol menüde **Öğrenciler → Yorumlar**. Sekmeler: **Bekleyen** (en eskisi en üstte), **Yayında**, **Yayınlanmayan** ve **Hepsi**. Arama kutusuyla yorum metninde arama yapabilirsiniz. Bir yoruma yazılan cevabın altında “Yorum #12 için cevap” gibi bir not durur. Soru ekranındaki bilgilerde **Yorumlar** satırı (örnek: “3 yorum, 1 onay bekliyor”) yalnız o sorunun yorumlarını açar.

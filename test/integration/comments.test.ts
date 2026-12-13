@@ -185,8 +185,15 @@ describe("yorum gönderme ve takip", () => {
       reply_md: "",
       published_at: null,
     });
-    expect(row?.device_hash).toMatch(/^[0-9a-f]{64}$/);
-    expect(row?.ip_hash).toMatch(/^[0-9a-f]{64}$/);
+    // Cihaz ve bağlantı özeti yorumda tutulmaz; yalnız günlük sınırın kaydında (iki gün) durur.
+    expect(row?.device_hash).toBeNull();
+    expect(row?.ip_hash).toBeNull();
+    const log = await env.DB.prepare(
+      "SELECT kind, device_hash, ip_hash FROM submission_log WHERE kind = 'comment'",
+    ).all<{ kind: string; device_hash: string | null; ip_hash: string | null }>();
+    expect(log.results).toHaveLength(1);
+    expect(log.results[0]?.device_hash).toMatch(/^[0-9a-f]{64}$/);
+    expect(log.results[0]?.ip_hash).toMatch(/^[0-9a-f]{64}$/);
     const image = await env.DB.prepare("SELECT id, upload_key, is_public, content_type FROM comment_images").first<{
       id: number;
       upload_key: string;
@@ -532,12 +539,21 @@ describe("yorum formunun denetimleri ve ayarlar", () => {
       )
       .run();
     const visitor = new Browser("203.0.113.82");
-    await postComment(visitor, questionId, { yorum: `${COMMENT} (1)` });
+    const firstComment = await postComment(visitor, questionId, { yorum: `${COMMENT} (1)` });
     await postComment(visitor, questionId, { yorum: `${COMMENT} (2)` });
     const limited = await visitor.post(`/sorular/${questionId}/yorum`, await commentForm({ yorum: `${COMMENT} (3)` }));
     expect(limited.status).toBe(429);
     expect(await limited.text()).toContain("Bir günde en çok 2 yorum yazabilirsin");
     expect(await comments()).toHaveLength(2);
+    // Yazan kişi yorumunu takip bağlantısıyla silse de o günün sınırı dolu kalır (sınır gönderim kaydından sayılır).
+    const remove = new FormData();
+    remove.set("takip", firstComment.token);
+    remove.set("silme_onayi", "1");
+    expect((await visitor.post("/yorum-takip/sil", remove)).status).toBe(200);
+    expect(await comments()).toHaveLength(1);
+    const again = await visitor.post(`/sorular/${questionId}/yorum`, await commentForm({ yorum: `${COMMENT} (4)` }));
+    expect(again.status).toBe(429);
+    expect(await comments()).toHaveLength(1);
     // Bildirim kapalı: kuyrukta yorum e-postası yok.
     expect(
       (await env.DB.prepare("SELECT COUNT(*) AS n FROM email_outbox WHERE kind = 'new_comment'").first<{ n: number }>())
@@ -794,7 +810,7 @@ describe("panelde yorumlar", () => {
 });
 
 describe("yorumların saklama süreleri", () => {
-  it("90 günü geçen bekleyen ve yayınlanmayan yorumlar silinir; cihaz ve bağlantı özetleri 30 günde boşalır", async () => {
+  it("90 günü geçen bekleyen ve yayınlanmayan yorumlar silinir; eski satırlardaki özetler 30 günde boşalır", async () => {
     const admin = await signedInAdmin();
     const questionId = await publishedQuestion(admin);
     const old = await postComment(new Browser("203.0.113.97"), questionId, { yorum: "Eski bekleyen yorum." });
@@ -809,6 +825,8 @@ describe("yorumların saklama süreleri", () => {
       .bind(longAgo, longAgo, old.id, rejected.id, kept.id)
       .run();
     await env.DB.prepare("UPDATE question_comments SET created_at = ? WHERE id = ?").bind(monthAgo, fresh.id).run();
+    // Eski koddan kalan satırlar özetleri taşır: bakım görevi 30 günü geçenlerinkini boşaltır.
+    await env.DB.prepare("UPDATE question_comments SET device_hash = 'eski-cihaz', ip_hash = 'eski-ag'").run();
 
     const summary = await runRetention(env);
     expect(summary.pendingComments).toBe(1);

@@ -1,7 +1,8 @@
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
+import { runRetention } from "../../src/services/maintenance.ts";
 import { fromBase64, JPEG_24x16, PNG_24x16 } from "../fixtures/images.ts";
-import { Browser, freshDatabase, insertExam, publicForm } from "./helpers.ts";
+import { Browser, chunkedBody, freshDatabase, insertExam, publicForm } from "./helpers.ts";
 
 const QUESTION = "Hocam, paragrafta ana düşünce ile yardımcı düşünceyi nasıl ayırt edebilirim?";
 
@@ -52,6 +53,28 @@ describe("herkese açık sayfalar", () => {
       expect(response.status, path).toBe(404);
       expect(await response.text(), path).toContain("Sayfa bulunamadı");
     }
+    // Bozuk yüzde kodlamalı görsel adresi hata (500) değil, bulunamayan adrestir.
+    for (const path of ["/medya/%FF", "/medya/a%C3", "/medya/kapaklar/%E0%A4%A"]) {
+      expect((await browser.get(path)).status, path).toBe(404);
+    }
+  });
+
+  it("sonu eğik çizgili adres aynı sitede kalır: başka siteye yönlendirmez", async () => {
+    const browser = new Browser();
+    const cases: [string, string][] = [
+      ["/yayinlar/", "/yayinlar"],
+      ["/sorular/?sayfa=2", "/sorular?sayfa=2"],
+      ["//example.com/", "/example.com"],
+      ["///example.com//", "/example.com"],
+      ["//example.com/yol/?a=1", "/example.com/yol?a=1"],
+    ];
+    for (const [path, location] of cases) {
+      const response = await browser.get(path);
+      expect(response.status, path).toBe(301);
+      expect(response.headers.get("Location"), path).toBe(location);
+    }
+    const head = await browser.fetch("//example.com/", { method: "HEAD" });
+    expect(head.headers.get("Location")).toBe("/example.com");
   });
 
   it("canlı olmayan kopya dizine eklenmez; site haritası yayınlanır", async () => {
@@ -61,6 +84,34 @@ describe("herkese açık sayfalar", () => {
     const sitemap = await browser.get("/sitemap.xml");
     expect(sitemap.status).toBe(200);
     expect(await sitemap.text()).toContain("<loc>http://localhost:8787/</loc>");
+  });
+});
+
+describe("gövde boyutu", () => {
+  it("Content-Length gelmese de (parçalı gönderim) sınır aşılamaz; sınırın altındaki gövde okunur", async () => {
+    const browser = new Browser();
+    const remove = (body: string) =>
+      browser.fetch("/yorum-takip/sil", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: chunkedBody(body),
+      });
+    // Takip formlarının sınırı 8 KB: 9 KB'lık parçalı gövde okunmadan reddedilir.
+    expect((await remove(`takip=${"a".repeat(9 * 1024)}&silme_onayi=1`)).status).toBe(413);
+    const small = await remove("takip=gecersiz&silme_onayi=1");
+    expect(small.status).toBe(400);
+    expect(await small.text()).toContain("Takip bağlantısı geçersiz.");
+
+    // Durum ucu (JSON) da aynı kurala bağlıdır.
+    const status = (body: string) =>
+      browser.fetch("/api/sorular/durum", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: chunkedBody(body),
+      });
+    expect((await status(JSON.stringify({ tokens: ["a".repeat(9 * 1024)] }))).status).toBe(413);
+    const ok = await status(JSON.stringify({ tokens: [] }));
+    expect(ok.status).toBe(200);
   });
 });
 
@@ -92,8 +143,18 @@ describe("soru sorma", () => {
     expect(question?.nickname).toBe("Elif");
     expect(String(question?.notify_enc)).toMatch(/^v1\./);
     expect(String(question?.notify_enc)).not.toContain("ornek");
-    expect(question?.device_hash).toMatch(/^[0-9a-f]{64}$/);
-    expect(question?.ip_hash).toMatch(/^[0-9a-f]{64}$/);
+    // Cihaz ve bağlantı özeti soruda tutulmaz; yalnız günlük sınırın kaydında (iki gün) durur.
+    expect(question?.device_hash).toBeNull();
+    expect(question?.ip_hash).toBeNull();
+    const log = await env.DB.prepare("SELECT kind, device_hash, ip_hash FROM submission_log").all<{
+      kind: string;
+      device_hash: string | null;
+      ip_hash: string | null;
+    }>();
+    expect(log.results).toHaveLength(1);
+    expect(log.results[0]?.kind).toBe("question");
+    expect(log.results[0]?.device_hash).toMatch(/^[0-9a-f]{64}$/);
+    expect(log.results[0]?.ip_hash).toMatch(/^[0-9a-f]{64}$/);
 
     const images = await env.DB.prepare(
       "SELECT upload_key, media_key, is_public, content_type FROM question_images ORDER BY sort_order",
@@ -161,6 +222,40 @@ describe("soru sorma", () => {
     const limited = await browser.post("/soru-sor", await askForm({ soru: `${QUESTION} (4)` }));
     expect(limited.status).toBe(429);
     expect(await limited.text()).toContain("Günlük soru sınırına ulaştın");
+  });
+
+  it("silinen soru da günlük sınıra sayılır; sınırın kaydı iki gün sonra silinir", async () => {
+    const browser = new Browser();
+    await browser.get("/soru-sor");
+    const tokens: string[] = [];
+    for (let i = 0; i < 3; i++) {
+      const response = await browser.post("/soru-sor", await askForm({ soru: `${QUESTION} (${i + 1})` }));
+      expect(response.status).toBe(201);
+      tokens.push(trackingToken(await response.text()));
+    }
+    // Soran kişi sorularını takip bağlantısıyla siler: sınır silinenleri de saydığı için yeniden gönderemez.
+    for (const token of tokens) {
+      const remove = new FormData();
+      remove.set("takip", token);
+      remove.set("silme_onayi", "1");
+      expect((await browser.post("/soru-takip/sil", remove)).status).toBe(200);
+    }
+    const count = await env.DB.prepare("SELECT COUNT(*) AS n FROM questions").first<{ n: number }>();
+    expect(count?.n).toBe(0);
+    const again = await browser.post("/soru-sor", await askForm({ soru: `${QUESTION} (yeniden)` }));
+    expect(again.status).toBe(429);
+    const mails = await env.DB.prepare("SELECT COUNT(*) AS n FROM email_outbox WHERE kind = 'new_question'").first<{
+      n: number;
+    }>();
+    expect(mails?.n).toBe(3);
+
+    // Kayıt yalnız son 24 saat için sayılır; iki günden eskisi bakım göreviyle silinir.
+    const day = 24 * 60 * 60 * 1000;
+    await env.DB.prepare("UPDATE submission_log SET created_at = ?")
+      .bind(new Date(Date.now() - 3 * day).toISOString())
+      .run();
+    expect((await runRetention(env)).submissionLog).toBe(3);
+    expect((await browser.post("/soru-sor", await askForm({ soru: `${QUESTION} (ertesi gün)` }))).status).toBe(201);
   });
 
   it("eksik ya da hatalı alanlar Türkçe hata mesajıyla geri döner", async () => {

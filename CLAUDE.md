@@ -93,7 +93,14 @@ Bu durumda ya `npm install -g npm@11` ile npm'i güncelleyin ya da araçları do
   bağlıdır: arada değişiklik olduysa kayıt yazılmaz, 409 döner. R2 ile D1 arasındaki kurallar
   `src/lib/storage.ts` dosyasındadır.
 - **Önbellek.** İçeriği değiştiren her işlem, etkilenen sayfaları `purgePages` ile önbellekten siler
-  (`src/lib/page-cache.ts`).
+  (`src/lib/page-cache.ts`). Yayından kalkabilen görseller (soru ve çözüm fotoğrafları) kenar önbelleğine yazılmaz
+  (`src/lib/media.ts`): kenardaki kopya yalnız bir veri merkezinden silinebilir.
+- **İstek gövdeleri ve sınırlar.** Gövde yalnız `readForm` (site), `adminForm` (panel) ya da `readBounded` (JSON) ile
+  okunur; `c.req.formData()`, `c.req.parseBody()` ve `c.req.json()` kullanılmaz: boyut sınırı Content-Length gelmese de
+  uygulanmalı, panelde gövdeyi ara katman zaten okumuştur. Ham yüklemeler (panelde `PUT`) Content-Length ister. Soru ve
+  yorum sınırları gönderim kaydından sayılır (`src/lib/submission-log.ts`); kayıt gönderimle aynı `batch` içinde
+  yazılır. İki adımlı doğrulamanın deneme hakkı kod denetlenmeden önce ayrılır (`reserveAttempt`). Kullanıcının yolundan
+  kurulan yönlendirme adresi `canonicalPath` ile kurulur (`//ornek.com` başka siteye götürmemeli).
 - **Kişisel veri.** Veri en az tutulur: IP ve cihaz bilgisi yalnız özet olarak ve 30 gün saklanır. Canlı
   sohbetteki kişisel veriler (takma ad, mesaj, onay kuyruğu, cihaz özeti, engel, soru cevapları) 24 saat dolmadan
   silinir; IP özeti hiç yazılmaz. Yeni bir kişisel veri toplanırsa KVKK metni ve kılavuz da güncellenir.
@@ -105,10 +112,11 @@ Bu durumda ya `npm install -g npm@11` ile npm'i güncelleyin ya da araçları do
 - **Ders notları yapılıyor.** Depo sahibinin isteği (10 Aralık): hocanın ders notları sitede spiral defter görünümünde
   okunur; indirme, kopyalama ve yazdırma kapalıdır. Bölüm menüde ve ana sayfada (Kendini Dene şeridinin yarısında) yer
   alır. İş `claude/exciting-darwin-sqy5ln` dalında yürüyor. Kararlar, tasarım ve nerede kalındığı o daldaki
-  `docs/DURUM-DERS-NOTLARI.md` dosyasında. Bu işin göçü canlıda değil. `0007`–`0010` numaraları `main`'de
+  `docs/DURUM-DERS-NOTLARI.md` dosyasında. Bu işin göçü canlıda değil. `0007`–`0011` numaraları `main`'de
   deneme sınavına (`0007_deneme_sinavi.sql`), cevap videolarına (`0008_video_cevap.sql`), ses ile cevaba
-  (`0009_ses_cevap.sql`) ve cevaplara yoruma (`0010_yorumlar.sql`) verildi (12–13 Aralık); bu iş kendi göçünü
-  (`0007_ders_notlari.sql`) `main`'deki sıradaki numaraya (`0011`) taşır.
+  (`0009_ses_cevap.sql`), cevaplara yoruma (`0010_yorumlar.sql`) ve gönderim kaydına (`0011_gonderim_kaydi.sql`)
+  verildi (12–13 Aralık); bu iş kendi göçünü (`0007_ders_notlari.sql`) `main`'deki sıradaki boş numaraya (şu an
+  `0012`) taşır.
 - **Soru setleri (canlı yayın) yapıldı.** Depo sahibinin isteği (10 Aralık): hoca yayından önce panelde soru setleri
   hazırlar (**Canlı yayın → Soru setleri**, **Set soruları**). Yayında Canlı sohbet ekranında seti seçip "Sırayla ver"
   der, sorular sırayla gelir: sette süre varsa kendiliğinden (izleyici kalan süreyi görür), yoksa "Sıradaki soru"
@@ -164,13 +172,27 @@ Bu durumda ya `npm install -g npm@11` ile npm'i güncelleyin ya da araçları do
   metninin yorum paragrafları canlı metne panelden kaydedilmiş gibi eklendi; kurulum kaydında "Yayından sonraki
   değişiklikler"). Gerçek telefonda fotoğraflı yorum göndermek ve hocanın yoruma dosyayla cevabı denenmedi (Claude'un
   ortamında yalnız Linux Chromium var): depo sahibi bir kez denemeli (kurulum kaydında "Sonraya kalanlar").
+- **Güvenlik denetiminin bulguları düzeltildi.** Depo sahibi 13 Aralık'ta bağımsız bir hesaba yaptırdığı güvenlik
+  denetiminin (`c67fd97` üzerinde) bulgularını iletti; Claude değerlendirdi, depo sahibi düzeltilmesini istedi.
+  Doğrulanan altı bulgu: sonu eğik çizgili adreste açık yönlendirme (`//ornek.com/`), `/medya` adresinde bozuk yüzde
+  kodlamasının 500 vermesi, aynı anda gönderilen TOTP kodlarının beş deneme sınırını aşması, yayından kalkan soru
+  fotoğrafının kenar önbelleğinde günlerce kalması, silinen soru ve yorumun günlük sınırdan düşmesi (göç `0011`,
+  gönderim kaydı; soru ve yorum satırlarına artık özet yazılmaz) ve Content-Length'siz gövdelerin sınırsız okunması.
+  Canlıda kötüye kullanım izi görülmedi. Kurallar [docs/MIMARI.md](docs/MIMARI.md) "İstek akışı", "Yönetim paneline
+  giriş", "Soru-cevap" ve "Güvenlik ve kişisel veriler" bölümlerinde. 13 Aralık'ta canlıya alındı (göç `0011` koddan
+  önce; kurulum kaydında "Yayından sonraki değişiklikler").
 - **Kendini Dene.** 4. aşama 10 Aralık'ta, deneme sınavı türü 12 Aralık'ta canlıya alındı (kurulum kaydında "Yayından
   sonraki değişiklikler"). Canlıdaki örnek soruları depo sahibi kendi soruları gelince silecek; onaysız silinmez.
   Deneme sınavı süreli olabilir; doğru cevaplar ve puan sınav bitince görünür. Kurallar [docs/MIMARI.md](docs/MIMARI.md)
   "Kendini Dene" bölümünde. Depo sahibinin kararları: "4 yanlış 1 doğruyu götürür" kategori başına panelden seçilir;
   her denemede yalnız soruların sırası karışır, şıkların harfleri değişmez. Canlıdaki "Yazım kuralları denemesi"
   kategorisi alıştırma olarak kaldı (canlı içerik onaysız değiştirilmez); deneme sınavına çevirmek isterse depo sahibi
-  panelden çevirir (**Kendini Dene → Kategoriler → Tür**).
+  panelden çevirir (**Kendini Dene → Kategoriler → Tür**). **Karar bekleniyor:** depo sahibi 13 Aralık'ta doğru
+  cevapların sınav biter bitmez görünmesini sordu (biri sonuca gelip cevapları öğrenir, başkası onlarla tam puan alır;
+  "Doğru cevabı göster" açıkken boş bırakılan soruların cevabı da görünür). Claude'un önerisi: kategori başına "Sonuç
+  ve cevaplar: sınav bitince / belirlediğim zamanda" ayarı. Zaman gelene kadar gönderim sayılır ama yalnız "cevapların
+  kaydedildi" görünür; sonuç aynı tarayıcıda sayfa yeniden açılınca ya da kişisel sonuç bağlantısıyla (cevaplar `#`
+  sonrasında) açılır, sunucuda yeni veri tutulmaz. Göç gerekir; onaylanırsa ayrı teslim.
 - **Kurulumun kalanı.** Site canlıda. Yapılanlar ve kullanılan değerler [docs/KURULUM-KAYDI.md](docs/KURULUM-KAYDI.md)
   dosyasına yazılır. Hazır olanlar (8–9 Aralık 2026): Cloudflare hesabı, D1 (`database_id` `wrangler.jsonc`'de, göçler
   canlı veritabanına uygulandı), iki kapalı R2 kovası, Turnstile, Zero Trust ve Google girişi, Access uygulaması

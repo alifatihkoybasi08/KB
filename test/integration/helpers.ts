@@ -76,6 +76,38 @@ export async function publicForm(purpose: string, fields: Record<string, string>
   return form;
 }
 
+/** Content-Length taşımayan gövde (parçalı gönderim): metin 1 KB'lık parçalar hâlinde gelir. */
+export function chunkedBody(text: string): ReadableStream<Uint8Array> {
+  const bytes = new TextEncoder().encode(text);
+  let offset = 0;
+  return new ReadableStream<Uint8Array>({
+    pull(controller) {
+      if (offset >= bytes.length) {
+        controller.close();
+        return;
+      }
+      controller.enqueue(bytes.slice(offset, offset + 1024));
+      offset += 1024;
+    },
+  });
+}
+
+/** Content-Length taşımayan, verilen uzunlukta sıfır baytlık gövde (64 KB'lık parçalar; bellekte bütünü tutulmaz). */
+export function zeroBody(length: number): ReadableStream<Uint8Array> {
+  let sent = 0;
+  return new ReadableStream<Uint8Array>({
+    pull(controller) {
+      if (sent >= length) {
+        controller.close();
+        return;
+      }
+      const size = Math.min(64 * 1024, length - sent);
+      controller.enqueue(new Uint8Array(size));
+      sent += size;
+    },
+  });
+}
+
 export function hiddenValue(html: string, name: string): string {
   const match = new RegExp(`name="${name}"[^>]*value="([^"]*)"`).exec(html);
   if (!match?.[1]) throw new Error(`Sayfada ${name} alanı bulunamadı.`);

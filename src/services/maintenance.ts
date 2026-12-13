@@ -5,7 +5,8 @@
 //   * Yorumlar: onay bekleyen ve yayınlanmayan yorumlar 90 gün sonra, cevaplarıyla ve dosyalarıyla silinir. Yayındaki
 //     yorumlar sorusu yayında kaldıkça durur; soru silinince yorumları da silinir.
 //   * İletişim mesajları: ayardaki süre (varsayılan 730 gün) sonunda silinir.
-//   * IP ve cihaz özetleri (yalnız günlük sınır için; sorularda ve yorumlarda): 30 gün sonra boşaltılır.
+//   * Günlük gönderim kaydı (soru ve yorum sınırları; cihaz ve IP özetiyle): 2 gün sonra silinir. Soru ve yorum
+//     satırlarında eskiden tutulan cihaz ve IP özetleri 30 gün sonra boşaltılır.
 //   * Soru oyu kayıtları (cihaz ve IP özetleri): 30 gün sonra silinir; sorunun oy sayıları korunur.
 //   * Kendini Dene cevap kayıtları (cihaz özeti): 30 gün sonra silinir; sorunun cevap sayıları korunur. Ağların ve
 //     sitenin günlük cevap sayaçları (ağınki IP özetiyle; yalnız günlük sınır için) gün bitince silinir.
@@ -22,6 +23,7 @@ import {
   discardCommentImageFilesStatements,
   discardImageFilesStatements,
 } from "../lib/storage.ts";
+import { SUBMISSION_LOG_DAYS } from "../lib/submission-log.ts";
 import { LIMITS } from "../shared/limits.ts";
 import { quizDay } from "./quiz.ts";
 
@@ -107,6 +109,8 @@ export async function runRetention(env: Bindings, nowMs = Date.now()): Promise<R
       )
       .bind(addDays(nowMs, -30)),
     db.prepare("DELETE FROM question_votes WHERE created_at < ?").bind(addDays(nowMs, -30)),
+    // Günlük gönderim sınırlarının kaydı yalnız son 24 saat için gerekir (src/lib/submission-log.ts).
+    db.prepare("DELETE FROM submission_log WHERE created_at < ?").bind(addDays(nowMs, -SUBMISSION_LOG_DAYS)),
     // Kendini Dene: kişi başı cevap kayıtları (cihaz özeti); sorunun toplu sayıları korunur.
     db.prepare("DELETE FROM quiz_answers WHERE created_at < ?").bind(addDays(nowMs, -30)),
     // Kendini Dene: ağların günlük sayaçları yalnız o günün sınırı içindir (görev her gece, UTC gün değiştikten sonra).
@@ -127,6 +131,7 @@ export async function runRetention(env: Bindings, nowMs = Date.now()): Promise<R
     "contactIpHashes",
     "commentIpHashes",
     "voteRecords",
+    "submissionLog",
     "quizAnswers",
     "quizIpCounts",
     "quizDayCounts",
