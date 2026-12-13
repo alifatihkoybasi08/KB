@@ -16,7 +16,7 @@ bitince aşağıdaki "Durum" satırı ve [KURULUM-KAYDI.md](KURULUM-KAYDI.md) g�
 
 ## Faz 1: Küçük sağlamlaştırmalar (göç yok)
 
-Durum: yapılıyor.
+Durum: tamamlandı, 13 Aralık'ta canlıya alındı (`acd43d2`, kurulum kaydında "Faz 1").
 
 1. Tema önizlemesindeki "Önizlemeyi kapat" bağlantısı istek yolundan doğrudan değil `canonicalPath` ile kurulur
    (`src/views/public/layout.tsx`); bağlantı her zaman sitenin kendi adresine gider.
@@ -30,7 +30,7 @@ Durum: yapılıyor.
 
 ## Faz 2: Deneme sınavında sonucun zamanı (göç `0012`, onaylandı)
 
-Durum: başlanmadı.
+Durum: yapılıyor (aşağıda "Nerede kalındı").
 
 Depo sahibinin sorunu: bir denemede biri sonuca gelip doğru cevapları öğrenmiş, başkası onlarla tam puan almış;
 "Doğru cevabı göster" açıkken boş bırakılan soruların cevabı da görünüyor. Depo sahibine söylenen ve onaylanan tasarım:
@@ -81,4 +81,5 @@ Durum: başlanmadı.
 
 ## Nerede kalındı
 
-- 13 Aralık: değerlendirme yapıldı, bu plan yazıldı. Faz 1'e başlandı.
+- 13 Aralık: değerlendirme yapıldı, bu plan yazıldı. Faz 1 canlıya alındı. Faz 2'ye başlandı; yarım kalırsa ara hâli
+  `claude/dazzling-babbage-51abga` dalındadır (`main`'e gönderilmedi, göç `0012` canlıya uygulanmadı).

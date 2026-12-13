@@ -487,6 +487,8 @@ panelden girilmiş gibidir: her biri için **İşlem kaydı**'nda bir "Kayıt ek
   - **Onay kuyruğu:** bir cihazın en çok 3 mesajı onay bekler; tek kişi kuyruğu dolduramaz.
   - **Yeni soru e-postası:** kuyrukta soruya bağlı; soran kişi sorusunu silince gönderilmemiş e-posta da silinir.
   - **Canlı veritabanı ve ayarlar:** değişiklik ve göç yok.
+  - **Yayın:** `acd43d2`, derleme `846e33fc` başarılı (22.10). Canlıda denendi: bulunamayan sayfada (`//example.com`
+    ve tema önizlemesi) kapatma bağlantısı `/example.com`, yani sitenin kendi adresi.
 - **Önizleme güncellenmedi:** aşağıda Kapanışta yapılacaklar.
 
 ## Diğer kayıtlar (gizli değil)
