@@ -41,10 +41,18 @@ export const LIMITS = {
     messageMin: 10,
     messageMax: 5000,
   },
-  /** Soru oyları: aynı ağdan (IP) 24 saatte verilebilecek en çok oy. Okul ve yurt gibi ortak ağlar düşünülerek geniş tutuldu. */
+  /**
+   * Soru oyları (src/services/votes.ts). perIp…: aynı ağdan (IP) 24 saatte verilebilecek en çok yeni oy. actions…: bir
+   * günde (UTC) yapılabilecek en çok oy işlemi (oy vermek, değiştirmek, geri almak); her işlem birkaç satır yazar,
+   * site sınırı veritabanının günlük yazma hakkını sitenin geri kalanına bırakır. Okul ve yurt gibi ortak ağlar
+   * düşünülerek geniş tutuldu.
+   */
   votes: {
     perIpPerQuestionPerDay: 20,
     perIpPerDay: 300,
+    actionsPerDevicePerDay: 100,
+    actionsPerIpPerDay: 600,
+    actionsPerDay: 3000,
   },
   /**
    * Canlı sohbet (src/chat/room.ts). Cihaz: rastgele cihaz çerezinin özeti (bir tarayıcı); bağlantı: tek bir

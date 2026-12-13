@@ -12,6 +12,7 @@ import {
   inspectMedia,
   mediaField,
   openNewQuestion,
+  textLines,
   VIDEO_1080P,
   VIDEO_LONG,
 } from "./media-support.ts";
@@ -127,6 +128,9 @@ test("hoca cevaba video yükler; video 720p'ye çevrilir, kapağı çıkar ve si
   await page.goto("/yonetim/videolar");
   await expect(page.locator("h1")).toHaveText("Cevap dosyaları");
   await expect(page.locator(".storage__summary")).toContainText("10 GB'ın");
+  // Dökümdeki her değer tek satır (telefonda başlığın altında; yan yana dururken değere yer kalmıyordu).
+  await expect(page.locator("[data-visitor-photos]")).toContainText("ayrılan alan: 2 GB");
+  for (const value of await page.locator(".storage dd").all()) expect(await textLines(value)).toBe(1);
   const row = page.locator("tbody tr", { hasText: "fiilimsiler" }).filter({ hasText: project });
   await expect(row.locator('td[data-label="Tür"]')).toHaveText("Video");
   await expect(row).toContainText("0:02");

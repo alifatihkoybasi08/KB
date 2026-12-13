@@ -51,6 +51,12 @@ export const SETTINGS_SCHEMAS = {
     closedMessage: text(300),
     perDevicePerDay: z.number().int().min(1).max(50),
     perIpPerDay: z.number().int().min(1).max(500),
+    /**
+     * Ziyaretçi fotoğraflarına (soru ve yorum fotoğrafları birlikte) ayrılan depolama alanı ve bütün ziyaretçilerin bir
+     * günde (UTC) yükleyebileceği fotoğraf (MB; src/lib/visitor-photos.ts). 0: fotoğraf alınmaz.
+     */
+    photoShareMb: z.number().int().min(0).max(8000),
+    photoDailyMb: z.number().int().min(0).max(2000),
     notifyTeacher: z.boolean(),
     /** Soru kartlarında ve soru sayfasında sorunun sorulduğu gün görünsün mü (cevap tarihi her zaman görünür). */
     showAskedDate: z.boolean(),
@@ -292,6 +298,8 @@ export const DEFAULT_SETTINGS: Settings = {
     closedMessage: "Soru alımına kısa bir ara verdim. Lütfen daha sonra tekrar deneyin.",
     perDevicePerDay: 3,
     perIpPerDay: 10,
+    photoShareMb: 2000,
+    photoDailyMb: 200,
     notifyTeacher: true,
     showAskedDate: true,
   },

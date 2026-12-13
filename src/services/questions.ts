@@ -25,6 +25,7 @@ import {
 } from "../lib/storage.ts";
 import { logSubmissionStatement, recentSubmissions } from "../lib/submission-log.ts";
 import { abortMultipartUploads, questionMediaUploads, signedMediaUrl } from "../lib/videos.ts";
+import { checkVisitorPhotos, QUESTION_PHOTO_PREFIX } from "../lib/visitor-photos.ts";
 import { createContentFilter } from "../shared/content-filter.ts";
 import { CONTENT_FILTER_DATA } from "../shared/content-filter-data.ts";
 import { CONSENT_VERSION, LIMITS } from "../shared/limits.ts";
@@ -194,12 +195,14 @@ export async function submitQuestion(input: QuestionInput, ctx: SubmitContext): 
 
   const processed = await processImages(ctx.files);
   if (processed.error) return { kind: "invalid", errors: { fotograf: processed.error } };
+  const photoError = await checkVisitorPhotos(db, processed.images, settings.questions, nowMs);
+  if (photoError) return { kind: "invalid", errors: { fotograf: photoError } };
 
   const createdAt = nowIso(nowMs);
   const month = createdAt.slice(0, 7).replace("-", "/");
   const uploads = processed.images.map((image) => ({
     image,
-    key: `sorular/${month}/${toHex(randomBytes(16))}.${image.extension}`,
+    key: `${QUESTION_PHOTO_PREFIX}${month}/${toHex(randomBytes(16))}.${image.extension}`,
   }));
 
   const token = await trackingToken(config, ctx.idempotencyKey);

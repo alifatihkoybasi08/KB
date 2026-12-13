@@ -66,6 +66,8 @@ Bu belge sitenin nasıl çalıştığını ve hangi kurallara göre yazıldığ�
 | `question_comments`, `comment_images`                   | Cevaplara yorumlar, yorumlara cevaplar, hocanın cevabı; yorumun fotoğrafı     |
 | `question_votes`                                        | Ziyaretçi oyları: cihaz özeti başına tek oy (30 gün; sayılar sorudadır)       |
 | `submission_log`                                        | Soru ve yorum sınırlarının kaydı: tür, cihaz ve bağlantı özeti (2 gün)        |
+| `vote_counts`                                           | Oy işlemlerinin günlük sayaçları: cihaz, ağ, site (ertesi gün silinir)        |
+| `visitor_photo_bytes`                                   | Ziyaretçi fotoğraflarının toplamı ve günlük yüklenen (tetikleyicilerle)       |
 | `announcements`, `social_links`                         | Duyuru şeridi, sosyal medya bağlantıları                                      |
 | `live_streams`                                          | Canlı yayınlar: başlık, YouTube kimliği, saat (UTC), durum, sohbet modu       |
 | `live_questions`                                        | Canlı sorular: soru, şıklar, doğru şık, durum, kapanınca toplu sonuç          |
@@ -114,6 +116,16 @@ odasında (Durable Object'in kendi SQLite deposunda) en çok 24 saat durur (aşa
   fotoğrafı en geç bir saatte hiçbir yerden açılmaz. Kenardaki kopya yalnız o veri merkezinden silinebildiği için
   önbelleğe alınsaydı günlerce açık kalırdı. Kapakların ve sayfa görsellerinin adı içerikleriyle değiştiği için bunlar
   bir yıl önbellekte kalır.
+- **Ziyaretçi fotoğraflarının payı** (`src/lib/visitor-photos.ts`, göç `0013`): Soru ve yorum fotoğrafları (kapalı
+  depoda `sorular/` ve `yorumlar/`) birlikte bir payı aşamaz (varsayılan 2000 MB) ve bütün ziyaretçiler günde (UTC)
+  en çok belli bir miktar yükler (varsayılan 200 MB); ikisi de **Ayarlar → Soru alma**dan ayarlanır. Böylece deponun
+  ücretsiz alanı (10 GB) ziyaretçi fotoğraflarıyla dolup hocanın video ve ses yüklemesini durduramaz. Boyutlar
+  `visitor_photo_bytes` tablosundadır: `question_images` (`kind = 'question'`) ve `comment_images` üzerindeki
+  tetikleyiciler eklemede toplamı ve günün satırını artırır, silmede toplamı azaltır (sorunun ya da yorumun silinmesiyle
+  zincirleme silinenler dahil); denetim iki satır okur. Aşan gönderim fotoğraf alanında hatayla döner, fotoğraf depoya
+  yazılmadan önce; ziyaretçi fotoğrafsız gönderebilir. Panelde **Cevap dosyaları**nın depo kutusu ziyaretçi
+  fotoğraflarını ayrılan alanla birlikte gösterir ve alan dolarken uyarır. Günün satırları ertesi gün bakım göreviyle
+  silinir.
 - **Takip bağlantısı:** Formdaki tekrar gönderim anahtarından HMAC ile türetilir; aynı form iki kez
   gönderilirse soru ikinci kez kaydedilmez, öğrenci aynı bağlantıyı görür. Veritabanında yalnız bağlantının
   özeti durur. Bağlantı adres çubuğunda `#` sonrasında taşınır (sunucu günlüklerine ve önbelleklere girmez).
@@ -133,8 +145,12 @@ odasında (Durable Object'in kendi SQLite deposunda) en çok 24 saat durur (aşa
   yoktur; ziyaretçi rastgele cihaz çerezinin HMAC özetiyle tanınır ve bir soruya tek oy verir. Sayılar
   (`like_count`, `dislike_count`) sorunun satırındadır ve oy kaydıyla aynı toplu işlemde güncellenir: eski oyun
   payı düşülür, yenisi eklenir; aynı anda gelen istekler sayıları bozamaz. Aynı bağlantıdan bir soruya günde en
-  çok 20, bütün sorulara günde en çok 300 yeni oy verilir (`src/shared/limits.ts`); oyu değiştirmek ve geri almak
-  her zaman serbesttir. Oy kayıtları 30 gün sonra silinir, sayılar kalır (bu süreden sonra aynı cihaz o soruya
+  çok 20, bütün sorulara günde en çok 300 yeni oy verilir (`src/shared/limits.ts`). Her oy işlemi (vermek,
+  değiştirmek, geri almak) birkaç satır yazdığı için ayrıca günlük sayaçlarla sınırlıdır (`vote_counts`, göç `0013`;
+  UTC günü): cihaz başına 100, ağ başına 600, bütün sitede 3000. Denetim üç satır okur; sınırdaki istek hiçbir şey
+  yazmaz (429), oyu değişmeyen istek sayılmaz. Site sınırı, veritabanının günlük yazma hakkını sitenin geri kalanına
+  bırakır. Oy değişince yalnız sorunun sayfası önbellekten silinir (betiksiz tarayıcı oydan sonra oraya döner);
+  listelerdeki sayılar en geç `PUBLIC_CACHE_SECONDS` sonra tazelenir. Oy kayıtları 30 gün sonra silinir, sayılar kalır (bu süreden sonra aynı cihaz o soruya
   yeniden oy verebilir; kişisel veriyi az tutmanın bilinen bedeli). Sayfalar önbellekten herkese aynı
   geldiği için düğmenin basılı hâlini tarayıcı betiği kurar: oy, sunucunun döndüğü sayılar ve sunucu saatiyle
   tarayıcıda saklanır; sayfadaki sayılar daha eskiyse (önbellekteki kopya, "geri" ile dönülen sayfa, başka sekme)
@@ -675,7 +691,8 @@ e-postası da buna dahildir; soran kişi sorusunu silince gönderilmemişse gitm
 Herkese açık sayfalar Cloudflare Cache API ile `PUBLIC_CACHE_SECONDS` (canlıda 120 sn) boyunca kenarda tutulur
 (`src/lib/page-cache.ts`). Panelde bir değişiklik yapılınca ilgili sayfalar o veri merkezinin önbelleğinden hemen
 silinir (Cache API veri merkezine özeldir); diğer veri merkezlerinde en geç bu süre dolunca yenilenir. Bir soruya
-oy verilince de o sorunun sayfası, Soru-Cevap ve ana sayfa silinir. Sitede görünen ya da görünecek bir yorum
+oy değişince de o sorunun sayfası silinir; Soru-Cevap ve ana sayfadaki sayılar en geç bu süre dolunca tazelenir (oy
+veren, kendi oyunu ve güncel sayıları tarayıcısındaki kayıttan görür). Sitede görünen ya da görünecek bir yorum
 yayınlanınca, yayından kalkınca, düzenlenince ya da silinince (yazanın silmesi ve hocanın cevap dosyası dahil) o
 sorunun sayfası silinir. Bütün soru sayfalarını etkileyen ayarlar (**Ayarlar → Yorumlar**, **Sayfa metinleri →
 Soru-Cevap**) soru sayfalarına en geç bu süre dolunca yansır; süzülmüş ve sayfalanmış listeler (ör.

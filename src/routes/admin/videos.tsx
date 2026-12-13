@@ -8,7 +8,9 @@
 import { Hono } from "hono";
 import { HttpError } from "../../lib/http.ts";
 import { purgePages } from "../../lib/page-cache.ts";
+import { loadSettings } from "../../lib/settings.ts";
 import { type AnswerAudioRow, type AnswerVideoRow, signedMediaUrl, storageUsage } from "../../lib/videos.ts";
+import { photoShareBytes, visitorPhotoBytes } from "../../lib/visitor-photos.ts";
 import {
   cancelMediaUpload,
   completeAudioUpload,
@@ -229,14 +231,25 @@ export const videoRoutes = new Hono<AppEnv>();
 videoRoutes.get("/", async (c) => {
   const raw = c.req.query("sira");
   const order = isVideoOrder(raw) ? raw : "yeni";
-  const [items, usage] = await Promise.all([listAnswerMedia(c.env.DB, order), storageUsage(c.env)]);
+  const [items, usage, settings, photos] = await Promise.all([
+    listAnswerMedia(c.env.DB, order),
+    storageUsage(c.env),
+    loadSettings(c.env.DB),
+    visitorPhotoBytes(c.env.DB, Date.now()),
+  ]);
   return renderAdmin(
     c,
     {
       title: "Cevap dosyaları",
       lead: "Soru-Cevap'ta cevaplara yüklediğiniz videolar ve ses kayıtları. Depo dolunca yeni dosya yüklenemez; eskileri silerek yer açabilirsiniz.",
     },
-    <MediaListView csrf={requireAdmin(c).csrf} order={order} items={items} usage={usage} />,
+    <MediaListView
+      csrf={requireAdmin(c).csrf}
+      order={order}
+      items={items}
+      usage={usage}
+      photos={{ usedBytes: photos.total, shareBytes: photoShareBytes(settings.questions) }}
+    />,
   );
 });
 

@@ -10,6 +10,7 @@ import {
   AUDIO_MAX_SECONDS,
   formatBytes,
   formatVideoDuration,
+  STORAGE_WARNING_RATIO,
   type StorageUsage,
   storageLevel,
   storageSummary,
@@ -37,12 +38,26 @@ function deleteTarget(kind: AnswerMediaKind): { action: string; field: string } 
     : { action: `${AUDIO_BASE}/sil`, field: "ses" };
 }
 
-/** Deponun doluluğu: çubuk, özet ve dökümü. Alan dolmak üzereyse uyarı. */
-export function StorageMeter(props: { usage: StorageUsage }) {
-  const { usage } = props;
+/** Ziyaretçi fotoğraflarının kullandığı alan (sınırın saydığı toplam) ve onlara ayrılan alan (Ayarlar → Soru alma). */
+export interface PhotoShare {
+  usedBytes: number;
+  shareBytes: number;
+}
+
+/**
+ * Deponun doluluğu: çubuk, özet ve dökümü. Alan dolmak üzereyse uyarı. Ziyaretçi fotoğrafları ayrılan alanla birlikte
+ * gösterilir; o alan dolunca ziyaretçiler fotoğraf gönderemez.
+ */
+export function StorageMeter(props: { usage: StorageUsage; photos: PhotoShare }) {
+  const { usage, photos } = props;
   const level = storageLevel(usage);
   const percent = Math.min(100, (usage.usedBytes / usage.limitBytes) * 100);
-  const other = Math.max(0, usage.usedBytes - usage.videoBytes - usage.audioBytes - usage.uploadingBytes);
+  const other = Math.max(
+    0,
+    usage.usedBytes - usage.videoBytes - usage.audioBytes - usage.uploadingBytes - usage.visitorPhotoBytes,
+  );
+  const photosFull = photos.usedBytes >= photos.shareBytes;
+  const photosNearlyFull = !photosFull && photos.usedBytes >= photos.shareBytes * STORAGE_WARNING_RATIO;
   return (
     <section class={`card storage storage--${level}`} aria-labelledby="depo-baslik">
       <h2 class="card__title" id="depo-baslik">
@@ -55,7 +70,11 @@ export function StorageMeter(props: { usage: StorageUsage }) {
         <dd>{formatBytes(usage.videoBytes)}</dd>
         <dt>Cevap ses kayıtları</dt>
         <dd>{formatBytes(usage.audioBytes)}</dd>
-        <dt>Fotoğraflar ve diğer dosyalar</dt>
+        <dt>Ziyaretçi fotoğrafları</dt>
+        <dd data-visitor-photos>
+          {formatBytes(photos.usedBytes)} (ayrılan alan: {formatBytes(photos.shareBytes)})
+        </dd>
+        <dt>Cevap fotoğrafları ve diğer dosyalar</dt>
         <dd>{formatBytes(other)}</dd>
         {usage.uploadingBytes > 0 ? (
           <>
@@ -70,6 +89,16 @@ export function StorageMeter(props: { usage: StorageUsage }) {
         </p>
       ) : level === "warning" ? (
         <p class="storage__note">Depo dolmak üzere. Eski videoları ve ses kayıtlarını silerek yer açabilirsiniz.</p>
+      ) : null}
+      {photosFull ? (
+        <p class="storage__note" data-photo-share-note>
+          Ziyaretçi fotoğraflarına ayrılan alan dolu: ziyaretçiler soru ve yorumlarına fotoğraf ekleyemiyor. Alanı
+          Ayarlar → Soru alma'dan büyütebilir ya da eski soruları silerek yer açabilirsiniz.
+        </p>
+      ) : photosNearlyFull ? (
+        <p class="storage__note" data-photo-share-note>
+          Ziyaretçi fotoğraflarına ayrılan alan dolmak üzere (Ayarlar → Soru alma).
+        </p>
       ) : null}
     </section>
   );
@@ -93,12 +122,18 @@ function countText(items: MediaListItem[]): string {
   return `${items.length} dosya (${parts.join(", ")})`;
 }
 
-export function MediaListView(props: { csrf: string; order: VideoOrder; items: MediaListItem[]; usage: StorageUsage }) {
+export function MediaListView(props: {
+  csrf: string;
+  order: VideoOrder;
+  items: MediaListItem[];
+  usage: StorageUsage;
+  photos: PhotoShare;
+}) {
   const total = props.items.reduce((sum, item) => sum + item.byte_size, 0);
   const next = mediaListHref(props.order);
   return (
     <>
-      <StorageMeter usage={props.usage} />
+      <StorageMeter usage={props.usage} photos={props.photos} />
       <div class="video-list">
         <h2 class="video-list__title">Dosyalar</h2>
         <ul class="tabs" aria-label="Sıralama">

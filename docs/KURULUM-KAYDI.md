@@ -498,14 +498,24 @@ panelden girilmiş gibidir: her biri için **İşlem kaydı**'nda bir "Kayıt ek
     yazıya taşındı (**Sayfa metinleri → Kendini Dene**), görünüş aynı kaldı.
   - **Yayın:** `b7a8f15`, derleme `c62cedfb` başarılı (22.26). Canlıda denendi: ana sayfa, Kendini Dene ve kategori
     sayfası açılıyor, sayfa yeni betiği yüklüyor; iki kategoride `results_at` boş.
+- **Faz 3, kaynak tüketimi sınırları (13 Aralık 2026):** ikinci güvenlik incelemesinin iki bulgusu ([DEVIR.md](DEVIR.md)).
+  - **Oylar:** oy vermek, değiştirmek ve geri almak günde sınırlı (tarayıcı başına 100, bağlantı başına 600, bütün
+    sitede 3000); oy değişince yalnız sorunun sayfası önbellekten silinir, listeler en geç 2 dakikada tazelenir.
+  - **Ziyaretçi fotoğrafları:** soru ve yorum fotoğraflarına ayrılan alan (2000 MB) ve bütün ziyaretçilerin günlük
+    sınırı (200 MB), **Ayarlar → Soru alma**; panelde **Cevap dosyaları**nın depo kutusu ziyaretçi fotoğraflarını
+    ayrılan alanla birlikte gösterir. Canlıda bu ayarlar varsayılan değerleriyle gelir (panelden kaydedilmedi).
+  - **Göç `0013`** (`vote_counts`, `visitor_photo_bytes` ve dört tetikleyici) canlı veritabanına koddan önce
+    uygulandı (22.40). Ziyaretçi fotoğraflarının toplamı var olan fotoğraflardan başlatıldı: 438.253 bayt, fotoğrafların
+    gerçek toplamıyla aynı (bugünün satırı 148.709 bayt).
+  - **Canlı içerik:** değiştirilmedi.
 - **Önizleme güncellenmedi:** aşağıda Kapanışta yapılacaklar.
 
 ## Diğer kayıtlar (gizli değil)
 
 - **D1:** `kadirbasar` (`d1b4ebf9-c6a8-4a3b-b015-812781c5f735`). Göçler: 0001–0003 8 Aralık 2026'da, 0004 10 Aralık
   02.30'da, 0005 10 Aralık 15.42'de, 0006 10 Aralık 19.42'de, 0007 12 Aralık 13.00'te, 0008 12 Aralık
-  21.53'te, 0009 13 Aralık 03.52'de, 0010 13 Aralık 16.51'de, 0011 13 Aralık 18.54'te, 0012 13 Aralık 22.19'da
-  uygulandı.
+  21.53'te, 0009 13 Aralık 03.52'de, 0010 13 Aralık 16.51'de, 0011 13 Aralık 18.54'te, 0012 13 Aralık 22.19'da,
+  0013 13 Aralık 22.40'ta uygulandı.
 - **Durable Object:** `kadirbasar-production_ChatRoom` (sınıf `ChatRoom`, SQLite depolamalı, göç etiketi `v1`). Canlı
   sohbetin odaları; 9 Aralık 2026 20.46'daki yayınla kuruldu.
 - **R2:** `kadirbasar-uploads`, `kadirbasar-media`. Herkese kapalı; r2.dev adresi ve özel alan adı yok.

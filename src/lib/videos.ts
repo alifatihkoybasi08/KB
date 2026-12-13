@@ -17,6 +17,7 @@ import { hmacBase64Url, randomBytes, timingSafeEqual, toHex } from "./crypto.ts"
 import { nowIso } from "./db.ts";
 import { HttpError } from "./http.ts";
 import { discardAudioFilesStatements, discardVideoFilesStatements, purge, returnedObjects } from "./storage.ts";
+import { COMMENT_PHOTO_PREFIX, QUESTION_PHOTO_PREFIX } from "./visitor-photos.ts";
 
 export const VIDEO_PREFIX = "videolar/";
 export const AUDIO_PREFIX = "sesler/";
@@ -134,7 +135,7 @@ async function bucketBytes(
  */
 export async function storageUsage(env: Bindings): Promise<StorageUsage> {
   const [uploads, media, uploading] = await Promise.all([
-    bucketBytes(env.UPLOADS, [VIDEO_PREFIX, AUDIO_PREFIX]),
+    bucketBytes(env.UPLOADS, [VIDEO_PREFIX, AUDIO_PREFIX, QUESTION_PHOTO_PREFIX, COMMENT_PHOTO_PREFIX]),
     bucketBytes(env.MEDIA, []),
     env.DB.prepare(
       `SELECT (SELECT COALESCE(SUM(byte_size), 0) FROM answer_videos WHERE status = 'uploading')
@@ -147,6 +148,7 @@ export async function storageUsage(env: Bindings): Promise<StorageUsage> {
     videoBytes: uploads.prefixed[0] ?? 0,
     audioBytes: uploads.prefixed[1] ?? 0,
     uploadingBytes,
+    visitorPhotoBytes: (uploads.prefixed[2] ?? 0) + (uploads.prefixed[3] ?? 0),
     limitBytes: STORAGE_LIMIT_BYTES,
   };
 }

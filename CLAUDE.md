@@ -187,7 +187,8 @@ Bu durumda ya `npm install -g npm@11` ile npm'i güncelleyin ya da araçları do
 - **İkinci güvenlik incelemesi ve fazlar.** Depo sahibi 13 Aralık'ta ikinci bir incelemenin ara raporunu iletti ve
   kalanların fazlara ayrılıp tek tek teslim edilmesini istedi. Fazlar, tasarımlar ve nerede kalındığı
   [docs/DEVIR.md](docs/DEVIR.md) dosyasında: Faz 1 küçük sağlamlaştırmalar (canlıda), Faz 2 deneme sınavında sonucun
-  zamanı (canlıda, göç `0012`), Faz 3 kaynak tüketimi sınırları, Faz 4 işletim ve depo sahibinin kararları.
+  zamanı (canlıda, göç `0012`), Faz 3 kaynak tüketimi sınırları (oy işlemlerinin günlük sayaçları, ziyaretçi
+  fotoğraflarının alanı ve günlük sınırı; canlıda, göç `0013`), Faz 4 işletim ve depo sahibinin kararları.
 - **Kendini Dene.** 4. aşama 10 Aralık'ta, deneme sınavı türü 12 Aralık'ta canlıya alındı (kurulum kaydında "Yayından
   sonraki değişiklikler"). Canlıdaki örnek soruları depo sahibi kendi soruları gelince silecek; onaysız silinmez.
   Deneme sınavı süreli olabilir; doğru cevaplar ve puan sınav bitince görünür. Kurallar [docs/MIMARI.md](docs/MIMARI.md)

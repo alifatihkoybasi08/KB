@@ -244,6 +244,8 @@ export interface StorageUsage {
   audioBytes: number;
   /** Süren yüklemelerin ayırdığı alan. */
   uploadingBytes: number;
+  /** Ziyaretçi fotoğrafları (soru ve yorum fotoğrafları, onaylanmamışlar dahil; src/lib/visitor-photos.ts). */
+  visitorPhotoBytes: number;
   limitBytes: number;
 }
 

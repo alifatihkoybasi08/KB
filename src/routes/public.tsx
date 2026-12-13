@@ -603,8 +603,11 @@ publicRoutes.post("/sorular/:id{[0-9]{1,12}}/oy", async (c) => {
   });
   if (!result) throw new HttpError(404, "Bu soru yayından kaldırılmış olabilir.");
   if (result.changed) {
-    // Sayılar soru sayfasında ve soru kartlarında görünür.
-    c.executionCtx.waitUntil(purgePages(c.var.config.origin, [result.path, "/sorular", "/"]).catch(() => undefined));
+    // Yalnız sorunun sayfası önbellekten silinir: betiksiz tarayıcı oydan sonra oraya döner. Listelerdeki (soru
+    // kartları, ana sayfa) sayılar en geç PUBLIC_CACHE_SECONDS sonra tazelenir; oy veren kendi oyunu ve güncel
+    // sayıları tarayıcısındaki kayıttan görür (src/client/site.ts). Silme sayısını oy sayaçları sınırlar
+    // (src/services/votes.ts).
+    c.executionCtx.waitUntil(purgePages(c.var.config.origin, [result.path]).catch(() => undefined));
   }
   if ((c.req.header("Accept") ?? "").includes("application/json")) {
     c.header("Cache-Control", "no-store");

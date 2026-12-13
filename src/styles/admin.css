@@ -2149,6 +2149,18 @@ p {
   background: var(--danger-soft);
 }
 
+/* Telefonda başlık ve değer alt alta: yan yana dururken sol sütun en uzun başlık kadar genişler, değere yer kalmaz. */
+@media (max-width: 560px) {
+  .storage .meta-list {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  .storage .meta-list dd + dt {
+    margin-top: 10px;
+  }
+}
+
 .video-list {
   margin-top: 28px;
 }

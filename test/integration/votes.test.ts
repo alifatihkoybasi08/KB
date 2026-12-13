@@ -52,6 +52,16 @@ async function voteJson(browser: Browser, id: number, value: string): Promise<Vo
   return response.json();
 }
 
+async function voteCounts() {
+  const rows = await env.DB.prepare("SELECT scope, hash, day, actions FROM vote_counts ORDER BY scope").all<{
+    scope: string;
+    hash: string;
+    day: string;
+    actions: number;
+  }>();
+  return rows.results;
+}
+
 async function counts(id: number) {
   return env.DB.prepare("SELECT like_count AS likes, dislike_count AS dislikes FROM questions WHERE id = ?")
     .bind(id)
@@ -136,7 +146,7 @@ describe("soru oyları", () => {
     expect(card).not.toContain('id="oylar"');
   });
 
-  it("oy verilince soru sayfasının ve listenin önbellekteki kopyası silinir", async () => {
+  it("oy değişince yalnız sorunun sayfası önbellekten silinir; listeler süre dolunca tazelenir", async () => {
     const id = await insertQuestion();
     const visitor = new Browser();
     visitor.envOverride = { PUBLIC_CACHE_SECONDS: "120" };
@@ -146,11 +156,19 @@ describe("soru oyları", () => {
       expect((await visitor.get(path)).headers.get("X-Cache"), path).toBe("HIT");
     }
     expect((await vote(visitor, id, "1")).status).toBe(200);
-    for (const path of [page, "/sorular"]) {
-      const fresh = await visitor.get(path);
-      expect(fresh.headers.get("X-Cache"), path).toBe("MISS");
-      expect(await fresh.text(), path).toContain('aria-label="Beğendim (1 oy)"');
-    }
+    const fresh = await visitor.get(page);
+    expect(fresh.headers.get("X-Cache")).toBe("MISS");
+    expect(await fresh.text()).toContain('aria-label="Beğendim (1 oy)"');
+    // Liste önbellekteki kopyadan gelir (sayılar tarayıcıdaki kayıtla düzeltilir; src/client/site.ts).
+    const list = await visitor.get("/sorular");
+    expect(list.headers.get("X-Cache")).toBe("HIT");
+    const listHtml = await list.text();
+    expect(listHtml).toContain('aria-label="Beğendim"');
+    expect(listHtml).not.toContain("Beğendim (1 oy)");
+    // Oyu değişmeyen istek sayfayı silmez.
+    expect((await visitor.get(page)).headers.get("X-Cache")).toBe("HIT");
+    expect((await vote(visitor, id, "1")).status).toBe(200);
+    expect((await visitor.get(page)).headers.get("X-Cache")).toBe("HIT");
   });
 
   it("yayında olmayan ya da olmayan soruya oy verilmez; anlaşılmayan oy reddedilir", async () => {
@@ -220,6 +238,83 @@ describe("soru oyları", () => {
     expect(await (await admin.get(`/yonetim/sorular/${id}`)).text()).toContain(
       "<dt>Ziyaretçi oyları</dt><dd>2 beğendi · 1 beğenmedi</dd>",
     );
+  });
+
+  it("her oy işlemi cihazın, ağın ve sitenin günlük sayacına sayılır; oyu değişmeyen istek sayılmaz", async () => {
+    const id = await insertQuestion();
+    const visitor = new Browser("203.0.113.40");
+    expect(await voteJson(visitor, id, "1")).toMatchObject({ mine: 1 });
+    expect(await voteJson(visitor, id, "1")).toMatchObject({ mine: 1 });
+    expect(await voteJson(visitor, id, "-1")).toMatchObject({ mine: -1 });
+    expect(await voteJson(visitor, id, "0")).toMatchObject({ mine: 0 });
+    expect(await voteJson(visitor, id, "0")).toMatchObject({ mine: 0 });
+    const device = await hmacHex(env.HASH_SECRET, "device", visitor.cookies.get("kb_cihaz") ?? "");
+    const ip = await hmacHex(env.HASH_SECRET, "ip", "203.0.113.40");
+    const day = new Date().toISOString().slice(0, 10);
+    expect(await voteCounts()).toEqual([
+      { scope: "device", hash: device, day, actions: 3 },
+      { scope: "ip", hash: ip, day, actions: 3 },
+      { scope: "site", hash: "", day, actions: 3 },
+    ]);
+  });
+
+  it("cihazın günlük oy işlemi sınırı oy değiştirmeyi ve geri almayı da kapsar; sınırdaki istek bir şey yazmaz", async () => {
+    const id = await insertQuestion();
+    const visitor = new Browser("203.0.113.41");
+    expect(await voteJson(visitor, id, "1")).toMatchObject({ mine: 1, likes: 1 });
+    const device = await hmacHex(env.HASH_SECRET, "device", visitor.cookies.get("kb_cihaz") ?? "");
+    const day = new Date().toISOString().slice(0, 10);
+    await env.DB.prepare("UPDATE vote_counts SET actions = ? WHERE scope = 'device' AND hash = ? AND day = ?")
+      .bind(LIMITS.votes.actionsPerDevicePerDay, device, day)
+      .run();
+    for (const value of ["-1", "0"]) {
+      const blocked = await vote(visitor, id, value);
+      expect(blocked.status, value).toBe(429);
+      expect(((await blocked.json()) as { detail: string }).detail).toBe(
+        "Bugün çok fazla oy verdin ya da oyunu çok kez değiştirdin. Yarın tekrar dene.",
+      );
+    }
+    // Oyu değişmeyen istek sınırda da yanıtlanır; hiçbir şey değişmez.
+    expect(await voteJson(visitor, id, "1")).toMatchObject({ mine: 1, likes: 1 });
+    expect(await counts(id)).toEqual({ likes: 1, dislikes: 0 });
+    const site = await env.DB.prepare("SELECT actions FROM vote_counts WHERE scope = 'site'").first<{
+      actions: number;
+    }>();
+    expect(site?.actions).toBe(1);
+    // Başka cihaz oy verebilir.
+    expect((await vote(new Browser("203.0.113.41"), id, "1")).status).toBe(200);
+    // Ertesi gün sayaç yeniden başlar: eski günün satırları bakım göreviyle silinir.
+    await env.DB.prepare("UPDATE vote_counts SET day = '2000-01-01' WHERE scope = 'device' AND hash = ?")
+      .bind(device)
+      .run();
+    expect((await vote(visitor, id, "-1")).status).toBe(200);
+    const summary = await runRetention(env);
+    expect(summary.voteCounts).toBe(1);
+  });
+
+  it("ağın ve bütün sitenin günlük oy işlemi sınırı", async () => {
+    const id = await insertQuestion();
+    const day = new Date().toISOString().slice(0, 10);
+    const ip = await hmacHex(env.HASH_SECRET, "ip", "198.51.100.90");
+    await env.DB.prepare("INSERT INTO vote_counts (scope, hash, day, actions) VALUES ('ip', ?, ?, ?)")
+      .bind(ip, day, LIMITS.votes.actionsPerIpPerDay)
+      .run();
+    const fromNetwork = await vote(new Browser("198.51.100.90"), id, "1");
+    expect(fromNetwork.status).toBe(429);
+    expect(((await fromNetwork.json()) as { detail: string }).detail).toBe(
+      "Bu ağdan bugün çok fazla oy verildi. Lütfen daha sonra tekrar dene.",
+    );
+    expect((await vote(new Browser("198.51.100.91"), id, "1")).status).toBe(200);
+
+    await env.DB.prepare("UPDATE vote_counts SET actions = ? WHERE scope = 'site' AND day = ?")
+      .bind(LIMITS.votes.actionsPerDay, day)
+      .run();
+    const anyone = await vote(new Browser("192.0.2.91"), id, "1");
+    expect(anyone.status).toBe(429);
+    expect(((await anyone.json()) as { detail: string }).detail).toBe(
+      "Bugün çok sayıda oy verildi. Oylar yarın yeniden açılacak.",
+    );
+    expect(await counts(id)).toEqual({ likes: 1, dislikes: 0 });
   });
 
   it("oy kayıtları 30 gün sonra silinir, sayılar kalır; soru silinince oy kayıtları da silinir", async () => {

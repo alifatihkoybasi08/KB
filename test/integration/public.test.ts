@@ -1,8 +1,9 @@
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
+import { PHOTO_DAY_FULL, PHOTO_SHARE_FULL } from "../../src/lib/visitor-photos.ts";
 import { runRetention } from "../../src/services/maintenance.ts";
 import { fromBase64, JPEG_24x16, PNG_24x16 } from "../fixtures/images.ts";
-import { Browser, chunkedBody, freshDatabase, insertExam, publicForm } from "./helpers.ts";
+import { Browser, chunkedBody, freshDatabase, insertExam, publicForm, signedInAdmin } from "./helpers.ts";
 
 const QUESTION = "Hocam, paragrafta ana düşünce ile yardımcı düşünceyi nasıl ayırt edebilirim?";
 
@@ -348,5 +349,120 @@ describe("iletişim formu", () => {
     expect(message).toEqual({ name: "Deniz Yılmaz", email: "deniz@ornek.com", status: "new" });
     const outbox = await env.DB.prepare("SELECT kind FROM email_outbox").all<{ kind: string }>();
     expect(outbox.results.map((row) => row.kind)).toContain("contact_message");
+  });
+});
+
+describe("ziyaretçi fotoğraflarının payı ve günlük sınırı", () => {
+  beforeEach(async () => {
+    await freshDatabase();
+    await insertExam();
+  });
+
+  const today = () => new Date().toISOString().slice(0, 10);
+
+  async function photoBytes(): Promise<Record<string, number>> {
+    const rows = await env.DB.prepare("SELECT period, bytes FROM visitor_photo_bytes").all<{
+      period: string;
+      bytes: number;
+    }>();
+    return Object.fromEntries(rows.results.map((row) => [row.period, row.bytes]));
+  }
+
+  async function askWithPhoto(browser: Browser, text = QUESTION): Promise<Response> {
+    const form = await askForm({ soru: text });
+    form.append("fotograf", new File([fromBase64(JPEG_24x16)], "soru.jpg", { type: "image/jpeg" }));
+    form.append("fotograf", new File([fromBase64(PNG_24x16)], "soru.png", { type: "image/png" }));
+    return browser.post("/soru-sor", form);
+  }
+
+  it("fotoğraflar paya ve günlük sayıya eklenir; soru silinince pay boşalır, günlük sayı kalır", async () => {
+    const browser = new Browser();
+    const created = await askWithPhoto(browser);
+    const html = await created.text();
+    expect(created.status, html.slice(0, 300)).toBe(201);
+    const stored = await env.DB.prepare("SELECT SUM(byte_size) AS n FROM question_images").first<{ n: number }>();
+    const size = stored?.n ?? 0;
+    expect(size).toBeGreaterThan(0);
+    expect(await photoBytes()).toEqual({ all: size, [today()]: size });
+
+    // Panelde depo dökümünde ziyaretçi fotoğrafları ayrılan alanla birlikte görünür.
+    const admin = await signedInAdmin();
+    const media = await (await admin.get("/yonetim/videolar")).text();
+    expect(media).toMatch(
+      /<dt>Ziyaretçi fotoğrafları<\/dt>\s*<dd data-visitor-photos="true">[^<]*\(ayrılan alan: 2 GB\)<\/dd>/,
+    );
+    expect(media).not.toContain("data-photo-share-note");
+
+    const remove = new FormData();
+    remove.set("takip", trackingToken(html));
+    remove.set("silme_onayi", "1");
+    expect((await browser.post("/soru-takip/sil", remove)).status).toBe(200);
+    expect(await photoBytes()).toEqual({ all: 0, [today()]: size });
+
+    // Günlük satır ertesi gün bakım göreviyle silinir; toplam satırı kalır.
+    await env.DB.prepare("UPDATE visitor_photo_bytes SET period = '2000-01-01' WHERE period <> 'all'").run();
+    const summary = await runRetention(env);
+    expect(summary.photoDayBytes).toBe(1);
+    expect(await photoBytes()).toEqual({ all: 0 });
+  });
+
+  it("ayrılan alan doluysa fotoğraflı soru kaydedilmez; fotoğrafsız soru gönderilir", async () => {
+    await env.DB.prepare("UPDATE visitor_photo_bytes SET bytes = ? WHERE period = 'all'")
+      .bind(2000 * 1000 * 1000)
+      .run();
+    const browser = new Browser();
+    const refused = await askWithPhoto(browser);
+    expect(refused.status).toBe(422);
+    expect(await refused.text()).toContain(PHOTO_SHARE_FULL);
+    const questions = await env.DB.prepare("SELECT COUNT(*) AS n FROM questions").first<{ n: number }>();
+    expect(questions?.n).toBe(0);
+    expect((await env.UPLOADS.list({ prefix: "sorular/" })).objects).toHaveLength(0);
+
+    const plain = await browser.post("/soru-sor", await askForm());
+    expect(plain.status).toBe(201);
+
+    // Panel uyarır: ziyaretçiler fotoğraf ekleyemiyor.
+    const admin = await signedInAdmin();
+    const media = await (await admin.get("/yonetim/videolar")).text();
+    expect(media).toContain("Ziyaretçi fotoğraflarına ayrılan alan dolu");
+  });
+
+  it("alan ve günlük sınır panelden ayarlanır (Ayarlar → Soru alma); 0 MB fotoğraf almaz", async () => {
+    const admin = await signedInAdmin();
+    const page = await (await admin.get("/yonetim/ayarlar")).text();
+    const formHtml = page.slice(page.indexOf('id="form-sorular"'));
+    expect(formHtml).toMatch(/name="photoShareMb"[^>]*value="2000"|value="2000"[^>]*name="photoShareMb"/);
+    expect(formHtml).toMatch(/name="photoDailyMb"[^>]*value="200"|value="200"[^>]*name="photoDailyMb"/);
+    expect(formHtml).toContain("Ziyaretçi fotoğraflarına ayrılan alan (MB)");
+    const save = async (share: string, daily: string) => {
+      const form = new FormData();
+      form.set("_csrf", /name="_csrf" value="([^"]*)"/.exec(page)?.[1] ?? "");
+      form.set("surum", /name="surum" value="([^"]*)"/.exec(formHtml)?.[1] ?? "");
+      form.set("open", "1");
+      form.set("closedMessage", "Kısa bir ara.");
+      form.set("perDevicePerDay", "3");
+      form.set("perIpPerDay", "10");
+      form.set("photoShareMb", share);
+      form.set("photoDailyMb", daily);
+      form.set("notifyTeacher", "1");
+      form.set("showAskedDate", "1");
+      return admin.post("/yonetim/ayarlar/sorular", form);
+    };
+    // Sınırların dışındaki değer kaydedilmez.
+    expect((await save("8001", "200")).status).toBe(422);
+    expect((await save("0", "200")).status).toBe(303);
+    const refused = await askWithPhoto(new Browser());
+    expect(refused.status).toBe(422);
+    expect(await refused.text()).toContain(PHOTO_SHARE_FULL);
+  });
+
+  it("bugün yüklenen fotoğraflar günlük sınırdaysa fotoğraflı soru kaydedilmez", async () => {
+    await env.DB.prepare("INSERT INTO visitor_photo_bytes (period, bytes) VALUES (?, ?)")
+      .bind(today(), 200 * 1000 * 1000 - 100)
+      .run();
+    const refused = await askWithPhoto(new Browser());
+    expect(refused.status).toBe(422);
+    expect(await refused.text()).toContain(PHOTO_DAY_FULL);
+    expect((await photoBytes())[today()]).toBe(200 * 1000 * 1000 - 100);
   });
 });

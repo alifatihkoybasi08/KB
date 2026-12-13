@@ -27,6 +27,7 @@ import {
 } from "../lib/storage.ts";
 import { logSubmissionStatement, recentSubmissions } from "../lib/submission-log.ts";
 import { abortMultipartUploads, answerMediaPath, type MultipartRef, signedMediaUrl } from "../lib/videos.ts";
+import { COMMENT_PHOTO_PREFIX, checkVisitorPhotos } from "../lib/visitor-photos.ts";
 import { CONSENT_VERSION, LIMITS } from "../shared/limits.ts";
 import type { CommentStatus, QuestionStatus } from "../shared/status.ts";
 import { excerpt } from "../shared/text.ts";
@@ -178,12 +179,15 @@ export async function submitComment(input: CommentInput, ctx: CommentContext): P
 
   const processed = await processImages(ctx.files);
   if (processed.error) return { kind: "invalid", errors: { fotograf: processed.error } };
+  // Yorum fotoğrafları da ziyaretçi fotoğraflarının payına ve günlük sınırına sayılır (Ayarlar → Soru alma).
+  const photoError = await checkVisitorPhotos(db, processed.images, settings.questions, nowMs);
+  if (photoError) return { kind: "invalid", errors: { fotograf: photoError } };
 
   const createdAt = nowIso(nowMs);
   const month = createdAt.slice(0, 7).replace("-", "/");
   const uploads = processed.images.map((image) => ({
     image,
-    key: `yorumlar/${month}/${toHex(randomBytes(16))}.${image.extension}`,
+    key: `${COMMENT_PHOTO_PREFIX}${month}/${toHex(randomBytes(16))}.${image.extension}`,
   }));
   const token = await commentTrackingToken(config, ctx.idempotencyKey);
   const trackingHash = await sha256Hex(token);

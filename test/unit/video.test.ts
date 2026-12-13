@@ -222,6 +222,7 @@ describe("depo", () => {
     videoBytes: 0,
     audioBytes: 0,
     uploadingBytes: 0,
+    visitorPhotoBytes: 0,
     limitBytes: STORAGE_LIMIT_BYTES,
   });
 

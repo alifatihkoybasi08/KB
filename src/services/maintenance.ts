@@ -26,6 +26,7 @@ import {
 import { SUBMISSION_LOG_DAYS } from "../lib/submission-log.ts";
 import { LIMITS } from "../shared/limits.ts";
 import { quizDay } from "./quiz.ts";
+import { voteDay } from "./votes.ts";
 
 const BATCH = 200;
 
@@ -116,6 +117,10 @@ export async function runRetention(env: Bindings, nowMs = Date.now()): Promise<R
     // Kendini Dene: ağların günlük sayaçları yalnız o günün sınırı içindir (görev her gece, UTC gün değiştikten sonra).
     db.prepare("DELETE FROM quiz_ip_counts WHERE day < ?").bind(quizDay(nowMs)),
     db.prepare("DELETE FROM quiz_day_counts WHERE day < ?").bind(quizDay(nowMs)),
+    // Oy işlemlerinin ve ziyaretçi fotoğraflarının günlük sayaçları da yalnız o günün sınırı içindir (göç 0013). Ziyaretçi
+    // fotoğraflarının toplamı ('all' satırı) silinmez.
+    db.prepare("DELETE FROM vote_counts WHERE day < ?").bind(voteDay(nowMs)),
+    db.prepare("DELETE FROM visitor_photo_bytes WHERE period <> 'all' AND period < ?").bind(voteDay(nowMs)),
     db
       .prepare("UPDATE questions SET notify_enc = NULL WHERE created_at < ? AND notify_enc IS NOT NULL")
       .bind(addDays(nowMs, -365)),
@@ -135,6 +140,8 @@ export async function runRetention(env: Bindings, nowMs = Date.now()): Promise<R
     "quizAnswers",
     "quizIpCounts",
     "quizDayCounts",
+    "voteCounts",
+    "photoDayBytes",
     "notifyAddresses",
     "outbox",
     "sessions",

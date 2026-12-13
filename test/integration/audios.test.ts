@@ -428,6 +428,8 @@ async function saveQuestionSettings(admin: Browser, showAskedDate: boolean): Pro
   form.set("closedMessage", "Kısa bir ara.");
   form.set("perDevicePerDay", "3");
   form.set("perIpPerDay", "10");
+  form.set("photoShareMb", "2000");
+  form.set("photoDailyMb", "200");
   form.set("notifyTeacher", "1");
   if (showAskedDate) form.set("showAskedDate", "1");
   return admin.post("/yonetim/ayarlar/sorular", form);

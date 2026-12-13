@@ -984,7 +984,7 @@ export const SETTING_FORMS: SettingsForm[] = [
     key: "questions",
     slug: "sorular",
     title: "Soru alma",
-    lead: "Soru formunun açık olup olmadığı, kötüye kullanıma karşı günlük sınırlar ve soruların sorulduğu günün sitede görünüp görünmeyeceği.",
+    lead: "Soru formunun açık olup olmadığı, kötüye kullanıma karşı günlük sınırlar, ziyaretçi fotoğraflarının alanı ve soruların sorulduğu günün sitede görünüp görünmeyeceği.",
     purge: ["/", "/soru-sor", "/sorular"],
     fields: [
       { name: "open", label: "Soru formu açık", kind: "bool" },
@@ -1011,6 +1011,22 @@ export const SETTING_FORMS: SettingsForm[] = [
         min: 1,
         max: 500,
         hint: "Okul ve yurtlarda birçok öğrenci aynı bağlantıyı kullanır; bu sınırı yüksek tutun.",
+      },
+      {
+        name: "photoShareMb",
+        label: "Ziyaretçi fotoğraflarına ayrılan alan (MB)",
+        kind: "int",
+        min: 0,
+        max: 8000,
+        hint: "Soru ve yorum fotoğrafları birlikte sayılır. Alan dolunca ziyaretçi sorusunu ya da yorumunu fotoğrafsız gönderebilir; deponun geri kalanı videolarınıza ve ses kayıtlarınıza kalır. Doluluğu Öğrenciler → Cevap dosyaları sayfasında görürsünüz. 0 yazarsanız fotoğraf alınmaz.",
+      },
+      {
+        name: "photoDailyMb",
+        label: "Bütün ziyaretçilerin günde yükleyebileceği fotoğraf (MB)",
+        kind: "int",
+        min: 0,
+        max: 2000,
+        hint: "Bir günde yüklenen soru ve yorum fotoğraflarının toplamı; her gece 03.00'te (Türkiye saati) sıfırlanır. Kötüye kullanımda alanın bir günde dolmasını önler.",
       },
       { name: "notifyTeacher", label: "Yeni soru gelince bana e-posta gönder", kind: "bool" },
       {

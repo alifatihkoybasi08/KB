@@ -4,6 +4,7 @@
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
 import { purgeDue } from "../../src/lib/storage.ts";
+import { PHOTO_SHARE_FULL } from "../../src/lib/visitor-photos.ts";
 import { runRetention } from "../../src/services/maintenance.ts";
 import { fromBase64, JPEG_24x16, PNG_24x16 } from "../fixtures/images.ts";
 import { Browser, freshDatabase, hiddenValue, insertExam, publicForm, signedInAdmin } from "./helpers.ts";
@@ -483,6 +484,39 @@ describe("yorum gönderme ve takip", () => {
     expect((await track(first, root.token)).status).toBe(404);
     expect((await track(second, reply.token)).status).toBe(404);
     expect((await first.post("/yorum-takip/sil", form)).status).toBe(404);
+  });
+
+  it("yorum fotoğrafı ziyaretçi fotoğraflarının payına sayılır; pay doluysa fotoğraflı yorum kaydedilmez", async () => {
+    const admin = await signedInAdmin();
+    const questionId = await publishedQuestion(admin);
+    const total = async () =>
+      (await env.DB.prepare("SELECT bytes FROM visitor_photo_bytes WHERE period = 'all'").first<{ bytes: number }>())
+        ?.bytes;
+    const visitor = new Browser("203.0.113.88");
+    const { token } = await postComment(visitor, questionId, {}, { photos: [jpeg()] });
+    const size = (await env.DB.prepare("SELECT byte_size FROM comment_images").first<{ byte_size: number }>())
+      ?.byte_size;
+    expect(size).toBeGreaterThan(0);
+    expect(await total()).toBe(size);
+
+    // Yorum silinince fotoğrafı paydan düşer.
+    const remove = new FormData();
+    remove.set("takip", token);
+    remove.set("silme_onayi", "1");
+    expect((await visitor.post("/yorum-takip/sil", remove)).status).toBe(200);
+    expect(await total()).toBe(0);
+
+    await env.DB.prepare("UPDATE visitor_photo_bytes SET bytes = ? WHERE period = 'all'")
+      .bind(2000 * 1000 * 1000)
+      .run();
+    expect((await visitor.get(`/sorular/${questionId}/yorum`)).status).toBe(200);
+    const refused = await visitor.post(
+      `/sorular/${questionId}/yorum`,
+      await commentForm({ yorum: `${COMMENT} (yeniden)` }, { photos: [jpeg()] }),
+    );
+    expect(refused.status).toBe(422);
+    expect(await refused.text()).toContain(PHOTO_SHARE_FULL);
+    expect((await comments()).length).toBe(0);
   });
 });
 

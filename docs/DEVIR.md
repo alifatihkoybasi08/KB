@@ -58,7 +58,8 @@ Depo sahibinin sorunu: bir denemede biri sonuca gelip doğru cevapları öğrenm
 
 ## Faz 3: Kaynak tüketimi sınırları
 
-Durum: yapılıyor (tasarım aşağıda; göç `0013`). Ders notları işinin göçü bu yüzden `0014`'e kayar.
+Durum: tamamlandı, 13 Aralık'ta canlıya alındı (göç `0013` koddan önce, 22.40; kurulum kaydında "Faz 3"). Ders
+notları işinin göçü bu yüzden `0014`'e kayar.
 
 1. **Oylar** (`src/services/votes.ts`). Bugün yalnız yeni oy sınırlı; değiştirmek ve geri almak sınırsız ve her biri
    birkaç satır yazar.
@@ -68,11 +69,13 @@ Durum: yapılıyor (tasarım aşağıda; göç `0013`). Ders notları işinin g�
    - `castVote`: ilk sorgu soru, cihazın şimdiki oyu ve üç sayacı okur. Oy değişmiyorsa hiçbir şey yazılmaz ve
      sayılmaz. Sayaçlardan biri sınırdaysa 429 (yazma yok). Yeni oyda bugünkü ağ sınırları (`question_votes`'tan
      sayılan) olduğu gibi kalır. Oy değişince üç sayaç oyla aynı `batch` içinde bir artar.
-   - Sınırlar `LIMITS.votes`: cihaz başına günde 100, ağ başına günde 600, bütün sitede günde 3000 oy işlemi.
-   - Oyda sayfalar önbellekten silinmez (`purgePages` çağrısı kalkar). Gerekçe: önbellek veri merkezi başınadır, silmek
-     zaten yalnız o merkezi tazeler; sayılar en geç `PUBLIC_CACHE_SECONDS` (canlıda 2 dakika) sonra tazelenir; oy veren
-     kendi oyunu ve güncel sayıları tarayıcısındaki kayıttan görür (`src/client/site.ts`, oylar bölümü). Silinmeyen
-     kopya, veritabanı aksarsa sunulacak yedek olarak da kalır.
+   - Sınırlar `LIMITS.votes`: cihaz başına günde 100, ağ başına günde 600, bütün sitede günde 3000 oy işlemi (bir oy
+     işlemi yaklaşık 10–15 satır yazar; 3000 işlem ücretsiz planın günlük 100.000 satırlık yazma hakkının yarısından
+     azdır).
+   - Oy değişince yalnız sorunun sayfası önbellekten silinir (betiksiz tarayıcı oydan sonra oraya döner); Soru-Cevap ve
+     ana sayfa artık silinmez. Gerekçe: önbellek veri merkezi başınadır, silmek zaten yalnız o merkezi tazeler; listedeki
+     sayılar en geç `PUBLIC_CACHE_SECONDS` (canlıda 2 dakika) sonra tazelenir; oy veren kendi oyunu ve güncel sayıları
+     tarayıcısındaki kayıttan görür (`src/client/site.ts`, oylar bölümü). Silmelerin sayısını oy sayaçları sınırlar.
 2. **Ziyaretçi fotoğrafları** (soru ve yorum). Hocanın video ve ses yüklemesi ziyaretçi fotoğrafları yüzünden
    reddedilmemeli.
    - Göç `0013`: `visitor_photo_bytes (period, bytes)`; `period` `all` (bütün ziyaretçi fotoğrafları) ya da UTC günü
@@ -80,16 +83,20 @@ Durum: yapılıyor (tasarım aşağıda; göç `0013`). Ders notları işinin g�
      (trigger) eklemede iki satırı artırır, silmede `all` satırını azaltır; bütün silme yolları (ziyaretçi, panel,
      bakım, sorunun silinmesiyle zincirleme silme) kendiliğinden sayılır. Göç `all` satırını var olan fotoğraflardan
      başlatır.
-   - Ayarlar → Soru alma: **Ziyaretçi fotoğraflarına ayrılan alan (MB)** (varsayılan 2000) ve **Bir günde yüklenebilecek
-     ziyaretçi fotoğrafı (MB)** (varsayılan 200); ikisi de soru ve yorum fotoğraflarını birlikte sayar
+   - Ayarlar → Soru alma: **Ziyaretçi fotoğraflarına ayrılan alan (MB)** (varsayılan 2000) ve **Bütün ziyaretçilerin
+     günde yükleyebileceği fotoğraf (MB)** (varsayılan 200); ikisi de soru ve yorum fotoğraflarını birlikte sayar
      (`settings.questions.photoShareMb`, `photoDailyMb`). Aşılırsa gönderim fotoğraf alanında hatayla döner; ziyaretçi
      fotoğrafı çıkarıp gönderebilir.
-   - Paneldeki depolama göstergesi (**Öğrenciler → Cevap dosyaları**) ziyaretçi fotoğraflarını ve payı ayrı gösterir
-     (`storageUsage`, `src/lib/videos.ts`; kovadaki `sorular/` ve `yorumlar/` önekleri).
+   - Paneldeki depolama göstergesi (**Öğrenciler → Cevap dosyaları**) ziyaretçi fotoğraflarını (sınırın saydığı
+     toplam) ayrılan alanla birlikte gösterir ve alan dolarken uyarır; dökümün geri kalanı kovanın listesinden
+     (`storageUsage`, `src/lib/videos.ts`; `sorular/` ve `yorumlar/` önekleri).
 3. Testler: birim (sınır yardımcıları), entegrasyon (oy sayaçları ve 429, önbellek silinmemesi, fotoğraf payı ve
-   günlük sınır, tetikleyicilerin silmede azaltması, panel ayarları), tarayıcı (gösterge). Belgeler: MIMARI (oylar,
-   soru-cevap), kılavuz (Soru alma, Cevap dosyaları), CLAUDE.md (Ders notları göçü `0014`), kurulum kaydı. Kişisel veri
-   eklenmez (özetler en çok iki gün durur, KVKK metnindeki 30 günün içinde).
+   günlük sınır, tetikleyicilerin silmede azaltması, panel ayarları), tarayıcı (depo kutusunda her değer tek satır;
+   telefonda başlık ve değer alt alta). Belgeler: MIMARI (oylar, soru-cevap), kılavuz (Soru alma, Cevap dosyaları),
+   CLAUDE.md (Ders notları göçü `0014`), kurulum kaydı. Kişisel veri eklenmez (özetler en çok iki gün durur, KVKK
+   metnindeki 30 günün içinde).
+   Tarayıcı testlerinin ortak yardımcısı `openNewQuestion` artık dosya alanının betiğinin yüklenmesini bekler: ses
+   testi telefon projesinde ara sıra, betik yüklenmeden dosya seçtiği için kalıyordu.
 
 ## Faz 4: İşletim (kod değil; çoğu depo sahibinin kararı)
 
@@ -108,4 +115,4 @@ Durum: başlanmadı.
 ## Nerede kalındı
 
 - 13 Aralık: değerlendirme yapıldı, bu plan yazıldı. Faz 1 ve Faz 2 canlıya alındı (Faz 2: `b7a8f15`, derleme
-  `c62cedfb`). Faz 3 tasarlandı (yukarıda); kodlamaya başlandı, henüz depoda değil.
+  `c62cedfb`). Faz 3 canlıya alındı. Sırada Faz 4 (kod değil: belgeler ve depo sahibinin kararları).

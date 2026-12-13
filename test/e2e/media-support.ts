@@ -41,6 +41,9 @@ export async function openNewQuestion(
     .filter({ hasText: project })
     .click();
   await expect(page).toHaveURL(/\/yonetim\/sorular\/\d+$/);
+  // Dosya alanının betiği hazır: seçim dinleyicilerini bağladıktan sonra depodaki boş alanı yazar. Beklenmezse betik
+  // yüklenmeden seçilen dosyanın olayı kaçabilir.
+  await expect(mediaField(page).locator("[data-media-space]")).toContainText("Depo:");
   return Number(/\/yonetim\/sorular\/(\d+)$/.exec(page.url())?.[1]);
 }
 
