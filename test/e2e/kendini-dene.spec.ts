@@ -1,6 +1,7 @@
 // Kendini Dene: ana sayfa şeridi, soruların tek tek çözülmesi, sonuç ve istatistik, sonuç özeti, kaldığı yerden devam,
 // deneme sınavı (karışık sıra, soru numaraları, cevabı silme, onay penceresi, sonuç ve net, kaldığı yerden devam, süre
-// dolması), betik kapalıyken kullanım, panelden görselli soru ekleme ve masaüstünde altı bağlantılı menü.
+// dolması, sonucun belirlenen zamanda açılması ve sonuç bağlantısı), betik kapalıyken kullanım, panelden görselli soru
+// ekleme ve masaüstünde altı bağlantılı menü.
 //
 // Örnek veri (seed/kendini-dene.json): "Yazım yanlışları" (alıştırma, 6 soru; doğru cevap, açıklama ve istatistik
 // görünür) ve "Yazım kuralları denemesi" (deneme sınavı, 4 soru, 5 dakika, 4 yanlış 1 doğruyu götürür; istatistik
@@ -472,6 +473,118 @@ test("deneme sınavında süre dolunca cevaplar kilitlenir ve kendiliğinden gö
   await page.reload();
   await expect(summary).toBeVisible();
   await expect(summary.locator("[data-exam-timeup]")).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+/** <input type="datetime-local"> değeri, Türkiye saatiyle (UTC+3): şimdiden offsetMs sonra (eksiyse önce). */
+function istanbulInput(offsetMs: number): string {
+  return new Date(Date.now() + offsetMs + 3 * 60 * 60 * 1000).toISOString().slice(0, 16);
+}
+
+test("deneme sınavında sonuç belirlenen zamanda açılır; sonuç bağlantısı başka tarayıcıda da açılır", async ({
+  page,
+  browser,
+}, testInfo) => {
+  const errors = watchErrors(page);
+  page.on("dialog", (dialog) => void dialog.accept());
+  await signInAdmin(page, testInfo);
+  const project = testInfo.project.name;
+  const name = `Zamanlı deneme ${project}`;
+  const slug = `zamanli-deneme-${project}`;
+
+  // Öğretmen: sonucu iki gün sonra açılacak bir deneme sınavı ve bir soru.
+  await page.goto("/yonetim/icerik/kendini-dene-kategoriler/yeni");
+  await page.locator('input[name="name"]').fill(name);
+  await expect(page.locator('input[name="slug"]')).toHaveValue(slug);
+  await page.locator('select[name="mode"]').selectOption("exam");
+  await page.locator('input[name="results_at"]').fill(istanbulInput(2 * 24 * 60 * 60 * 1000));
+  await page.locator('input[name="sort_order"]').fill("98");
+  await page.getByRole("button", { name: "Kategori ekle" }).click();
+  await expect(page.locator(".flash")).toContainText("Kategori eklendi.");
+  const categoryPage = page.url();
+  await page.goto("/yonetim/icerik/kendini-dene/yeni");
+  await page.locator('select[name="category_id"]').selectOption({ label: name });
+  await page.locator('textarea[name="prompt"]').fill("Hangisinin yazımı doğrudur?");
+  await page.locator('input[name="option_a"]').fill("herkes");
+  await page.locator('input[name="option_b"]').fill("herkez");
+  await page.locator('select[name="correct"]').selectOption("A");
+  await page.locator('textarea[name="explanation_md"]').fill("Doğru yazım **herkes**tir.");
+  await page.getByRole("button", { name: "Soru ekle" }).click();
+  await expect(page.locator(".flash")).toContainText("Soru eklendi.");
+  const questionPage = page.url();
+
+  // Ziyaretçi: girişte sonucun zamanı yazar; sınav bitince sonuç yerine "Cevapların kaydedildi" gelir.
+  const visitor = await browser.newContext();
+  const site = await visitor.newPage();
+  const siteErrors = watchErrors(site);
+  await site.goto(`/kendini-dene/${slug}`);
+  await expect(exam(site)).toHaveClass(/\bquiz-exam--ready\b/);
+  await expect(exam(site).locator(".quiz-start__rule")).toContainText("Sonuçların açıklanacağı zaman: ");
+  await expect(exam(site).locator(".quiz-start__text")).not.toContainText("sınavı bitirince görünür");
+  await exam(site).getByRole("link", { name: "Sınava başla" }).click();
+  await pick(site, "herkes");
+  await exam(site).getByRole("button", { name: "Sınavı bitir" }).click();
+  await exam(site).locator("[data-exam-confirm]").getByRole("button", { name: "Sınavı bitir" }).click();
+  const pending = exam(site).locator("[data-exam-pending]");
+  const summary = exam(site).locator("[data-exam-summary]");
+  await expect(pending).toBeVisible();
+  await expect(pending.locator("h2")).toHaveText("Cevapların kaydedildi");
+  await expect(pending.locator("h2")).toBeFocused();
+  await expect(pending.locator("[data-exam-results-at]")).toHaveText(/^\d{1,2} \S+ \d{4} \S+, \d\d:\d\d$/);
+  await expect(pending).toContainText("O zaman bu sayfayı bu tarayıcıda yeniden aç");
+  await expect(summary).toBeHidden();
+  await expect(exam(site).locator("[data-exam-form]")).toBeHidden();
+  await expect(exam(site).locator(".quiz-score")).toHaveCount(0);
+  const link = (await pending.locator("[data-exam-link]").textContent()) ?? "";
+  expect(link).toMatch(new RegExp(`/kendini-dene/${slug}#cevaplarim:secim-\\d+=A$`));
+  await expectNoHorizontalOverflow(site);
+  // Sayfa yeniden açılınca yine "Cevapların kaydedildi" görünür: sonuç henüz açılmadı.
+  await site.reload();
+  await expect(pending).toBeVisible();
+  await expect(summary).toBeHidden();
+
+  // Öğretmen zamanı öne alır: aynı tarayıcıda sayfa yeniden açılınca sonuç görünür.
+  await page.goto(categoryPage);
+  await page.locator('input[name="results_at"]').fill(istanbulInput(-2 * 60 * 1000));
+  await page.getByRole("button", { name: "Değişiklikleri kaydet" }).click();
+  await expect(page.locator(".flash")).toContainText("kaydedildi");
+  await site.reload();
+  await expect(summary).toBeVisible();
+  await expect(pending).toBeHidden();
+  expect(await examScore(site)).toEqual({ Doğru: "1", Yanlış: "0", Boş: "0" });
+  await expect(exam(site).locator(".quiz-explanation")).toContainText("Doğru yazım herkestir.");
+
+  // Sonuç bağlantısı başka bir tarayıcıda da sonucu gösterir; o tarayıcıda sınav saklanmaz, adres değişmez.
+  const other = await browser.newContext();
+  const linked = await other.newPage();
+  const linkedErrors = watchErrors(linked);
+  await linked.goto(link);
+  await expect(exam(linked).locator("[data-exam-summary]")).toBeVisible();
+  expect(await examScore(linked)).toEqual({ Doğru: "1", Yanlış: "0", Boş: "0" });
+  expect(linked.url()).toBe(link);
+  expect(await linked.evaluate((key) => localStorage.getItem(key), `kb-kendini-dene-sinav:${slug}`)).toBeNull();
+  // "Baştan çöz" sınavı bu tarayıcının kendi kaydıyla açar: sınavın girişi.
+  await exam(linked).getByRole("button", { name: "Baştan çöz" }).click();
+  await expect(linked).toHaveURL(new RegExp(`/kendini-dene/${slug}$`));
+  await expect(exam(linked).locator("[data-exam-start]")).toBeVisible();
+  // Açık sayfanın adresine bağlantı yapıştırılınca (yalnız # sonrası değişir) sonuç yeniden açılır.
+  await linked.evaluate((hash) => {
+    window.location.hash = hash;
+  }, new URL(link).hash);
+  await expect(exam(linked).locator("[data-exam-summary]")).toBeVisible();
+  expect(await examScore(linked)).toEqual({ Doğru: "1", Yanlış: "0", Boş: "0" });
+  expect(linkedErrors).toEqual([]);
+  await other.close();
+
+  // Temizlik: soru ve kategori silinir.
+  await page.goto(questionPage);
+  await page.getByRole("button", { name: "Kalıcı olarak sil" }).click();
+  await expect(page.locator(".flash")).toContainText("silindi.");
+  await page.goto(categoryPage);
+  await page.getByRole("button", { name: "Kalıcı olarak sil" }).click();
+  await expect(page.locator(".flash")).toContainText(`“${name}” silindi.`);
+  expect(siteErrors).toEqual([]);
+  await visitor.close();
   expect(errors).toEqual([]);
 });
 

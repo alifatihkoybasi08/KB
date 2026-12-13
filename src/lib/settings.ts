@@ -196,6 +196,15 @@ export const SETTINGS_SCHEMAS = {
     netLabel: text(20).min(1),
     ungradedCountLabel: text(30).min(1),
     reviewTitle: text(60).min(1),
+    // Deneme sınavında sonucun zamanı
+    resultsOnFinishText: text(120),
+    resultsAtLabel: text(60).min(1),
+    pendingTitle: text(60).min(1),
+    pendingText: text(300),
+    reopenText: text(200),
+    resultLinkLabel: text(40).min(1),
+    resultLinkNote: text(300),
+    showResultLabel: text(30).min(1),
   }),
   /** Soru-Cevap kartlarındaki ve soru sayfasındaki yazılar. */
   qa: z.object({
@@ -402,8 +411,7 @@ export const DEFAULT_SETTINGS: Settings = {
     restartLabel: "Baştan çöz",
     allLabel: "Bütün kategoriler",
     examStartLabel: "Sınava başla",
-    examIntroText:
-      "Sorular karışık sırayla gelir. İstediğin soruya dönüp cevabını değiştirebilirsin. Cevapların ve sonucun sınavı bitirince görünür.",
+    examIntroText: "Sorular karışık sırayla gelir. İstediğin soruya dönüp cevabını değiştirebilirsin.",
     minutesLabel: "dakika",
     penaltyText: "4 yanlış 1 doğruyu götürür.",
     timerLabel: "Kalan süre",
@@ -421,6 +429,15 @@ export const DEFAULT_SETTINGS: Settings = {
     netLabel: "Net",
     ungradedCountLabel: "Değerlendirilmeyen",
     reviewTitle: "Cevapların",
+    resultsOnFinishText: "Cevapların ve sonucun sınavı bitirince görünür.",
+    resultsAtLabel: "Sonuçların açıklanacağı zaman",
+    pendingTitle: "Cevapların kaydedildi",
+    pendingText: "Sonucun ve doğru cevaplar aşağıdaki zamanda açıklanacak.",
+    reopenText: "O zaman bu sayfayı bu tarayıcıda yeniden aç; sonucun kendiliğinden görünür.",
+    resultLinkLabel: "Sonuç bağlantın",
+    resultLinkNote:
+      "Sonucuna başka bir cihazdan bakmak için bu bağlantıyı bir yere kaydet. Bağlantıda cevapların var: paylaşırsan başkaları da görür.",
+    showResultLabel: "Sonucu göster",
   },
   qa: {
     photoLabel: "Fotoğraflı",

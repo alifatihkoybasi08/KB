@@ -114,11 +114,11 @@ Bu durumda ya `npm install -g npm@11` ile npm'i güncelleyin ya da araçları do
 - **Ders notları yapılıyor.** Depo sahibinin isteği (10 Aralık): hocanın ders notları sitede spiral defter görünümünde
   okunur; indirme, kopyalama ve yazdırma kapalıdır. Bölüm menüde ve ana sayfada (Kendini Dene şeridinin yarısında) yer
   alır. İş `claude/exciting-darwin-sqy5ln` dalında yürüyor. Kararlar, tasarım ve nerede kalındığı o daldaki
-  `docs/DURUM-DERS-NOTLARI.md` dosyasında. Bu işin göçü canlıda değil. `0007`–`0011` numaraları `main`'de
+  `docs/DURUM-DERS-NOTLARI.md` dosyasında. Bu işin göçü canlıda değil. `0007`–`0012` numaraları `main`'de
   deneme sınavına (`0007_deneme_sinavi.sql`), cevap videolarına (`0008_video_cevap.sql`), ses ile cevaba
-  (`0009_ses_cevap.sql`), cevaplara yoruma (`0010_yorumlar.sql`) ve gönderim kaydına (`0011_gonderim_kaydi.sql`)
-  verildi (12–13 Aralık); bu iş kendi göçünü (`0007_ders_notlari.sql`) `main`'deki sıradaki boş numaraya (şu an
-  `0012`) taşır.
+  (`0009_ses_cevap.sql`), cevaplara yoruma (`0010_yorumlar.sql`), gönderim kaydına (`0011_gonderim_kaydi.sql`) ve
+  sınav sonucunun zamanına (`0012_sinav_sonuc_zamani.sql`) verildi (12–13 Aralık); bu iş kendi göçünü
+  (`0007_ders_notlari.sql`) `main`'deki sıradaki boş numaraya (şu an `0013`) taşır.
 - **Soru setleri (canlı yayın) yapıldı.** Depo sahibinin isteği (10 Aralık): hoca yayından önce panelde soru setleri
   hazırlar (**Canlı yayın → Soru setleri**, **Set soruları**). Yayında Canlı sohbet ekranında seti seçip "Sırayla ver"
   der, sorular sırayla gelir: sette süre varsa kendiliğinden (izleyici kalan süreyi görür), yoksa "Sıradaki soru"
@@ -185,21 +185,21 @@ Bu durumda ya `npm install -g npm@11` ile npm'i güncelleyin ya da araçları do
   önce; kurulum kaydında "Yayından sonraki değişiklikler").
 - **İkinci güvenlik incelemesi ve fazlar.** Depo sahibi 13 Aralık'ta ikinci bir incelemenin ara raporunu iletti ve
   kalanların fazlara ayrılıp tek tek teslim edilmesini istedi. Fazlar, tasarımlar ve nerede kalındığı
-  [docs/DEVIR.md](docs/DEVIR.md) dosyasında: Faz 1 küçük sağlamlaştırmalar, Faz 2 deneme sınavında sonucun zamanı
-  (onaylandı, göç `0012`), Faz 3 kaynak tüketimi sınırları, Faz 4 işletim ve depo sahibinin kararları.
+  [docs/DEVIR.md](docs/DEVIR.md) dosyasında: Faz 1 küçük sağlamlaştırmalar (canlıda), Faz 2 deneme sınavında sonucun
+  zamanı (canlıda, göç `0012`), Faz 3 kaynak tüketimi sınırları, Faz 4 işletim ve depo sahibinin kararları.
 - **Kendini Dene.** 4. aşama 10 Aralık'ta, deneme sınavı türü 12 Aralık'ta canlıya alındı (kurulum kaydında "Yayından
   sonraki değişiklikler"). Canlıdaki örnek soruları depo sahibi kendi soruları gelince silecek; onaysız silinmez.
   Deneme sınavı süreli olabilir; doğru cevaplar ve puan sınav bitince görünür. Kurallar [docs/MIMARI.md](docs/MIMARI.md)
   "Kendini Dene" bölümünde. Depo sahibinin kararları: "4 yanlış 1 doğruyu götürür" kategori başına panelden seçilir;
   her denemede yalnız soruların sırası karışır, şıkların harfleri değişmez. Canlıdaki "Yazım kuralları denemesi"
   kategorisi alıştırma olarak kaldı (canlı içerik onaysız değiştirilmez); deneme sınavına çevirmek isterse depo sahibi
-  panelden çevirir (**Kendini Dene → Kategoriler → Tür**). **Onaylandı, yapılacak (Faz 2, docs/DEVIR.md):** depo
-  sahibi 13 Aralık'ta doğru cevapların sınav biter bitmez görünmesini sordu (biri sonuca gelip cevapları öğrenir, başkası onlarla tam puan alır;
-  "Doğru cevabı göster" açıkken boş bırakılan soruların cevabı da görünür). Claude'un önerisi: kategori başına "Sonuç
-  ve cevaplar: sınav bitince / belirlediğim zamanda" ayarı. Zaman gelene kadar gönderim sayılır ama yalnız "cevapların
-  kaydedildi" görünür; sonuç aynı tarayıcıda sayfa yeniden açılınca ya da kişisel sonuç bağlantısıyla (cevaplar `#`
-  sonrasında) açılır, sunucuda yeni veri tutulmaz. Göç gerekir (`0012`); depo sahibi onayladı ("Önerin mantıklı.
-  Ekle.").
+  panelden çevirir (**Kendini Dene → Kategoriler → Tür**). **Sonucun zamanı yapıldı (Faz 2, docs/DEVIR.md):** depo
+  sahibi 13 Aralık'ta doğru cevapların sınav biter bitmez görünmesini sordu (biri sonuca gelip cevapları öğrenir,
+  başkası onlarla tam puan alır). Claude'un önerisini onayladı ("Önerin mantıklı. Ekle."): kategoride **Sonuçların
+  açılacağı zaman** (boşsa sonuç sınav bitince görünür). Zamandan önce gönderim sayılır ama yalnız "Cevapların
+  kaydedildi", zaman ve kişisel sonuç bağlantısı (cevaplar `#` sonrasında) görünür; sonuç aynı tarayıcıda sayfa
+  yeniden açılınca ya da bağlantıyla açılır. Zamandan sonraki gönderimler sayılmaz. Sunucuda yeni veri tutulmaz.
+  13 Aralık'ta canlıya alındı (göç `0012` koddan önce; kurulum kaydında "Faz 2").
 - **Kurulumun kalanı.** Site canlıda. Yapılanlar ve kullanılan değerler [docs/KURULUM-KAYDI.md](docs/KURULUM-KAYDI.md)
   dosyasına yazılır. Hazır olanlar (8–9 Aralık 2026): Cloudflare hesabı, D1 (`database_id` `wrangler.jsonc`'de, göçler
   canlı veritabanına uygulandı), iki kapalı R2 kovası, Turnstile, Zero Trust ve Google girişi, Access uygulaması

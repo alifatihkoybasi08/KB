@@ -9,17 +9,27 @@
 //     sayfaya dönen ziyaretçi sınava kaldığı sorudan devam eder.
 //   * "Sınavı bitir"de bir pencereyle onay ister (boş soru varsa sayısını gösterir), cevapları birlikte gönderir ve
 //     sonucu (doğru, yanlış, boş, net; soruların sonuçları sınavdaki sırayla) sayfada açar. Bitirilen sınavın
-//     sayfasına dönülünce cevaplar yeniden gönderilip sonuç yeniden alınır; istatistiğe yeniden sayılmaz.
+//     sayfasına dönülünce cevaplar yeniden gönderilip sonuç yeniden alınır; bu gönderim istatistiğe sayılmaz
+//     (EXAM_LOOKUP_FIELD).
+//   * Kategoride sonucun açılacağı zaman ileride ise sonuç yerine "Cevapların kaydedildi", sonucun zamanı ve sonuç
+//     bağlantısı görünür. Sonuç bağlantısı sınav sayfasının adresidir, cevaplar # işaretinden sonradır (sunucuya
+//     gitmez). Bağlantıyla açılan sayfa cevapları adresten okur ve sonucu (ya da zamanı) gösterir; bu tarayıcıda saklı
+//     sınava dokunmaz.
 //
 // Doğru şık ve açıklama sayfada yoktur; yalnız sınavın sonucuyla gelir. Satır içi stil kullanılmaz.
 import {
+  EXAM_LOOKUP_FIELD,
   examFieldName,
+  examLinkHash,
   isQuizClientTexts,
+  isQuizExamPending,
   isQuizExamResult,
   isQuizLetter,
+  parseExamLinkHash,
   QUIZ_LIMITS,
   type QuizClientTexts,
   type QuizExamItem,
+  type QuizExamPending,
   type QuizExamResult,
   type QuizExamScore,
   type QuizLetter,
@@ -61,6 +71,11 @@ interface ExamState {
   timeUp: boolean;
   /** Sınav bitirildi ve cevaplar gönderildi: sayfada sonuç gösterilir. */
   done: boolean;
+  /**
+   * Son yanıtta sonuç henüz açılmamıştı: sonucun açılacağı zaman (yazılmış hâliyle). Sayfa yeniden açılınca sonuç
+   * yeniden sorulurken "Cevapların kaydedildi" bölümü hemen görünür.
+   */
+  pending?: string;
 }
 
 function isExamAnswer(value: unknown): value is ExamAnswer {
@@ -98,7 +113,8 @@ function readExam(store: Storage | null, slug: string): ExamState | null {
     for (const [id, value] of Object.entries(saved.answers as Record<string, unknown>)) {
       if (ID_RE.test(id) && isExamAnswer(value)) answers[id] = { c: value.c, t: value.t };
     }
-    return { order, started: saved.started, at: saved.at, answers, timeUp: saved.timeUp, done: saved.done };
+    const pending = typeof saved.pending === "string" && saved.pending.length <= 120 ? saved.pending : undefined;
+    return { order, started: saved.started, at: saved.at, answers, timeUp: saved.timeUp, done: saved.done, pending };
   } catch {
     // Bozuk kayıt: yok sayılır (sınav baştan başlar).
     return null;
@@ -180,7 +196,24 @@ export function initExam(root: HTMLElement): void {
   const foot = find<HTMLElement>("[data-exam-foot]");
   const map = find<HTMLElement>("[data-exam-map]");
   const finish = find<HTMLButtonElement>("[data-exam-finish]");
-  if (!start || !begin || !summary || !scoreBox || !marks || !form || !list || !foot || !map || !finish) return;
+  const pendingBox = find<HTMLElement>("[data-exam-pending]");
+  if (
+    !start ||
+    !begin ||
+    !summary ||
+    !scoreBox ||
+    !marks ||
+    !form ||
+    !list ||
+    !foot ||
+    !map ||
+    !finish ||
+    !pendingBox
+  ) {
+    return;
+  }
+  const pendingWhen = pendingBox.querySelector<HTMLElement>("[data-exam-results-at]");
+  const pendingLink = pendingBox.querySelector<HTMLElement>("[data-exam-link]");
   const timeUpNote = find<HTMLElement>("[data-exam-timeup]");
   const summaryError = find<HTMLElement>("[data-exam-summary-error]");
   const restart = find<HTMLButtonElement>("[data-quiz-restart]");
@@ -223,14 +256,20 @@ export function initExam(root: HTMLElement): void {
   const byId = new Map(cards.map((card) => [card.id, card]));
   const store = storage();
 
-  let state: ExamState | null = readExam(store, slug);
+  // Sonuç bağlantısıyla açılan sayfa: cevaplar adresten okunur, bu tarayıcıda saklanmaz (saklı sınava dokunulmaz).
+  const linked = parseExamLinkHash(window.location.hash);
+  let state: ExamState | null = linked
+    ? { order: linked.order, started: 0, at: 0, answers: linked.answers, timeUp: false, done: true }
+    : readExam(store, slug);
   /** Kartlar, bu denemedeki sırayla. */
   let order: Card[] = [];
   let current = 0;
   let busy = false;
   let tick: number | undefined;
 
-  const save = () => writeExam(store, slug, state);
+  const save = () => {
+    if (!linked) writeExam(store, slug, state);
+  };
 
   const isAnswered = (card: Card): boolean => {
     const answer = state?.answers[card.id];
@@ -406,6 +445,7 @@ export function initExam(root: HTMLElement): void {
     root.classList.remove("quiz-exam--running", "quiz-exam--done");
     start.hidden = false;
     summary.hidden = true;
+    pendingBox.hidden = true;
     form.hidden = true;
     if (timer) timer.hidden = true;
   };
@@ -416,6 +456,7 @@ export function initExam(root: HTMLElement): void {
     root.classList.add("quiz-exam--running");
     start.hidden = true;
     summary.hidden = true;
+    pendingBox.hidden = true;
     form.hidden = false;
     if (review) review.hidden = true;
     foot.hidden = false;
@@ -488,12 +529,14 @@ export function initExam(root: HTMLElement): void {
     root.classList.remove("quiz-exam--running");
     root.classList.add("quiz-exam--done");
     start.hidden = true;
+    pendingBox.hidden = true;
     summary.hidden = false;
     form.hidden = false;
     if (review) review.hidden = false;
     foot.hidden = true;
     if (timer) timer.hidden = true;
-    setHash(SUMMARY_HASH);
+    // Sonuç bağlantısıyla açılan sayfada adres değişmez: bağlantı adres çubuğunda kalır.
+    if (!linked) setHash(SUMMARY_HASH);
     if (!moveFocus) return;
     const heading = summary.querySelector<HTMLElement>("h2");
     if (summary.getBoundingClientRect().top < 0) summary.scrollIntoView();
@@ -503,9 +546,52 @@ export function initExam(root: HTMLElement): void {
     }
   };
 
-  /** Cevapları gönderir; sonucu ya da gösterilecek hata iletisini döndürür. */
-  const send = async (): Promise<QuizExamResult | string> => {
+  /** Sonuç henüz açılmadı: "Cevapların kaydedildi", sonucun açılacağı zaman ve sonuç bağlantısı. */
+  const showPending = (resultsAtText: string, moveFocus: boolean) => {
+    if (!state) return;
+    stopTimer();
+    if (pendingWhen) pendingWhen.textContent = resultsAtText;
+    if (pendingLink) {
+      const entries = order.map((card) => ({
+        id: card.id,
+        kind: card.kind,
+        choice: state?.answers[card.id]?.c ?? null,
+        text: state?.answers[card.id]?.t ?? null,
+      }));
+      pendingLink.textContent = `${window.location.origin}${window.location.pathname}${examLinkHash(entries)}`;
+    }
+    root.classList.remove("quiz-exam--running");
+    root.classList.add("quiz-exam--done");
+    start.hidden = true;
+    summary.hidden = true;
+    form.hidden = true;
+    if (timer) timer.hidden = true;
+    pendingBox.hidden = false;
+    if (!moveFocus) return;
+    const heading = pendingBox.querySelector<HTMLElement>("h2");
+    if (pendingBox.getBoundingClientRect().top < 0) pendingBox.scrollIntoView();
+    if (heading) {
+      heading.tabIndex = -1;
+      heading.focus({ preventScroll: true });
+    }
+  };
+
+  /** Gelen yanıtı gösterir: sonuç ya da (sonuç henüz açılmadıysa) "Cevapların kaydedildi". */
+  const showOutcome = (outcome: QuizExamResult | QuizExamPending, moveFocus: boolean) => {
+    if (!state) return;
+    state.pending = isQuizExamPending(outcome) ? outcome.resultsAtText : undefined;
+    save();
+    if (isQuizExamPending(outcome)) showPending(outcome.resultsAtText, moveFocus);
+    else showDone(outcome, moveFocus);
+  };
+
+  /**
+   * Cevapları gönderir; sonucu, "sonuç henüz açılmadı" yanıtını ya da gösterilecek hata iletisini döndürür. lookup:
+   * sınav daha önce bitirilmişti, cevaplar yalnız sonuca bakmak için gönderiliyor (istatistiğe sayılmaz).
+   */
+  const send = async (lookup: boolean): Promise<QuizExamResult | QuizExamPending | string> => {
     const body = new FormData();
+    if (lookup) body.set(EXAM_LOOKUP_FIELD, "1");
     for (const card of order) {
       const answer = state?.answers[card.id];
       if (card.kind === "choice" && answer?.c) body.set(examFieldName("choice", card.id), answer.c);
@@ -520,7 +606,7 @@ export function initExam(root: HTMLElement): void {
         credentials: "same-origin",
       });
       const data: unknown = await response.json().catch(() => null);
-      if (response.ok && isQuizExamResult(data)) return data;
+      if (response.ok && (isQuizExamResult(data) || isQuizExamPending(data))) return data;
       const detail = (data as { detail?: unknown } | null)?.detail;
       return typeof detail === "string" && detail
         ? detail
@@ -538,7 +624,7 @@ export function initExam(root: HTMLElement): void {
     setError("");
     finish.disabled = true;
     finish.setAttribute("aria-busy", "true");
-    const outcome = await send();
+    const outcome = await send(false);
     busy = false;
     finish.disabled = false;
     finish.removeAttribute("aria-busy");
@@ -549,8 +635,7 @@ export function initExam(root: HTMLElement): void {
       return;
     }
     sent.done = true;
-    save();
-    showDone(outcome, true);
+    showOutcome(outcome, true);
   };
 
   begin.addEventListener("click", (event) => {
@@ -658,6 +743,11 @@ export function initExam(root: HTMLElement): void {
   }
 
   restart?.addEventListener("click", () => {
+    // Sonuç bağlantısıyla açılan sayfa: sınav, bu tarayıcıdaki kendi kaydıyla baştan yüklenir.
+    if (linked) {
+      window.location.assign(window.location.pathname);
+      return;
+    }
     stopTimer();
     state = null;
     save();
@@ -679,6 +769,11 @@ export function initExam(root: HTMLElement): void {
     begin.focus();
   });
 
+  // Açık sayfanın adres çubuğuna bir sonuç bağlantısı yapıştırılırsa yalnız # sonrası değişir: sayfa yeniden yüklenir.
+  window.addEventListener("hashchange", () => {
+    if (parseExamLinkHash(window.location.hash)) window.location.reload();
+  });
+
   root.classList.add("quiz-exam--ready");
   if (!state) {
     showIntro();
@@ -687,15 +782,17 @@ export function initExam(root: HTMLElement): void {
   arrange();
   for (const card of cards) fill(card);
   if (state.done) {
-    // Bitirilen sınav: cevaplar yeniden gönderilir ve sonuç yeniden alınır (istatistiğe yeniden sayılmaz).
+    // Bitirilen sınav (ya da sonuç bağlantısı): cevaplar yeniden gönderilir ve sonuç yeniden alınır (istatistiğe
+    // sayılmaz). Sonuç son bakışta henüz açılmamışsa "Cevapların kaydedildi" bölümü hemen görünür.
     root.classList.add("quiz-exam--done");
     start.hidden = true;
     form.hidden = true;
-    summary.hidden = false;
-    void send().then((outcome) => {
+    if (state.pending) showPending(state.pending, false);
+    else summary.hidden = false;
+    void send(true).then((outcome) => {
       if (typeof outcome !== "string") {
-        showDone(outcome, false);
-      } else if (summaryError) {
+        showOutcome(outcome, false);
+      } else if (summaryError && !state?.pending) {
         summaryError.textContent = "Sonucun alınamadı. Bağlantını denetleyip sayfayı yenile.";
         summaryError.hidden = false;
       }

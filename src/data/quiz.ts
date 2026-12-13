@@ -34,6 +34,8 @@ export interface QuizCategory {
   time_limit_minutes: number | null;
   /** Deneme sınavında her 4 yanlış 1 doğruyu götürür mü (1/0). */
   wrong_penalty: number;
+  /** Deneme sınavında sonucun ve doğru cevapların açılacağı zaman (ISO); boşsa sonuç sınav bitince görünür. */
+  results_at: string | null;
 }
 
 export interface QuizQuestion {
@@ -94,7 +96,8 @@ export async function getQuizCategory(
   const [categoryRows, questionRows] = await db.batch<unknown>([
     db
       .prepare(
-        `SELECT id, slug, name, description, default_prompt, mode, reveal, show_stats, time_limit_minutes, wrong_penalty
+        `SELECT id, slug, name, description, default_prompt, mode, reveal, show_stats, time_limit_minutes, wrong_penalty,
+                results_at
            FROM quiz_categories WHERE slug = ? AND is_active = 1`,
       )
       .bind(slug),

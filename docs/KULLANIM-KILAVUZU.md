@@ -394,6 +394,7 @@ Ana sayfadaki vurgulu şerit ve üst menüdeki **Kendini Dene** bağlantısı, s
   - **Yalnız doğru mu yanlış mı olduğunu göster**,
   - **Hiçbirini gösterme** (ziyaretçi yalnız “Cevabın alındı.” görür; deneme sınavında puan ve net de gösterilmez, ziyaretçi yalnız kaç soruyu cevapladığını görür).
 - **Cevaptan sonra her şıkkı kaç kişinin seçtiğini göster:** İstatistik (deneme sınavında sınav bitince, her sorunun sonucunda). Kaldırırsanız sayılar yine tutulur, yalnız ziyaretçiye gösterilmez.
+- **Sonuçların açılacağı zaman (Türkiye saati):** Yalnız deneme sınavında. Boş bırakırsanız sonuç ve doğru cevaplar sınav bitince görünür. Bir zaman girerseniz o zamana kadar kimse sonucunu ve doğru cevapları göremez (aşağıda, “Sonucu belirlediğiniz zamanda açmak”).
 - **Sıra:** Kendini Dene sayfasındaki sırası; küçük sayı önce gelir.
 - **Sitede göster:** Kategoriyi açıp kapatır. Kapalı kategori ve soruları sitede görünmez; sorular ve sayıları silinmez.
 
@@ -433,6 +434,17 @@ Ziyaretçi ne görür?
 - Sınav, sıra ve cevaplar ziyaretçinin kendi tarayıcısında saklanır: sayfayı kapatıp açan ziyaretçi sınava kaldığı yerden devam eder (süre de işlemeye devam eder). Bitirdiği sınavın sayfasına dönünce sonucunu yeniden görür; **Baştan çöz** ile sınava yeniden başlar.
 - İstatistik alıştırmadaki gibidir: her cihazın bir soruya verdiği ilk cevap sayılır. Süre ziyaretçinin cihazında işler; bu bölüm bir kendini değerlendirme aracıdır, resmî bir sınav değildir.
 
+#### Sonucu belirlediğiniz zamanda açmak
+
+Sınavı birçok öğrenci aynı günlerde çözüyorsa, sınavı erken bitiren biri doğru cevapları görüp başkalarına söyleyebilir. Bunu önlemek için kategorinin **Sonuçların açılacağı zaman** alanına bir tarih ve saat girin (örneğin sınavın son günü akşam 20.00).
+
+- Sınavın girişinde “Sonuçların açıklanacağı zaman: 14 Aralık 2026 Pazartesi, 20:00” gibi zaman yazar.
+- O zamandan önce sınavı bitiren ziyaretçi sonucunu, doğru cevapları ve açıklamaları görmez. Ekranda **Cevapların kaydedildi**, sonucun açılacağı zaman ve kendisine ait bir **sonuç bağlantısı** görünür. Cevapları istatistiğe sayılır.
+- Zaman gelince ziyaretçi sınavın sayfasını aynı tarayıcıda yeniden açar ve sonucunu görür; cevapları tarayıcısında saklıdır. Başka bir cihazdan bakmak isterse sonuç bağlantısını açar. Bağlantıda ziyaretçinin cevapları vardır; bu bilgi sunucuya gönderilmez ve sitede saklanmaz.
+- Zaman geçtikten sonra sınavı çözen ziyaretçi sonucunu hemen görür, ama cevabı istatistiğe sayılmaz. Bu sırada doğru cevaplar artık biliniyor olabilir.
+- Zamanı istediğiniz an öne alabilir ya da alanı boşaltabilirsiniz. Alan boşken sonuç yine sınav bitince görünür ve cevaplar sayılır.
+- Tarayıcısında betik çalışmayan az sayıdaki ziyaretçi aynı sayfada **Sonucu göster** düğmesini görür. Zaman gelince bu düğmeye basar.
+
 ### İstatistik
 
 - Her cihazın bir soruya verdiği **ilk cevap** sayılır. Aynı kişi soruyu yeniden çözerse sonucunu görür ama sayılara eklenmez; kartta “Bu soruyu daha önce cevaplamıştın; istatistiğe ilk cevabın sayıldı.” yazar.
@@ -443,7 +455,7 @@ Ziyaretçi ne görür?
 
 ### Yazılar
 
-Kendini Dene sayfalarındaki yazılar (sayfanın başlığı ve giriş yazısı, düğmeler, “Doğru!”, “Yanlış.”, “Doğru cevap”, “Senin cevabın”, “Toplam cevap”, sonuç özetinin yazıları…) **Sayfa metinleri → Kendini Dene** bölümündedir. Deneme sınavının yazıları (**Sınava başla**, sınavın giriş yazısı, “4 yanlış 1 doğruyu götürür.”, **Kalan süre**, **Sınavı bitir**, onay penceresinin yazıları, sonuçtaki Doğru, Yanlış, Boş ve Net…) aynı formun sonundadır. Ana sayfadaki şeridin başlığı, yazısı ve düğmesi **Sayfa metinleri → Ana sayfa** bölümündedir (**Kendini Dene şeridi başlığı**, **Kendini Dene şeridi yazısı**, **Kendini Dene şeridinin düğmesi**). Menüdeki “Kendini Dene” adı sitenin yapısının parçasıdır, değişmez.
+Kendini Dene sayfalarındaki yazılar (sayfanın başlığı ve giriş yazısı, düğmeler, “Doğru!”, “Yanlış.”, “Doğru cevap”, “Senin cevabın”, “Toplam cevap”, sonuç özetinin yazıları…) **Sayfa metinleri → Kendini Dene** bölümündedir. Deneme sınavının yazıları (**Sınava başla**, sınavın giriş yazısı, “4 yanlış 1 doğruyu götürür.”, **Kalan süre**, **Sınavı bitir**, onay penceresinin yazıları, sonuçtaki Doğru, Yanlış, Boş ve Net, sonuç belirlenen zamanda açılacaksa “Cevapların kaydedildi” ekranı ve sonuç bağlantısının yazıları…) aynı formun sonundadır. Ana sayfadaki şeridin başlığı, yazısı ve düğmesi **Sayfa metinleri → Ana sayfa** bölümündedir (**Kendini Dene şeridi başlığı**, **Kendini Dene şeridi yazısı**, **Kendini Dene şeridinin düğmesi**). Menüdeki “Kendini Dene” adı sitenin yapısının parçasıdır, değişmez.
 
 ## 7. Yayınlar (kitaplar) ve yayınevleri
 

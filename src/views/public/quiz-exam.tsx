@@ -6,13 +6,20 @@
 // gelir, cevaplar tarayıcıda saklanır, süre işler; sınav bitince cevaplar birlikte gönderilir ve sonuç aynı sayfada
 // açılır. Betik kapalıyken sorular alt alta görünür, form "Sınavı bitir" ile gönderilir ve sonuç ayrı bir sayfada gelir
 // (QuizExamResultPage; süre ve karışık sıra yalnız betikle çalışır). Sonucun görünüşü iki yolda da aynıdır.
+//
+// Kategoride sonucun açılacağı zaman ileride ise sınav bitince sonuç yerine "Cevapların kaydedildi" bölümü açılır:
+// sonucun zamanı ve ziyaretçinin sonuç bağlantısı (ExamPending; betik kapalıyken QuizExamPendingPage).
 import type { AppConfig } from "../../config.ts";
 import type { QuizCategory, QuizQuestion } from "../../data/quiz.ts";
 import { ASSETS } from "../../generated/assets.ts";
-import { formatNumber } from "../../lib/format.ts";
+import { formatLongDateTime, formatNumber } from "../../lib/format.ts";
 import {
+  EXAM_LOOKUP_FIELD,
+  type ExamLinkEntry,
   examFieldName,
+  examLinkHash,
   examPath,
+  examResultsOpen,
   QUIZ_PATH,
   type QuizExamResult,
   type QuizExamScore,
@@ -33,6 +40,7 @@ import { EmptyState, PageHead } from "./components.tsx";
 import { QuizAnswerField, QuizFigure, QuizPrompt, QuizResultView, type QuizTexts, quizCrumbs } from "./quiz.tsx";
 
 const CONFIRM_ID = "sinav-bitir";
+const LINK_ID = "sonuc-baglantisi";
 
 function questionLabel(texts: QuizTexts, index: number, total: number): string {
   return `${texts.questionLabel} ${quizNumber(index + 1)} / ${quizNumber(total)}`;
@@ -90,6 +98,60 @@ function ExamCard(props: {
   );
 }
 
+/**
+ * Sonuç henüz açılmadı: cevaplar kaydedildi; sonucun açılacağı zaman ve ziyaretçinin sonuç bağlantısı (sınav sayfasının
+ * adresi ve # sonrasında cevapları). Sınav sayfasında gizli durur, betik zamanı ve bağlantıyı yazıp açar.
+ */
+function ExamPending(props: {
+  texts: QuizTexts;
+  resultsAtText: string;
+  link: string;
+  /** Sınav sayfasında (betik açıkken) gizli başlar. */
+  hidden?: boolean;
+  /** Betik açıkken: sayfayı yeniden açınca sonucun görüneceği yazılır. */
+  script?: boolean;
+  children?: unknown;
+}) {
+  const { texts } = props;
+  return (
+    <section
+      class="quiz-summary quiz-pending"
+      id="kaydedildi"
+      aria-labelledby="kaydedildi-baslik"
+      data-exam-pending
+      hidden={props.hidden}
+    >
+      <h2 class="quiz-summary__title" id="kaydedildi-baslik">
+        {texts.pendingTitle}
+      </h2>
+      {texts.pendingText ? <p class="quiz-pending__text">{texts.pendingText}</p> : null}
+      <p class="quiz-pending__when">
+        <span class="quiz-pending__label">{texts.resultsAtLabel}</span>
+        <strong data-exam-results-at>{props.resultsAtText}</strong>
+      </p>
+      {props.script && texts.reopenText ? <p class="quiz-pending__text">{texts.reopenText}</p> : null}
+      <div class="token-box quiz-pending__link">
+        <strong>{texts.resultLinkLabel}</strong>
+        <code class="token-box__url" id={LINK_ID} data-exam-link>
+          {props.link}
+        </code>
+        <div class="button-row">
+          <button class="button button--ink button--small" type="button" data-copy={LINK_ID} hidden>
+            <Icon name="copy" /> Bağlantıyı kopyala
+          </button>
+        </div>
+        {texts.resultLinkNote ? <p class="form-note">{texts.resultLinkNote}</p> : null}
+      </div>
+      {props.children}
+      <div class="button-row">
+        <a class="button button--outline" href={QUIZ_PATH}>
+          {texts.allLabel}
+        </a>
+      </div>
+    </section>
+  );
+}
+
 /** Deneme sınavı kategorisinin sayfası. */
 export function QuizExamPage(props: {
   config: AppConfig;
@@ -99,6 +161,10 @@ export function QuizExamPage(props: {
 }) {
   const { config, texts, category, questions } = props;
   const minutes = category.time_limit_minutes;
+  // Sonuç sonraki bir zamanda açılacaksa girişte o zaman yazar; açıldıysa ya da zaman yoksa sonuç sınav bitince görünür.
+  const resultsLater = category.results_at && !examResultsOpen(category.results_at, Date.now());
+  const resultsAtText = category.results_at ? formatLongDateTime(category.results_at) : "";
+  const introText = [texts.examIntroText, resultsLater ? "" : texts.resultsOnFinishText].filter(Boolean).join(" ");
   return (
     <>
       <PageHead
@@ -133,7 +199,12 @@ export function QuizExamPage(props: {
                   ) : null}
                 </ul>
                 {category.wrong_penalty === 1 ? <p class="quiz-start__rule">{texts.penaltyText}</p> : null}
-                {texts.examIntroText ? <p class="quiz-start__text">{texts.examIntroText}</p> : null}
+                {resultsLater ? (
+                  <p class="quiz-start__rule">
+                    {texts.resultsAtLabel}: {resultsAtText}
+                  </p>
+                ) : null}
+                {introText ? <p class="quiz-start__text">{introText}</p> : null}
                 <div class="button-row">
                   {/* Betik kapalıyken sorulara götürür; betik açıkken sınavı başlatır. */}
                   <a class="button" href="#sinav" data-exam-begin>
@@ -161,6 +232,8 @@ export function QuizExamPage(props: {
                   </a>
                 </div>
               </section>
+
+              <ExamPending texts={texts} resultsAtText={resultsAtText} link="" hidden script />
 
               {minutes ? (
                 <p class="quiz-timer" role="timer" data-exam-timer hidden>
@@ -318,6 +391,50 @@ export function QuizExamResultPage(props: {
                 );
               })}
             </ol>
+          </div>
+        </div>
+      </section>
+    </>
+  );
+}
+
+/**
+ * Betik kapalıyken deneme sınavının cevapları gönderildi ama sonuç henüz açılmadı: "Cevapların kaydedildi", sonucun
+ * zamanı, sonuç bağlantısı ve "Sonucu göster" düğmesi (cevaplar gizli alanlarda yeniden gönderilir; bu gönderim
+ * istatistiğe sayılmaz, zamandan önce yine bu sayfa gelir).
+ */
+export function QuizExamPendingPage(props: {
+  config: AppConfig;
+  texts: QuizTexts;
+  category: QuizCategory;
+  resultsAtText: string;
+  /** Cevaplar, sayfadaki sırayla (boş bırakılan sorular dahil). */
+  entries: ExamLinkEntry[];
+}) {
+  const { config, texts, category, entries } = props;
+  const link = `${config.origin}${quizPath(category.slug)}${examLinkHash(entries)}`;
+  return (
+    <>
+      <PageHead title={category.name} breadcrumb={quizCrumbs(texts, category)} narrow />
+      <section class="section section--tight">
+        <div class="container container--narrow">
+          <div class="quiz-exam quiz-exam--done">
+            <ExamPending texts={texts} resultsAtText={props.resultsAtText} link={link}>
+              <form method="post" action={examPath(category.slug)}>
+                <input type="hidden" name={EXAM_LOOKUP_FIELD} value="1" />
+                {entries.map((entry) => {
+                  const value = entry.kind === "choice" ? entry.choice : entry.text;
+                  return value ? (
+                    <input type="hidden" name={examFieldName(entry.kind, entry.id)} value={value} />
+                  ) : null;
+                })}
+                <div class="button-row">
+                  <button class="button" type="submit">
+                    {texts.showResultLabel}
+                  </button>
+                </div>
+              </form>
+            </ExamPending>
           </div>
         </div>
       </section>

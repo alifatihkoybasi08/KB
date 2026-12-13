@@ -489,6 +489,13 @@ panelden girilmiş gibidir: her biri için **İşlem kaydı**'nda bir "Kayıt ek
   - **Canlı veritabanı ve ayarlar:** değişiklik ve göç yok.
   - **Yayın:** `acd43d2`, derleme `846e33fc` başarılı (22.10). Canlıda denendi: bulunamayan sayfada (`//example.com`
     ve tema önizlemesi) kapatma bağlantısı `/example.com`, yani sitenin kendi adresi.
+- **Faz 2, deneme sınavında sonucun zamanı (13 Aralık 2026):** depo sahibinin onayladığı öneri ([DEVIR.md](DEVIR.md)).
+  Kategoride **Sonuçların açılacağı zaman** (Kendini Dene → Kategoriler); boşsa sonuç sınav bitince görünür.
+  - **Göç `0012`** (`quiz_categories.results_at`, boş değerli tek sütun) canlı veritabanına koddan önce uygulandı
+    (22.19); iki kategoride de değer boş, yani davranış değişmedi.
+  - **Canlı içerik:** değiştirilmedi. Kendini Dene yazılarının canlıda kayıtlı bir kopyası yok (varsayılanlar
+    kullanılıyor): sınavın giriş yazısındaki "Cevapların ve sonucun sınavı bitirince görünür." cümlesi ayrı bir
+    yazıya taşındı (**Sayfa metinleri → Kendini Dene**), görünüş aynı kaldı.
 - **Önizleme güncellenmedi:** aşağıda Kapanışta yapılacaklar.
 
 ## Diğer kayıtlar (gizli değil)

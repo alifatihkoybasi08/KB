@@ -551,8 +551,8 @@ sonunda; aşağıda). Üyelik yoktur; ziyaretçi cihaz çerezinin özetiyle tan�
 - **Kategori:** ad, kısa ad (adres), açıklama, varsayılan soru metni (sorunun kendi metni boşsa), sıra, sitede
   göster. Kategori başına iki ayar: **Cevaptan sonra** (doğru cevap ve açıklama, yalnız doğru mu yanlış mı, ya da
   hiçbiri) ve **her şıkkı kaç kişinin seçtiği**. **Tür** (`mode`): alıştırma ya da deneme sınavı; deneme sınavında
-  ayrıca **süre** (dakika, 1–300; boşsa süresiz) ve **4 yanlış 1 doğruyu götürür** (göç `0007`). İçinde soru olan
-  kategori silinemez.
+  ayrıca **süre** (dakika, 1–300; boşsa süresiz), **4 yanlış 1 doğruyu götürür** (göç `0007`) ve **sonucun açılacağı
+  zaman** (göç `0012`; aşağıda). İçinde soru olan kategori silinemez.
 - **Sayfalar** (`src/routes/quiz.tsx`, `src/views/public/quiz.tsx`): `/kendini-dene` görünür kategorileri sırayla,
   `/kendini-dene/<kategori>` kategorinin yayındaki bütün sorularını listeler. İkisi de herkese aynıdır ve önbelleğe
   alınır. Doğru şık, kabul edilen cevaplar, açıklama ve sayılar sayfada yoktur (`src/data/quiz.ts` onları okumaz);
@@ -598,6 +598,21 @@ sonunda; aşağıda). Üyelik yoktur; ziyaretçi cihaz çerezinin özetiyle tan�
   sayılar `UPDATE … FROM … RETURNING` ile artar, sayaçlar ve cevap kayıtları aynı kümeyi görür (cevap kayıtları en
   son yazılır). Aynı cihazdan aynı anda gelen iki gönderim bir kez sayılır. Alıştırmanın tek soruluk cevabı deneme
   sınavının sorularına kapalıdır (sonuç sınav bitmeden öğrenilemez); `…/sinav` da alıştırma kategorisine kapalıdır.
+- **Sonucun zamanı** (göç `0012`, `quiz_categories.results_at`; panelde **Sonuçların açılacağı zaman**, Türkiye
+  saati): deneme sınavında boşsa sonuç sınav bitince görünür. Doluysa zamandan önce gelen gönderim yukarıdaki
+  kurallarla sayılır ama yanıtta yalnız `{pending, resultsAt, resultsAtText}` döner (`QuizExamPending`): puan, doğru
+  cevap, açıklama ve sayılar sunucudan çıkmaz. Zamandan sonra sonuç döner ve **hiçbir gönderim sayılmaz** (doğru
+  cevaplar artık biliniyor olabilir; `examResultsOpen`). Sınavı bitirmiş tarayıcı, sayfa yeniden açılınca cevapları
+  `yalniz-sonuc=1` alanıyla yeniden gönderir; bu gönderim hiçbir zaman sayılmaz (zaman olmayan kategoride de).
+  Son yanıt "sonuç henüz açılmadı" ise tarayıcı zamanı da saklar (`pending`): sayfa açılınca "Cevapların kaydedildi"
+  bölümü hemen görünür, sonuç yeniden sorulur. **Sonuç bağlantısı** sınav sayfasının adresidir; ziyaretçinin cevapları `#cevaplarim:`
+  önekinden sonra, sınavdaki sırayla ve form alanlarının adlarıyla durur (`examLinkHash`, `parseExamLinkHash`). `#`
+  sonrası sunucuya gitmez: cevaplar günlüklere ve önbelleğe girmez, sunucuda yeni veri tutulmaz. Bağlantıyla açılan
+  sayfa cevapları adresten okur, sonucu (ya da zamanı) gösterir ve o tarayıcıda saklı sınava dokunmaz; "Baştan çöz"
+  bağlantısız sayfayı açar. Betik kapalıyken bekletme sayfası (`QuizExamPendingPage`) zamanı, sonuç bağlantısını ve
+  cevapları gizli alanlarda taşıyan **Sonucu göster** düğmesini gösterir. Sınavın girişi sayfa üretilirken zamana
+  bakar: zaman ileride ise girişte yazar, değilse "sonuç sınav bitince görünür" yazısı çıkar (sayfa en geç
+  önbellek süresi dolunca yenilenir).
 - **Sınırlar** (`QUIZ_LIMITS`; gün UTC): aynı ağdan (IP özeti) bir soruya günde 200, bütün sorulara günde 3.000;
   bütün siteden günde 10.000 cevap sayılır. Sınırı aşan cevap değerlendirilir ama sayılmaz ve hiçbir şey yazılmaz
   (429 dönmez: aynı okul ağındaki öğrenciler çözmeyi sürdürür). Sayaçlar ayrı tablolardadır (`quiz_ip_counts`,
@@ -776,7 +791,7 @@ kalır. YouTube eşitlemesi 50 videoluk her sayfa için iki sorgu yapar ve bir t
 - `test/unit`: saf işlevler (yapılandırma, şifreleme, CSRF, TOTP, görsel temizleme, Markdown, içerik filtresi, tema
   renklerinin kontrastı, canlı yayının durumu ve geri sayımı, canlı sorunun yüzdeleri ve denetimi, soru setinin
   sorusunun canlı soruya dönüşmesi ve geri sayımın yazısı, Kendini Dene'de yazılan cevabın karşılaştırılması ve sorunun
-  denetimi, deneme sınavının puanı, neti ve kalan süresi, cevap videosunun parçalara yazılması ve bölünmesi, hedef
+  denetimi, deneme sınavının puanı, neti, kalan süresi, sonucun zamanı ve sonuç bağlantısı, cevap videosunun parçalara yazılması ve bölünmesi, hedef
   boyutu, `Range` başlığı, depo göstergesi, hareketli WebP ve APNG dosyasının çözümlenmesi, tur sayısının yazılması ve
   ilk karenin çıkarılması…).
 - `test/integration`: gerçek Workers çalışma ortamında (Miniflare) uçtan uca istekler: soru gönderme, cevaplama, çakışma
@@ -791,8 +806,9 @@ kalır. YouTube eşitlemesi 50 videoluk her sayfa için iki sorgu yapar ve bir t
   sürüm koşulu, set sürerken soru yayınlanamaması, süreli sette odanın zamanlayıcısıyla ilerleme, duraklatma, yayın
   bitince setin bitmesi, işlem kaydı); Kendini Dene (sayfalar ve menü, doğru cevabın sayfada olmaması, kategorinin
   ayarları, ilk cevabın sayılması, günlük sınırlar ve sayaçlar, yazma hatasında sonuç, betik kapalıyken sonuç sayfası,
-  deneme sınavının cevaplarının birlikte değerlendirilmesi, neti ve sınırları, aynı anda gelen iki gönderim, panel,
-  saklama süreleri); cevap dosyaları (videoda ve ses kaydında parçalı yükleme ve tamamlama, boyut ve biçim
+  deneme sınavının cevaplarının birlikte değerlendirilmesi, neti ve sınırları, aynı anda gelen iki gönderim, sonucun
+  zamanı: zamandan önce yalnız "kaydedildi" ve sayılması, sonuca bakmanın sayılmaması, zamandan sonra sonuç, betik
+  kapalıyken bekletme sayfası; panel, saklama süreleri); cevap dosyaları (videoda ve ses kaydında parçalı yükleme ve tamamlama, boyut ve biçim
   denetimleri, başlıktaki belirteç ve köken, depo sınırı, imzalı adresler ve imzanın türe bağlı olması, `Range` ve
   304, bir soruya bir dosya kuralı ve iki türün aynı anda yüklenmesi, cevabın tek içeriği olan dosyanın korunması ve
   aynı anda iki sekme, soru silinince ve saklama süresi dolunca dosyanın silinmesi, yarıda kalan yüklemenin temizliği,
@@ -812,7 +828,8 @@ kalır. YouTube eşitlemesi 50 videoluk her sayfa için iki sorgu yapar ve bir t
   açılıp değişirken sayfa kaymasının ölçülmesi), soru seti (düğmeyle ve süreyle sırayla verme, izleyicinin geri sayımı
   ve başlığa sığması, duraklatma, kendiliğinden geçişte sayfanın kaymaması), Kendini Dene (ana sayfa şeridi, soruları
   tek tek çözme, sonuç özeti, kaldığı yerden devam, deneme sınavı: karışık sıra, soru numaraları, cevabı silme, onay
-  penceresi, sonuç ve net, kaldığı yerden devam, süre dolması, kalan süre şeridinin soruyu örtmemesinin ölçülmesi;
+  penceresi, sonuç ve net, kaldığı yerden devam, süre dolması, kalan süre şeridinin soruyu örtmemesinin ölçülmesi,
+  sonucun belirlenen zamanda açılması ve sonuç bağlantısının başka tarayıcıda açılması;
   betik kapalıyken çözme, panelde görselli soru ve istatistik, masaüstü menüsünün tek satıra sığması), cevap videosu
   (ekle seçenekleri, gerçek bir 1080p videonun tarayıcıda 720p'ye çevrilip yüklenmesi, kapak, oynatma bilgisinin başta
   olması, sitede oynatma ve kartta "Videolu Cevaplandı"; çeviremeyen tarayıcıda küçültmeden yükleme, uzun ya da video

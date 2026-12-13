@@ -321,6 +321,110 @@ export function isQuizExamResult(value: unknown): value is QuizExamResult {
   return typeof exam.penalty === "boolean" && Array.isArray(exam.items) && exam.items.every(isExamItem);
 }
 
+// ---------------------------------------------------------------------------------------------------
+// Deneme sınavında sonucun zamanı (kategoride "Sonuçların açılacağı zaman")
+
+/**
+ * Sonuç henüz açılmadı: cevaplar kaydedildi, yanıtta yalnız sonucun açılacağı zaman vardır (puan, doğru cevap, açıklama
+ * ve sayılar yoktur).
+ */
+export interface QuizExamPending {
+  pending: true;
+  /** Sonucun açılacağı zaman (ISO). */
+  resultsAt: string;
+  /** Aynı zaman, Türkiye saatiyle yazılmış ("14 Aralık 2026 Pazartesi, 20:00"). */
+  resultsAtText: string;
+}
+
+/** Tarayıcı, "sonuç henüz açılmadı" yanıtını kullanmadan önce biçimini doğrular. */
+export function isQuizExamPending(value: unknown): value is QuizExamPending {
+  if (!value || typeof value !== "object") return false;
+  const pending = value as Record<string, unknown>;
+  return (
+    pending.pending === true &&
+    typeof pending.resultsAt === "string" &&
+    typeof pending.resultsAtText === "string" &&
+    pending.resultsAtText.length <= 120
+  );
+}
+
+/**
+ * Deneme sınavının sonucu açık mı: kategoride zaman girilmemişse her zaman, girilmişse zaman geldiyse. Okunamayan
+ * zaman (olmamalı: panel yalnız geçerli zaman kaydeder) sonucu kapatmaz.
+ */
+export function examResultsOpen(resultsAt: string | null, nowMs: number): boolean {
+  if (!resultsAt) return true;
+  const at = Date.parse(resultsAt);
+  return Number.isNaN(at) || nowMs >= at;
+}
+
+/**
+ * Sonuca bakmak için yapılan gönderimin alanı ("1"): sınavı bitirmiş ziyaretçi sayfayı yeniden açınca ya da sonuç
+ * bağlantısıyla gelince cevaplar bu alanla yeniden gönderilir. Bu gönderim istatistiğe hiç sayılmaz.
+ */
+export const EXAM_LOOKUP_FIELD = "yalniz-sonuc";
+
+/** Sonuç bağlantısı: sınav sayfasının adresi, # işaretinden sonra bu önek ve cevaplar. */
+export const EXAM_LINK_PREFIX = "#cevaplarim:";
+
+/** Sonuç bağlantısında en çok soru (sınavın sayfasındaki sınırla aynı). */
+const EXAM_LINK_MAX = 5000;
+
+export interface ExamLinkEntry {
+  id: number | string;
+  kind: QuizKind;
+  /** Seçilen şık (şıklı soru); boşsa null. */
+  choice: string | null;
+  /** Yazılan cevap (yazarak cevaplanan soru); boşsa null. */
+  text: string | null;
+}
+
+/**
+ * Sonuç bağlantısının # işaretinden sonraki bölümü: sorular ziyaretçinin gördüğü sırayla, formdaki alan adlarıyla
+ * (secim-<kimlik>, cevap-<kimlik>) ve cevaplarıyla; boş bırakılan soru boş değerle durur (sıra korunur). # sonrası
+ * sunucuya gönderilmez: cevaplar sunucunun günlüklerine ve önbelleğe girmez.
+ */
+export function examLinkHash(entries: readonly ExamLinkEntry[]): string {
+  const params = new URLSearchParams();
+  for (const entry of entries) {
+    const value =
+      entry.kind === "choice" ? (entry.choice ?? "") : (entry.text ?? "").trim().slice(0, QUIZ_LIMITS.textAnswerMax);
+    params.append(examFieldName(entry.kind, entry.id), value);
+  }
+  return EXAM_LINK_PREFIX + params.toString();
+}
+
+export interface ExamLinkAnswers {
+  /** Soruların sırası (kimlikler). */
+  order: string[];
+  /** Cevaplanan soruların cevapları, kimliğe göre: seçilen şık (c) ya da yazılan cevap (t). */
+  answers: Record<string, { c: QuizLetter | null; t: string | null }>;
+}
+
+/** Sonuç bağlantısının # sonrasını okur; sonuç bağlantısı değilse ya da bozuksa null. */
+export function parseExamLinkHash(hash: string): ExamLinkAnswers | null {
+  if (!hash.startsWith(EXAM_LINK_PREFIX)) return null;
+  const params = new URLSearchParams(hash.slice(EXAM_LINK_PREFIX.length));
+  const order: string[] = [];
+  const answers: ExamLinkAnswers["answers"] = {};
+  const seen = new Set<string>();
+  for (const [name, value] of params) {
+    const match = EXAM_FIELD_RE.exec(name);
+    const id = match?.[2];
+    if (!match || !id || seen.has(id) || seen.size >= EXAM_LINK_MAX) return null;
+    seen.add(id);
+    order.push(id);
+    if (match[1] === "secim") {
+      if (isQuizLetter(value)) answers[id] = { c: value, t: null };
+      else if (value) return null;
+    } else {
+      if (value.length > QUIZ_LIMITS.textAnswerMax) return null;
+      if (value.trim()) answers[id] = { c: null, t: value };
+    }
+  }
+  return order.length > 0 ? { order, answers } : null;
+}
+
 export interface QuizExamScore {
   /** Sınavdaki soru sayısı. */
   total: number;

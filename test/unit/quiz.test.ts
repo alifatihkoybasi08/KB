@@ -1,23 +1,29 @@
 // Kendini Dene'nin saf kuralları: yazarak verilen cevabın karşılaştırılması, panelde girilen sorunun denetimi,
 // sunucudan gelen sonucun ve sayfadaki yazıların denetimi, sonuç satırları, deneme sınavının puanı, neti ve kalan
-// süresi, paneldeki istatistik özeti, panel metinleri ve KVKK varsayılan metni.
+// süresi, sonucun zamanı ve sonuç bağlantısı, paneldeki istatistik özeti, panel metinleri ve KVKK varsayılan metni.
 import { describe, expect, it } from "vitest";
 import { findPageForm } from "../../src/admin/settings-forms.ts";
 import { DEFAULT_KVKK_MD } from "../../src/content/kvkk.ts";
 import { DEFAULT_SETTINGS } from "../../src/lib/settings.ts";
 import {
   EXAM_FIELD_RE,
+  EXAM_LINK_PREFIX,
   examFieldName,
+  examLinkHash,
   examPath,
+  examResultsOpen,
   filledOptions,
   isAcceptedAnswer,
   isQuizClientTexts,
+  isQuizExamPending,
   isQuizExamResult,
   isQuizMode,
   isQuizResult,
   normalizeAnswer,
   parseAccepted,
+  parseExamLinkHash,
   QUIZ_CLIENT_TEXT_KEYS,
+  QUIZ_LIMITS,
   type QuizCountsRow,
   type QuizExamItem,
   type QuizQuestionInput,
@@ -436,5 +442,66 @@ describe("KVKK varsayılan metni", () => {
     expect(section(6)).toMatch(/Aynı ağdan gelen cevapların günlük sayısı, IP adresi özetiyle[^\n]*ertesi gün silinir/);
     expect(section(6)).not.toMatch(/Kendini Dene[^\n]*IP adresi özetleriyle birlikte/);
     expect(section(7)).toContain("Kendini Dene bölümündeki cevaplarınız da");
+  });
+});
+
+describe("deneme sınavında sonucun zamanı ve sonuç bağlantısı", () => {
+  const NOW = Date.parse("2026-12-14T17:00:00.000Z");
+
+  it("sonuç, zaman girilmemişse hep, girilmişse zaman gelince açıktır", () => {
+    expect(examResultsOpen(null, NOW)).toBe(true);
+    expect(examResultsOpen("2026-12-14T17:00:00.001Z", NOW)).toBe(false);
+    expect(examResultsOpen("2026-12-14T17:00:00.000Z", NOW)).toBe(true);
+    expect(examResultsOpen("2026-12-14T16:59:59.999Z", NOW)).toBe(true);
+    // Okunamayan zaman (panel kaydetmez) sonucu kapatmaz.
+    expect(examResultsOpen("yarın", NOW)).toBe(true);
+  });
+
+  it("sonuç henüz açılmadı yanıtında yalnız zaman vardır", () => {
+    const pending = { pending: true, resultsAt: "2026-12-14T17:00:00.000Z", resultsAtText: "14 Aralık 2026 Pazartesi" };
+    expect(isQuizExamPending(pending)).toBe(true);
+    expect(isQuizExamPending({ ...pending, pending: false })).toBe(false);
+    expect(isQuizExamPending({ ...pending, resultsAt: null })).toBe(false);
+    expect(isQuizExamPending({ ...pending, resultsAtText: "a".repeat(121) })).toBe(false);
+    expect(isQuizExamPending({ penalty: false, items: [] })).toBe(false);
+    expect(isQuizExamPending(null)).toBe(false);
+  });
+
+  it("sonuç bağlantısı soruların sırasını ve cevapları taşır; boş bırakılan soru sırada kalır", () => {
+    const hash = examLinkHash([
+      { id: 12, kind: "choice", choice: "C", text: null },
+      { id: 7, kind: "text", choice: null, text: "  Herkes & bir kaç = 100% #doğru  " },
+      { id: 3, kind: "choice", choice: null, text: null },
+      { id: 40, kind: "text", choice: null, text: "   " },
+    ]);
+    expect(hash.startsWith(EXAM_LINK_PREFIX)).toBe(true);
+    // Sonuç bağlantısının # sonrasında başka bir # ya da boşluk yoktur (bağlantı tek parça kopyalanır).
+    expect(hash.slice(1)).not.toMatch(/[#\s]/);
+    expect(parseExamLinkHash(hash)).toEqual({
+      order: ["12", "7", "3", "40"],
+      answers: { "12": { c: "C", t: null }, "7": { c: null, t: "Herkes & bir kaç = 100% #doğru" } },
+    });
+    // Yazılan cevap en çok textAnswerMax karakterle bağlantıya girer.
+    const long = examLinkHash([
+      { id: 5, kind: "text", choice: null, text: "a".repeat(QUIZ_LIMITS.textAnswerMax + 20) },
+    ]);
+    expect(parseExamLinkHash(long)?.answers["5"]?.t).toHaveLength(QUIZ_LIMITS.textAnswerMax);
+  });
+
+  it("bozuk ya da başka bir # bağlantısı sonuç bağlantısı sayılmaz", () => {
+    expect(parseExamLinkHash("")).toBeNull();
+    expect(parseExamLinkHash("#sonuc")).toBeNull();
+    expect(parseExamLinkHash("#soru-12")).toBeNull();
+    expect(parseExamLinkHash(EXAM_LINK_PREFIX)).toBeNull();
+    expect(parseExamLinkHash(`${EXAM_LINK_PREFIX}secim-1=F`)).toBeNull();
+    expect(parseExamLinkHash(`${EXAM_LINK_PREFIX}secim-1=a`)).toBeNull();
+    expect(parseExamLinkHash(`${EXAM_LINK_PREFIX}secim-1=A&secim-1=B`)).toBeNull();
+    expect(parseExamLinkHash(`${EXAM_LINK_PREFIX}soru-1=A`)).toBeNull();
+    expect(parseExamLinkHash(`${EXAM_LINK_PREFIX}secim-x=A`)).toBeNull();
+    expect(parseExamLinkHash(`${EXAM_LINK_PREFIX}cevap-1=${"a".repeat(QUIZ_LIMITS.textAnswerMax + 1)}`)).toBeNull();
+    expect(parseExamLinkHash(`${EXAM_LINK_PREFIX}secim-1=A&cevap-2=`)).toEqual({
+      order: ["1", "2"],
+      answers: { "1": { c: "A", t: null } },
+    });
   });
 });

@@ -3,19 +3,28 @@
 // Sayfalar herkese aynıdır ve önbelleğe alınır; doğru şık, açıklama ve sayılar sayfada yoktur, cevabın yanıtıyla gelir.
 // Cevap, betik çalışıyorsa sayfa yenilenmeden (JSON) gönderilir; çalışmıyorsa form gönderilir ve sonuç ayrı bir
 // sayfada gelir. Sonuç sayfası ziyaretçiye özeldir (cihaz çerezi), önbelleğe alınmaz. Deneme sınavında bütün
-// cevaplar sınavın sonunda birlikte gönderilir (…/sinav).
+// cevaplar sınavın sonunda birlikte gönderilir (…/sinav); kategoride sonucun zamanı ileride ise yanıtta yalnız
+// "Cevapların kaydedildi" ve zaman vardır.
 import { Hono } from "hono";
 import { getQuizCategory, listQuizCategories } from "../data/quiz.ts";
+import { formatLongDateTime } from "../lib/format.ts";
 import { ensureDeviceHash, formText, ipHash, readForm } from "../lib/forms.ts";
 import { HttpError } from "../lib/http.ts";
 import { markdownToText } from "../lib/markdown.ts";
 import { mediaUrl } from "../lib/media.ts";
 import { answerQuiz, type QuizExamAnswer, submitExam } from "../services/quiz.ts";
-import { EXAM_FIELD_RE, QUIZ_PATH, quizPath } from "../shared/quiz.ts";
+import {
+  EXAM_FIELD_RE,
+  EXAM_LOOKUP_FIELD,
+  type ExamLinkEntry,
+  QUIZ_PATH,
+  type QuizExamPending,
+  quizPath,
+} from "../shared/quiz.ts";
 import { excerpt } from "../shared/text.ts";
 import type { AppEnv } from "../types.ts";
 import { QuizAnswerPage, QuizCategoryPage, QuizIndexPage } from "../views/public/quiz.tsx";
-import { QuizExamPage, QuizExamResultPage } from "../views/public/quiz-exam.tsx";
+import { QuizExamPage, QuizExamPendingPage, QuizExamResultPage } from "../views/public/quiz-exam.tsx";
 import { loadChrome, renderPublic } from "../views/render.tsx";
 
 /** Seçilen şık ya da en çok 200 karakterlik cevap: form birkaç yüz bayttır. */
@@ -149,7 +158,7 @@ quizRoutes.post(`${QUIZ_PATH}/:slug{[a-z0-9-]{1,80}}/:id{[0-9]{1,12}}/cevap`, as
 });
 
 // Deneme sınavının cevapları (sınavın sonunda hepsi birlikte). Betik çalışıyorsa JSON (sonuç sayfada açılır),
-// çalışmıyorsa sonuç sayfası döner.
+// çalışmıyorsa sonuç sayfası döner. Sonuç henüz açılmadıysa ikisinde de yalnız sonucun zamanı vardır.
 quizRoutes.post(`${QUIZ_PATH}/:slug{[a-z0-9-]{1,80}}/sinav`, async (c) => {
   const slug = c.req.param("slug");
   const form = await readForm(c, EXAM_BODY_LIMIT);
@@ -160,6 +169,7 @@ quizRoutes.post(`${QUIZ_PATH}/:slug{[a-z0-9-]{1,80}}/sinav`, async (c) => {
     deviceHash: await ensureDeviceHash(c),
     ipHash: await ipHash(c),
     answers,
+    lookup: formText(form, EXAM_LOOKUP_FIELD) === "1",
   });
 
   if (json) {
@@ -167,6 +177,14 @@ quizRoutes.post(`${QUIZ_PATH}/:slug{[a-z0-9-]{1,80}}/sinav`, async (c) => {
     if (outcome.kind === "missing") throw new HttpError(404, EXAM_MISSING_MESSAGE);
     if (outcome.kind === "invalid") throw new HttpError(422, outcome.message);
     c.header("Cache-Control", "no-store");
+    if (outcome.kind === "pending") {
+      const pending: QuizExamPending = {
+        pending: true,
+        resultsAt: outcome.resultsAt,
+        resultsAtText: formatLongDateTime(outcome.resultsAt),
+      };
+      return c.json(pending);
+    }
     return c.json(outcome.result);
   }
 
@@ -175,6 +193,26 @@ quizRoutes.post(`${QUIZ_PATH}/:slug{[a-z0-9-]{1,80}}/sinav`, async (c) => {
   if (outcome.kind === "invalid") throw new HttpError(422, outcome.message);
   // Kategori, cevaplar ile sayfa okuması arasında gizlendiyse.
   if (!found) throw new HttpError(404, EXAM_MISSING_MESSAGE);
+  if (outcome.kind === "pending") {
+    // Betik kapalıyken: cevaplar sayfadaki sırayla sonuç bağlantısına ve "Sonucu göster" formuna yazılır.
+    const entries: ExamLinkEntry[] = found.questions.map((question) => {
+      const answer = answers.get(question.id);
+      return { id: question.id, kind: question.kind, choice: answer?.choice ?? null, text: answer?.text ?? null };
+    });
+    return renderPublic(
+      c,
+      chrome,
+      { title: found.category.name, path: quizPath(found.category.slug), nav: "quiz", noindex: true },
+      <QuizExamPendingPage
+        config={chrome.config}
+        texts={chrome.settings.quiz}
+        category={found.category}
+        resultsAtText={formatLongDateTime(outcome.resultsAt)}
+        entries={entries}
+      />,
+      { headers: { "Cache-Control": "no-store" } },
+    );
+  }
   const typed = new Map<number, string>();
   for (const [id, answer] of answers) if (answer.text) typed.set(id, answer.text);
   return renderPublic(

@@ -1,14 +1,18 @@
 // Kendini Dene: sayfalar, menü ve ana sayfa şeridi, cevap ve istatistik, kategorinin gösterim ayarları, sınırlar,
 // betik kapalıyken sonuç sayfası, deneme sınavı (sayfa, cevapların birlikte değerlendirilmesi, net, sınırlar, aynı anda
-// gelen gönderimler, betik kapalıyken sonuç), önbellek, panel (kategori ve soru kaydı, denetimler, liste süzgeci,
+// gelen gönderimler, betik kapalıyken sonuç, sonucun zamanı), önbellek, panel (kategori ve soru kaydı, denetimler, liste süzgeci,
 // istatistiği sıfırlama, silme) ve KVKK saklama süresi.
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { hmacHex } from "../../src/lib/crypto.ts";
+import { formatLongDateTime } from "../../src/lib/format.ts";
 import { DEFAULT_SETTINGS } from "../../src/lib/settings.ts";
 import { runRetention } from "../../src/services/maintenance.ts";
 import { quizDay } from "../../src/services/quiz.ts";
 import {
+  EXAM_LOOKUP_FIELD,
+  examLinkHash,
+  isQuizExamPending,
   isQuizExamResult,
   isQuizResult,
   QUIZ_LIMITS,
@@ -17,7 +21,7 @@ import {
   quizClientTexts,
   quizExamScore,
 } from "../../src/shared/quiz.ts";
-import { Browser, freshDatabase, hiddenValue, signedInAdmin } from "./helpers.ts";
+import { Browser, freshDatabase, hiddenValue, ORIGIN, signedInAdmin } from "./helpers.ts";
 
 beforeEach(freshDatabase);
 
@@ -1081,6 +1085,197 @@ describe("Kendini Dene deneme sınavı", () => {
     );
     expect(invalid.status).toBe(422);
     expect(await invalid.text()).toContain(`Cevap en çok ${QUIZ_LIMITS.textAnswerMax} karakter olabilir.`);
+  });
+});
+
+describe("Deneme sınavında sonucun zamanı", () => {
+  const DAY = 24 * 60 * 60 * 1000;
+  const setResultsAt = (id: number, value: string | null) =>
+    env.DB.prepare("UPDATE quiz_categories SET results_at = ? WHERE id = ?").bind(value, id).run();
+  const answers = async (id: number) =>
+    (await env.DB.prepare("SELECT answer_count AS n FROM quiz_questions WHERE id = ?").bind(id).first<{ n: number }>())
+      ?.n;
+  const records = async () =>
+    (await env.DB.prepare("SELECT COUNT(*) AS n FROM quiz_answers").first<{ n: number }>())?.n;
+
+  it("zamandan önce cevaplar sayılır, yanıtta yalnız zaman vardır; sonuca bakmak sayılmaz; zamandan sonra sonuç görünür", async () => {
+    const examId = await insertExam();
+    const future = new Date(Date.now() + 3 * DAY).toISOString();
+    await setResultsAt(examId, future);
+    const first = await insertQuestion(examId);
+    const text = await textQuestion(examId, { sort_order: 1 });
+    const visitor = new Browser();
+
+    // Sınavın girişinde sonucun zamanı yazar; "sınavı bitirince görünür" yazmaz. "Cevapların kaydedildi" bölümü gizlidir.
+    let page = await (await visitor.get(`/kendini-dene/${EXAM_SLUG}`)).text();
+    expect(page).toContain(
+      `<p class="quiz-start__rule">${asHtml(texts.resultsAtLabel)}: ${asHtml(formatLongDateTime(future))}</p>`,
+    );
+    expect(page).not.toContain(asHtml(texts.resultsOnFinishText));
+    expect(page).toMatch(
+      /<section class="quiz-summary quiz-pending" id="kaydedildi"[^>]*data-exam-pending="true" hidden="">/,
+    );
+    expect(page).toContain(asHtml(texts.reopenText));
+
+    const response = await submitExam(visitor, { [`secim-${first}`]: "B", [`cevap-${text}`]: "birkaç" });
+    expect(response.status).toBe(200);
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
+    const raw = await response.text();
+    const pending: unknown = JSON.parse(raw);
+    expect(isQuizExamPending(pending)).toBe(true);
+    expect(pending).toEqual({ pending: true, resultsAt: future, resultsAtText: formatLongDateTime(future) });
+    // Puan, doğru cevap, açıklama ve sayılar yanıtta yoktur.
+    expect(raw).not.toContain("items");
+    expect(raw).not.toContain("Herkes");
+    // Cevaplar istatistiğe sayıldı.
+    expect(await answers(first)).toBe(1);
+    expect(await answers(text)).toBe(1);
+    expect(await records()).toBe(2);
+
+    // Aynı tarayıcıda ya da sonuç bağlantısıyla başka bir cihazda sonuca bakmak sayılmaz; zamandan önce yine zaman döner.
+    const again = await (await submitExam(visitor, { [EXAM_LOOKUP_FIELD]: "1", [`secim-${first}`]: "B" })).json();
+    expect(again).toMatchObject({ pending: true, resultsAt: future });
+    const other = new Browser();
+    const linked = await (await submitExam(other, { [EXAM_LOOKUP_FIELD]: "1", [`secim-${first}`]: "A" })).json();
+    expect(linked).toMatchObject({ pending: true });
+    expect(await answers(first)).toBe(1);
+    expect(await records()).toBe(2);
+    // Başka bir cihazın sınavı (zamandan önce) sayılır.
+    expect(await (await submitExam(other, { [`secim-${first}`]: "A" })).json()).toMatchObject({ pending: true });
+    expect(await answers(first)).toBe(2);
+    expect(await records()).toBe(3);
+
+    // Hoca zamanı öne alır: sonuç ve doğru cevaplar görünür; gönderimler artık sayılmaz.
+    await setResultsAt(examId, new Date(Date.now() - 60_000).toISOString());
+    const result = await examJson(visitor, {
+      [EXAM_LOOKUP_FIELD]: "1",
+      [`secim-${first}`]: "B",
+      [`cevap-${text}`]: "birkaç",
+    });
+    expect(examItem(result, first).result).toMatchObject({ correct: true, answer: "B", counted: false });
+    expect(examItem(result, text).result).toMatchObject({ correct: true, answerText: "birkaç", counted: false });
+    expect(quizExamScore(result)).toMatchObject({ correct: 2, wrong: 0, blank: 0 });
+    const late = await examJson(new Browser(), { [`secim-${first}`]: "A" });
+    expect(examItem(late, first).result).toMatchObject({ correct: false, answer: "B", counted: false });
+    expect(await answers(first)).toBe(2);
+    expect(await records()).toBe(3);
+
+    // Zaman geçince sınavın girişi sonucun sınav bitince görüneceğini söyler.
+    page = await (await visitor.get(`/kendini-dene/${EXAM_SLUG}`)).text();
+    expect(page).toContain(asHtml(texts.resultsOnFinishText));
+    expect(page).not.toContain(`${asHtml(texts.resultsAtLabel)}:`);
+
+    // Zaman silinince bugünkü davranış döner: sonuç sınav bitince görünür ve ilk gönderim sayılır.
+    await setResultsAt(examId, null);
+    const plain = await examJson(new Browser(), { [`secim-${first}`]: "B" });
+    expect(examItem(plain, first).result).toMatchObject({ correct: true, counted: true });
+    expect(await answers(first)).toBe(3);
+  });
+
+  it("betik kapalıyken: sonuç açılmadan cevapların kaydedildiği sayfa, sonuç bağlantısı ve Sonucu göster düğmesi", async () => {
+    const examId = await insertExam();
+    const future = new Date(Date.now() + DAY).toISOString();
+    await setResultsAt(examId, future);
+    const first = await insertQuestion(examId);
+    const text = await textQuestion(examId, { sort_order: 1 });
+    const blank = await insertQuestion(examId, { sort_order: 2 });
+    const browser = new Browser();
+
+    const response = await submitExam(
+      browser,
+      { [`secim-${first}`]: "A", [`cevap-${text}`]: "bir kaç & tek" },
+      { json: false },
+    );
+    expect(response.status).toBe(200);
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
+    const html = await response.text();
+    expect(html).toContain(NOINDEX);
+    expect(html).toMatch(/<section class="quiz-summary quiz-pending" id="kaydedildi"[^>]*data-exam-pending="true">/);
+    expect(html).toContain(asHtml(texts.pendingTitle));
+    expect(html).toContain(asHtml(texts.pendingText));
+    expect(html).toContain(`<strong data-exam-results-at="true">${asHtml(formatLongDateTime(future))}</strong>`);
+    // Betik kapalıyken "sayfayı yeniden aç" yazmaz; onun yerine Sonucu göster düğmesi vardır.
+    expect(html).not.toContain(asHtml(texts.reopenText));
+    const link = `${ORIGIN}/kendini-dene/${EXAM_SLUG}${examLinkHash([
+      { id: first, kind: "choice", choice: "A", text: null },
+      { id: text, kind: "text", choice: null, text: "bir kaç & tek" },
+      { id: blank, kind: "choice", choice: null, text: null },
+    ])}`;
+    expect(html).toContain(`data-exam-link="true">${asHtml(link)}</code>`);
+    expect(html).toContain(`<input type="hidden" name="${EXAM_LOOKUP_FIELD}" value="1"/>`);
+    expect(html).toContain(`<input type="hidden" name="secim-${first}" value="A"/>`);
+    expect(html).toContain(`<input type="hidden" name="cevap-${text}" value="bir kaç &amp; tek"/>`);
+    expect(html).not.toContain(`name="secim-${blank}"`);
+    expect(html).toContain(`<button class="button" type="submit">${asHtml(texts.showResultLabel)}</button>`);
+    // Puan, doğru cevap ve açıklama yoktur.
+    expect(html).not.toContain("quiz-score");
+    expect(html).not.toContain("birkaç");
+    expect(html).not.toContain("s ile yazılır");
+    expect(await records()).toBe(2);
+
+    // Zamandan önce Sonucu göster yine aynı sayfayı açar; sayılmaz.
+    const lookup = { [EXAM_LOOKUP_FIELD]: "1", [`secim-${first}`]: "A", [`cevap-${text}`]: "bir kaç & tek" };
+    expect(await (await submitExam(new Browser(), lookup, { json: false })).text()).toContain(
+      asHtml(texts.pendingTitle),
+    );
+    expect(await records()).toBe(2);
+    // Zaman gelince sonuç görünür.
+    await setResultsAt(examId, new Date(Date.now() - 1000).toISOString());
+    const shown = await (await submitExam(browser, lookup, { json: false })).text();
+    expect(shown).toContain('quiz-score__item quiz-score__item--wrong"><dt>');
+    expect(shown).toContain(`<dt>${asHtml(texts.correctLabel)}</dt><dd>birkaç</dd>`);
+    expect(shown).not.toContain(asHtml(texts.pendingTitle));
+    expect(await records()).toBe(2);
+  });
+
+  it("sonucun zamanı panelden Türkiye saatiyle girilir, düzeltilir ve silinir", async () => {
+    const admin = await signedInAdmin();
+    const saveExam = async (fields: Record<string, string>) => {
+      const page = await (await admin.get("/yonetim/icerik/kendini-dene-kategoriler/yeni")).text();
+      const form = new FormData();
+      const values: Record<string, string> = {
+        _csrf: hiddenValue(page, "_csrf"),
+        surum: "",
+        name: "ALES denemesi",
+        slug: "ales-denemesi",
+        description: "",
+        default_prompt: "",
+        mode: "exam",
+        time_limit_minutes: "",
+        reveal: "answer",
+        show_stats: "1",
+        sort_order: "0",
+        is_active: "1",
+        ...fields,
+      };
+      for (const [name, value] of Object.entries(values)) form.set(name, value);
+      return admin.post("/yonetim/icerik/kendini-dene-kategoriler/yeni", form);
+    };
+    const page = await (await admin.get("/yonetim/icerik/kendini-dene-kategoriler/yeni")).text();
+    expect(page).toMatch(/<input(?=[^>]*type="datetime-local")(?=[^>]*name="results_at")[^>]*>/);
+
+    const invalid = await saveExam({ results_at: "2026-02-31T20:00" });
+    expect(invalid.status).toBe(422);
+    expect(await invalid.text()).toContain("Geçerli bir tarih ve saat seçin.");
+
+    const saved = await saveExam({ results_at: "2026-12-20T20:00" });
+    expect(saved.status, await saved.clone().text()).toBe(303);
+    const row = await env.DB.prepare("SELECT id, results_at FROM quiz_categories WHERE slug = 'ales-denemesi'").first<{
+      id: number;
+      results_at: string;
+    }>();
+    expect(row?.results_at).toBe("2026-12-20T17:00:00.000Z");
+    const edit = await (await admin.get(`/yonetim/icerik/kendini-dene-kategoriler/${row?.id}`)).text();
+    expect(edit).toMatch(
+      /name="results_at"[^>]*value="2026-12-20T20:00"|value="2026-12-20T20:00"[^>]*name="results_at"/,
+    );
+
+    // Boş bırakılan zaman kaydedilmez (NULL): sonuç sınav bitince görünür.
+    const plain = await saveExam({ name: "Süresiz deneme", slug: "suresiz-deneme" });
+    expect(plain.status, await plain.clone().text()).toBe(303);
+    expect(
+      await env.DB.prepare("SELECT results_at FROM quiz_categories WHERE slug = 'suresiz-deneme'").first(),
+    ).toEqual({ results_at: null });
   });
 });
 

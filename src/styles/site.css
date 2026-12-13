@@ -4497,6 +4497,34 @@ p {
   color: var(--muted);
 }
 
+/* Sonuç henüz açılmadı: "Cevapların kaydedildi", sonucun açılacağı zaman ve sonuç bağlantısı. */
+.quiz-pending__text {
+  margin: 0;
+  max-width: 60ch;
+}
+
+.quiz-pending__when {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+}
+
+.quiz-pending__label {
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.quiz-pending__when strong {
+  font-family: var(--font-display);
+  font-size: clamp(1.35rem, 1.15rem + 0.8vw, 1.75rem);
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.quiz-pending__link {
+  margin: 0;
+}
+
 /* Kalan süre: sınav sürerken sorunun üstünde bir şerittir; sayfa aşağı kaydırılınca ekranın üstüne yapışır. Şerit
    sütun genişliğindedir ve çevresi sayfanın zemin rengiyle örtülür (box-shadow): altından geçen soru yarım görünmez,
    başlığın altından geçer gibi kaybolur. */

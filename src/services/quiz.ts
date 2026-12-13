@@ -19,12 +19,17 @@
 //     birlikte gelir (submitExam), sonuç ve cevaplar birlikte döner. Kurallar aynıdır (ilk cevap sayılır, ağ ve site
 //     sınırları); yazma, soru sayısından bağımsız olarak birkaç ifadedir (cevaplar tek JSON parametresiyle gider).
 //     Alıştırmanın tek soruluk cevabı deneme sınavının sorularına kapalıdır: sonuç sınav bitmeden öğrenilemez.
+//   * Deneme sınavında kategoriye sonucun açılacağı zaman girildiyse (results_at) bu zamandan önce cevaplar sayılır ama
+//     yanıtta yalnız zaman döner: puan, doğru cevap, açıklama ve sayılar sunucudan çıkmaz. Zamandan sonra sonuç döner,
+//     cevaplar istatistiğe sayılmaz (doğru cevaplar artık biliniyor olabilir). Sonuca bakmak için yapılan gönderim
+//     (aynı tarayıcıda yeniden ya da sonuç bağlantısıyla) hiçbir zaman sayılmaz.
 import { questionOptions } from "../data/quiz.ts";
 import { auditStatement, PREVIOUS_CHANGED } from "../lib/audit.ts";
 import { nowIso } from "../lib/db.ts";
 import { renderMarkdown } from "../lib/markdown.ts";
 import {
   COUNT_COLUMNS,
+  examResultsOpen,
   isAcceptedAnswer,
   isQuizLetter,
   parseAccepted,
@@ -275,16 +280,21 @@ export interface QuizExamInput {
   ipHash: string | null;
   /** Soru kimliğine göre cevaplar (formdaki secim-<kimlik> ve cevap-<kimlik> alanları); olmayan soru boş sayılır. */
   answers: ReadonlyMap<number, QuizExamAnswer>;
+  /** Sonuca bakmak için gönderildi (sınavı bitirmiş ziyaretçi): cevaplar değerlendirilir ama hiç sayılmaz. */
+  lookup?: boolean;
   nowMs?: number;
 }
 
 export type QuizExamOutcome =
   | { kind: "ok"; result: QuizExamResult }
+  /** Sonuç henüz açılmadı (kategoride sonucun zamanı ileride): cevaplar kaydedildi, yalnız zaman döner. */
+  | { kind: "pending"; resultsAt: string }
   | { kind: "missing" }
   | { kind: "invalid"; message: string };
 
 interface ExamRow extends StateRow {
   wrong_penalty: number;
+  results_at: string | null;
 }
 
 /** Sayılacak cevaplar (JSON dizisi, ?1): [{"q": soru, "c": şık ya da null, "ok": 1, 0 ya da null}]. */
@@ -309,6 +319,9 @@ const EXAM_FRESH = `SELECT i.q AS q, i.c AS c, i.ok AS ok FROM (${EXAM_ITEMS}) A
  *
  * Seçilen şık sorunun şıkları arasında değilse (ör. sınav sırasında hoca şıkkı kaldırdı) soru boş sayılır; sınırı aşan
  * yazılı cevap (formda olamaz) geçersizdir.
+ *
+ * Kategoride sonucun zamanı varsa: zamandan önce cevaplar (yukarıdaki kurallarla) sayılır, sonuç yerine "pending"
+ * döner; zamandan sonra sonuç döner ve hiçbir cevap sayılmaz. Sonuca bakmak için yapılan gönderim (lookup) hiç sayılmaz.
  */
 export async function submitExam(db: D1Database, input: QuizExamInput): Promise<QuizExamOutcome> {
   const nowMs = input.nowMs ?? Date.now();
@@ -318,6 +331,7 @@ export async function submitExam(db: D1Database, input: QuizExamInput): Promise<
       `SELECT q.id, q.kind, q.option_a, q.option_b, q.option_c, q.option_d, q.option_e, q.correct, q.accepted,
               q.case_sensitive, q.explanation_md, q.answer_count, q.correct_count,
               q.count_a, q.count_b, q.count_c, q.count_d, q.count_e, c.reveal, c.show_stats, c.wrong_penalty,
+              c.results_at,
               EXISTS (SELECT 1 FROM quiz_answers WHERE question_id = q.id AND device_hash = ?2) AS answered,
               COALESCE((SELECT answers FROM quiz_ip_counts WHERE ip_hash = ?3 AND day = ?4 AND question_id = 0), 0) AS ip_day,
               COALESCE((SELECT answers FROM quiz_ip_counts WHERE ip_hash = ?3 AND day = ?4 AND question_id = q.id), 0) AS ip_question,
@@ -349,8 +363,13 @@ export async function submitExam(db: D1Database, input: QuizExamInput): Promise<
     evaluated.push({ state, options, accepted, answer: evaluation.kind === "answer" ? evaluation : null });
   }
 
+  // Sonucun zamanı geçtikten sonra gelen cevaplar sayılmaz: doğru cevaplar artık biliniyor olabilir.
+  const open = examResultsOpen(first.results_at, nowMs);
+  const countable = !input.lookup && (first.results_at === null || !open);
   const limited =
-    first.site_day >= QUIZ_LIMITS.perSitePerDay || (input.ipHash !== null && first.ip_day >= QUIZ_LIMITS.perIpPerDay);
+    !countable ||
+    first.site_day >= QUIZ_LIMITS.perSitePerDay ||
+    (input.ipHash !== null && first.ip_day >= QUIZ_LIMITS.perIpPerDay);
   const toCount: { id: number; choice: QuizLetter | null; correct: boolean | null }[] = [];
   for (const { state, answer } of evaluated) {
     if (limited || !answer || state.answered === 1) continue;
@@ -429,6 +448,9 @@ export async function submitExam(db: D1Database, input: QuizExamInput): Promise<
       console.error(JSON.stringify({ msg: "quiz_exam_write_failed", slug: input.slug, error: String(error) }));
     }
   }
+
+  // Sonuç henüz açılmadı: cevaplar kaydedildi; puan, doğru cevap, açıklama ve sayılar dönmez.
+  if (!open && first.results_at) return { kind: "pending", resultsAt: first.results_at };
 
   const attempted = new Set(toCount.map((item) => item.id));
   const items: QuizExamItem[] = evaluated.map(({ state, options, accepted, answer }) => {

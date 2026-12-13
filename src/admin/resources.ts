@@ -1083,6 +1083,13 @@ export const RESOURCES: ResourceDef[] = [
         initial: "1",
         hint: "Deneme sınavında sınav bitince, her sorunun sonucunda gösterilir.",
       },
+      {
+        name: "results_at",
+        label: "Sonuçların açılacağı zaman (Türkiye saati)",
+        listLabel: "Sonuç zamanı",
+        kind: "datetime",
+        hint: "Yalnız deneme sınavında. Boş bırakırsanız sonuç ve doğru cevaplar sınav bitince görünür. Bir zaman girerseniz bu zamandan önce sınavı bitiren ziyaretçi yalnız “Cevapların kaydedildi” yazısını ve sonucun açılacağı zamanı görür; sonucunu zaman gelince aynı tarayıcıda ya da kendisine verilen sonuç bağlantısıyla görür. Zamandan önceki cevaplar istatistiğe sayılır, sonrakiler sayılmaz (doğru cevaplar artık biliniyor olabilir). Zamanı istediğiniz an öne alabilir ya da silebilirsiniz.",
+      },
       { name: "sort_order", label: "Sıra", kind: "int", min: -1000, max: 1000, initial: "0" },
       { name: "is_active", label: "Sitede göster", kind: "bool", initial: "1" },
     ],

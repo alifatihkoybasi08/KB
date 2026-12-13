@@ -30,7 +30,8 @@ Durum: tamamlandı, 13 Aralık'ta canlıya alındı (`acd43d2`, kurulum kaydınd
 
 ## Faz 2: Deneme sınavında sonucun zamanı (göç `0012`, onaylandı)
 
-Durum: yapılıyor (aşağıda "Nerede kalındı").
+Durum: tamamlandı, 13 Aralık'ta canlıya alındı (kurulum kaydında "Faz 2"). Kurallar [MIMARI.md](MIMARI.md) "Kendini
+Dene" bölümünde ("Sonucun zamanı"), hocanın anlatımı kılavuzda ("Sonucu belirlediğiniz zamanda açmak").
 
 Depo sahibinin sorunu: bir denemede biri sonuca gelip doğru cevapları öğrenmiş, başkası onlarla tam puan almış;
 "Doğru cevabı göster" açıkken boş bırakılan soruların cevabı da görünüyor. Depo sahibine söylenen ve onaylanan tasarım:
@@ -46,8 +47,9 @@ Depo sahibinin sorunu: bir denemede biri sonuca gelip doğru cevapları öğrenm
   bağlantısı" verilir: sınav sayfasının adresi ve `#` sonrasında cevaplar (sunucuya, günlüklere ve önbelleğe girmez).
 - **Zamandan sonra** yapılan denemeler sonucu hemen görür ama istatistiğe sayılmaz (cevaplar artık biliniyor olabilir).
 - Sunucuda yeni kişisel veri tutulmaz; KVKK metni değişmez.
-- **Göç `0012`:** `quiz_categories` tablosuna iki sütun (sonuç kipi ve zamanı; varsayılan bugünkü davranış). Eski kod
-  bu sütunları görmez. Göç canlıya koddan önce uygulanır. Ders notları işinin göçü bir sonraki boş numaraya kayar.
+- **Göç `0012`:** `quiz_categories.results_at` (tek sütun; boşsa bugünkü davranış). Panelde tek alan: **Sonuçların
+  açılacağı zaman** (boş = sınav bitince). Eski kod bu sütunu görmez. Göç canlıya koddan önce uygulanır. Ders notları
+  işinin göçü bir sonraki boş numaraya (`0013`) kayar.
 - **Testler:** saf işlevler (zaman denetimi), istekler (zamandan önce yanıtta puan ve doğru cevap yok, sonra var,
   sonraki gönderim sayılmıyor), tarayıcı (masaüstü ve telefon: "kaydedildi" ekranı, aynı tarayıcıda sonradan sonuç,
   sonuç bağlantısı). Görünüş değiştiği için numaralı ekran görüntüleri (`deviceScaleFactor: 2`).
@@ -81,5 +83,4 @@ Durum: başlanmadı.
 
 ## Nerede kalındı
 
-- 13 Aralık: değerlendirme yapıldı, bu plan yazıldı. Faz 1 canlıya alındı. Faz 2'ye başlandı; yarım kalırsa ara hâli
-  `claude/dazzling-babbage-51abga` dalındadır (`main`'e gönderilmedi, göç `0012` canlıya uygulanmadı).
+- 13 Aralık: değerlendirme yapıldı, bu plan yazıldı. Faz 1 ve Faz 2 canlıya alındı. Sırada Faz 3.
