@@ -100,7 +100,8 @@ notları işinin göçü bu yüzden `0014`'e kayar.
 
 ## Faz 4: İşletim (kod değil; çoğu depo sahibinin kararı)
 
-Durum: belgeler ve test tamamlandı, 13 Aralık'ta `main`'e gönderildi; kararlar depo sahibinde.
+Durum: belgeler ve test tamamlandı, 13 Aralık'ta `main`'e gönderildi. 14 Aralık'ta depo sahibi dört kararı onayladı;
+hiçbiri uygulanmadı (aşağıda "Onaylanan kararlar"). Kalan kararlar gelmedikçe uygulanmaz.
 
 1. **Olay müdahalesi:** [OLAY-MUDAHALE.md](OLAY-MUDAHALE.md). Yönetici Google hesabı, GitHub hesabı, `HASH_SECRET`,
    Cloudflare hesabı ele geçirilirse ve site kötüye kullanılırsa ne yapılır; KVKK'daki 72 saatlik ihlal bildirimi.
@@ -138,11 +139,49 @@ Depo sahibinin kararları (Claude'un önerisiyle):
    doğrulamanın hocaya devri, kurtarma kodlarının kasada durması (kurulum kaydında "Kapanışta yapılacaklar").
 10. **KVKK metninin hukukçuya okutulması.**
 
+### Onaylanan kararlar (14 Aralık, uygulanmadı)
+
+Depo sahibinin cevapları: test kapısı "Evet, ekle"; günlükler "Açık kalsın, KVKK'ya ekle"; Cloudflare'de CAA kaydı ve
+DMARC izleme. Şartı: "Maliyet çıkmasın yeterli. Ve başka yerleri bozmasın." Hız sınırı kuralı (7. madde) seçilmedi,
+eklenmez. Claude'un sınırı dolduğu için dördü de uygulanmadı. Her birinden sonra kurulum kaydı güncellenir.
+
+1. **CAA kaydı** (8. madde; kod yok, ücretsiz). Yalnız sertifika verilmesini etkiler; posta ve MX kayıtlarına dokunmaz.
+   14 Aralık'ta `kadirbasar.com`'da CAA kaydı yok (dns.google). Cloudflare belgesi: Universal SSL açık bir alana
+   herhangi bir CAA kaydı eklenince Cloudflare kendi sertifika yetkililerinin kayıtlarını kendiliğinden ekler (panelde
+   görünmez, `dig` ile görünür). DNS API ile eklenecekler: `0 issue "letsencrypt.org"`, `0 issue "ssl.com"`,
+   `0 issue "sectigo.com"`, `0 issue "pki.goog; cansignhttpexchanges=yes"` ve aynılarının `issuewild` kayıtları.
+   Sonra Cloudflare'in eklediği kayıtlar dns.google ile görülür; SSL/TLS → Edge Certificates'ta sertifika "Active"
+   kalmalı. Geri alma: eklenen kayıtlar silinir.
+2. **DMARC izleme** (5. maddenin ilk adımı; ücretsiz). Bugün `_dmarc.kadirbasar.com`: `v=DMARC1; p=none`, rapor adresi
+   yok. Cloudflare'in DMARC Management'ı bütün planlarda ücretsiz (beta, yalnız ana alan adı); belgede yalnız panelden
+   açılıyor: Cloudflare → kadirbasar.com → Email → DMARC Management → Enable DMARC Management. Cloudflare var olan
+   kayda kendi rapor adresini (`rua`) ekler, MX kayıtlarına dokunmaz. Aynı menüdeki **Email Routing açılmaz** (posta
+   Google Workspace'te). Depo sahibi açar; sonra kaydın `p=none` kaldığı ve `rua` eklendiği dns.google ile denetlenir.
+   2–4 hafta raporlar izlenince `quarantine` kararı verilir.
+3. **Workers Builds'e test kapısı** (2. madde). Maliyet: ücretsiz planda ayda 3.000 derleme dakikası, derleme başına 20
+   dakika sınırı; aşım ücreti yalnız ücretli planlarda (Workers Paid'e geçilmez). Bugünkü derlemeler 1–2 dakika sürüyor.
+   Adımlar: (a) Temiz bir kopyada Workers Builds taklit edilir: Node 24.24.0 (nodejs.org), npm 10.9.2 ile
+   `npm clean-install`, `CI=true`. 2. maddedeki zincir `./node_modules/.bin/tsc --noEmit -p test/e2e` eklenerek
+   çalıştırılır, süresi ölçülür. Vitest'in bağları `vitest.config.ts`'te, `.dev.vars` gerekmez. Playwright kapıya
+   girmez; teslimden önce yerelde çalışmaya devam eder. (b) Tetikleyicinin ayarı API ile okunur (tetikleyici kurulum
+   kaydında), `build_command` zincire çevrilir. (c) Bir derleme başlatılıp günlüğü izlenir; ortamdan gelen bir sorun
+   çıkarsa `build_command` eski hâline (boş) döner. (d) Kurulum kaydı, YAYINA-ALMA bölüm 8 ve CLAUDE.md'deki "Build
+   command boş" cümlesi güncellenir.
+4. **Workers Logs KVKK'ya** (6. madde, a). Cloudflare belgesine göre günlükler en çok 7 gün tutulur. Cümle
+   `src/content/kvkk.ts`'teki varsayılan metne (Cloudflare paragrafı ya da saklama süreleri) yazılır: siteye yapılan
+   isteklerin teknik kayıtları (IP adresi, tarayıcı bilgisi, yaklaşık konum, istenen sayfa) güvenlik ve hata takibi
+   için Cloudflare'de en çok 7 gün tutulur; dayanak meşru menfaat. Canlı metin veritabanında durduğu için cümle canlıya
+   panelden kaydedilmiş gibi eklenir (kurulum kaydında "Yayından sonraki değişiklikler"deki yol). Kod değiştiği için
+   bütün denetimler (Playwright dahil) çalışır. Hukukçuya okutulacak metne de girer.
+
 ## Nerede kalındı
 
 - 13 Aralık: değerlendirme yapıldı, bu plan yazıldı. Faz 1, Faz 2 (`b7a8f15`, derleme `c62cedfb`) ve Faz 3
   (`78b7c7a`, derleme `7a9a6b69`) canlıya alındı. Faz 4'ün belgeleri ve testi `main`'e gönderildi (`7e740a2`,
   derleme `34d85467`); kalan, depo sahibinin kararları (yukarıdaki liste).
+- 14 Aralık: depo sahibi Faz 4'ün dört kararını onayladı (yukarıda "Onaylanan kararlar"). Claude'un sınırı dolduğu
+  için uygulanmadı; gönderilmemiş değişiklik yok, bütün teslimler canlıda. Sıradaki hesap oradan başlar (önerilen
+  sıra: CAA, DMARC, test kapısı, KVKK cümlesi).
 - İnceleyen hesabın raporu bir ara rapordu: ikinci dalga (nesne düzeyinde yetki envanteri, kapsam eleştirmeni, ikinci
   doğrulayıcı) sürüyordu. Son rapor gelince yeni bulgular aynı yolla değerlendirilir: kaynakta doğrula, fazla, tek tek
   teslim et.

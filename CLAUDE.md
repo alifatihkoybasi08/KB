@@ -193,8 +193,10 @@ Bu durumda ya `npm install -g npm@11` ile npm'i güncelleyin ya da araçları do
   [docs/DEVIR.md](docs/DEVIR.md) dosyasında: Faz 1 küçük sağlamlaştırmalar (canlıda), Faz 2 deneme sınavında sonucun
   zamanı (canlıda, göç `0012`), Faz 3 kaynak tüketimi sınırları (oy işlemlerinin günlük sayaçları, ziyaretçi
   fotoğraflarının alanı ve günlük sınırı; canlıda, göç `0013`), Faz 4 işletim (olay müdahale listeleri, tedarik
-  zinciri testi, Workers Logs ve derleme ortamının denetimi; `main`'de). Depo sahibinin vereceği on karar DEVIR'de
-  Faz 4'ün altında; karar gelmedikçe uygulanmaz. İnceleyenin son raporu gelince yeni bulgular aynı yolla ele alınır.
+  zinciri testi, Workers Logs ve derleme ortamının denetimi; `main`'de). Depo sahibinin on kararı DEVIR'de
+  Faz 4'ün altında. 14 Aralık'ta test kapısı, günlüklerin KVKK metnine eklenmesi, CAA kaydı ve DMARC izleme
+  onaylandı (şartı: ücretsiz olmalı, başka yeri bozmamalı); uygulanmadı, adımlar DEVIR'de "Onaylanan kararlar"da.
+  Kalan kararlar gelmedikçe uygulanmaz. İnceleyenin son raporu gelince yeni bulgular aynı yolla ele alınır.
 - **Kendini Dene.** 4. aşama 10 Aralık'ta, deneme sınavı türü 12 Aralık'ta canlıya alındı (kurulum kaydında "Yayından
   sonraki değişiklikler"). Canlıdaki örnek soruları depo sahibi kendi soruları gelince silecek; onaysız silinmez.
   Deneme sınavı süreli olabilir; doğru cevaplar ve puan sınav bitince görünür. Kurallar [docs/MIMARI.md](docs/MIMARI.md)
