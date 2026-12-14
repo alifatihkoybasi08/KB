@@ -174,6 +174,94 @@ eklenmez. Claude'un sınırı dolduğu için dördü de uygulanmadı. Her birind
    panelden kaydedilmiş gibi eklenir (kurulum kaydında "Yayından sonraki değişiklikler"deki yol). Kod değiştiği için
    bütün denetimler (Playwright dahil) çalışır. Hukukçuya okutulacak metne de girer.
 
+## Test kampanyası (13 Aralık, ikinci hesap): değerlendirme ve Faz 5–8
+
+Kaynak: depo sahibinin ilettiği `BULGULAR.md`, `TEST-VAKALARI.md` ve `TEST-VAKALARI.csv` (748 vaka: 708 geçti, 36
+kaldı, 4 koşulmadı; 111'i canlıda). Dosyalar depoya konmadı (canlı veriden parçalar var, depo herkese açık); gerekince
+depo sahibinden istenir. Vakalar `b6436fe` üzerinde koşuldu; sonraki Faz 1–3 bu bulguları kapatmıyor (yalnız 12.
+bulgunun bir kısmını Faz 2 kapatır). Kalan 36 vakanın hepsi aşağıdaki bulgulara düşüyor (numaralar BULGULAR.md'deki).
+Claude 14 Aralık'ta kaynakta denetledi; hiçbiri uygulanmadı. Her faz ayrı teslim edilir; "karar" yazan maddeler depo
+sahibine sorulmadan uygulanmaz.
+
+Kesinlik:
+
+- **Kesin** (kaynakta doğrulandı; çoğu canlıda da görüldü): 1, 2, 3, 4, 6, 10, 11, 16, 17, 19.
+- **Büyük olasılıkla** (inceleyen yerelde ya da canlıda gördü; Claude kaynakta bakmadı): 5, 7, 8, 13, 14, 15, 18, 21.
+- **Ölçüm ve tahmin** (yerel ölçüm; Cloudflare'de farklı olabilir): 22–26.
+- **Bilinen ya da bilgi:** 9, 12, 20. 12: deneme sınavının süresi yalnız tarayıcıda denetlenir, çünkü sunucu sınavın
+  başladığı anı tutmuyor (Faz 2'de "sunucuda yeni veri tutulmaz"). Boş gönderimde doğru cevapların görünmesi, kategoriye
+  sonuç zamanı girilirse o zamana kadar önlenir (Faz 2).
+
+### Faz 5: Kesin hatalar (küçük, göç yok)
+
+1. **Uzun kelimeyle arama 500 veriyor (1).** D1'de LIKE deseni en çok 50 bayt; `likePattern` (`src/lib/db.ts`)
+   uzunluğu sınırlamıyor. Sitede (`src/data/public.ts` ~396), panel listelerinde (`src/admin/resources.ts` ~1154) ve
+   panelin yorum aramasında aynı. Kelime, kaçış karakterleriyle birlikte 50 baytı aşmayacak biçimde kısaltılır (Türkçe
+   harf 2 bayt). Test: 60 `a` ve 25 `ş` ile arama 200 döner.
+2. **Canlı yayında boş "Başlangıç" 500 veriyor (2).** `case "datetime"` (`src/admin/resources.ts` ~1439) zorunlu alanı
+   denetlemiyor, veritabanı NOT NULL'a takılıyor. Zorunlu alanda "Bu alan zorunlu." ile 422; formda `required`.
+3. **Ayarlar sayfasında yinelenen kimlikler (3).** `alan-${field.name}` (`src/views/admin/resource.tsx` ~286) birden çok
+   formda aynı (`open`, `notifyTeacher`, `perIpPerDay`…); bir etikete tıklamak başka formun kutusunu değiştiriyor.
+   Kimliğe formun adı eklenir (hata özetindeki bağlantılar da).
+4. **Videonun başlangıç zamanı (16).** `parseClock` (`src/lib/format.ts`) yalnız rakamdan oluşan her değeri saniye
+   sayıyor; çok büyük değer kaydediliyor, sonra form bir daha kaydedilemiyor. Üst sınır konur (ör. videonun süresi).
+5. **Kart özetindeki metin (17).** `markdownToText` (`src/lib/markdown.ts` ~68) iç içe parantezli bağlantıyı,
+   `5 * 3 * 2`'yi, `a_b_c`'yi ve boşluk doldurmadaki `___`'ü bozuyor. Kurallar daraltılır; testler bu örneklerle.
+6. **Panelde olmayan adres sitenin 404 sayfasını açıyor (19).** `app.notFound` (`src/app.tsx` ~162) tek; `/yonetim`
+   altında panel çerçeveli 404 gösterilir (silinmiş soru ve yorumun panel adresi dahil).
+7. **Yanlış yazılar (4, 6).** Yazarak cevaplanan soruda cevap yokken "Henüz cevap yok." (`src/views/admin/quiz.tsx`
+   ~48). Canlı yayın listesindeki "YouTube'dan kendiliğinden öğrenilir" cümlesi `YOUTUBE_API_KEY` yokken yanlış
+   (`src/admin/resources.ts` ~610).
+
+### Faz 6: Sınırların eşzamanlılığı
+
+Göç gerekirse sıradaki boş numara alınır (bugün `0014`); ders notları dalının göçü bir sonrakine kayar (CLAUDE.md).
+
+1. **Aynı anda gönderilen formlar günlük sınırı aşıyor (10).** Sayım (`src/lib/submission-log.ts`) ayrı bir sorgu,
+   gönderim sonra `batch` ile yazılıyor; arada başka istek girebiliyor (soru, yorum, iletişim). Denetim gönderimle aynı
+   `batch`'e SQL koşulu olarak taşınır, aşımda `batch`'in tamamı geri alınır (Faz 3'teki oy sayaçları örnek). Canlıda
+   her gönderim ayrı bir Turnstile çözümü istediği için risk sınırlı.
+2. **Cihaz çerezi gelmezse cihaz sınırı sayılmıyor (11).** Cihaz özeti yoksa sayı 0 dönüyor, yalnız bağlantı (IP)
+   sınırı kalıyor. Karar: çerezsiz gönderimde cihaz sınırı bağlantı özetine uygulanır ya da gönderim reddedilir.
+3. **Depo doluluğu (15).** Yükleme başında boş alan okunup kayıt sonra yazılıyor (`src/services/videos.ts` ~195); aynı
+   anda başlayan iki yükleme sınırı birlikte aşabilir. Yükleyen yalnız hoca, olasılık düşük; R2 aşımı ücretli olduğu
+   için aynı yolla düzeltilir.
+4. **Sohbette ağ başına 100 bağlantı (21).** 101. bağlantı 429 alıyor; tarayıcı sebebini söylemeden durmadan yeniden
+   deniyor, her deneme Worker ve Durable Object isteği harcıyor. Okul, yurt ve operatörün ortak IP'si arkasındaki
+   öğrenciler takılabilir. 429'da yeniden deneme seyrekleşir ve "bu ağdan çok kişi bağlı" denir; sınırın panelden
+   ayarlanması karar.
+
+### Faz 7: Ücretsiz planın kapasitesi (izleme ve karar)
+
+1. **Worker istekleri (22).** Önbellekten gelen sayfa da 1 Worker isteği. `/medya/*` kapakları, `/favicon.ico` ve
+   `/apple-touch-icon.png` (`src/routes/site.ts` ~148; simge panelden değiştiği için) Worker'dan geçiyor. Ücretsiz plan
+   günde 100 bin istek; aşılınca site 03.00'e kadar 1027 hatası verir. Kovayı herkese açmak (R2'ye özel alan adı) depo
+   sahibinin kuralına aykırı. Öneri: Workers → Metrics'te günlük istek sayısı izlenir, büyük bir duyurudan önce karar
+   verilir. "Günde 15–20 bin yeni ziyaretçi" tahmini ölçülmedi.
+2. **Arama (23).** Her farklı kelime önbelleği atlayıp yayındaki soruları tarıyor; bugün sorun değil. Faz 5'in 1.
+   maddesi kelimeyi kısaltır; soru sayısı yüzleri aşınca yeniden bakılır.
+3. **İşlemci (25).** Önbelleksiz sayfalar yerelde 9–11 ms (ortamın payı dahil; Worker'ın payı tahminen 4–8 ms),
+   ücretsiz planın 10 ms sınırına yakın. Workers → Metrics'te işlemci p99 izlenir.
+4. **Sayfa ağırlığı (26).** Kapaklar 720×990 JPEG (60–93 KB), `srcset` ve WebP yok; maskot 68 KB. Ayrı iş, karar.
+5. **Canlı sohbet (24).** Yerel yük testi: 1000 izleyicide kayıpsız, 2500'de gecikme 5–12 sn. YAYINA-ALMA'daki "düzenli
+   olarak 1000'den çok izleyicide Workers Paid" önerisiyle uyumlu; yeni iş yok.
+
+### Faz 8: Küçük arayüz ve erişilebilirlik (düşük)
+
+1. Kitabın satın alma bağlantılarındaki hataların hepsi birden gösterilir (5).
+2. Turnstile yüklenmezse "kutucuğu bekleyin" yerine doğrulamanın yüklenemediği söylenir (7).
+3. Erişilebilirlik (8): panel soru ekranında `cevap_fotograf` alanının etiketi; 17 liste sayfasında ve kılavuzda h1'den
+   h3'e atlama; tuzak alanın ekran okuyucudan gizlenmesi.
+4. Canlı yayın panelinde bağlantı hatasının yazısı; canlı soru cevaplarının kendiliğinden yenilenmesi (13).
+5. Bitmiş yayın panelden yeniden "Canlı" yapılamaz (14).
+6. Takip sayfası adresteki `#` değişince yenilenir (18).
+7. Bilgi (9, 20): sekme sayılarının aramaya uyması, İşlem kaydında `ara`, boş takip kutusunda "bağlantıyı yapıştırın",
+   küçük videoların da yeniden kodlanması, iki "Videolu anlatım" başlığı, "1:30 dakikasından" ifadesi.
+
+Koşulmayan 4 vaka: Playwright (inceleyenin ortamında tarayıcı inmedi) ve canlıda soru, yorum ve iletişim formlarının
+gönderimi (Turnstile otomatik tarayıcıda geçmiyor). Bu üç formu depo sahibi canlıda bir kez elle denemeli. İnceleyen
+canlıda TEST kayıtları açıp sildi (İşlem kaydında görünür); listeler test öncesi hâlinde.
+
 ## Nerede kalındı
 
 - 13 Aralık: değerlendirme yapıldı, bu plan yazıldı. Faz 1, Faz 2 (`b7a8f15`, derleme `c62cedfb`) ve Faz 3
@@ -182,6 +270,8 @@ eklenmez. Claude'un sınırı dolduğu için dördü de uygulanmadı. Her birind
 - 14 Aralık: depo sahibi Faz 4'ün dört kararını onayladı (yukarıda "Onaylanan kararlar"). Claude'un sınırı dolduğu
   için uygulanmadı; gönderilmemiş değişiklik yok, bütün teslimler canlıda. Sıradaki hesap oradan başlar (önerilen
   sıra: CAA, DMARC, test kapısı, KVKK cümlesi).
+- 14 Aralık: ikinci hesabın test kampanyası (748 vaka) değerlendirildi, Faz 5–8 olarak yukarıya yazıldı. Önerilen
+  sıra: onaylanan dört karar, Faz 5, Faz 6, Faz 8; Faz 7 izleme ve karar. Depo sahibi "devam" deyince sırayla.
 - İnceleyen hesabın raporu bir ara rapordu: ikinci dalga (nesne düzeyinde yetki envanteri, kapsam eleştirmeni, ikinci
   doğrulayıcı) sürüyordu. Son rapor gelince yeni bulgular aynı yolla değerlendirilir: kaynakta doğrula, fazla, tek tek
   teslim et.
