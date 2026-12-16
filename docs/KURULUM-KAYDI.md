@@ -528,16 +528,22 @@ panelden girilmiş gibidir: her biri için **İşlem kaydı**'nda bir "Kayıt ek
   ayarı **Sayfa metinleri → Ders notları**nda. Kurallar [MIMARI.md](MIMARI.md) "Ders notları" bölümünde.
   - **Göç `0014`** (`note_categories`, `notes` ve bir dizin) canlı veritabanına koddan önce uygulandı (16.42). Öncesinde
     açık yayın yoktu.
-  - **Canlı içerik ve ayarlar:** değiştirilmedi. Canlıda not yok: menüde Ders Notları bağlantısı ve ana sayfadaki şerit
-    görünmez, `/ders-notlari` boş hâliyle açılır ve arama motorlarına kapalıdır. İlk not yayınlanınca üçü de kendiliğinden
-    gelir; sayfanın Google'da görünmesi varsayılan olarak açık (ayar panelden kaydedilmedi).
+  - **Canlı içerik ve ayarlar:** yayında değiştirilmedi. Not yokken menüde Ders Notları bağlantısı ve ana sayfadaki şerit
+    görünmez, `/ders-notlari` boş hâliyle açılır ve arama motorlarına kapalıdır; ilk not yayınlanınca üçü de kendiliğinden
+    gelir. Sayfaların Google'da görünmesi varsayılan olarak açık (ayar panelden kaydedilmedi).
   - **KVKK metni:** değişmedi; ders notları ziyaretçiden veri toplamaz.
   - **Logonun solundaki animasyon:** menüde yedi bağlantı varken (Kendini Dene ve Ders Notları ikisi birden) masaüstünde
-    1209 piksele (imza logosuyla 1259) kadar gizlenir, menü bağlantılarının arası daraldı. Canlıda bugün altı bağlantı
-    var; görünüş değişmedi.
+    1209 piksele (imza logosuyla 1259) kadar gizlenir, menü bağlantılarının arası daraldı.
   - **Yayından sonra denendi:** ana sayfa, Ders Notları, Kendini Dene ve site haritası açılıyor; menüde altı bağlantı,
     site haritasında ders notları yok, bulunamayan not adresi 404. Masaüstü (1280) ve telefon (Pixel 7) boyutunda
     gerçek tarayıcıda açıldı; konsol hatası yalnız Claude'un bulut ortamının engellediği istatistik adresi.
+  - **Örnek içerik (20.34):** depo sahibinin isteğiyle ("Bu kısma demo bir şey ekle") yerel demodaki örnekler
+    (`seed/ders-notlari.json`) canlıya aktarıldı: "Sözcükte anlam" (2 not), "Paragraf" (1 not, demo için çizilmiş bir
+    şema) ve "Yazım kuralları" (1 not) kategorileri. Notlar panelin temizleyicisinden geçti; şema `kadirbasar-media`
+    kovasında `ders-notlari/` altında. Kayıtlar panelden girilmiş gibidir: **İşlem kaydı**'nda "kurulum" adıyla 7 satır.
+    Aktarım önce boş bir yerel kopyada denendi. Canlıda menüde yedi bağlantı var, ana sayfadaki şerit ikiye bölündü
+    (Kendini Dene ve Ders notları), dört not ve site haritası açılıyor (sitenin kendi dosyalarında hata yok). Depo
+    sahibi ya da hoca kendi notlarını ekleyince örnekleri panelden silecek (aşağıda "Sonraya kalanlar").
   - **Denenmeyen:** Word'den yapıştırma yalnız Chromium'da, Word'ün panoya yazdığı örnek bir içerikle denendi. Hoca
     gerçek bir notu Word'den (Windows ya da Mac) bir kez yapıştırıp sitede görmeli (aşağıda Sonraya kalanlar).
 - **Önizleme güncellenmedi:** aşağıda Kapanışta yapılacaklar.
@@ -623,9 +629,13 @@ Depo sahibinin kararıyla (9 Aralık 2026):
     silinir; cevapları ve dosyası da silinir. Claude'un ortamında yalnız Linux'ta Chromium var: telefon fotoğrafının
     küçültülmesi ve telefondan dosya yükleme orada denenemedi.
   - Ders notları (16 Aralık 2026'da canlıya alındı): hoca gerçek bir notu Word'den (Windows ya da Mac) bir kez
-    yapıştırıp sitede görmeli. Canlıda kategori yok: önce **Ders notları → Kategoriler → Yeni kategori**, sonra
-    **Ders notları → Notlar → Yeni not**; Word'deki not **Notun metni** alanına yapıştırılır. Başlıklar, kalın ve
-    renkli yazılar, listeler, tablolar ve resimler gelmeli. **Not ekle** ile kaydedilir, **Sitede gör** ile defterde
-    bakılır. Taslak not sitede açılmaz; not **Yayında** olunca menüdeki Ders Notları bağlantısı ve ana sayfadaki şerit
-    de herkese görünür. Deneme bitince not ve kategorisi silinir ya da not **Taslak** yapılır. Claude'un ortamında Word
-    yok: yapıştırma yalnız Chromium'da, Word'ün panoya yazdığı örnek bir içerikle denendi.
+    yapıştırıp sitede görmeli: **Ders notları → Notlar → Yeni not** (kategori olarak örneklerden biri seçilebilir ya da
+    **Ders notları → Kategoriler → Yeni kategori** ile yenisi açılır); Word'deki not **Notun metni** alanına
+    yapıştırılır. Başlıklar, kalın ve renkli yazılar, listeler, tablolar ve resimler gelmeli. **Not ekle** ile
+    kaydedilir, **Sitede gör** ile defterde bakılır. Taslak not sitede açılmaz. Deneme bitince not silinir ya da
+    **Taslak** yapılır. Claude'un ortamında Word yok: yapıştırma yalnız Chromium'da, Word'ün panoya yazdığı örnek bir
+    içerikle denendi.
+  - Ders notlarındaki örnekler (16 Aralık 2026'da depo sahibinin isteğiyle eklendi): hoca kendi notlarını ekledikten
+    sonra önce **Ders notları → Notlar**'dan örnek notlar, sonra **Ders notları → Kategoriler**'den boş kalan örnek
+    kategoriler silinir (notu olan kategori silinemez). Örnek notun şeması, onu kullanan not silinince depodan da silinir.
+    Bütün notlar silinirse menüdeki Ders Notları bağlantısı ve ana sayfadaki şerit kendiliğinden kalkar.

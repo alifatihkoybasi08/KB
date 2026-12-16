@@ -122,7 +122,9 @@ Bu durumda ya `npm install -g npm@11` ile npm'i güncelleyin ya da araçları do
   Google'da görünmesi panelden seçilir (**Sayfa metinleri → Ders notları**). Hoca notu panelde yazar ya da Word'den
   yapıştırır (**Ders notları → Notlar**, **Kategoriler**); resimler `MEDIA` kovasında durur, depo sınırı cevap
   dosyalarıyla ortaktır. Kurallar [docs/MIMARI.md](docs/MIMARI.md) "Ders notları" bölümünde. 16 Aralık'ta canlıya
-  alındı (göç `0014` koddan önce; kurulum kaydında "Yayından sonraki değişiklikler"). Word'den yapıştırma yalnız
+  alındı (göç `0014` koddan önce; kurulum kaydında "Yayından sonraki değişiklikler"). Depo sahibinin isteğiyle canlıda
+  yerel demodaki örnek notlar duruyor (3 kategori, 4 not); hoca kendi notlarını ekleyince silinecek, onaysız silinmez
+  (kurulum kaydında "Sonraya kalanlar"). Word'den yapıştırma yalnız
   Chromium'da, Word'ün panoya yazdığı örnek bir içerikle denendi: hoca gerçek bir notu Word'den (Windows ya da Mac)
   bir kez yapıştırıp sitede görmeli. "Word dosyasından al" (.docx yükleme) istenmedi; Claude'un önerisidir, karar
   depo sahibinin.
