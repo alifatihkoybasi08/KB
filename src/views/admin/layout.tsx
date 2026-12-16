@@ -44,6 +44,13 @@ const NAV: { group?: string; items: { href: string; label: string; count?: keyof
     ],
   },
   {
+    group: "Ders notları",
+    items: [
+      { href: "/yonetim/icerik/ders-notlari", label: "Notlar" },
+      { href: "/yonetim/icerik/ders-notlari-kategoriler", label: "Kategoriler" },
+    ],
+  },
+  {
     group: "İçerik",
     items: [
       { href: "/yonetim/icerik/kitaplar", label: "Yayınlar" },

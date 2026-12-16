@@ -16,6 +16,7 @@ import { randomBytes, toHex } from "../lib/crypto.ts";
 import { errorText, likePattern, nowIso } from "../lib/db.ts";
 import {
   formatClock,
+  formatNumber,
   fromIstanbulDate,
   fromIstanbulInput,
   parseClock,
@@ -26,7 +27,9 @@ import { ImageError, type SanitizedImage, sanitizeImage } from "../lib/images.ts
 import { LIVE_SOURCE } from "../lib/live-source.ts";
 import { markdownToText } from "../lib/markdown.ts";
 import { putPublicImage } from "../lib/media.ts";
+import { discardUnusedNoteImagesStatements, purge, returnedObjects, type StoredObject } from "../lib/storage.ts";
 import { parseYouTubeId, storeThumbnail } from "../lib/youtube.ts";
+import { addedNoteImages, missingNoteImages, noteImageStatements } from "../services/notes.ts";
 import { CHAT_MODE_LABELS, CHAT_MODES, LIVE_MAX_MS, LIVE_PATH } from "../shared/live.ts";
 import {
   OPTION_LETTERS,
@@ -35,6 +38,7 @@ import {
   QUESTION_LIMITS,
   validateQuestion,
 } from "../shared/live-question.ts";
+import { NOTE_LIMITS, NOTES_PATH, noteHtmlToText, noteImageKeys, notePath, sanitizeNoteHtml } from "../shared/notes.ts";
 import { SET_LIMITS, SET_OPTION_COLUMNS, setTimingLabel } from "../shared/question-sets.ts";
 import {
   OPTION_COLUMNS,
@@ -67,7 +71,9 @@ export type FieldKind =
   | "datetime"
   | "image"
   | "relation"
-  | "links";
+  | "links"
+  /** Ders notunun metni: yapıştırılan Word metnini biçimiyle gösteren düzenleyici; sınırlı HTML olarak saklanır. */
+  | "richtext";
 
 export interface Option {
   value: string;
@@ -178,11 +184,22 @@ const ALL_PAGES = [
   "/kvkk",
   LIVE_PATH,
   QUIZ_PATH,
+  NOTES_PATH,
 ];
 
 const QUIZ_CATEGORY_OPTIONS_SQL = "SELECT id AS value, name AS label FROM quiz_categories ORDER BY sort_order, id";
 /** Kendini Dene'de bir kayıt değişince: menü ve ana sayfa şeridi (soru var mı), kategoriler ve kategori sayfaları. */
 const QUIZ_PURGE_SQL = `SELECT '${QUIZ_PATH}/' || slug AS path FROM quiz_categories`;
+
+/** Ders notu düzenleyicisinin resim yükleme adresi (src/routes/admin/content.tsx). */
+export const NOTE_IMAGE_UPLOAD_PATH = "/yonetim/icerik/ders-notlari/gorsel";
+
+const NOTE_CATEGORY_OPTIONS_SQL = "SELECT id AS value, name AS label FROM note_categories ORDER BY sort_order, id";
+/**
+ * Ders notlarında bir kayıt değişince yayındaki notların sayfaları da değişebilir: her not sayfasında kategorinin adı
+ * ve sıradaki notun adı yazar. Son değişenler önce gelir (bir istekte en çok 30 sayfa silinir, lib/page-cache.ts).
+ */
+const NOTES_PURGE_SQL = `SELECT '${NOTES_PATH}/' || slug AS path FROM notes WHERE status = 'published' ORDER BY updated_at DESC`;
 
 /** Kendini Dene sorusunun panelde görünen adı: kendi metni, görselin açıklaması ya da şıkları. */
 function quizQuestionLabel(row: Record<string, unknown>): string {
@@ -1054,6 +1071,158 @@ export const RESOURCES: ResourceDef[] = [
       { name: "is_active", label: "Sitede göster", kind: "bool", initial: "1" },
     ],
   },
+
+  {
+    key: "ders-notlari",
+    table: "notes",
+    title: "Ders notları",
+    singular: "Not",
+    lead: "Sitede spiral defterde gösterilen ders notları. Word'deki notu kopyalayıp “Notun metni” alanına yapıştırırsınız; başlıklar, kalın ve renkli yazılar, listeler ve tablolar korunur. Notlar sitede yalnız okunur: indirilemez, kopyalanamaz, yazdırılamaz.",
+    orderBy: "(SELECT sort_order FROM note_categories c WHERE c.id = notes.category_id), category_id, sort_order, id",
+    perPage: 50,
+    searchColumns: ["title", "summary", "body_html"],
+    searchPlaceholder: "Notlarda ara",
+    listFields: ["title", "category_id", "status", "sort_order"],
+    listFilter: { param: "kategori", field: "category_id", label: "Kategori", allLabel: "Bütün kategoriler" },
+    deleteHint:
+      "Notu geçici olarak gizlemek için silmek yerine durumunu “Taslak” yapabilirsiniz. Silinen notun resimleri de silinir (başka bir notta da kullanılıyorsa kalır).",
+    publicPath: (row) => (row.status === "published" ? notePath(String(row.slug)) : null),
+    purgePaths: (row) => [notePath(String(row.slug ?? "")), ...ALL_PAGES, "/sitemap.xml"],
+    purgeSql: NOTES_PURGE_SQL,
+    check: async (db, parsed, id): Promise<Record<string, string>> => {
+      // Metne yeni eklenen resimler depoda olmalı (yüklenip bekleyen ya da başka bir notta kullanılan).
+      const html = parsed.columns.body_html;
+      if (typeof html !== "string" || !html) return {};
+      const previous =
+        id === null
+          ? null
+          : await db.prepare("SELECT body_html FROM notes WHERE id = ?").bind(id).first<{ body_html: string }>();
+      const missing = await missingNoteImages(db, addedNoteImages(html, previous?.body_html ?? ""));
+      if (missing.length === 0) return {};
+      return {
+        body_html: `${missing.length} resim sunucuda bulunamadı (not 24 saatten uzun süre kaydedilmeden açık kaldıysa silinmiş olabilir). Metinde soluk ve kırmızı çerçeveli görünen resimleri silip “Resim ekle” ile yeniden ekleyin.`,
+      };
+    },
+    fields: [
+      {
+        name: "category_id",
+        label: "Kategori",
+        kind: "select",
+        required: true,
+        optionsSql: NOTE_CATEGORY_OPTIONS_SQL,
+        hint: "Kategorileri Ders notları → Kategoriler bölümünde eklersiniz.",
+      },
+      {
+        name: "title",
+        label: "Notun adı",
+        kind: "text",
+        required: true,
+        max: NOTE_LIMITS.titleMax,
+        hint: "Örnek: Paragrafta ana düşünce. İçindekiler'de ve notun ilk sayfasında görünür.",
+      },
+      {
+        name: "slug",
+        label: "Adres (kısa ad)",
+        kind: "slug",
+        max: 80,
+        slugSource: "title",
+        hint: "Notun adresi: /ders-notlari/kisa-ad. Boş bırakırsanız addan üretilir. Adresi değiştirirseniz eski bağlantılar çalışmaz.",
+      },
+      {
+        name: "summary",
+        label: "Kısa açıklama",
+        kind: "textarea",
+        max: NOTE_LIMITS.summaryMax,
+        full: true,
+        hint: "İçindekiler'de notun adının yanında, notun ilk sayfasında başlığın altında ve Google sonuçlarında görünür.",
+      },
+      {
+        name: "body_html",
+        label: "Notun metni",
+        kind: "richtext",
+        max: NOTE_LIMITS.bodyMax,
+        full: true,
+        hint: "Word'deki notu seçip kopyalayın (Ctrl+C), buraya tıklayıp yapıştırın (Ctrl+V). Başlıklar, kalın, eğik ve altı çizili yazılar, renkli yazılar, fosforlu kalem, listeler ve tablolar korunur; yazı tipi ve boyutu sitedeki defterin el yazısına uyar. Resimleri “Resim ekle” düğmesiyle eklersiniz.",
+      },
+      {
+        name: "status",
+        label: "Durum",
+        kind: "select",
+        required: true,
+        options: STATUS_OPTIONS,
+        initial: "published",
+      },
+      {
+        name: "sort_order",
+        label: "Sıra",
+        kind: "int",
+        min: -1000,
+        max: 1000,
+        initial: "0",
+        hint: "Kategorideki sırası: küçük sayı önce gelir.",
+      },
+    ],
+  },
+  {
+    key: "ders-notlari-kategoriler",
+    table: "note_categories",
+    title: "Ders notu kategorileri",
+    singular: "Kategori",
+    lead: "Ders notlarının gruplandığı kategoriler (ör. Paragraf, Dil bilgisi). Kategori, “Sitede göster” işaretliyse ve yayında en az bir notu varsa defterin İçindekiler sayfasında görünür; sıra numarasına göre dizilir.",
+    orderBy: "sort_order, id",
+    perPage: 50,
+    listFields: ["name", "is_active", "sort_order"],
+    listSelect: "(SELECT COUNT(*) FROM notes n WHERE n.category_id = note_categories.id) AS note_count",
+    listColumns: [{ label: "Not", value: (row) => String(Number(row.note_count ?? 0)) }],
+    usage: [
+      {
+        sql: "SELECT COUNT(*) AS n FROM notes WHERE category_id = ?",
+        label: "not",
+        blocking:
+          "Notu olan kategori silinemez: önce notlarını silin ya da başka bir kategoriye taşıyın. Kategoriyi sitede gizlemek için “Sitede göster” kutusunu kaldırmanız yeterli.",
+      },
+    ],
+    deleteHint: "Kategoriyi geçici olarak gizlemek için silmek yerine “Sitede göster” kutusunu kaldırabilirsiniz.",
+    publicPath: (row) => (row.is_active === 1 ? NOTES_PATH : null),
+    purgePaths: () => [NOTES_PATH, ...ALL_PAGES, "/sitemap.xml"],
+    purgeSql: NOTES_PURGE_SQL,
+    fields: [
+      {
+        name: "name",
+        label: "Kategori adı",
+        kind: "text",
+        required: true,
+        max: NOTE_LIMITS.nameMax,
+        hint: "Örnek: Paragraf. İçindekiler'de büyük harfle görünür.",
+      },
+      {
+        name: "slug",
+        label: "Kısa ad",
+        kind: "slug",
+        max: 80,
+        slugSource: "name",
+        hint: "Kategorinin sistemdeki kısa adı; sitede görünmez. Boş bırakırsanız addan üretilir.",
+      },
+      {
+        name: "description",
+        label: "Açıklama",
+        kind: "textarea",
+        max: NOTE_LIMITS.descriptionMax,
+        full: true,
+        hint: "İçindekiler'de kategorinin adının altında görünür (isteğe bağlı).",
+      },
+      {
+        name: "sort_order",
+        label: "Sıra",
+        kind: "int",
+        min: -1000,
+        max: 1000,
+        initial: "0",
+        hint: "İçindekiler'deki sırası: küçük sayı önce gelir.",
+      },
+      { name: "is_active", label: "Sitede göster", kind: "bool", initial: "1" },
+    ],
+  },
 ];
 
 export function findResource(key: string): ResourceDef | undefined {
@@ -1266,6 +1435,20 @@ function formString(form: FormData, name: string): string {
   return typeof value === "string" ? cleanInput(value) : "";
 }
 
+/**
+ * Biçimli metnin (HTML) ham değeri. cleanInput'taki NFKC burada kullanılmaz: "m²" "m2", "½" "1⁄2" olurdu. Satır sonları
+ * birleştirilir, denetim karakterleri (satır sonu ve sekme dışında) atılır.
+ */
+function richTextString(form: FormData, name: string): string {
+  const value = form.get(name);
+  if (typeof value !== "string") return "";
+  return value
+    .normalize("NFC")
+    .replace(/\r\n?/g, "\n")
+    .replace(/[\p{Cc}]/gu, (ch) => (ch === "\n" || ch === "\t" ? ch : ""))
+    .trim();
+}
+
 export function isHttpsUrl(value: string): boolean {
   if (!/^https:\/\//i.test(value) || /\s/.test(value)) return false;
   try {
@@ -1427,6 +1610,22 @@ export function parseForm(
         parsed.links = rows;
         break;
       }
+      case "richtext": {
+        const { html, images } = sanitizeNoteHtml(richTextString(form, field.name));
+        // Boş paragraflardan ibaret metin boş sayılır.
+        const stored = images.length === 0 && noteHtmlToText(html) === "" ? "" : html;
+        values[field.name] = stored;
+        const max = field.max ?? NOTE_LIMITS.bodyMax;
+        if (field.required && !stored) fail("Bu alan zorunlu.");
+        else if (stored.length > max)
+          fail(
+            `Not çok uzun: ${formatNumber(stored.length)} karakter (en çok ${formatNumber(max)}). Notu iki ayrı nota bölün.`,
+          );
+        else if (images.length > NOTE_LIMITS.imagesPerNote)
+          fail(`Bir notta en çok ${NOTE_LIMITS.imagesPerNote} resim olabilir (şu an ${images.length}).`);
+        parsed.columns[field.name] = stored;
+        break;
+      }
       case "image": {
         const upload = form.get(field.name);
         parsed.image = {
@@ -1455,6 +1654,9 @@ export function parseForm(
       errors.starts_at ??=
         "Bu saatin üzerinden 12 saatten fazla geçmiş; yayın sitede görünmez. Saati düzeltin ya da durumu “Bitti” yapın.";
     }
+  }
+  if (resource.table === "notes" && parsed.columns.status === "published" && !parsed.columns.body_html) {
+    errors.body_html ??= "Yayındaki notun metni boş olamaz. Metni yapıştırın ya da durumu “Taslak” yapın.";
   }
   if (resource.table === "videos" && parsed.columns.series_position !== null && parsed.columns.series_id === null) {
     errors.series_position ??= "Sıra yalnız bir seri seçildiğinde kullanılır.";
@@ -1674,19 +1876,39 @@ export async function saveResource(
     }
   }
 
+  // Ders notunun resimleri (services/notes.ts): metindeki resimlerin "silinecek" işareti kaldırılır, metinden çıkan ve
+  // hiçbir notta geçmeyen resimler silinir. Güncellemede işaret yalnız not bu işlemde gerçekten yazıldıysa kalkar.
+  let discardFrom = statements.length;
+  if (resource.table === "notes" && typeof columns.body_html === "string") {
+    const noteImages = noteImageStatements(
+      db,
+      columns.body_html,
+      typeof previousRow?.body_html === "string" ? previousRow.body_html : "",
+      id === null
+        ? undefined
+        : { sql: "EXISTS (SELECT 1 FROM notes WHERE id = ? AND updated_at = ?)", params: [id, now] },
+    );
+    statements.push(...noteImages.forget);
+    discardFrom = statements.length;
+    statements.push(...noteImages.discard);
+  }
+
   const cleanup = async () => {
     if (!imageField) return;
     for (const key of writtenKeys) await deleteImageIfUnused(env, resource, imageField.name, key);
   };
 
   let savedId: number;
+  let discarded: StoredObject[] = [];
   try {
     const results = await db.batch<{ id: number }>(statements);
+    discarded = returnedObjects(results.slice(discardFrom));
     const first = results[0];
     if (id === null) {
       savedId = Number(first?.results[0]?.id);
     } else if ((first?.meta.changes ?? 0) === 0) {
       await cleanup();
+      await purge(env, discarded);
       return { ok: false, errors: { _: CONFLICT_MESSAGE } };
     } else {
       savedId = id;
@@ -1718,6 +1940,7 @@ export async function saveResource(
     throw error;
   }
 
+  await purge(env, discarded);
   if (replacedKey && imageField && replacedKey !== columns[imageField.name])
     await deleteImageIfUnused(env, resource, imageField.name, replacedKey);
   const row = (await loadRow(db, resource, savedId)) ?? {};
@@ -1731,27 +1954,41 @@ export async function deleteResource(
   actor: string,
 ): Promise<Record<string, unknown> | null> {
   const db = env.DB;
-  const row = await loadRow(db, resource, id);
-  if (!row) return null;
-  const results = await db.batch([
-    db.prepare(`DELETE FROM ${resource.table} WHERE id = ?`).bind(id),
-    // changes(): az önceki DELETE'in sildiği satır sayısı; kayıt bu arada silinmişse işlem kaydı yazılmaz.
-    db
-      .prepare(
-        "INSERT INTO audit_log (at, actor, action, entity, entity_id, detail) SELECT ?, ?, 'resource.delete', ?, ?, ? WHERE changes() > 0",
-      )
-      .bind(
-        nowIso(),
-        actor,
-        resource.table,
-        String(id),
-        JSON.stringify({ label: rowLabel(resource, row), type: resource.key }),
-      ),
-  ]);
-  if ((results[0]?.meta.changes ?? 0) === 0) return null;
-  for (const field of resource.fields) {
-    const key = row[field.name];
-    if (field.kind === "image" && typeof key === "string") await deleteImageIfUnused(env, resource, field.name, key);
+  // Ders notu yalnız okunan sürümüyle silinir; arada değiştiyse yeniden okunur. Böylece silinecek resimler notun son
+  // metninden bulunur (yeni eklenen bir resim depoda sahipsiz kalmaz).
+  const notes = resource.table === "notes";
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const row = await loadRow(db, resource, id);
+    if (!row) return null;
+    const results = await db.batch([
+      notes
+        ? db.prepare("DELETE FROM notes WHERE id = ? AND updated_at = ?").bind(id, row.updated_at ?? null)
+        : db.prepare(`DELETE FROM ${resource.table} WHERE id = ?`).bind(id),
+      // changes(): az önceki DELETE'in sildiği satır sayısı; kayıt bu arada silinmişse işlem kaydı yazılmaz.
+      db
+        .prepare(
+          "INSERT INTO audit_log (at, actor, action, entity, entity_id, detail) SELECT ?, ?, 'resource.delete', ?, ?, ? WHERE changes() > 0",
+        )
+        .bind(
+          nowIso(),
+          actor,
+          resource.table,
+          String(id),
+          JSON.stringify({ label: rowLabel(resource, row), type: resource.key }),
+        ),
+      // Notun resimleri, başka bir notta geçmiyorsa (not silinmediyse metni yerinde durduğu için hiçbiri işaretlenmez).
+      ...(notes ? discardUnusedNoteImagesStatements(db, noteImageKeys(String(row.body_html ?? ""))) : []),
+    ]);
+    if (notes) await purge(env, returnedObjects(results.slice(2)));
+    if ((results[0]?.meta.changes ?? 0) === 0) {
+      if (notes) continue;
+      return null;
+    }
+    for (const field of resource.fields) {
+      const key = row[field.name];
+      if (field.kind === "image" && typeof key === "string") await deleteImageIfUnused(env, resource, field.name, key);
+    }
+    return row;
   }
-  return row;
+  return null;
 }

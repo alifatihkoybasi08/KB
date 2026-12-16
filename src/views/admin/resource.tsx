@@ -8,15 +8,18 @@ import {
   type ListResult,
   type LoadedOptions,
   MAX_LINKS,
+  NOTE_IMAGE_UPLOAD_PATH,
   type ResourceDef,
   rowLabel,
   type Usage,
 } from "../../admin/resources.ts";
 import { MARKDOWN_HINT } from "../../admin/settings-forms.ts";
 import type { AppConfig } from "../../config.ts";
+import { ASSETS } from "../../generated/assets.ts";
 import { formatClock, formatDate, formatShortDateTime } from "../../lib/format.ts";
 import { LIVE_SOURCE } from "../../lib/live-source.ts";
 import { mediaUrl } from "../../lib/media.ts";
+import { NOTE_LIMITS } from "../../shared/notes.ts";
 import { excerpt } from "../../shared/text.ts";
 import { CheckField, ExternalLabel, SelectField, TextAreaField, TextField } from "../public/components.tsx";
 import { AdminPagination, CsrfField, EmptyRow, StatusBadge } from "./layout.tsx";
@@ -405,6 +408,54 @@ function RelationInput(props: { field: FieldDef; options: LoadedOptions; selecte
   );
 }
 
+/**
+ * Ders notunun metni. Betik açıkken textarea'nın yerine düzenleyici gelir (src/client/note-editor.ts): yapıştırılan
+ * Word metni biçimiyle görünür, araç çubuğu ve "Resim ekle" düğmesi vardır; textarea her değişiklikte güncellenir ve
+ * formla gönderilir. Betik kapalıyken textarea'ya HTML yazılır; sunucu her durumda temizler (src/shared/notes.ts).
+ */
+function RichTextField(props: { config: AppConfig; field: FieldDef; value: string; error?: string | undefined }) {
+  const { field, error } = props;
+  const id = `alan-${field.name}`;
+  const hintId = field.hint ? `${id}-ipucu` : undefined;
+  const errorId = error ? `${id}-hata` : undefined;
+  return (
+    <div class="field field--full">
+      <label class="field__label" id={`${id}-etiket`} for={id}>
+        {field.label}
+        {field.required ? null : <span class="field__optional">(isteğe bağlı)</span>}
+      </label>
+      {field.hint ? (
+        <p class="field__hint" id={hintId}>
+          {field.hint}
+        </p>
+      ) : null}
+      <textarea
+        class="textarea textarea--tall textarea--mono"
+        id={id}
+        name={field.name}
+        rows={16}
+        spellcheck={false}
+        data-note-editor
+        data-media-base={props.config.mediaBaseUrl}
+        data-upload-url={NOTE_IMAGE_UPLOAD_PATH}
+        data-max-length={String(field.max ?? NOTE_LIMITS.bodyMax)}
+        data-max-images={String(NOTE_LIMITS.imagesPerNote)}
+        data-max-edge={String(NOTE_LIMITS.imageMaxEdge)}
+        aria-invalid={error ? "true" : undefined}
+        aria-describedby={[errorId, hintId].filter(Boolean).join(" ") || undefined}
+      >
+        {props.value}
+      </textarea>
+      {error ? (
+        <p class="field__error" id={errorId}>
+          {error}
+        </p>
+      ) : null}
+      <script type="module" src={ASSETS.noteEditorJs} />
+    </div>
+  );
+}
+
 function FieldInput(props: {
   config: AppConfig;
   field: FieldDef;
@@ -514,6 +565,8 @@ function FieldInput(props: {
       const links = values[field.name];
       return <LinksInput field={field} links={Array.isArray(links) ? (links as LinkValue[]) : []} error={error} />;
     }
+    case "richtext":
+      return <RichTextField config={props.config} field={field} value={value} error={error} />;
     case "image": {
       const key = props.row?.[field.name];
       return (

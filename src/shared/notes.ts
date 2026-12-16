@@ -25,8 +25,12 @@ export const NOTE_LIMITS = {
   descriptionMax: 500,
   titleMax: 120,
   summaryMax: 300,
-  /** Temizlenmiş metnin (HTML) en çok uzunluğu. Veritabanı da denetler (göç 0007). */
-  bodyMax: 300_000,
+  /**
+   * Temizlenmiş metnin (HTML) en çok uzunluğu; defterde 60-100 sayfa eder. Veritabanı da denetler (göç 0007).
+   * Ücretsiz planda istek başına işlemci süresi 10 ms'dir: 100.000 karakteri temizlemek yaklaşık 3 ms sürer,
+   * 300.000 karakteri 10 ms'den fazla.
+   */
+  bodyMax: 100_000,
   /** Bir notta en çok görsel. */
   imagesPerNote: 200,
   imageAltMax: 300,

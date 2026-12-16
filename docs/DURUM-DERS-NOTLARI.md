@@ -100,7 +100,8 @@ Ayrıntıların kesinleşeni işlendikçe buraya yazılır.
       yazısına en çok benzeyen ve uzun metinde okunaklı kalan Kalam.
 - [x] Göç `0007_ders_notlari.sql`, ortak kurallar (`src/shared/notes.ts`), HTML temizleyici ve birim testleri
       (`test/unit/notes.test.ts`, 24 test). D1'in 300 KB'lık bağlı parametreyi kabul ettiği canlıda salt okunur bir
-      sorguyla denendi (`SELECT length(?)`); metin sınırı 300.000 karakter.
+      sorguyla denendi (`SELECT length(?)`). Metin sınırı 100.000 karakter: ücretsiz planda istek başına işlemci süresi
+      10 ms, 300.000 karakteri temizlemek 10 ms'yi aşıyor (ölçüldü), 100.000 karakter yaklaşık 3 ms.
 - [x] Veri sorguları (`src/data/notes.ts`), sayfalar (`src/routes/notes.tsx`, `src/views/public/notes.tsx`), site
       haritası, `noindex` (not yokken ya da "Google'da görünsün" kapalıyken)
 - [x] Defter görünümü (`src/styles/site.css`, "Ders notları") ve sayfalama ile çevirme betiği

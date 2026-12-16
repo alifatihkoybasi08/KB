@@ -58,10 +58,18 @@ function markStatements(
   );
 }
 
-/** Depoya yazmadan önce çağrılır: dosyalar, onları kullanan kayıt yazılmazsa silinecek diye işaretlenir. */
-export async function reserve(db: D1Database, objects: readonly StoredObject[], nowMs = Date.now()): Promise<void> {
+/**
+ * Depoya yazmadan önce çağrılır: dosyalar, onları kullanan kayıt yazılmazsa silinecek diye işaretlenir. graceMs:
+ * kaydın yazılması için beklenen en uzun süre (ders notunun resmi, not yazılırken yüklenir: daha uzun).
+ */
+export async function reserve(
+  db: D1Database,
+  objects: readonly StoredObject[],
+  nowMs = Date.now(),
+  graceMs = WRITE_GRACE_MS,
+): Promise<void> {
   if (objects.length === 0) return;
-  await db.batch(markStatements(db, objects, nowIso(nowMs + WRITE_GRACE_MS)));
+  await db.batch(markStatements(db, objects, nowIso(nowMs + graceMs)));
 }
 
 /** Dosyaları kullanan kayıtla aynı toplu işlemde: işaretleri kaldırır (koşul verilirse yalnız koşul doğruysa). */
@@ -116,6 +124,29 @@ export function discardImageFilesStatements(
          ${ON_CONFLICT} RETURNING bucket, key`,
       )
       .bind(nowIso(nowMs), ...where.params),
+  );
+}
+
+/**
+ * Ders notlarının resimleri: hiçbir notun metninde geçmeyen dosyaları hemen silinecek diye işaretleyen sorgular.
+ * Notu değiştiren ya da silen sorgudan SONRA, aynı toplu işlemde çalıştırılır: o anki metinlere bakılır (resim başka
+ * bir notta da geçiyorsa silinmez; not yazılamadıysa eski metin yerinde durduğu için resim de silinmez). Sonuçları
+ * (RETURNING bucket, key) purge()'e verilir.
+ */
+export function discardUnusedNoteImagesStatements(
+  db: D1Database,
+  keys: readonly string[],
+  nowMs = Date.now(),
+): D1PreparedStatement[] {
+  return chunks(keys, PER_STATEMENT * 2).map((group) =>
+    db
+      .prepare(
+        `INSERT INTO storage_trash (bucket, key, not_before)
+         SELECT 'media', column1, ? FROM (VALUES ${group.map(() => "(?)").join(", ")})
+          WHERE NOT EXISTS (SELECT 1 FROM notes WHERE instr(body_html, 'data-gorsel="' || column1 || '"') > 0)
+         ${ON_CONFLICT} RETURNING bucket, key`,
+      )
+      .bind(nowIso(nowMs), ...group),
   );
 }
 

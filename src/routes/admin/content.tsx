@@ -1,5 +1,5 @@
 // /yonetim/icerik/*: kitap, yayınevi, video, seri, sınav, konu, duyuru, sosyal medya, canlı yayın, soru seti (set ve
-// soruları) ve Kendini Dene (soru ve kategori) kayıtları.
+// soruları), Kendini Dene (soru ve kategori) ve ders notu (not ve kategori) kayıtları.
 import { Hono } from "hono";
 import {
   deleteResource,
@@ -21,11 +21,14 @@ import { announcementQuery } from "../../data/public.ts";
 import { getRun, listSetItems } from "../../data/question-sets.ts";
 import { errorText, nowIso, pagination } from "../../lib/db.ts";
 import { HttpError } from "../../lib/http.ts";
+import { ImageError } from "../../lib/images.ts";
 import { LIVE_SOURCE } from "../../lib/live-source.ts";
+import { mediaUrl } from "../../lib/media.ts";
 import { purgePages } from "../../lib/page-cache.ts";
 import { syncYouTube } from "../../lib/youtube.ts";
 import { refreshChatRooms } from "../../services/chat.ts";
 import { endLiveStream, LIVE_PAGES } from "../../services/live.ts";
+import { storeNoteImage } from "../../services/notes.ts";
 import { resetQuizStats } from "../../services/quiz.ts";
 import { effectiveStatus, isLiveStatus } from "../../shared/live.ts";
 import { questionAnchor, quizPath } from "../../shared/quiz.ts";
@@ -131,6 +134,29 @@ contentRoutes.post("/canli-yayinlar/:id{[0-9]+}/bitir", async (c) => {
     kind: "success",
     message: "Yayın bitirildi. Ana sayfadaki geri sayım penceresi ve yayın sayfasındaki sayaç kalktı; sohbet kapandı.",
   });
+});
+
+// Ders notu düzenleyicisinin resim yüklemesi (src/client/note-editor.ts). Resim doğrulanır, üst verisi silinir, depoya
+// yazılır ve "not kaydedilmezse silinecek" diye işaretlenir; not kaydedilince işaret kalkar (services/notes.ts).
+// Cevap JSON'dur: { key, url, width, height } ya da { error }.
+contentRoutes.post("/ders-notlari/gorsel", async (c) => {
+  requireAdmin(c);
+  const upload = (await adminForm(c)).get("gorsel");
+  if (!upload || typeof upload === "string" || upload.size === 0) {
+    return c.json({ error: "Resim dosyası gelmedi. Tekrar deneyin." }, 400);
+  }
+  try {
+    const image = await storeNoteImage(c.env, new Uint8Array(await upload.arrayBuffer()));
+    return c.json({
+      key: image.key,
+      url: mediaUrl(c.var.config, image.key),
+      width: image.width,
+      height: image.height,
+    });
+  } catch (error) {
+    if (error instanceof ImageError) return c.json({ error: error.message }, 422);
+    throw error;
+  }
 });
 
 // Kendini Dene sorusunun istatistiğini sıfırlar (şıklar ya da doğru cevap sonradan değiştiyse).

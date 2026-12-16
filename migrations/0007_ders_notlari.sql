@@ -24,7 +24,7 @@ CREATE TABLE notes (
   slug TEXT NOT NULL UNIQUE CHECK (length(slug) BETWEEN 1 AND 80 AND slug NOT GLOB '*[^a-z0-9-]*'),
   title TEXT NOT NULL CHECK (length(title) BETWEEN 1 AND 120),
   summary TEXT NOT NULL DEFAULT '',
-  body_html TEXT NOT NULL DEFAULT '' CHECK (length(body_html) <= 300000),
+  body_html TEXT NOT NULL DEFAULT '' CHECK (length(body_html) <= 100000),
   status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('published', 'draft')),
   sort_order INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),

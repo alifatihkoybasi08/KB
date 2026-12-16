@@ -4364,6 +4364,11 @@ p {
   margin: 0;
 }
 
+/* Word'deki boş satır defterde de bir çizgilik boşluktur. */
+.notebook__text p:empty {
+  height: var(--nb-line);
+}
+
 .notebook__text :is(h1, h2, h3, h4) {
   margin: var(--nb-line) 0 0;
   font-family: inherit;
