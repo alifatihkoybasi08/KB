@@ -522,6 +522,24 @@ panelden girilmiş gibidir: her biri için **İşlem kaydı**'nda bir "Kayıt ek
   - **Yayın:** `78b7c7a`, derleme `7a9a6b69` başarılı (23.00). Canlıda denendi: menüdeki bütün sayfalar ve bir soru
     sayfası açılıyor; yayından sonra ziyaretçi fotoğraflarının toplamı gerçek toplamla aynı (438.253 bayt).
   - **Canlı içerik:** değiştirilmedi.
+- **Ders notları (16 Aralık 2026 16.44, `ff52a03`, derleme `101dafea`):** depo sahibinin 10 Aralık'taki isteği. Hocanın
+  ders notları sitede spiral defter görünümünde, el yazısıyla okunur; indirme, kopyalama ve yazdırma kapalı. Hoca notu
+  panelde yazar ya da Word'den yapıştırır (**Ders notları → Notlar**, **Kategoriler**); yazılar ve "Google'da görünsün"
+  ayarı **Sayfa metinleri → Ders notları**nda. Kurallar [MIMARI.md](MIMARI.md) "Ders notları" bölümünde.
+  - **Göç `0014`** (`note_categories`, `notes` ve bir dizin) canlı veritabanına koddan önce uygulandı (16.42). Öncesinde
+    açık yayın yoktu.
+  - **Canlı içerik ve ayarlar:** değiştirilmedi. Canlıda not yok: menüde Ders Notları bağlantısı ve ana sayfadaki şerit
+    görünmez, `/ders-notlari` boş hâliyle açılır ve arama motorlarına kapalıdır. İlk not yayınlanınca üçü de kendiliğinden
+    gelir; sayfanın Google'da görünmesi varsayılan olarak açık (ayar panelden kaydedilmedi).
+  - **KVKK metni:** değişmedi; ders notları ziyaretçiden veri toplamaz.
+  - **Logonun solundaki animasyon:** menüde yedi bağlantı varken (Kendini Dene ve Ders Notları ikisi birden) masaüstünde
+    1209 piksele (imza logosuyla 1259) kadar gizlenir, menü bağlantılarının arası daraldı. Canlıda bugün altı bağlantı
+    var; görünüş değişmedi.
+  - **Yayından sonra denendi:** ana sayfa, Ders Notları, Kendini Dene ve site haritası açılıyor; menüde altı bağlantı,
+    site haritasında ders notları yok, bulunamayan not adresi 404. Masaüstü (1280) ve telefon (Pixel 7) boyutunda
+    gerçek tarayıcıda açıldı; konsol hatası yalnız Claude'un bulut ortamının engellediği istatistik adresi.
+  - **Denenmeyen:** Word'den yapıştırma yalnız Chromium'da, Word'ün panoya yazdığı örnek bir içerikle denendi. Hoca
+    gerçek bir notu Word'den (Windows ya da Mac) bir kez yapıştırıp sitede görmeli (aşağıda Sonraya kalanlar).
 - **Önizleme güncellenmedi:** aşağıda Kapanışta yapılacaklar.
 
 ## Diğer kayıtlar (gizli değil)
@@ -529,7 +547,7 @@ panelden girilmiş gibidir: her biri için **İşlem kaydı**'nda bir "Kayıt ek
 - **D1:** `kadirbasar` (`d1b4ebf9-c6a8-4a3b-b015-812781c5f735`). Göçler: 0001–0003 8 Aralık 2026'da, 0004 10 Aralık
   02.30'da, 0005 10 Aralık 15.42'de, 0006 10 Aralık 19.42'de, 0007 12 Aralık 13.00'te, 0008 12 Aralık
   21.53'te, 0009 13 Aralık 03.52'de, 0010 13 Aralık 16.51'de, 0011 13 Aralık 18.54'te, 0012 13 Aralık 22.19'da,
-  0013 13 Aralık 22.40'ta uygulandı.
+  0013 13 Aralık 22.40'ta, 0014 16 Aralık 16.42'de uygulandı.
 - **Durable Object:** `kadirbasar-production_ChatRoom` (sınıf `ChatRoom`, SQLite depolamalı, göç etiketi `v1`). Canlı
   sohbetin odaları; 9 Aralık 2026 20.46'daki yayınla kuruldu.
 - **R2:** `kadirbasar-uploads`, `kadirbasar-media`. Herkese kapalı; r2.dev adresi ve özel alan adı yok.
@@ -604,3 +622,10 @@ Depo sahibinin kararıyla (9 Aralık 2026):
     e-postası gelmeli (**Giden posta**'da "Size: yeni yorum"). Deneme bitince yorum panelden **Kalıcı olarak sil** ile
     silinir; cevapları ve dosyası da silinir. Claude'un ortamında yalnız Linux'ta Chromium var: telefon fotoğrafının
     küçültülmesi ve telefondan dosya yükleme orada denenemedi.
+  - Ders notları (16 Aralık 2026'da canlıya alındı): hoca gerçek bir notu Word'den (Windows ya da Mac) bir kez
+    yapıştırıp sitede görmeli. Canlıda kategori yok: önce **Ders notları → Kategoriler → Yeni kategori**, sonra
+    **Ders notları → Notlar → Yeni not**; Word'deki not **Notun metni** alanına yapıştırılır. Başlıklar, kalın ve
+    renkli yazılar, listeler, tablolar ve resimler gelmeli. **Not ekle** ile kaydedilir, **Sitede gör** ile defterde
+    bakılır. Taslak not sitede açılmaz; not **Yayında** olunca menüdeki Ders Notları bağlantısı ve ana sayfadaki şerit
+    de herkese görünür. Deneme bitince not ve kategorisi silinir ya da not **Taslak** yapılır. Claude'un ortamında Word
+    yok: yapıştırma yalnız Chromium'da, Word'ün panoya yazdığı örnek bir içerikle denendi.

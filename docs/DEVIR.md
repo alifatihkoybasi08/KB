@@ -272,6 +272,10 @@ canlıda TEST kayıtları açıp sildi (İşlem kaydında görünür); listeler 
   sıra: CAA, DMARC, test kapısı, KVKK cümlesi).
 - 14 Aralık: ikinci hesabın test kampanyası (748 vaka) değerlendirildi, Faz 5–8 olarak yukarıya yazıldı. Önerilen
   sıra: onaylanan dört karar, Faz 5, Faz 6, Faz 8; Faz 7 izleme ve karar. Depo sahibi "devam" deyince sırayla.
+- 16 Aralık: depo sahibi sırayı değiştirdi: önce ders notları, sonra hatalar (Faz 5, Faz 6, Faz 8, Faz 7), onaylanan
+  dört site ayarı en sonda. Her bulgu düzeltilmeden önce kodda yeniden doğrulanır; düzeltilmeyenler gerekçesiyle
+  raporlanır. Ders notları canlıya alındı (göç `0014` 16.42'de, `ff52a03`, derleme `101dafea`). Faz 5'in yedi
+  bulgusunun yedisi de bugünkü kodda doğrulandı; düzeltmeye geçildi.
 - İnceleyen hesabın raporu bir ara rapordu: ikinci dalga (nesne düzeyinde yetki envanteri, kapsam eleştirmeni, ikinci
   doğrulayıcı) sürüyordu. Son rapor gelince yeni bulgular aynı yolla değerlendirilir: kaynakta doğrula, fazla, tek tek
   teslim et.
