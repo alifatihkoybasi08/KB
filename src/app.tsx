@@ -16,6 +16,7 @@ import { canonicalPath, HttpError, problemResponse, statusTitle } from "./lib/ht
 import { pageCache } from "./lib/page-cache.ts";
 import { applySecurityHeaders } from "./lib/security-headers.ts";
 import { DEFAULT_SETTINGS } from "./lib/settings.ts";
+import { renderAdmin } from "./routes/admin/support.tsx";
 import { adminRoutes } from "./routes/admin.tsx";
 import { chatRoutes } from "./routes/chat.ts";
 import { liveRoutes } from "./routes/live.tsx";
@@ -24,6 +25,7 @@ import { publicRoutes } from "./routes/public.tsx";
 import { quizRoutes } from "./routes/quiz.tsx";
 import { siteRoutes } from "./routes/site.ts";
 import type { AppEnv } from "./types.ts";
+import { AdminErrorView } from "./views/admin/layout.tsx";
 import { ErrorPage } from "./views/public/pages.tsx";
 import { loadChrome, renderPublic } from "./views/render.tsx";
 
@@ -41,6 +43,11 @@ const ERROR_MESSAGES: Record<number, string> = {
   503: "Site kısa bir bakımda. Lütfen birkaç dakika sonra tekrar deneyin.",
 };
 
+/** Panelde, oturum açmış yöneticiye gösterilen iletiler (ötekiler ERROR_MESSAGES'tan gelir). */
+const ADMIN_ERROR_MESSAGES: Record<number, string> = {
+  404: "Bu adres panelde yok ya da açmak istediğiniz kayıt silinmiş.",
+};
+
 function wantsJson(c: Ctx): boolean {
   const path = new URL(c.req.url).pathname;
   return path.startsWith("/api/") || (c.req.header("Accept") ?? "").includes("application/json");
@@ -54,6 +61,27 @@ async function errorResponse(c: Ctx, status: number, detail?: string, headers: R
       headers,
     );
   }
+  c.set("cacheable", false);
+  const message = detail ?? ERROR_MESSAGES[status] ?? ERROR_MESSAGES[500] ?? "";
+  // Oturum açmış yönetici panelde bir hata görürse (olmayan adres, silinmiş kayıt) panelin içinde kalır: menü ve panele
+  // dönüş yolu görünür. Sunucu hatalarında (5xx) ve panel çizilemezse herkese açık hata sayfası kullanılır.
+  if (status < 500 && c.var.admin && /^\/yonetim(\/|$)/.test(new URL(c.req.url).pathname)) {
+    try {
+      const response = await renderAdmin(
+        c,
+        { title, status: status as ContentfulStatusCode, flash: null },
+        <AdminErrorView message={detail ?? ADMIN_ERROR_MESSAGES[status] ?? message} />,
+      );
+      for (const [name, value] of Object.entries({ ...headers, "Cache-Control": "no-store" })) {
+        response.headers.set(name, value);
+      }
+      return response;
+    } catch (error) {
+      console.error(
+        JSON.stringify({ msg: "admin_error_page_failed", error: String(error), requestId: c.var.requestId }),
+      );
+    }
+  }
   // Hata sayfası veritabanına bağlı olmamalı: ortak veri okunamazsa varsayılan ayarlarla çizilir.
   const chrome =
     status >= 500
@@ -64,7 +92,6 @@ async function errorResponse(c: Ctx, status: number, detail?: string, headers: R
           announcement: null,
           social: [],
         }));
-  c.set("cacheable", false);
   return renderPublic(
     c,
     chrome,
@@ -72,7 +99,7 @@ async function errorResponse(c: Ctx, status: number, detail?: string, headers: R
     <ErrorPage
       status={status}
       title={title}
-      message={detail ?? ERROR_MESSAGES[status] ?? ERROR_MESSAGES[500] ?? ""}
+      message={message}
       requestId={status >= 500 ? c.var.requestId : undefined}
     />,
     { status: status as ContentfulStatusCode, headers: { "Cache-Control": "no-store", ...headers } },

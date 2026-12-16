@@ -64,14 +64,24 @@ export function renderPlainText(source: string): string {
     .join("");
 }
 
-/** Markdown işaretlerini atarak düz metin üretir (özet, meta açıklaması, arama için). */
+/**
+ * Markdown işaretlerini atarak düz metin üretir (özet, meta açıklaması, arama için). Metin sayfayı çizen ayrıştırıcıdan
+ * çıkarılır, sayfada görünenle aynıdır: bağlantının yalnız yazısı kalır (adresinde parantez olsa da), işaret sayılmayan
+ * "*" ve "_" olduğu gibi durur ("5 * 3 * 2", "a_b_c", boşluk doldurmadaki "___"), güvensiz olduğu için bağlantıya
+ * çevrilmeyen yazı da sayfadaki gibi görünür. Çitli kod blokları (```) özete girmez.
+ */
 export function markdownToText(source: string): string {
-  return source
-    .replace(/```[\s\S]*?```/g, " ")
-    .replace(/`([^`]*)`/g, "$1")
-    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
-    .replace(/^\s{0,3}(#{1,6}|>|[-*+]|\d+[.)])\s+/gm, "")
-    .replace(/[*_~]{1,3}([^*_~]+)[*_~]{1,3}/g, "$1")
-    .replace(/\s+/g, " ")
-    .trim();
+  const parts: string[] = [];
+  for (const token of md.parse(source, {})) {
+    if (token.type === "inline") {
+      for (const child of token.children ?? []) {
+        if (child.type === "text" || child.type === "code_inline") parts.push(child.content);
+        else if (child.type === "softbreak" || child.type === "hardbreak") parts.push(" ");
+      }
+      parts.push(" ");
+    } else if (token.type === "code_block") {
+      parts.push(` ${token.content} `);
+    }
+  }
+  return parts.join("").replace(/\s+/g, " ").trim();
 }

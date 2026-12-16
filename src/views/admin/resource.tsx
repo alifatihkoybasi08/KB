@@ -577,7 +577,16 @@ function FieldInput(props: {
         />
       );
     case "clock":
-      return <TextField {...common} value={value} maxLength={8} inputmode="numeric" placeholder="34:11" />;
+      return (
+        <TextField
+          {...common}
+          value={value}
+          maxLength={8}
+          inputmode="numeric"
+          placeholder="34:11"
+          required={field.required}
+        />
+      );
     case "url":
       return (
         <TextField
@@ -598,9 +607,9 @@ function FieldInput(props: {
     case "stream":
       return <TextField {...common} type="url" value={value} required placeholder={LIVE_SOURCE.inputPlaceholder} />;
     case "date":
-      return <TextField {...common} type="date" value={value} />;
+      return <TextField {...common} type="date" value={value} required={field.required} />;
     case "datetime":
-      return <TextField {...common} type="datetime-local" value={value} />;
+      return <TextField {...common} type="datetime-local" value={value} required={field.required} />;
     case "bool":
       return (
         <CheckField name={field.name} label={field.label} checked={value === "1"} hint={field.hint} error={error} />

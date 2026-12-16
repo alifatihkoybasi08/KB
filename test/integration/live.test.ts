@@ -2,6 +2,7 @@
 // "Yayını bitir" ve dakikalık YouTube denetimi. YouTube'a hiç bağlanılmaz: dış istekler taklit edilir.
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
+import { findResource, resourceLead } from "../../src/admin/resources.ts";
 import { type AppConfig, loadConfig } from "../../src/config.ts";
 import { formatLongDateTime, fromIstanbulInput, toIstanbulDate } from "../../src/lib/format.ts";
 import { cacheKey } from "../../src/lib/page-cache.ts";
@@ -262,6 +263,19 @@ describe("panelde canlı yayınlar", () => {
     return { response: await admin.post(path, form), form };
   }
 
+  it("listenin açıklaması YouTube denetimine göre yazılır: anahtar yoksa “Yayını bitir” düğmesi anlatılır", async () => {
+    const admin = await signedInAdmin();
+    // Testlerde YOUTUBE_API_KEY boştur (canlıdaki gibi).
+    const list = (await (await admin.get("/yonetim/icerik/canli-yayinlar")).text()).replaceAll("&#39;", "'");
+    expect(list).toContain("Site YouTube'a bağlı olmadığı için yayının bittiğini kendisi öğrenemez");
+    expect(list).toContain("“Yayını bitir” düğmesine basın");
+    expect(list).not.toContain("YouTube'dan kendiliğinden öğrenilir");
+    const resource = findResource("canli-yayinlar");
+    expect(resource && resourceLead(resource, testConfig())).toContain(
+      "Yayının durumu (canlı, bitti) YouTube'dan kendiliğinden öğrenilir.",
+    );
+  });
+
   it("Türkiye saatiyle girilen yayın UTC olarak saklanır, ana sayfanın önbelleği yenilenir", async () => {
     const CACHED = { PUBLIC_CACHE_SECONDS: "120" };
     const visitor = new Browser();
@@ -307,6 +321,19 @@ describe("panelde canlı yayınlar", () => {
     const list = await (await admin.get("/yonetim/icerik/canli-yayinlar")).text();
     expect(list).toContain("Cümlede Anlam");
     expect(list).toContain("badge--planned");
+  });
+
+  it("boş başlangıç kaydedilmez: hata (500) değil, uyarı; girilenler formda kalır", async () => {
+    const admin = await signedInAdmin();
+    const page = await (await admin.get("/yonetim/icerik/canli-yayinlar/yeni")).text();
+    expect(page).toMatch(/<input[^>]*name="starts_at"[^>]*required/);
+    const { response } = await submit(admin, "/yonetim/icerik/canli-yayinlar/yeni", { ...FIELDS, starts_at: "" });
+    expect(response.status).toBe(422);
+    const html = await response.text();
+    expect(html).toContain("Bu alan zorunlu.");
+    expect(html).toContain('value="Cümlede Anlam"');
+    expect(html).toContain(`value="https://www.youtube.com/live/${SOURCE_ID}?si=paylas"`);
+    expect(await env.DB.prepare("SELECT COUNT(*) AS n FROM live_streams").first("n")).toBe(0);
   });
 
   it("geçersiz bağlantı ve 12 saatten eski başlangıç kaydedilmez; eski sekmeden kayıt çakışma verir", async () => {

@@ -48,6 +48,9 @@ Bu belge sitenin nasıl çalıştığını ve hangi kurallara göre yazıldığ�
    siteye değil `/ornek.com` adresine gider.
 4. Herkese açık sayfalar kenar önbelleğinden sunulabilir (aşağıda).
 5. Rota çalışır. Beklenmeyen hata kullanıcıya düzgün bir sayfayla döner, ayrıntısı istek kimliğiyle loglanır.
+   Panelde oturum açmış yöneticinin gördüğü 4xx hatası (olmayan adres, silinmiş kaydın adresi, reddedilen işlem)
+   panelin çerçevesinde, menüsüyle gösterilir; oturum yoksa, hata 5xx ise ya da panel çizilemezse sitenin herkese açık
+   hata sayfası kullanılır (o sayfa veritabanına bağlı değildir).
 6. Her yanıta güvenlik başlıkları eklenir (CSP, HSTS, `X-Content-Type-Options`, `Referrer-Policy`,
    `Permissions-Policy`, çerçeveleme yasağı).
 
@@ -852,7 +855,13 @@ stillerde sabit renk yoktur.
   bir kaydın şifreli alanı başka bir kayda kopyalanırsa çözülmez.
 - **Girdi:** Her form alanı sunucuda doğrulanır (uzunluk, biçim, izinli değerler). Markdown ham HTML'e izin
   vermeden işlenir; tehlikeli bağlantı türleri (`javascript:`, `data:` vb.) reddedilir, dış bağlantılar yeni
-  sekmede `noopener noreferrer` ile açılır.
+  sekmede `noopener noreferrer` ile açılır. Özet, sayfa açıklaması ve arama metni (`markdownToText`) aynı ayrıştırıcıdan
+  çıkarılır: sayfada görünen yazının aynısıdır (işaret sayılmayan `*` ve `_`, boşluk doldurmadaki `___` korunur).
+  Videonun başlangıç zamanı ve süresi en çok 99:59:59'dur (`parseClock`); başlangıç, süresi girilmiş videonun içinde
+  olmalıdır.
+- **Arama:** Sitede ve paneldeki aramalar `LIKE` ile yapılır. D1'de bir `LIKE` deseni en çok 50 bayttır;
+  `likePattern` (`src/lib/db.ts`) aranan sözcüğü kaçış karakterleriyle birlikte bu sınıra sığacak biçimde kısaltır
+  (Türkçe harf 2 bayt). Kısalan desen uzun sözcüğü içeren kaydı yine bulur.
 - **Gövde boyutu:** Formlar ve JSON istekleri sınırlı okunur (`readBounded`, `src/lib/forms.ts`). Content-Length
   bildirildiyse ona bakılır; bildirilmediyse (parçalı gönderim) baytlar okunurken sayılır, sınır aşılınca okuma durur
   ve 413 döner. Sınırı aşan gövde hiçbir zaman bütünüyle belleğe alınmaz. Panelin sınırı 32 MB'tır (`ADMIN_BODY_LIMIT`);

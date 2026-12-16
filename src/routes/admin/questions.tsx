@@ -203,7 +203,9 @@ questionRoutes.post("/:id{[0-9]+}", async (c) => {
   };
   if (action !== "sil" && action !== "spam" && action !== "kaldir") {
     const videoStart = draft.videoStart ? parseClock(draft.videoStart) : null;
-    if (draft.videoStart && videoStart === null) errors.video_start = "Zamanı dk:sn biçiminde yazın (örneğin 12:30).";
+    if (draft.videoStart && videoStart === null) {
+      errors.video_start = "Zamanı dk:sn ya da sa:dk:sn biçiminde yazın (örneğin 12:30 ya da 1:02:03).";
+    }
     edits = {
       publicBody: draft.publicBody,
       nickname: draft.nickname,

@@ -1,5 +1,7 @@
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
+import { RESOURCES } from "../../src/admin/resources.ts";
+import { PAGE_FORMS } from "../../src/admin/settings-forms.ts";
 import { createFormStamp } from "../../src/lib/csrf.ts";
 import { DEFAULT_SETTINGS } from "../../src/lib/settings.ts";
 import { ADMIN_BODY_LIMIT } from "../../src/routes/admin/support.tsx";
@@ -270,6 +272,66 @@ describe("soruların cevaplanması", () => {
     const entities = await env.DB.prepare("SELECT DISTINCT entity FROM audit_log ORDER BY entity").all();
     expect(entities.results).toEqual([{ entity: "admins" }, { entity: "questions" }]);
   });
+
+  it("videolu anlatımın başlangıcı en çok 99:59:59 olur, videonun süresini aşamaz; kaydedilen değer yeniden kaydedilir", async () => {
+    const question = await env.DB.prepare(
+      `INSERT INTO questions (status, body, tracking_hash, idempotency_key, consent_version)
+       VALUES ('pending', 'Hocam, paragrafta ana düşünce nasıl bulunur?', ?, 'baslangic-sorusu', '2026-12-08') RETURNING id`,
+    )
+      .bind("c".repeat(64))
+      .first<{ id: number }>();
+    const id = question?.id ?? 0;
+    const video = await env.DB.prepare(
+      "INSERT INTO videos (youtube_id, slug, title, duration_seconds) VALUES ('abcdefghijk', 'ana-dusunce', 'Ana düşünce', 2051) RETURNING id",
+    ).first<{ id: number }>();
+    const admin = await signedInAdmin();
+    const save = async (start: string) => {
+      const page = await (await admin.get(`/yonetim/sorular/${id}`)).text();
+      const form = new FormData();
+      form.set("_csrf", hiddenValue(page, "_csrf"));
+      form.set("surum", hiddenValue(page, "surum"));
+      form.set("islem", "kaydet");
+      form.set("public_body", "Hocam, paragrafta ana düşünce nasıl bulunur?");
+      form.set("video_id", String(video?.id ?? 0));
+      form.set("video_start", start);
+      return admin.post(`/yonetim/sorular/${id}`, form);
+    };
+    const stored = async () =>
+      (
+        await env.DB.prepare("SELECT answer_video_start AS start FROM questions WHERE id = ?")
+          .bind(id)
+          .first<{ start: number | null }>()
+      )?.start;
+
+    // Düz sayı da saniye olarak geçer; çok büyük sayı kaydedilmez (eskiden 99.999.999 saniye yazılıyordu).
+    for (const start of ["99999999", "99999999999999999999", "100:00:00"]) {
+      const response = await save(start);
+      expect(response.status, start).toBe(422);
+      expect(await response.text(), start).toContain("Zamanı dk:sn ya da sa:dk:sn biçiminde yazın");
+      expect(await stored(), start).toBeNull();
+    }
+    // Video 34:11 sürer: başlangıç videonun içinde olmalı.
+    const late = await save("34:11");
+    expect(late.status).toBe(422);
+    expect(await late.text()).toContain("Başlangıç, videonun süresinden (34:11) önce olmalı.");
+    expect(await stored()).toBeNull();
+
+    expect((await save("750")).status).toBe(303);
+    expect(await stored()).toBe(750);
+    // Kaydedilen değer formda dk:sn biçiminde görünür ve aynı form değişmeden yeniden kaydedilir.
+    const page = await (await admin.get(`/yonetim/sorular/${id}`)).text();
+    expect(page).toMatch(/name="video_start"[^>]*value="12:30"/);
+    expect((await save("12:30")).status).toBe(303);
+    expect(await stored()).toBe(750);
+
+    // Süresi girilmemiş videoda yalnız biçim denetlenir.
+    await env.DB.prepare("UPDATE videos SET duration_seconds = NULL WHERE id = ?")
+      .bind(video?.id ?? 0)
+      .run();
+    expect((await save("99:59:59")).status).toBe(303);
+    expect(await stored()).toBe(359_999);
+    expect(await (await admin.get(`/yonetim/sorular/${id}`)).text()).toMatch(/name="video_start"[^>]*value="99:59:59"/);
+  });
 });
 
 describe("içerik düzenleme", () => {
@@ -471,5 +533,123 @@ describe("öğrenci e-postaları kapalıyken (STUDENT_EMAIL=off)", () => {
       "SELECT COUNT(*) AS n FROM email_outbox WHERE kind = 'question_answered'",
     ).first<{ n: number }>();
     expect(studentMails?.n).toBe(0);
+  });
+});
+
+/** Sayfadaki kimlik sorunları: yinelenen kimlik, var olmayan kimliği gösteren etiket, açıklama ya da sayfa içi bağlantı. */
+function idProblems(html: string): string[] {
+  const ids = [...html.matchAll(/\sid="([^"]*)"/g)].map((match) => match[1] ?? "");
+  const known = new Set(ids);
+  const problems = [...new Set(ids.filter((id, index) => ids.indexOf(id) !== index))].map((id) => `yinelenen: ${id}`);
+  for (const [, target] of html.matchAll(/<label[^>]*\sfor="([^"]*)"/g)) {
+    if (!known.has(target ?? "")) problems.push(`etiketin kutusu yok: ${target}`);
+  }
+  for (const [, list] of html.matchAll(/aria-describedby="([^"]*)"/g)) {
+    for (const target of (list ?? "").split(/\s+/)) {
+      if (!known.has(target)) problems.push(`açıklama yok: ${target}`);
+    }
+  }
+  for (const [, target] of html.matchAll(/href="#([^"]+)"/g)) {
+    if (!known.has(target ?? "")) problems.push(`bağlantının hedefi yok: #${target}`);
+  }
+  return problems;
+}
+
+describe("paneldeki hata sayfaları", () => {
+  it("olmayan adres ve silinmiş kayıt panelin içinde açılır; oturumsuz istek girişe gider", async () => {
+    const admin = await signedInAdmin();
+    const missing = "Bu adres panelde yok ya da açmak istediğiniz kayıt silinmiş.";
+    for (const [path, message] of [
+      ["/yonetim/konular", missing],
+      ["/yonetim/icerik/yok", missing],
+      ["/yonetim/sorular/999999", "Soru bulunamadı; silinmiş olabilir."],
+      ["/yonetim/yorumlar/999999", "Yorum bulunamadı; silinmiş olabilir."],
+      ["/yonetim/icerik/kitaplar/999999", "Kayıt bulunamadı; silinmiş olabilir."],
+    ] as const) {
+      const response = await admin.get(path);
+      expect(response.status, path).toBe(404);
+      expect(response.headers.get("Cache-Control"), path).toBe("no-store");
+      expect(response.headers.get("X-Robots-Tag"), path).toContain("noindex");
+      const html = await response.text();
+      expect(html, path).toContain('<nav class="sidebar" id="yan-menu" aria-label="Yönetim menüsü">');
+      expect(html, path).toContain(message);
+      expect(html, path).toContain('<a href="/yonetim">Panelin ana sayfasına</a>');
+      // Sitenin herkese açık başlığı ve "Bana yazın" düğmesi yok.
+      expect(html, path).not.toContain("site-header");
+      expect(html, path).not.toContain("Bana yazın");
+    }
+    // Panelde bir işlem reddedilince ileti de panelde görünür.
+    const form = new FormData();
+    form.set("islem", "sil");
+    const page = await (await admin.get("/yonetim/hesap")).text();
+    form.set("_csrf", `${hiddenValue(page, "_csrf")}x`);
+    const rejected = await admin.post("/yonetim/sorular/1", form);
+    expect(rejected.status).toBe(403);
+    const rejectedHtml = await rejected.text();
+    expect(rejectedHtml).toContain("Güvenlik belirteci geçersiz.");
+    expect(rejectedHtml).toContain('aria-label="Yönetim menüsü"');
+
+    // Oturum yokken panel çizilmez: girişe yönlendirilir; sitenin olmayan sayfası sitenin 404'üdür.
+    const visitor = new Browser();
+    const anonymous = await visitor.get("/yonetim/konular");
+    expect(anonymous.status).toBe(303);
+    expect(anonymous.headers.get("Location")).toBe("/yonetim/giris");
+    const publicMissing = await admin.get("/olmayan-sayfa");
+    expect(publicMissing.status).toBe(404);
+    const publicHtml = await publicMissing.text();
+    expect(publicHtml).toContain("site-header");
+    expect(publicHtml).not.toContain("Yönetim menüsü");
+  });
+});
+
+describe("panel sayfalarında kimlikler", () => {
+  it("Ayarlar sayfasında her etiket kendi formunun kutusunu gösterir", async () => {
+    const admin = await signedInAdmin();
+    const page = await (await admin.get("/yonetim/ayarlar")).text();
+    expect(idProblems(page)).toEqual([]);
+    // Üç formda da "open" alanı var: her etiketin kutusu kendi formunun içinde durur.
+    for (const slug of ["sorular", "yorumlar", "iletisim-formu"]) {
+      const start = page.indexOf(`id="form-${slug}"`);
+      const form = page.slice(start, page.indexOf("</form>", start));
+      expect(form, slug).toMatch(new RegExp(`<label[^>]*for="alan-${slug}-open"`));
+      expect(form, slug).toMatch(new RegExp(`<input[^>]*id="alan-${slug}-open"[^>]*name="open"`));
+    }
+  });
+
+  it("Ayarlar'da kaydedilmeyen formun hata bağlantısı kendi kutusuna gider", async () => {
+    const admin = await signedInAdmin();
+    const page = await (await admin.get("/yonetim/ayarlar")).text();
+    const start = page.indexOf('id="form-sorular"');
+    const form = new FormData();
+    form.set("_csrf", hiddenValue(page, "_csrf"));
+    form.set("surum", /name="surum" value="([^"]*)"/.exec(page.slice(start))?.[1] ?? "");
+    form.set("open", "1");
+    form.set("perDevicePerDay", "0");
+    form.set("perIpPerDay", "40");
+    const saved = await admin.post("/yonetim/ayarlar/sorular", form);
+    expect(saved.status).toBe(422);
+    const html = await saved.text();
+    expect(html).toMatch(/<a href="#alan-sorular-perDevicePerDay">[^<]+<\/a>/);
+    expect(html).toMatch(/<input[^>]*id="alan-sorular-perDevicePerDay"[^>]*name="perDevicePerDay"/);
+    expect(idProblems(html)).toEqual([]);
+  });
+
+  it("menüdeki panel sayfalarında ve tek formlu sayfalarda kimlik sorunu yok", async () => {
+    const admin = await signedInAdmin();
+    const home = await (await admin.get("/yonetim")).text();
+    const paths = new Set(["/yonetim", "/yonetim/sayfalar"]);
+    for (const [, path] of home.matchAll(/href="(\/yonetim\/[^"#?]*)"/g)) paths.add(path ?? "");
+    for (const form of PAGE_FORMS) paths.add(`/yonetim/sayfalar/${form.slug}`);
+    for (const resource of RESOURCES) paths.add(`/yonetim/icerik/${resource.key}/yeni`);
+    let checked = 0;
+    for (const path of paths) {
+      const response = await admin.get(path);
+      if (response.status !== 200) continue;
+      expect(idProblems(await response.text()), path).toEqual([]);
+      checked += 1;
+    }
+    expect(checked).toBeGreaterThan(50);
+    // Tek formlu sayfalarda kimliklere ön ek gelmez (bağlantılar ve testler bu adları kullanır).
+    expect(await (await admin.get("/yonetim/sayfalar/canli-soru")).text()).toContain('id="alan-choicesInChat"');
   });
 });

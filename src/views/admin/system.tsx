@@ -16,7 +16,15 @@ import { formatDateTime, formatShortDateTime } from "../../lib/format.ts";
 import { mediaUrl } from "../../lib/media.ts";
 import { excerpt } from "../../shared/text.ts";
 import { DEFAULT_THEME_ID, THEME_PREVIEW_PARAM, THEMES, type ThemeColors } from "../../shared/themes.ts";
-import { CheckField, ExternalLabel, Markdown, SelectField, TextAreaField, TextField } from "../public/components.tsx";
+import {
+  CheckField,
+  ExternalLabel,
+  fieldId,
+  Markdown,
+  SelectField,
+  TextAreaField,
+  TextField,
+} from "../public/components.tsx";
 import { AdminPagination, CsrfField, EmptyRow, StatusBadge } from "./layout.tsx";
 
 // ---------------------------------------------------------------------------------------------------
@@ -372,13 +380,19 @@ function ThemeSketch(props: { colors: ThemeColors }) {
   );
 }
 
-function ThemePicker(props: { field: SettingField; value: string; error?: string | undefined }) {
+function ThemePicker(props: {
+  field: SettingField;
+  value: string;
+  error?: string | undefined;
+  idPrefix?: string | undefined;
+}) {
   const { field } = props;
-  const hintId = `alan-${field.name}-aciklama`;
+  const id = fieldId(field.name, props.idPrefix);
+  const hintId = `${id}-aciklama`;
   return (
     <fieldset
       class="field-group field--full theme-picker"
-      id={`alan-${field.name}`}
+      id={id}
       aria-describedby={field.hint ? hintId : undefined}
       aria-invalid={props.error ? "true" : undefined}
     >
@@ -435,6 +449,8 @@ function SettingInput(props: {
   error?: string | undefined;
   options?: SettingOption[];
   paired: boolean;
+  /** Bkz. FieldBase.idPrefix: ayarlar sayfasında formun adı. */
+  idPrefix?: string | undefined;
 }) {
   const { field } = props;
   const common = {
@@ -444,6 +460,7 @@ function SettingInput(props: {
     error: props.error,
     full: field.full,
     paired: props.paired,
+    idPrefix: props.idPrefix,
   };
   switch (field.kind) {
     case "text":
@@ -492,10 +509,11 @@ function SettingInput(props: {
           checked={props.value === "1"}
           hint={field.hint}
           error={props.error}
+          idPrefix={props.idPrefix}
         />
       );
     case "theme":
-      return <ThemePicker field={field} value={props.value} error={props.error} />;
+      return <ThemePicker field={field} value={props.value} error={props.error} idPrefix={props.idPrefix} />;
     case "select":
       return (
         <SelectField
@@ -506,7 +524,7 @@ function SettingInput(props: {
       );
     case "image": {
       const src = props.value ? mediaUrl(props.config, props.value) : null;
-      const id = `alan-${field.name}`;
+      const id = fieldId(field.name, props.idPrefix);
       return (
         <div class="field field--full">
           <span class="field__label">{field.label}</span>
@@ -546,7 +564,7 @@ function SettingInput(props: {
     case "animation": {
       // Yüklenmiş bir animasyon yoksa sitenin kendi animasyonu (src/assets/maskot.webp) gösterilir.
       const uploaded = props.value ? mediaUrl(props.config, props.value) : null;
-      const id = `alan-${field.name}`;
+      const id = fieldId(field.name, props.idPrefix);
       return (
         <div class="field field--full">
           <span class="field__label">{field.label}</span>
@@ -596,7 +614,10 @@ export function SettingsFormView(props: {
   version: string;
   updatedBy: string;
   updatedAt: string;
-  /** Birden çok formun aynı sayfada olduğu ayarlar ekranında başlık gösterilir. */
+  /**
+   * Birden çok formun aynı sayfada olduğu ayarlar ekranında başlık gösterilir. Orada birkaç formda aynı adlı alan
+   * olduğu için (ör. "open") alan kimliklerine formun adı eklenir: etiket kendi formunun kutusunu bulur.
+   */
   showTitle?: boolean;
   /** Seçim alanlarının seçenekleri (alan adı -> seçenekler). */
   options?: SettingOptions;
@@ -606,6 +627,7 @@ export function SettingsFormView(props: {
   const labels = new Map(form.fields.map((field) => [field.name, field.label]));
   const errorEntries = Object.entries(props.errors);
   const paired = pairedFields(form.fields);
+  const idPrefix = props.showTitle ? form.slug : undefined;
   return (
     <form
       class="form"
@@ -622,7 +644,13 @@ export function SettingsFormView(props: {
           <strong>Kaydedilmedi.</strong>
           <ul class="list-plain">
             {errorEntries.map(([name, message]) => (
-              <li>{labels.get(name) ? <a href={`#alan-${name}`}>{`${labels.get(name)}: ${message}`}</a> : message}</li>
+              <li>
+                {labels.get(name) ? (
+                  <a href={`#${fieldId(name, idPrefix)}`}>{`${labels.get(name)}: ${message}`}</a>
+                ) : (
+                  message
+                )}
+              </li>
             ))}
           </ul>
         </div>
@@ -643,6 +671,7 @@ export function SettingsFormView(props: {
               error={props.errors[field.name]}
               options={props.options?.[field.name]}
               paired={paired.has(field.name)}
+              idPrefix={idPrefix}
             />
           ))}
         </div>

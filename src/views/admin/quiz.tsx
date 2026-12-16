@@ -6,6 +6,7 @@ import {
   filledOptions,
   isQuizLetter,
   OPTION_COLUMNS,
+  parseAccepted,
   QUIZ_LETTERS,
   type QuizCountsRow,
   quizNumber,
@@ -45,7 +46,7 @@ export function QuizStatsSection(props: {
         <dt>Doğru cevap oranı</dt>
         <dd>
           {summary.correctRate === null
-            ? row.kind === "text"
+            ? row.kind === "text" && parseAccepted(String(row.accepted ?? "")).length === 0
               ? "Kabul edilen cevap girilmediği için hesaplanmıyor."
               : "Henüz cevap yok."
             : `%${summary.correctRate}`}

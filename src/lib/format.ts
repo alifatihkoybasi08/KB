@@ -97,11 +97,20 @@ export function isoDuration(seconds: number | null | undefined): string | undefi
   return `PT${h ? `${h}H` : ""}${m ? `${m}M` : ""}${s ? `${s}S` : ""}`;
 }
 
-/** "12:30" veya "1:02:03" -> saniye; geçersizse null. */
+/**
+ * parseClock'un kabul ettiği en uzun süre: 99:59:59. Saat en çok iki hanedir; formatClock'un bu sınıra kadar yazdığı
+ * her değer parseClock'tan yeniden geçer (kaydedilen zaman, form açılınca yeniden kaydedilebilmeli).
+ */
+export const CLOCK_MAX_SECONDS = 99 * 3600 + 59 * 60 + 59;
+
+/** "12:30", "1:02:03" ya da düz saniye ("90") -> saniye; geçersizse ya da 99:59:59'dan uzunsa null. */
 export function parseClock(value: string): number | null {
   const trimmed = value.trim();
   if (!trimmed) return null;
-  if (/^\d+$/.test(trimmed)) return Number(trimmed);
+  if (/^\d+$/.test(trimmed)) {
+    const seconds = Number(trimmed);
+    return seconds <= CLOCK_MAX_SECONDS ? seconds : null;
+  }
   const match = /^(?:(\d{1,2}):)?(\d{1,2}):(\d{2})$/.exec(trimmed);
   if (!match) return null;
   const [, h, m, s] = match;

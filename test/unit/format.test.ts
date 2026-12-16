@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  CLOCK_MAX_SECONDS,
   formatClock,
   formatDuration,
   fromIstanbulDate,
@@ -31,6 +32,19 @@ describe("biçimlendirme", () => {
     expect(parseClock("1:60")).toBeNull();
     expect(parseClock("abc")).toBeNull();
     expect(parseClock("")).toBeNull();
+  });
+
+  it("başlangıç zamanı en çok 99:59:59 olur; yazılan her değer yeniden okunur", () => {
+    expect(CLOCK_MAX_SECONDS).toBe(359_999);
+    expect(parseClock("99:59:59")).toBe(CLOCK_MAX_SECONDS);
+    expect(parseClock(String(CLOCK_MAX_SECONDS))).toBe(CLOCK_MAX_SECONDS);
+    expect(parseClock(String(CLOCK_MAX_SECONDS + 1))).toBeNull();
+    expect(parseClock("99999999")).toBeNull();
+    expect(parseClock("99999999999999999999")).toBeNull();
+    expect(parseClock("100:00:00")).toBeNull();
+    for (const seconds of [1, 59, 60, 750, 3599, 3600, 3723, 86_399, 86_400, CLOCK_MAX_SECONDS]) {
+      expect(parseClock(formatClock(seconds)), String(seconds)).toBe(seconds);
+    }
   });
 
   it("e-posta adresini maskeler", () => {

@@ -74,7 +74,7 @@ Sorunun üzerine tıklayın. Ekranın solunda (telefonda üstte) öğrencinin **
 4. **Cevap:** Çözümünüzü yazın. Kalın, italik, madde işareti kullanabilirsiniz (bkz. 18. bölüm, “Yazı biçimlendirme”).
 5. **Çözüm fotoğrafları:** Kâğıda yazdığınız çözümün fotoğrafını ekleyebilirsiniz (en çok 3).
 6. **Cevap dosyası (video ya da ses kaydı):** Soruyu video ya da ses kaydıyla da cevaplayabilirsiniz. **Ses ya da video ekle** düğmesine basın; açılan seçeneklerden cihazınızdaki bir dosyayı seçin ya da kamerayla, mikrofonla orada kaydedin. Bir soruya bir dosya eklenir; dosya en çok 10 dakika olabilir. Yükleme bitince “Video yüklendi.” ya da “Ses kaydı yüklendi.” yazar ve dosya formda oynar. Ayrıntılar aşağıda, “Cevap dosyası eklemek” bölümünde.
-7. **Videolu anlatım:** Bu soruyu YouTube kanalınızdaki bir videoda çözdüyseniz videoyu listeden seçin ve isterseniz başlangıç dakikasını yazın (örnek: 12:30). Video öğrenciye o dakikadan başlar.
+7. **Videolu anlatım:** Bu soruyu YouTube kanalınızdaki bir videoda çözdüyseniz videoyu listeden seçin ve isterseniz başlangıç dakikasını yazın (örnek: 12:30, bir saatten uzun videoda 1:02:03). Video öğrenciye o dakikadan başlar. Videonun kaydında süresi yazılıysa başlangıç bu süreden önce olmalıdır.
 8. **Öğrenci fotoğrafları:** Öğrencinin sorusunun yanındaki her fotoğrafın altında **Yayında göster** kutusu vardır. Sorunun anlaşılması için gerekli fotoğrafları işaretleyin. İşaretlemediğiniz fotoğraflar sitede görünmez; yalnız siz ve soran öğrenci görür.
 
 Sonra aşağıdaki düğmelerden birine basın:

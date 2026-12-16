@@ -536,10 +536,20 @@ interface FieldBase {
   full?: boolean | undefined;
   /** Panelde yan yana duran iki basit alandan biri: kutular aynı çizgiye oturur (src/admin/form-layout.ts). */
   paired?: boolean | undefined;
+  /** Aynı sayfada aynı adlı alanlar varsa kimliğin ön eki (ayarlar sayfasında formun adı); bkz. fieldId. */
+  idPrefix?: string | undefined;
 }
 
-function fieldIds(name: string, hint?: string, error?: string) {
-  const id = `alan-${name}`;
+/**
+ * Alanın kimliği: "alan-<ad>". Bir sayfada aynı adlı alanlı birden çok form varsa (panelin Ayarlar sayfası) formun adı
+ * araya girer: "alan-<form>-<ad>". Aksi hâlde bir etikete tıklamak başka formun kutusunu değiştirir.
+ */
+export function fieldId(name: string, prefix?: string): string {
+  return prefix ? `alan-${prefix}-${name}` : `alan-${name}`;
+}
+
+function fieldIds(name: string, hint?: string, error?: string, prefix?: string) {
+  const id = fieldId(name, prefix);
   const hintId = hint ? `${id}-ipucu` : undefined;
   const errorId = error ? `${id}-hata` : undefined;
   const describedBy = [errorId, hintId].filter(Boolean).join(" ") || undefined;
@@ -598,7 +608,7 @@ export function TextField(
     data?: Record<string, string>;
   },
 ) {
-  const ids = fieldIds(props.name, props.hint, props.error);
+  const ids = fieldIds(props.name, props.hint, props.error, props.idPrefix);
   return (
     <FieldFrame {...props} ids={ids}>
       <input
@@ -635,7 +645,7 @@ export function TextAreaField(
     inputClass?: string;
   },
 ) {
-  const ids = fieldIds(props.name, props.hint, props.error);
+  const ids = fieldIds(props.name, props.hint, props.error, props.idPrefix);
   return (
     <FieldFrame {...props} ids={ids}>
       <textarea
@@ -664,7 +674,7 @@ export function SelectField(
     placeholder?: string;
   },
 ) {
-  const ids = fieldIds(props.name, props.hint, props.error);
+  const ids = fieldIds(props.name, props.hint, props.error, props.idPrefix);
   return (
     <FieldFrame {...props} ids={ids}>
       <select
@@ -694,8 +704,10 @@ export function CheckField(props: {
   /** Kutunun altında, etiketin hizasında görünen açıklama. */
   hint?: string | undefined;
   error?: string | undefined;
+  /** Bkz. FieldBase.idPrefix. */
+  idPrefix?: string | undefined;
 }) {
-  const { id, hintId, errorId, describedBy } = fieldIds(props.name, props.hint, props.error);
+  const { id, hintId, errorId, describedBy } = fieldIds(props.name, props.hint, props.error, props.idPrefix);
   return (
     <div class="field field--full">
       <label class="check" for={id}>

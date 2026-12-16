@@ -1535,6 +1535,23 @@ describe("Kendini Dene paneli", () => {
     expect(categories).toContain('<th scope="col">Soru</th>');
   });
 
+  it("yazarak cevaplanan soruda doğru oranı: cevap yoksa 'Henüz cevap yok', kabul edilen cevap yoksa hesaplanmaz", async () => {
+    const categoryId = await insertCategory();
+    const graded = await textQuestion(categoryId);
+    const ungraded = await textQuestion(categoryId, { accepted: "", explanation_md: "Açık uçlu: kendi cümlenle yaz." });
+    const admin = await signedInAdmin();
+    const rate = async (id: number) =>
+      /<dt>Doğru cevap oranı<\/dt><dd>([^<]*)<\/dd>/.exec(
+        await (await admin.get(`/yonetim/icerik/kendini-dene/${id}`)).text(),
+      )?.[1];
+    expect(await rate(graded)).toBe("Henüz cevap yok.");
+    expect(await rate(ungraded)).toBe("Kabul edilen cevap girilmediği için hesaplanmıyor.");
+    await answerJson(new Browser("203.0.113.7"), graded, { cevap: "birkaç" });
+    await answerJson(new Browser("203.0.113.8"), ungraded, { cevap: "Bir cümle." });
+    expect(await rate(graded)).toBe("%100");
+    expect(await rate(ungraded)).toBe("Kabul edilen cevap girilmediği için hesaplanmıyor.");
+  });
+
   it("sorunun istatistiği panelde görünür ve sıfırlanır; sonra gelen cevaplar yeniden sayılır", async () => {
     const categoryId = await insertCategory();
     const id = await insertQuestion(categoryId);

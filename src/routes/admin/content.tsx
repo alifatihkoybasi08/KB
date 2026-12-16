@@ -12,6 +12,7 @@ import {
   loadUsage,
   parseForm,
   type ResourceDef,
+  resourceLead,
   rowLabel,
   rowToValues,
   saveResource,
@@ -217,7 +218,7 @@ contentRoutes.get("/:resource", async (c) => {
   );
   return renderAdmin(
     c,
-    { title: resource.title, lead: resource.lead, actions },
+    { title: resource.title, lead: resourceLead(resource, c.var.config), actions },
     <ResourceListView
       config={c.var.config}
       resource={resource}

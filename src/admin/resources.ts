@@ -12,6 +12,7 @@
 //   * Görseller önce R2'ye yazılır; veritabanı yazımı başarısız olursa yeni görsel silinir, başarılı
 //     olursa eskisi (başka kayıt kullanmıyorsa) silinir. Böylece sahipsiz dosya ya da kırık görsel kalmaz.
 import type { Bindings } from "../bindings.ts";
+import type { AppConfig } from "../config.ts";
 import { randomBytes, toHex } from "../lib/crypto.ts";
 import { errorText, likePattern, nowIso } from "../lib/db.ts";
 import {
@@ -133,7 +134,8 @@ export interface ResourceDef {
   table: string;
   title: string;
   singular: string;
-  lead?: string;
+  /** Listenin üstündeki açıklama; ayara bağlıysa (ör. YouTube denetimi) yapılandırmadan üretilir (resourceLead). */
+  lead?: string | ((config: AppConfig) => string);
   fields: FieldDef[];
   /** Listede gösterilen sütunlar (alan adları). İlki kayda bağlantı olur ve kaydın adıdır. */
   listFields: string[];
@@ -624,7 +626,12 @@ export const RESOURCES: ResourceDef[] = [
     table: "live_streams",
     title: "Canlı yayınlar",
     singular: "Canlı yayın",
-    lead: "Planladığınız canlı yayınlar. Ana sayfada en yakın yayının geri sayımı çıkar; yayın sitedeki yayın sayfasından izlenir. Yayının durumu (canlı, bitti) YouTube'dan kendiliğinden öğrenilir.",
+    lead: (config) =>
+      `Planladığınız canlı yayınlar. Ana sayfada en yakın yayının geri sayımı çıkar; yayın sitedeki yayın sayfasından izlenir. ${
+        LIVE_SOURCE.canCheck(config)
+          ? "Yayının durumu (canlı, bitti) YouTube'dan kendiliğinden öğrenilir."
+          : "Site YouTube'a bağlı olmadığı için yayının bittiğini kendisi öğrenemez: yayın bitince yayını açıp “Yayını bitir” düğmesine basın; basılmazsa yayın, başlangıcından 12 saat sonra kendiliğinden biter."
+      }`,
     orderBy: "status = 'ended', CASE WHEN status = 'ended' THEN '' ELSE starts_at END, starts_at DESC, id DESC",
     perPage: 50,
     searchColumns: ["title"],
@@ -1266,6 +1273,11 @@ export const RESOURCES: ResourceDef[] = [
   },
 ];
 
+/** Listenin üstündeki açıklama (bkz. ResourceDef.lead). */
+export function resourceLead(resource: ResourceDef, config: AppConfig): string | undefined {
+  return typeof resource.lead === "function" ? resource.lead(config) : resource.lead;
+}
+
 export function findResource(key: string): ResourceDef | undefined {
   return RESOURCES.find((resource) => resource.key === key);
 }
@@ -1558,7 +1570,9 @@ export function parseForm(
       case "clock": {
         values[field.name] = raw;
         const seconds = raw ? parseClock(raw) : null;
-        if (raw && seconds === null) fail("Süreyi 34:11 ya da 1:02:03 biçiminde yazın.");
+        if (!raw) {
+          if (field.required) fail("Bu alan zorunlu.");
+        } else if (seconds === null) fail("Süreyi 34:11 ya da 1:02:03 biçiminde yazın.");
         parsed.columns[field.name] = seconds;
         break;
       }
@@ -1616,14 +1630,18 @@ export function parseForm(
       case "date": {
         values[field.name] = raw;
         const iso = raw ? fromIstanbulDate(raw) : null;
-        if (raw && !iso) fail("Geçerli bir tarih seçin.");
+        if (!raw) {
+          if (field.required) fail("Bu alan zorunlu.");
+        } else if (!iso) fail("Geçerli bir tarih seçin.");
         parsed.columns[field.name] = iso;
         break;
       }
       case "datetime": {
         values[field.name] = raw;
         const iso = raw ? fromIstanbulInput(raw) : null;
-        if (raw && !iso) fail("Geçerli bir tarih ve saat seçin.");
+        if (!raw) {
+          if (field.required) fail("Bu alan zorunlu.");
+        } else if (!iso) fail("Geçerli bir tarih ve saat seçin.");
         parsed.columns[field.name] = iso;
         break;
       }

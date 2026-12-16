@@ -16,7 +16,9 @@ Türkçe öğretmeni Kadir Başar'ın kişisel sitesi. ALES ve DGS'ye hazırlana
   hocanın onayıyla yayınlanır, yazan kişi takip bağlantısından izler. Hoca yorumlara yazıyla ve bir dosyayla cevap
   verir.
 - **Canlı yayın:** hoca YouTube'da "Liste dışı" açtığı yayını panelden planlar; ana sayfada geri sayım penceresi
-  açılır, öğrenciler yayını sitede izler. Yayının başladığı ve bittiği YouTube'dan kendiliğinden öğrenilir.
+  açılır, öğrenciler yayını sitede izler. YouTube anahtarı (`YOUTUBE_API_KEY`) girildiyse yayının başladığı ve
+  bittiği YouTube'dan kendiliğinden öğrenilir; girilmediyse hoca yayını panelden bitirir (bitirilmezse başlangıcından
+  12 saat sonra kendiliğinden biter).
   Yayın sayfasında site içi sohbet vardır: öğrenciler takma adla katılır; sohbet kapalı, yalnız yönetici, yönetici
   onaylı ya da herkese açık olur ve panelden canlı yönetilir. Hoca yayın sırasında şıklı ya da açık uçlu soru
   sorar: öğrenciler sohbet penceresindeki karttan cevaplar, şıklı sorunun sonucu saniyede bir güncellenir, soru

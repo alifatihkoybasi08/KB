@@ -229,6 +229,21 @@ export function EmptyRow(props: { children?: Child }) {
   return <div class="empty">{props.children}</div>;
 }
 
+/**
+ * Panelde açılamayan sayfa (olmayan adres, silinmiş kayıt, reddedilen işlem): yönetici sitenin herkese açık hata
+ * sayfasına düşmez, menüsüyle panelde kalır (src/app.tsx, errorResponse).
+ */
+export function AdminErrorView(props: { message: string }) {
+  return (
+    <div class="empty">
+      <p>{props.message}</p>
+      <p>
+        <a href="/yonetim">Panelin ana sayfasına</a> dönebilir ya da menüden devam edebilirsiniz.
+      </p>
+    </div>
+  );
+}
+
 export function AdminPagination(props: { page: number; totalPages: number; href: (page: number) => string }) {
   if (props.totalPages <= 1) return null;
   return (

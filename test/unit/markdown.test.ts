@@ -40,4 +40,29 @@ describe("Markdown (yalnız yönetici metinleri)", () => {
       "Başlık Ana düşünce video kod",
     );
   });
+
+  it("düz metinde sayfada görünen yazı kalır: işaret sayılmayan * ve _, adresinde parantez olan bağlantı", () => {
+    const cases: [string, string][] = [
+      ["[Vikipedi](https://tr.wikipedia.org/wiki/Paragraf_(dil_bilgisi)) okuyun.", "Vikipedi okuyun."],
+      ["[Fiil](https://tr.wikipedia.org/wiki/Fiil_(dilbilgisi))", "Fiil"],
+      ["5 * 3 * 2 = 30", "5 * 3 * 2 = 30"],
+      ["a_b_c ve snake_case_ad", "a_b_c ve snake_case_ad"],
+      ["Boşluğa ___ gelir.", "Boşluğa ___ gelir."],
+      ["Birinci boşluğa ___, ikinciye ___ gelir.", "Birinci boşluğa ___, ikinciye ___ gelir."],
+      ["**kalın** _eğik_ ~~çizili~~ ***ikisi*** __alt__", "kalın eğik çizili ikisi alt"],
+      ["Kaçış: \\*yıldız\\* ve &amp; işareti", "Kaçış: *yıldız* ve & işareti"],
+      ["Satır bir\nsatır iki", "Satır bir satır iki"],
+      ["```\nkod blok\n```\nsonra metin", "sonra metin"],
+      ["> alıntı\n\n1) birinci\n2) ikinci", "alıntı birinci ikinci"],
+      ["| a | b |\n|---|---|\n| 1 | 2 |", "a b 1 2"],
+    ];
+    for (const [source, text] of cases) expect(markdownToText(source), source).toBe(text);
+  });
+
+  it("bağlantıya çevrilmeyen güvensiz yazı özette de sayfadaki gibi görünür", () => {
+    const source = "[güvensiz](javascript:alert(1))";
+    expect(renderMarkdown(source)).not.toContain("href=");
+    expect(renderMarkdown(source)).toContain("[güvensiz](javascript:alert(1))");
+    expect(markdownToText(source)).toBe("[güvensiz](javascript:alert(1))");
+  });
 });

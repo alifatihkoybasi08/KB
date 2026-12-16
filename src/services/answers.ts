@@ -21,6 +21,7 @@ import { decryptJson, randomBytes, toHex } from "../lib/crypto.ts";
 import { errorText, nextVersion, type SqlGuard } from "../lib/db.ts";
 import { enqueueEmailStatement } from "../lib/email.ts";
 import { questionAnsweredEmail, questionRejectedEmail } from "../lib/email-templates.ts";
+import { formatClock } from "../lib/format.ts";
 import { ImageError, type SanitizedImage, sanitizeImage } from "../lib/images.ts";
 import { markdownToText } from "../lib/markdown.ts";
 import { putPublicObject } from "../lib/media.ts";
@@ -325,8 +326,15 @@ export async function applyQuestionAction(
     }
   }
   if (edits.videoId !== null) {
-    const video = await db.prepare("SELECT id FROM videos WHERE id = ?").bind(edits.videoId).first();
+    const video = await db
+      .prepare("SELECT id, duration_seconds FROM videos WHERE id = ?")
+      .bind(edits.videoId)
+      .first<{ id: number; duration_seconds: number | null }>();
     if (!video) errors.video_id = "Seçilen video bulunamadı.";
+    else if (video.duration_seconds && edits.videoStart !== null && edits.videoStart >= video.duration_seconds) {
+      // Süre panelde girildiyse başlangıç videonun içinde olmalı; süre bilinmiyorsa yalnız biçim denetlenir.
+      errors.video_start = `Başlangıç, videonun süresinden (${formatClock(video.duration_seconds)}) önce olmalı.`;
+    }
   }
   if (Object.keys(errors).length > 0) return { ok: false, errors };
 
