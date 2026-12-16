@@ -25,9 +25,24 @@ import {
   returnedObjects,
   type StoredObject,
 } from "../lib/storage.ts";
-import { logSubmissionStatement, recentSubmissions } from "../lib/submission-log.ts";
+import {
+  exceededLimit,
+  logSubmissionStatement,
+  readRecentSubmissions,
+  recentSubmissions,
+  recentSubmissionsStatement,
+  underDailyLimits,
+} from "../lib/submission-log.ts";
 import { abortMultipartUploads, answerMediaPath, type MultipartRef, signedMediaUrl } from "../lib/videos.ts";
-import { COMMENT_PHOTO_PREFIX, checkVisitorPhotos } from "../lib/visitor-photos.ts";
+import {
+  COMMENT_PHOTO_PREFIX,
+  checkVisitorPhotos,
+  photoBytes,
+  photoLimitError,
+  photoRoomGuard,
+  readVisitorPhotoBytes,
+  visitorPhotoBytesStatement,
+} from "../lib/visitor-photos.ts";
 import { CONSENT_VERSION, LIMITS } from "../shared/limits.ts";
 import type { CommentStatus, QuestionStatus } from "../shared/status.ts";
 import { excerpt } from "../shared/text.ts";
@@ -141,6 +156,30 @@ async function existingByKey(db: D1Database, idempotencyKey: string) {
     .first<{ id: number; body: string; created_at: string }>();
 }
 
+/** Günlük yorum sınırı dolunca gösterilen uyarı. */
+function commentLimitResult(which: "device" | "ip", settings: Settings): CommentResult {
+  return which === "device"
+    ? {
+        kind: "limited",
+        message: `Bir günde en çok ${settings.comments.perDevicePerDay} yorum yazabilirsin. Yarın yeniden yazabilirsin.`,
+      }
+    : {
+        kind: "limited",
+        message: "Bu internet bağlantısından bugün çok sayıda yorum yazıldı. Lütfen yarın tekrar dene.",
+      };
+}
+
+/** Yorumun yazılabilmesi için soru (ve cevap yazılıyorsa yorum) yayında olmalı. */
+function commentTargetGuard(questionId: number, parentId: number | null): SqlGuard {
+  return {
+    sql: `EXISTS (SELECT 1 FROM questions WHERE id = ? AND status = 'published')
+      AND (? IS NULL OR EXISTS (
+            SELECT 1 FROM question_comments p
+             WHERE p.id = ? AND p.question_id = ? AND p.parent_id IS NULL AND p.status = 'published'))`,
+    params: [questionId, parentId, parentId ?? 0, questionId],
+  };
+}
+
 export async function submitComment(input: CommentInput, ctx: CommentContext): Promise<CommentResult> {
   const { env, config, settings } = ctx;
   const db = env.DB;
@@ -163,19 +202,10 @@ export async function submitComment(input: CommentInput, ctx: CommentContext): P
 
   const nowMs = ctx.nowMs ?? Date.now();
   // Sınır gönderim kaydından sayılır: yazan kişi yorumunu silse de gönderimi o gün sayılır (src/lib/submission-log.ts).
+  // Burada fotoğraf yüklenmeden uyarmak için bakılır; asıl denetim yorumu yazan toplu işlemdedir.
   const recent = await recentSubmissions(db, "comment", ctx.deviceHash, ctx.ipHash, nowMs);
-  if (ctx.deviceHash && recent.device >= settings.comments.perDevicePerDay) {
-    return {
-      kind: "limited",
-      message: `Bir günde en çok ${settings.comments.perDevicePerDay} yorum yazabilirsin. Yarın yeniden yazabilirsin.`,
-    };
-  }
-  if (ctx.ipHash && recent.ip >= settings.comments.perIpPerDay) {
-    return {
-      kind: "limited",
-      message: "Bu internet bağlantısından bugün çok sayıda yorum yazıldı. Lütfen yarın tekrar dene.",
-    };
-  }
+  const exceeded = exceededLimit(recent, ctx.deviceHash, ctx.ipHash, settings.comments);
+  if (exceeded) return commentLimitResult(exceeded, settings);
 
   const processed = await processImages(ctx.files);
   if (processed.error) return { kind: "invalid", errors: { fotograf: processed.error } };
@@ -206,21 +236,29 @@ export async function submitComment(input: CommentInput, ctx: CommentContext): P
     ),
   );
 
-  // Yorum yalnız soru (ve cevapsa yorum) kayıt anında hâlâ yayındaysa yazılır; diğer sorgular yorumun yazılmasına bağlı.
+  // Yorum yalnız kayıt anında soru (ve cevapsa yorum) hâlâ yayındaysa, günlük sınırlar ve fotoğrafların payı hâlâ izin
+  // veriyorsa yazılır; aynı anda gelen gönderimler sınırı birlikte aşamaz. Durumu ölçen üç sorgu yorumu yazan sorgudan
+  // hemen önce aynı işlemde çalışır: yorum yazılmazsa nedenini söyler. Diğer sorgular yorumun bu işlemde yazılmasına
+  // bağlıdır. Aynı anahtarlı yorum zaten varsa koşul ne olursa olsun yazma denenir ve tekrar gönderim kısıtı bütün işlemi
+  // geri alır; böylece "written" yalnız bu işlemin yazdığı yorumu gösterir.
+  const adding = photoBytes(processed.images);
+  const shown = commentTargetGuard(input.questionId, input.parentId);
+  const limits = underDailyLimits("comment", ctx.deviceHash, ctx.ipHash, settings.comments, nowMs);
+  const room = photoRoomGuard(adding, settings.questions, nowMs);
   const written: SqlGuard = {
     sql: "EXISTS (SELECT 1 FROM question_comments WHERE idempotency_key = ?)",
     params: [ctx.idempotencyKey],
   };
   const statements: D1PreparedStatement[] = [
+    db.prepare(`SELECT ${shown.sql} AS shown`).bind(...shown.params),
+    recentSubmissionsStatement(db, "comment", ctx.deviceHash, ctx.ipHash, nowMs),
+    visitorPhotoBytesStatement(db, nowMs),
     db
       .prepare(
         `INSERT INTO question_comments (question_id, parent_id, status, nickname, body, public_body, tracking_hash,
                                         idempotency_key, consent_version, created_at, updated_at)
          SELECT ?, ?, 'pending', ?, ?, ?, ?, ?, ?, ?, ?
-          WHERE EXISTS (SELECT 1 FROM questions WHERE id = ? AND status = 'published')
-            AND (? IS NULL OR EXISTS (
-                  SELECT 1 FROM question_comments p
-                   WHERE p.id = ? AND p.question_id = ? AND p.parent_id IS NULL AND p.status = 'published'))`,
+          WHERE (${shown.sql} AND ${limits.sql} AND ${room.sql}) OR ${written.sql}`,
       )
       .bind(
         input.questionId,
@@ -233,10 +271,10 @@ export async function submitComment(input: CommentInput, ctx: CommentContext): P
         CONSENT_VERSION,
         createdAt,
         createdAt,
-        input.questionId,
-        input.parentId,
-        input.parentId ?? 0,
-        input.questionId,
+        ...shown.params,
+        ...limits.params,
+        ...room.params,
+        ...written.params,
       ),
     ...uploads.map(({ image, key }) =>
       db
@@ -290,9 +328,18 @@ export async function submitComment(input: CommentInput, ctx: CommentContext): P
     }
     throw error;
   }
-  if ((results[0]?.meta.changes ?? 0) === 0) {
+  // Sonuçların ilk üçü ölçüm sorguları, dördüncüsü yorumun kendisi.
+  if ((results[3]?.meta.changes ?? 0) === 0) {
+    // Yorum yazılmadı: soru (ya da cevap yazılan yorum) bu arada yayından kalktı ya da başka gönderimler sınırı
+    // doldurdu. Fotoğraf silinir, neden söylenir.
     await purge(env, stored);
-    return { kind: "gone" };
+    const row = (index: number) => results[index]?.results[0] as Record<string, unknown> | undefined;
+    if (Number(row(0)?.shown ?? 0) !== 1) return { kind: "gone" };
+    const filled = exceededLimit(readRecentSubmissions(row(1)), ctx.deviceHash, ctx.ipHash, settings.comments);
+    if (filled) return commentLimitResult(filled, settings);
+    const photoError = photoLimitError(readVisitorPhotoBytes(row(2)), adding, settings.questions);
+    if (photoError) return { kind: "invalid", errors: { fotograf: photoError } };
+    throw new Error("Yorum yazılmadı ama nedeni bulunamadı.");
   }
   return { kind: "created", token, createdAt, excerpt: excerpt(input.body, 120), notify: notifyTeacher };
 }

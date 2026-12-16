@@ -10,6 +10,9 @@
 //
 // Hocanın bir yoruma cevabının dosyası da aynı yoldan yüklenir (hedef: yorum). Satırda comment_id dolu olur; question_id
 // yorumun sorusudur. Kural aynıdır: bir yoruma en çok bir dosya.
+//
+// Depodaki boş yer de iki yerde denetlenir: yükleme başlarken (anlaşılır uyarı için) ve yüklemenin satırı yazılırken,
+// koşullu sorguyla (storageRoomGuard): aynı anda başlayan iki yükleme ücretsiz alanı birlikte aşamaz.
 import type { Bindings } from "../bindings.ts";
 import { auditStatement, PREVIOUS_CHANGED } from "../lib/audit.ts";
 import { nowIso, type SqlGuard } from "../lib/db.ts";
@@ -31,6 +34,7 @@ import {
   formatBytes,
   POSTER_MAX_BYTES,
   STORAGE_LIMIT_BYTES,
+  type StorageUsage,
   storageFree,
   VIDEO_PART_BYTES,
   type VideoFacts,
@@ -153,6 +157,62 @@ function discardFiles(db: D1Database, kind: AnswerMediaKind, where: SqlGuard) {
   return kind === "video" ? discardVideoFilesStatements(db, where) : discardAudioFilesStatements(db, where);
 }
 
+/** Depo sayımı: kovalardaki dosyaların toplamı ve sayımın başladığı an. */
+interface StorageCount {
+  usage: StorageUsage;
+  /** Sayıma başlamadan önceki an: bundan sonra tamamlanan yüklemeler listede olmayabilir. */
+  countedAt: string;
+}
+
+async function countStorage(env: Bindings): Promise<StorageCount> {
+  const countedAt = nowIso();
+  return { usage: await storageUsage(env), countedAt };
+}
+
+/**
+ * Yüklemenin satırını yazan sorgunun koşulu: kovalardaki dosyalar (yükleme başında sayıldı), süren yüklemeler, sayım
+ * başladıktan sonra tamamlananlar ve bu dosya ücretsiz alanı aşmıyor. Süren yüklemeler satırı yazan sorguda sayılır:
+ * aynı anda başlayan iki yükleme alanı birlikte aşamaz. Sayım sırasında tamamlanan yükleme hem listede hem burada
+ * sayılabilir (fazla sayım; koşul tutmazsa depo yeniden sayılır), hiçbirinde sayılmaması olmaz.
+ */
+function storageRoomGuard(count: StorageCount, size: number): SqlGuard {
+  const listed = count.usage.usedBytes - count.usage.uploadingBytes;
+  return {
+    sql: `? + ?
+      + (SELECT COALESCE(SUM(byte_size), 0) FROM answer_videos WHERE status = 'uploading' OR ready_at >= ?)
+      + (SELECT COALESCE(SUM(byte_size), 0) FROM answer_audios WHERE status = 'uploading' OR ready_at >= ?) <= ?`,
+    params: [listed, size, count.countedAt, count.countedAt, STORAGE_LIMIT_BYTES],
+  };
+}
+
+function noRoom(kind: AnswerMediaKind, size: number, usage: StorageUsage): HttpError {
+  return new HttpError(
+    422,
+    `Depoda yer yok: ${kind === "video" ? "video" : "ses kaydı"} ${formatBytes(size)}, boş alan ${formatBytes(storageFree(usage))}. ` +
+      "Cevap dosyaları sayfasından eski videoları ve ses kayıtlarını silerek yer açabilirsiniz.",
+  );
+}
+
+/**
+ * Yüklemenin satırını depoda yer varsa yazar ve kimliğini döner. Koşul tutmazsa (bu arada başka bir yükleme başladı ya
+ * da sayım sırasında biten yükleme iki kez sayıldı) depo yeniden sayılır: yer yoksa uyarılır, varsa bir kez daha denenir.
+ */
+async function insertWithRoom(
+  env: Bindings,
+  kind: AnswerMediaKind,
+  size: number,
+  first: StorageCount,
+  insert: (room: SqlGuard) => D1PreparedStatement,
+): Promise<number> {
+  let count = first;
+  for (let attempt = 0; ; attempt += 1) {
+    const row = await insert(storageRoomGuard(count, size)).first<{ id: number }>();
+    if (row) return row.id;
+    count = await countStorage(env);
+    if (attempt >= 1 || count.usage.usedBytes + size > STORAGE_LIMIT_BYTES) throw noRoom(kind, size, count.usage);
+  }
+}
+
 /** Hedefin (soru ya da yorum) satırı eklenemedi: bu arada silinmiş. */
 function missingTarget(target: MediaTarget): HttpError {
   return new HttpError(
@@ -163,7 +223,7 @@ function missingTarget(target: MediaTarget): HttpError {
 
 /**
  * Yükleme başlamadan önceki denetimler: soru (ve yorum), dosyanın bilgileri, hedefte başka cevap dosyası ve depodaki
- * boş yer.
+ * boş yer. Depo sayımı döner: yüklemenin satırı yazılırken yer yeniden denetlenir (insertWithRoom).
  */
 async function checkStart(
   env: Bindings,
@@ -171,7 +231,7 @@ async function checkStart(
   target: MediaTarget,
   size: number,
   factsError: string | null,
-): Promise<void> {
+): Promise<StorageCount> {
   const db = env.DB;
   const question = await db
     .prepare(
@@ -192,14 +252,9 @@ async function checkStart(
   const existing = await existingAnswerMedia(db, target);
   if (existing) throw new HttpError(409, oneFileMessage(existing, target));
 
-  const usage = await storageUsage(env);
-  if (usage.usedBytes + size > STORAGE_LIMIT_BYTES) {
-    throw new HttpError(
-      422,
-      `Depoda yer yok: ${kind === "video" ? "video" : "ses kaydı"} ${formatBytes(size)}, boş alan ${formatBytes(storageFree(usage))}. ` +
-        "Cevap dosyaları sayfasından eski videoları ve ses kayıtlarını silerek yer açabilirsiniz.",
-    );
-  }
+  const count = await countStorage(env);
+  if (count.usage.usedBytes + size > STORAGE_LIMIT_BYTES) throw noRoom(kind, size, count.usage);
+  return count;
 }
 
 export interface StartInput extends VideoFacts {
@@ -215,18 +270,18 @@ export interface StartedUpload {
 
 /** Video yüklemesini başlatır: denetimlerden sonra çok parçalı yükleme açılır. */
 export async function startVideoUpload(env: Bindings, input: StartInput): Promise<StartedUpload> {
-  await checkStart(env, "video", input.target, input.size, videoFactsError(input));
+  const count = await checkStart(env, "video", input.target, input.size, videoFactsError(input));
   const keys = newVideoKeys();
   const upload = await env.UPLOADS.createMultipartUpload(keys.video, {
     httpMetadata: { contentType: "video/mp4" },
   });
   try {
-    const row = await env.DB.prepare(
-      `INSERT INTO answer_videos (question_id, comment_id, status, video_key, poster_key, upload_id, byte_size,
-                                  duration_ms, width, height, file_name)
-       VALUES (?, ?, 'uploading', ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
-    )
-      .bind(
+    const id = await insertWithRoom(env, "video", input.size, count, (room) =>
+      env.DB.prepare(
+        `INSERT INTO answer_videos (question_id, comment_id, status, video_key, poster_key, upload_id, byte_size,
+                                    duration_ms, width, height, file_name)
+         SELECT ?, ?, 'uploading', ?, ?, ?, ?, ?, ?, ?, ? WHERE ${room.sql} RETURNING id`,
+      ).bind(
         input.target.questionId,
         input.target.commentId,
         keys.video,
@@ -237,10 +292,10 @@ export async function startVideoUpload(env: Bindings, input: StartInput): Promis
         input.width,
         input.height,
         input.fileName.slice(0, 200),
-      )
-      .first<{ id: number }>();
-    if (!row) throw new Error("answer_videos satırı eklenemedi");
-    return { id: row.id, partBytes: VIDEO_PART_BYTES, parts: videoPartCount(input.size) };
+        ...room.params,
+      ),
+    );
+    return { id, partBytes: VIDEO_PART_BYTES, parts: videoPartCount(input.size) };
   } catch (error) {
     await abortMultipartUploads(env, [{ key: keys.video, upload_id: upload.uploadId }]);
     // Soru (ya da yorum) bu arada silindiyse yabancı anahtar hatası: kullanıcıya anlaşılır bir yanıt.
@@ -256,16 +311,16 @@ export interface AudioStartInput extends AudioFacts {
 
 /** Ses kaydı yüklemesini başlatır. Kayıt küçüktür (çoğu zaman tek parça); yükleme yolu videonunkiyle aynıdır. */
 export async function startAudioUpload(env: Bindings, input: AudioStartInput): Promise<StartedUpload> {
-  await checkStart(env, "audio", input.target, input.size, audioFactsError(input));
+  const count = await checkStart(env, "audio", input.target, input.size, audioFactsError(input));
   const key = newAudioKey();
   const upload = await env.UPLOADS.createMultipartUpload(key, { httpMetadata: { contentType: "audio/mp4" } });
   try {
-    const row = await env.DB.prepare(
-      `INSERT INTO answer_audios (question_id, comment_id, status, audio_key, upload_id, byte_size, duration_ms,
-                                  file_name)
-       VALUES (?, ?, 'uploading', ?, ?, ?, ?, ?) RETURNING id`,
-    )
-      .bind(
+    const id = await insertWithRoom(env, "audio", input.size, count, (room) =>
+      env.DB.prepare(
+        `INSERT INTO answer_audios (question_id, comment_id, status, audio_key, upload_id, byte_size, duration_ms,
+                                    file_name)
+         SELECT ?, ?, 'uploading', ?, ?, ?, ?, ? WHERE ${room.sql} RETURNING id`,
+      ).bind(
         input.target.questionId,
         input.target.commentId,
         key,
@@ -273,10 +328,10 @@ export async function startAudioUpload(env: Bindings, input: AudioStartInput): P
         input.size,
         input.durationMs,
         input.fileName.slice(0, 200),
-      )
-      .first<{ id: number }>();
-    if (!row) throw new Error("answer_audios satırı eklenemedi");
-    return { id: row.id, partBytes: VIDEO_PART_BYTES, parts: videoPartCount(input.size) };
+        ...room.params,
+      ),
+    );
+    return { id, partBytes: VIDEO_PART_BYTES, parts: videoPartCount(input.size) };
   } catch (error) {
     await abortMultipartUploads(env, [{ key, upload_id: upload.uploadId }]);
     if (String(error).includes("FOREIGN KEY")) throw missingTarget(input.target);

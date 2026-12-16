@@ -112,6 +112,14 @@ odasında (Durable Object'in kendi SQLite deposunda) en çok 24 saat durur (aşa
   (`submission_log`, `src/lib/submission-log.ts`, göç `0011`): kayıt soruyla aynı toplu işlemde yazılır, soran kişi
   sorusunu silse de gönderim o gün sınıra sayılır. Kayıtta yalnız tür, cihazın ve bağlantının HMAC özeti ve zaman
   vardır; 2 gün sonra silinir. Soru satırına özet yazılmaz (eski satırlardaki özetler 30 gün sonra boşaltılır).
+- **Sınırlar ve eşzamanlılık:** Sınırlar iki kez denetlenir: gönderimin başında (fotoğraflar yüklenmeden, hızlı uyarı
+  için) ve soruyu yazan toplu işlemin içinde, sorunun yazılma koşulu olarak (`INSERT … SELECT … WHERE`;
+  `underDailyLimits`, ziyaretçi fotoğraflarının payı için `photoRoomGuard`). D1 toplu işlemleri sırayla çalıştırdığı
+  için aynı anda gelen gönderimler başta aynı sayıyı görse de sınırı birlikte aşamaz. Sınırı ölçen sorgular soruyu
+  yazan sorgudan hemen önce aynı işlemde çalışır: soru yazılmazsa hangi sınırın dolduğu söylenir ve yüklenen
+  fotoğraflar hemen silinir. Fotoğraflar, e-posta ve gönderim kaydı sorunun bu işlemde yazılmasına bağlıdır (soru
+  yoksa yazılmaz). Aynı anahtarlı soru zaten varsa (çift tıklama) koşul ne olursa olsun yazma denenir; tekrar gönderim
+  kısıtı bütün işlemi geri alır ve kişi aynı takip bağlantısını görür. Yorum ve iletişim formu aynı yolu izler.
 - **Fotoğraflar:** Tarayıcı fotoğrafı yüklemeden önce küçültür. Sunucu dosyanın türünü ilk baytlarından
   belirler, görüntüyü yeniden kurarak EXIF/GPS dahil bütün üst verileri ve dosyaya eklenmiş fazlalıkları atar
   (`src/lib/images.ts`). Ham kopya kapalı depoya yazılır; hoca yayınlamayı seçerse açık depoya bir kopyası çıkar,
@@ -151,9 +159,12 @@ odasında (Durable Object'in kendi SQLite deposunda) en çok 24 saat durur (aşa
   payı düşülür, yenisi eklenir; aynı anda gelen istekler sayıları bozamaz. Aynı bağlantıdan bir soruya günde en
   çok 20, bütün sorulara günde en çok 300 yeni oy verilir (`src/shared/limits.ts`). Her oy işlemi (vermek,
   değiştirmek, geri almak) birkaç satır yazdığı için ayrıca günlük sayaçlarla sınırlıdır (`vote_counts`, göç `0013`;
-  UTC günü): cihaz başına 100, ağ başına 600, bütün sitede 3000. Denetim üç satır okur; sınırdaki istek hiçbir şey
-  yazmaz (429), oyu değişmeyen istek sayılmaz. Site sınırı, veritabanının günlük yazma hakkını sitenin geri kalanına
-  bırakır. Oy değişince yalnız sorunun sayfası önbellekten silinir (betiksiz tarayıcı oydan sonra oraya döner);
+  UTC günü): cihaz başına 100, ağ başına 600, bütün sitede 3000. Sınırdaki istek hiçbir şey yazmaz (429), oyu
+  değişmeyen istek sayılmaz. Sınırlar önce okunan durumla, sonra toplu işlemin her yazmasında aynı SQL koşuluyla
+  denetlenir (`VOTE_ALLOWED`): aynı anda gelen istekler okumada sınırın altında görünse de sınırı birlikte aşamaz.
+  Koşulun her yazmada aynı sonucu vermesi için sayaçlar en son ve tek sorguda artar, oy kaydı silinip yeniden eklenmez
+  (eklenir ya da değiştirilir). Aynı oy aynı anda iki kez gelirse sayılar bozulmaz, işlem iki kez sayılır. Site
+  sınırı, veritabanının günlük yazma hakkını sitenin geri kalanına bırakır. Oy değişince yalnız sorunun sayfası önbellekten silinir (betiksiz tarayıcı oydan sonra oraya döner);
   listelerdeki sayılar en geç `PUBLIC_CACHE_SECONDS` sonra tazelenir. Oy kayıtları 30 gün sonra silinir, sayılar kalır (bu süreden sonra aynı cihaz o soruya
   yeniden oy verebilir; kişisel veriyi az tutmanın bilinen bedeli). Sayfalar önbellekten herkese aynı
   geldiği için düğmenin basılı hâlini tarayıcı betiği kurar: oy, sunucunun döndüğü sayılar ve sunucu saatiyle
@@ -174,6 +185,13 @@ ses kayıtları `answer_audios` tablosundadır (göç `0009`: yalnız yeni tablo
   GB'tır ve iki kovadaki bütün dosyalar (fotoğraflar dahil) bu alana sayılır. Alan dolunca yeni dosya yüklenmez; site
   ücret yazmaz. Hoca **Öğrenciler → Cevap dosyaları** sayfasında kullanılan ve boş alanı görür, eski videoları ve ses
   kayıtlarını silerek yer açar. Alanın %80'i dolunca panel uyarır.
+- **Boş yer iki kez denetlenir:** Yükleme başlarken kovalar sayılır (anlaşılır uyarı için). Yüklemenin satırı
+  koşullu sorguyla yazılır (`storageRoomGuard`, `src/services/videos.ts`): sayılan dosyalar, süren yüklemeler (iki
+  tablodaki `uploading` satırları, sorgunun içinde sayılır), sayım başladıktan sonra hazır olanlar ve yeni dosya alanı
+  aşmıyorsa. Aynı anda başlayan iki yükleme alanı birlikte aşamaz; koşul tutmazsa depo yeniden sayılır, yer yoksa
+  uyarılır. Sayım sırasında tamamlanan dosya iki kez sayılabilir (yeniden sayımla düzelir), hiç sayılmaması olmaz.
+  Ders notlarının resimlerinde (`storeNoteImage`) satır olmadığı için yalnız ilk denetim vardır: düzenleyici en çok üç
+  resmi aynı anda yükler, alanın sınırındayken en çok bu kadarlık (birkaç MB) aşım olabilir.
 - **Tek dosya kuralı iki tabloda:** Yüklemenin başında sorunun iki tablodaki hazır dosyalarına bakılır. Asıl güvence
   tamamlama sorgusundadır: dosya ancak soruda (iki tabloda da) hazır bir dosya yoksa hazır yapılır (`NOT EXISTS`).
   Aynı soruya iki sekmeden aynı anda dosya yüklenirse önce tamamlanan kalır; diğer yükleme ve dosyaları silinir, hocaya
@@ -403,6 +421,13 @@ seçildi: bin izleyicinin birkaç saniyede bir sorması ücretsiz planın günl�
   panelden), cihaz başına dakikada 6 mesaj, cihaz başına bir yayına 5, aynı ağdan (IP) 100 bağlantı; onay
   kuyruğu en çok 300 mesaj. Bir bağlantıdan 10 saniyede 20'den çok ya da 4096 karakterden uzun çerçeve gelirse
   bağlantı kapatılır.
+- **Bağlantı sınırı dolunca:** Oda bağlantıyı kabul edip hemen nedenini bildiren kodla kapatır (`refuseConnection`:
+  ağ için 4001, tarayıcı için 4002; HTTP 429 tarayıcıya yalnız "bağlantı kurulamadı" diye ulaşırdı). Reddedilen
+  bağlantı odaya kaydedilmez ve sınıra sayılmaz. Tarayıcı nedeni sohbetin durum satırında yazar ("Bu internet
+  bağlantısından … sohbete çok kişi bağlı", "… başka sekmelerinde de açık") ve 1, 2, 4, en çok 5 dakikada bir
+  yeniden dener (`crowdedReconnectDelay`; sekmeye dönülünce hemen). Her deneme bir Worker ve bir oda isteği harcar;
+  sık deneme ücretsiz planın günlük isteklerini tüketirdi. Reddedilen bağlantılar Workers Logs'a
+  `chat_connection_refused` olarak yazılır (yayın ve kod; kişisel veri yok).
 - **Moderasyon:** silme, engelleme (izleyicinin bütün mesajları silinir; engel yalnız o yayında ve en çok 24
   saat), engeli kaldırma, onay ve ret, sohbeti temizleme, yönetici olarak yazma (panelde seçilen adla ve
   rozetle). İşlem kaydına işlem ve yayın yazılır; takma ad ya da mesaj yazılmaz (24 saat kuralı).

@@ -743,6 +743,9 @@ Yorumu açıp **Yayınlama** deyin (yayındaysa **Yayından kaldır**); 90 gün 
 **Bir öğrenci sohbete katılamıyor.**
 Öğrenci, takma adın altında nedenini görür. Sık nedenler: ad başka biri tarafından alınmış ya da kurallara uymuyor (başka bir ad seçmeli); tarayıcı bu sitenin çerez kaydetmesine izin vermiyor (katılmak için gerekir); öğrenci bu yayının sohbetinde engellenmiş (**Canlı sohbet → Engellenenler**). Sohbet modu **Yorum kapalı** ya da **Sadece yönetici** ise öğrenciler katılamaz.
 
+**Öğrenci sohbette “Bu internet bağlantısından sohbete çok kişi bağlı” yazısını görüyor.**
+Aynı internet bağlantısından (okul, yurt ya da bazı mobil operatörlerin ortak bağlantısı) bir yayının sohbetine en çok 100 kişi bağlanabilir; bu, tek bir bilgisayardan açılan bağlantı selini durdurur. Fazlası yayını izlemeye devam eder, sohbete birkaç dakikada bir yeniden bağlanmayı dener ve yer açılınca bağlanır. Aynı öğrenci sohbeti aynı tarayıcıda beşten çok sekmede açarsa da benzer bir yazı görür; sekmelerden birini kapatması yeter.
+
 **Sohbet “şu an mesaj alamıyor” diyor.**
 Sitenin ücretsiz Cloudflare planında sohbete günde yazılabilecek mesaj sayısının bir sınırı vardır (yaklaşık 14.000 mesaj). Sınır dolunca sohbet o gün Türkiye saatiyle 03.00’e kadar yeni mesaj almaz; mesajlar okunmaya devam eder, yayın etkilenmez. Bu sık oluyorsa site yöneticisine haber verin (ücretli plana geçmek sınırı kaldırır).
 

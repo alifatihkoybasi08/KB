@@ -11,6 +11,8 @@
 //   * Bağlantı açık kalsın diye 30 saniyede bir "ping" gönderilir; cevap gelmezse bağlantı kopmuş sayılır.
 //     Kopan bağlantı artan aralıklarla (1, 2, 4 … en çok 30 saniye) yeniden açılır ve son mesajlar yeniden
 //     alınır: arada gelen mesajlar eklenir, arada silinenler ekrandan kalkar.
+//   * Aynı ağdan (okul, yurt, operatör) ya da aynı tarayıcıdan çok bağlantı varsa oda bağlantıyı nedenini bildiren
+//     kodla kapatır: neden ekranda yazar, bağlantı birkaç dakikada bir (sekmeye dönülünce hemen) yeniden denenir.
 //   * Bağlıyken sayaç saati ve yayının durumunu buradan alır (src/client/live-events.ts). Yayın bitince oda
 //     bağlantıyı kapatır ya da sayaç bitişi bildirir: sohbet kapanır, yeniden bağlanılmaz.
 //   * Canlı soru kartı (src/client/live-question.ts) aynı bağlantıyı kullanır: soru çerçeveleri ona iletilir,
@@ -19,7 +21,9 @@
 // Mesajlar yalnız textContent ile yazılır; sunucudan gelen hiçbir metin HTML olarak yorumlanmaz.
 
 import {
+  CHAT_CLOSE_DEVICE_FULL,
   CHAT_CLOSE_ENDED,
+  CHAT_CLOSE_NETWORK_FULL,
   CHAT_ERROR_MESSAGES,
   CHAT_JOIN_PATH,
   CHAT_PING,
@@ -30,6 +34,7 @@ import {
   type ChatMessage,
   cleanMessage,
   cleanNickname,
+  crowdedReconnectDelay,
   messageProblem,
   NICKNAME_MESSAGES,
   nicknameProblem,
@@ -57,6 +62,13 @@ const MAX_SHOWN = 200;
 /** Liste en alttan bu kadar yakındaysa yeni mesajda en alta kaydırılır. */
 const STICK_PX = 48;
 const ID_RE = /^[1-9][0-9]{0,11}$/;
+/** Bağlantı sınırı doluyken ekranda görünen neden (src/chat/room.ts → refuseConnection). */
+const CROWDED_TEXT: Record<number, string> = {
+  [CHAT_CLOSE_NETWORK_FULL]:
+    "Bu internet bağlantısından (okul, yurt ya da operatör ağı) sohbete çok kişi bağlı. Yayın oynamaya devam eder; sohbete bağlanmak birkaç dakika içinde yeniden denenecek.",
+  [CHAT_CLOSE_DEVICE_FULL]:
+    "Bu yayının sohbeti bu tarayıcının başka sekmelerinde de açık. Onlardan birini kapatıp bu sekmeye dönünce sohbet burada açılır.",
+};
 
 interface Labels {
   pending: string;
@@ -403,16 +415,27 @@ function initChat(root: HTMLElement, page: HTMLElement): void {
       return;
     }
     if (ended) return;
+    if (code === CHAT_CLOSE_NETWORK_FULL || code === CHAT_CLOSE_DEVICE_FULL) {
+      // Bağlantı sınırı dolu: nedeni söylenir, birkaç dakikada bir denenir (sekmeye dönülünce hemen).
+      scheduleReconnect(CROWDED_TEXT[code]);
+      return;
+    }
     // İlk başarısız denemede sayaç yayının bitip bitmediğini bir kez sorar (bitmişse oda bağlantıyı kabul etmez).
     if (attempt === 0) emit(page, LIVE_EVENTS.check);
     scheduleReconnect();
   }
 
-  function scheduleReconnect(): void {
+  /** crowded: bağlantı sınırı doluysa ekranda görünecek neden; doluysa denemeler seyrekleşir. */
+  function scheduleReconnect(crowded?: string): void {
     window.clearTimeout(reconnectTimer);
     if (ended) return;
-    setStatus(everConnected ? "Bağlantı koptu. Yeniden bağlanılıyor…" : "Sohbete bağlanılamadı. Yeniden deneniyor…");
-    reconnectTimer = window.setTimeout(connect, reconnectDelay(attempt));
+    if (crowded) {
+      setStatus(crowded);
+      reconnectTimer = window.setTimeout(connect, crowdedReconnectDelay(attempt));
+    } else {
+      setStatus(everConnected ? "Bağlantı koptu. Yeniden bağlanılıyor…" : "Sohbete bağlanılamadı. Yeniden deneniyor…");
+      reconnectTimer = window.setTimeout(connect, reconnectDelay(attempt));
+    }
     attempt += 1;
   }
 

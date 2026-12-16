@@ -13,7 +13,9 @@ import { DEFAULT_SETTINGS } from "../../src/lib/settings.ts";
 import { chatRoom, refreshChatRooms } from "../../src/services/chat.ts";
 import { pollLiveStreams } from "../../src/services/live.ts";
 import {
+  CHAT_CLOSE_DEVICE_FULL,
   CHAT_CLOSE_ENDED,
+  CHAT_CLOSE_NETWORK_FULL,
   CHAT_CLOSE_POLICY,
   CHAT_ERROR_MESSAGES,
   CHAT_JOIN_PATH,
@@ -25,6 +27,7 @@ import {
 import { LIMITS } from "../../src/shared/limits.ts";
 import { LIVE_MAX_MS } from "../../src/shared/live.ts";
 import {
+  accept,
   adminSocket,
   connect,
   csrfOf,
@@ -110,14 +113,41 @@ describe("sohbet bağlantısı", () => {
     expect(socket.closedWith).toBeNull();
   });
 
-  it("bir tarayıcıdan bir yayına en çok 5 bağlantı açılır", async () => {
+  it("bir tarayıcıdan bir yayına en çok 5 bağlantı açılır; fazlası nedenini bildiren kodla kapanır", async () => {
     const id = await insertStream();
     const viewer = new Browser();
     await ticketFor(viewer, id, "Ayşe");
     for (let i = 0; i < LIMITS.chat.connectionsPerDevice; i++) await connect(viewer, id);
-    expect((await upgrade(viewer, socketPath(id))).status).toBe(429);
+    // HTTP hatası (429) tarayıcıya nedeni söylemez: bağlantı kabul edilip hemen bu kodla kapanır.
+    const extra = accept(await upgrade(viewer, socketPath(id)));
+    expect((await extra.closed).code).toBe(CHAT_CLOSE_DEVICE_FULL);
+    expect(extra.raw).toEqual([]);
     // Başka bir tarayıcı etkilenmez.
     await connect(new Browser(), id);
+  });
+
+  it("bir ağdan bir yayına en çok 100 bağlantı açılır; fazlası nedenini bildiren kodla kapanır, yer açılınca bağlanır", async () => {
+    const id = await insertStream();
+    // Çerezsiz bağlantılar: yalnız ağ sınırı sayılır.
+    const network = new Browser("203.0.113.30");
+    const sockets: TestSocket[] = [];
+    for (let i = 0; i < LIMITS.chat.connectionsPerIp; i++) sockets.push((await connect(network, id)).socket);
+    const extra = accept(await upgrade(network, socketPath(id)));
+    expect((await extra.closed).code).toBe(CHAT_CLOSE_NETWORK_FULL);
+    expect(extra.raw).toEqual([]);
+    // Reddedilen bağlantı sayılmaz; başka ağ etkilenmez.
+    const other = await connect(new Browser("203.0.113.31"), id);
+    expect(other.socket.closedWith).toBeNull();
+    // Bir bağlantı kapanınca yer açılır.
+    sockets[0]?.ws.close(1000, "Sekme kapandı");
+    let reopened: TestSocket | null = null;
+    for (let i = 0; i < 50 && !reopened; i++) {
+      const socket = accept(await upgrade(network, socketPath(id)));
+      const result = await Promise.race([socket.next("hello").then(() => "open"), socket.closed.then(() => "closed")]);
+      if (result === "open") reopened = socket;
+      else await settle(20);
+    }
+    expect(reopened).not.toBeNull();
   });
 
   it("çok büyük ya da çok sık çerçeve gönderen bağlantı kapatılır", async () => {

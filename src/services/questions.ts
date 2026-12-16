@@ -7,7 +7,7 @@ import type { Bindings } from "../bindings.ts";
 import { type AppConfig, isEmail } from "../config.ts";
 import { auditStatement, PREVIOUS_CHANGED } from "../lib/audit.ts";
 import { encryptJson, randomBytes, sha256Hex, toHex } from "../lib/crypto.ts";
-import { errorText, nowIso } from "../lib/db.ts";
+import { errorText, nowIso, type SqlGuard } from "../lib/db.ts";
 import { enqueueEmailStatement } from "../lib/email.ts";
 import { newQuestionEmail } from "../lib/email-templates.ts";
 import { ImageError, type SanitizedImage, sanitizeImage } from "../lib/images.ts";
@@ -23,9 +23,24 @@ import {
   returnedObjects,
   type StoredObject,
 } from "../lib/storage.ts";
-import { logSubmissionStatement, recentSubmissions } from "../lib/submission-log.ts";
+import {
+  exceededLimit,
+  logSubmissionStatement,
+  readRecentSubmissions,
+  recentSubmissions,
+  recentSubmissionsStatement,
+  underDailyLimits,
+} from "../lib/submission-log.ts";
 import { abortMultipartUploads, questionMediaUploads, signedMediaUrl } from "../lib/videos.ts";
-import { checkVisitorPhotos, QUESTION_PHOTO_PREFIX } from "../lib/visitor-photos.ts";
+import {
+  checkVisitorPhotos,
+  photoBytes,
+  photoLimitError,
+  photoRoomGuard,
+  QUESTION_PHOTO_PREFIX,
+  readVisitorPhotoBytes,
+  visitorPhotoBytesStatement,
+} from "../lib/visitor-photos.ts";
 import { createContentFilter } from "../shared/content-filter.ts";
 import { CONTENT_FILTER_DATA } from "../shared/content-filter-data.ts";
 import { CONSENT_VERSION, LIMITS } from "../shared/limits.ts";
@@ -150,6 +165,19 @@ function isUniqueViolation(error: unknown): boolean {
   return /UNIQUE constraint failed/i.test(errorText(error));
 }
 
+/** Günlük soru sınırı dolunca gösterilen uyarı. */
+function questionLimitResult(which: "device" | "ip", settings: Settings): SubmitResult {
+  return which === "device"
+    ? {
+        kind: "limited",
+        message: `Bir günde en çok ${settings.questions.perDevicePerDay} soru gönderebilirsin. Yarın yeni sorularını bekliyorum.`,
+      }
+    : {
+        kind: "limited",
+        message: "Bu internet bağlantısından bugün çok sayıda soru gönderildi. Lütfen yarın tekrar dene.",
+      };
+}
+
 export async function submitQuestion(input: QuestionInput, ctx: SubmitContext): Promise<SubmitResult> {
   const { env, config, settings } = ctx;
   const db = env.DB;
@@ -179,19 +207,10 @@ export async function submitQuestion(input: QuestionInput, ctx: SubmitContext): 
 
   const nowMs = ctx.nowMs ?? Date.now();
   // Sınır gönderim kaydından sayılır: soran kişi sorusunu silse de gönderimi o gün sayılır (src/lib/submission-log.ts).
+  // Burada fotoğraflar yüklenmeden uyarmak için bakılır; asıl denetim soruyu yazan toplu işlemdedir.
   const recent = await recentSubmissions(db, "question", ctx.deviceHash, ctx.ipHash, nowMs);
-  if (ctx.deviceHash && recent.device >= settings.questions.perDevicePerDay) {
-    return {
-      kind: "limited",
-      message: `Bir günde en çok ${settings.questions.perDevicePerDay} soru gönderebilirsin. Yarın yeni sorularını bekliyorum.`,
-    };
-  }
-  if (ctx.ipHash && recent.ip >= settings.questions.perIpPerDay) {
-    return {
-      kind: "limited",
-      message: "Bu internet bağlantısından bugün çok sayıda soru gönderildi. Lütfen yarın tekrar dene.",
-    };
-  }
+  const exceeded = exceededLimit(recent, ctx.deviceHash, ctx.ipHash, settings.questions);
+  if (exceeded) return questionLimitResult(exceeded, settings);
 
   const processed = await processImages(ctx.files);
   if (processed.error) return { kind: "invalid", errors: { fotograf: processed.error } };
@@ -224,12 +243,27 @@ export async function submitQuestion(input: QuestionInput, ctx: SubmitContext): 
     ),
   );
 
+  // Soru yalnız günlük sınırlar ve fotoğrafların payı bu toplu işlemde hâlâ izin veriyorsa yazılır; aynı anda gelen
+  // gönderimler sınırı birlikte aşamaz. Sınırı ölçen iki sorgu soruyu yazan sorgudan hemen önce aynı işlemde çalışır:
+  // soru yazılmazsa hangi sınırın dolduğunu söyler. Diğer sorgular sorunun bu işlemde yazılmasına bağlıdır. Aynı anahtarlı
+  // soru zaten varsa koşul ne olursa olsun yazma denenir ve tekrar gönderim kısıtı bütün işlemi geri alır; böylece
+  // "written" yalnız bu işlemin yazdığı soruyu gösterir.
+  const adding = photoBytes(processed.images);
+  const limits = underDailyLimits("question", ctx.deviceHash, ctx.ipHash, settings.questions, nowMs);
+  const room = photoRoomGuard(adding, settings.questions, nowMs);
+  const written: SqlGuard = {
+    sql: "EXISTS (SELECT 1 FROM questions WHERE idempotency_key = ?)",
+    params: [ctx.idempotencyKey],
+  };
   const statements: D1PreparedStatement[] = [
+    recentSubmissionsStatement(db, "question", ctx.deviceHash, ctx.ipHash, nowMs),
+    visitorPhotoBytesStatement(db, nowMs),
     db
       .prepare(
         `INSERT INTO questions (status, exam_id, book_id, book_page, nickname, show_nickname, body, public_body,
                                 tracking_hash, idempotency_key, notify_enc, consent_version, created_at, updated_at)
-         VALUES ('pending', ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         SELECT 'pending', ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?
+          WHERE (${limits.sql} AND ${room.sql}) OR ${written.sql}`,
       )
       .bind(
         examId,
@@ -244,15 +278,17 @@ export async function submitQuestion(input: QuestionInput, ctx: SubmitContext): 
         CONSENT_VERSION,
         createdAt,
         createdAt,
+        ...limits.params,
+        ...room.params,
+        ...written.params,
       ),
     ...uploads.map(({ image, key }, index) =>
       db
         .prepare(
           `INSERT INTO question_images (question_id, kind, upload_key, content_type, width, height, byte_size, sort_order, created_at)
-           VALUES ((SELECT id FROM questions WHERE idempotency_key = ?), 'question', ?, ?, ?, ?, ?, ?, ?)`,
+           SELECT id, 'question', ?, ?, ?, ?, ?, ?, ? FROM questions WHERE idempotency_key = ?`,
         )
         .bind(
-          ctx.idempotencyKey,
           key,
           image.contentType,
           image.width,
@@ -260,6 +296,7 @@ export async function submitQuestion(input: QuestionInput, ctx: SubmitContext): 
           image.bytes.length,
           index,
           createdAt,
+          ctx.idempotencyKey,
         ),
     ),
   ];
@@ -273,22 +310,28 @@ export async function submitQuestion(input: QuestionInput, ctx: SubmitContext): 
       imageCount: uploads.length,
     });
     statements.push(
-      await enqueueEmailStatement(db, config, {
-        kind: "new_question",
-        to: config.email.notifyTo,
-        questionKey: ctx.idempotencyKey,
-        ...mail,
-      }),
+      await enqueueEmailStatement(
+        db,
+        config,
+        {
+          kind: "new_question",
+          to: config.email.notifyTo,
+          questionKey: ctx.idempotencyKey,
+          ...mail,
+        },
+        written,
+      ),
     );
   }
 
   statements.push(
-    ...forgetStatements(db, stored),
-    logSubmissionStatement(db, "question", ctx.deviceHash, ctx.ipHash, createdAt),
+    ...forgetStatements(db, stored, written),
+    logSubmissionStatement(db, "question", ctx.deviceHash, ctx.ipHash, createdAt, written),
   );
 
+  let results: D1Result[];
   try {
-    await db.batch(statements);
+    results = await db.batch(statements);
   } catch (error) {
     // Kısıt hatası kesindir (hiçbir şey yazılmadı): fotoğraflar hemen silinir. Diğer hatalarda işlemin yazılıp
     // yazılmadığı bilinemez; fotoğraflara dokunulmaz, kullanılmayanları zamanlanmış görev siler.
@@ -298,6 +341,25 @@ export async function submitQuestion(input: QuestionInput, ctx: SubmitContext): 
       if (raced) return { kind: "repeated", token, createdAt: raced.created_at, excerpt: excerpt(raced.body, 120) };
     }
     throw error;
+  }
+  // Sonuçların ilk ikisi ölçüm sorguları, üçüncüsü sorunun kendisi.
+  if ((results[2]?.meta.changes ?? 0) === 0) {
+    // Bu arada başka gönderimler sınırı doldurdu: fotoğraflar silinir, dolan sınır söylenir.
+    await purge(env, stored);
+    const filled = exceededLimit(
+      readRecentSubmissions(results[0]?.results[0] as Record<string, unknown> | undefined),
+      ctx.deviceHash,
+      ctx.ipHash,
+      settings.questions,
+    );
+    if (filled) return questionLimitResult(filled, settings);
+    const photoError = photoLimitError(
+      readVisitorPhotoBytes(results[1]?.results[0] as Record<string, unknown> | undefined),
+      adding,
+      settings.questions,
+    );
+    if (photoError) return { kind: "invalid", errors: { fotograf: photoError } };
+    throw new Error("Soru yazılmadı ama dolan bir sınır da bulunamadı.");
   }
   return { kind: "created", token, createdAt, excerpt: excerpt(input.body, 120), notify: notifyTeacher };
 }

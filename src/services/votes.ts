@@ -7,8 +7,10 @@
 // istek sayıları bozamaz. Oy kayıtları 30 gün sonra silinir (KVKK); sayılar korunur.
 //
 // Her oy işlemi (vermek, değiştirmek, geri almak) birkaç satır yazar. Günlük sayaçlar (vote_counts, göç 0013) bunu
-// cihaz, ağ ve site başına sınırlar: denetim üç satır okur, sınırdaki istek hiçbir şey yazmaz. Oyu değişmeyen istek
-// sayılmaz. Yeni oyda ayrıca ağ başına oy sınırları (oy kayıtlarından sayılır) vardır.
+// cihaz, ağ ve site başına sınırlar; sınırdaki istek hiçbir şey yazmaz. Oyu değişmeyen istek sayılmaz. Yeni oyda
+// ayrıca ağ başına oy sınırları (oy kayıtlarından sayılır) vardır. Sınırlar iki kez denetlenir: önce okunan durumla
+// (doğru uyarı için), sonra toplu işlemin her yazmasında aynı koşulla (VOTE_ALLOWED); aynı anda gelen istekler okumada
+// sınırın altında görünse de toplu işlemler sırayla çalıştığı için sınırı birlikte aşamaz.
 import { addDays, nowIso } from "../lib/db.ts";
 import { HttpError } from "../lib/http.ts";
 import { LIMITS } from "../shared/limits.ts";
@@ -43,13 +45,73 @@ export function voteDay(nowMs: number): string {
   return nowIso(nowMs).slice(0, 10);
 }
 
-/** Bir oy işlemini cihazın, ağın ve sitenin günlük sayacına ekleyen sorgular (oyla aynı toplu işlemde). */
-function countVoteStatements(db: D1Database, voterHash: string, ipHash: string | null, day: string) {
-  const upsert = `INSERT INTO vote_counts (scope, hash, day, actions) VALUES (?1, ?2, ?3, 1)
-                  ON CONFLICT (scope, hash, day) DO UPDATE SET actions = actions + 1`;
-  const statements = [db.prepare(upsert).bind("device", voterHash, day), db.prepare(upsert).bind("site", "", day)];
-  if (ipHash) statements.push(db.prepare(upsert).bind("ip", ipHash, day));
-  return statements;
+const V = LIMITS.votes;
+
+/**
+ * Bir oy işleminin yazılabilmesinin koşulu; toplu işlemdeki her yazmanın WHERE'inde aynen durur. Parametreler: ?1 soru,
+ * ?2 cihaz özeti, ?3 ağ özeti (yoksa NULL), ?4 gün, ?5 son 24 saatin başı, ?6 oy (1, -1 ya da 0). Sınırlar koddaki
+ * sabit sayılardır. Soru yayında olmalı; cihazın, sitenin ve ağın bugünkü oy işlemleri sınırın altında olmalı; yeni oyda
+ * (cihazın bu soruda oyu yoksa) ağdan son 24 saatte verilen yeni oylar da. voteLimitError aynı kuralları okunan durumla
+ * uygular.
+ */
+const VOTE_ALLOWED = `EXISTS (SELECT 1 FROM questions WHERE id = ?1 AND status = 'published')
+  AND COALESCE((SELECT actions FROM vote_counts WHERE scope = 'device' AND hash = ?2 AND day = ?4), 0) < ${V.actionsPerDevicePerDay}
+  AND COALESCE((SELECT actions FROM vote_counts WHERE scope = 'site' AND hash = '' AND day = ?4), 0) < ${V.actionsPerDay}
+  AND (?3 IS NULL
+       OR COALESCE((SELECT actions FROM vote_counts WHERE scope = 'ip' AND hash = ?3 AND day = ?4), 0) < ${V.actionsPerIpPerDay})
+  AND (?6 = 0 OR ?3 IS NULL
+       OR EXISTS (SELECT 1 FROM question_votes WHERE question_id = ?1 AND voter_hash = ?2)
+       OR ((SELECT COUNT(*) FROM question_votes WHERE ip_hash = ?3 AND question_id = ?1 AND created_at >= ?5)
+             < ${V.perIpPerQuestionPerDay}
+           AND (SELECT COUNT(*) FROM question_votes WHERE ip_hash = ?3 AND created_at >= ?5) < ${V.perIpPerDay}))`;
+
+/** Sorunun, bu cihazın oyunun ve sınırların o anki durumu (parametreler VOTE_ALLOWED'daki gibi). */
+const VOTE_STATE = `SELECT q.id, q.slug, q.like_count AS likes, q.dislike_count AS dislikes,
+         q.status = 'published' AS published,
+         (SELECT value FROM question_votes WHERE question_id = ?1 AND voter_hash = ?2) AS current,
+         COALESCE((SELECT actions FROM vote_counts WHERE scope = 'device' AND hash = ?2 AND day = ?4), 0) AS device_actions,
+         COALESCE((SELECT actions FROM vote_counts WHERE scope = 'ip' AND hash = ?3 AND day = ?4), 0) AS ip_actions,
+         COALESCE((SELECT actions FROM vote_counts WHERE scope = 'site' AND hash = '' AND day = ?4), 0) AS site_actions,
+         (SELECT COUNT(*) FROM question_votes WHERE ip_hash = ?3 AND question_id = ?1 AND created_at >= ?5) AS ip_question,
+         (SELECT COUNT(*) FROM question_votes WHERE ip_hash = ?3 AND created_at >= ?5) AS ip_day,
+         ${VOTE_ALLOWED} AS allowed
+    FROM questions q WHERE q.id = ?1`;
+
+interface VoteState {
+  id: number;
+  slug: string;
+  likes: number;
+  dislikes: number;
+  published: number;
+  current: 1 | -1 | null;
+  device_actions: number;
+  ip_actions: number;
+  site_actions: number;
+  ip_question: number;
+  ip_day: number;
+  allowed: number;
+}
+
+/** Okunan durumda oy işlemini durduran sınır; yoksa null. Kurallar VOTE_ALLOWED'dakilerle aynıdır. */
+function voteLimitError(state: VoteState, value: VoteValue, ipHash: string | null): HttpError | null {
+  if (state.site_actions >= V.actionsPerDay) {
+    return new HttpError(429, "Bugün çok sayıda oy verildi. Oylar yarın yeniden açılacak.");
+  }
+  if (state.device_actions >= V.actionsPerDevicePerDay) {
+    return new HttpError(429, "Bugün çok fazla oy verdin ya da oyunu çok kez değiştirdin. Yarın tekrar dene.");
+  }
+  if (ipHash && state.ip_actions >= V.actionsPerIpPerDay) {
+    return new HttpError(429, "Bu ağdan bugün çok fazla oy verildi. Lütfen daha sonra tekrar dene.");
+  }
+  if (
+    ipHash &&
+    value !== 0 &&
+    state.current === null &&
+    (state.ip_question >= V.perIpPerQuestionPerDay || state.ip_day >= V.perIpPerDay)
+  ) {
+    return new HttpError(429, "Bu ağdan kısa sürede çok fazla oy verildi. Lütfen daha sonra tekrar dene.");
+  }
+  return null;
 }
 
 /**
@@ -62,90 +124,71 @@ export async function castVote(
 ): Promise<VoteResult | null> {
   const { questionId, voterHash, ipHash, value } = input;
   const nowMs = input.nowMs ?? Date.now();
-  const day = voteDay(nowMs);
+  const params = [questionId, voterHash, ipHash, voteDay(nowMs), addDays(nowMs, -1), value] as const;
   const state = await db
-    .prepare(
-      `SELECT q.id, q.slug, q.like_count AS likes, q.dislike_count AS dislikes,
-              (SELECT value FROM question_votes WHERE question_id = q.id AND voter_hash = ?2) AS current,
-              COALESCE((SELECT actions FROM vote_counts WHERE scope = 'device' AND hash = ?2 AND day = ?4), 0) AS device_actions,
-              COALESCE((SELECT actions FROM vote_counts WHERE scope = 'ip' AND hash = ?3 AND day = ?4), 0) AS ip_actions,
-              COALESCE((SELECT actions FROM vote_counts WHERE scope = 'site' AND hash = '' AND day = ?4), 0) AS site_actions
-         FROM questions q WHERE q.id = ?1 AND q.status = 'published'`,
-    )
-    .bind(questionId, voterHash, ipHash ?? "", day)
-    .first<{
-      id: number;
-      slug: string;
-      likes: number;
-      dislikes: number;
-      current: 1 | -1 | null;
-      device_actions: number;
-      ip_actions: number;
-      site_actions: number;
-    }>();
-  if (!state) return null;
+    .prepare(VOTE_STATE)
+    .bind(...params)
+    .first<VoteState>();
+  if (!state?.published) return null;
   const path = state.slug ? `/sorular/${state.id}-${state.slug}` : `/sorular/${state.id}`;
   const current: VoteValue = state.current ?? 0;
   if (current === value) {
     return { path, mine: current, likes: state.likes, dislikes: state.dislikes, changed: false };
   }
-  if (state.site_actions >= LIMITS.votes.actionsPerDay) {
-    throw new HttpError(429, "Bugün çok sayıda oy verildi. Oylar yarın yeniden açılacak.");
-  }
-  if (state.device_actions >= LIMITS.votes.actionsPerDevicePerDay) {
-    throw new HttpError(429, "Bugün çok fazla oy verdin ya da oyunu çok kez değiştirdin. Yarın tekrar dene.");
-  }
-  if (ipHash && state.ip_actions >= LIMITS.votes.actionsPerIpPerDay) {
-    throw new HttpError(429, "Bu ağdan bugün çok fazla oy verildi. Lütfen daha sonra tekrar dene.");
-  }
-  // Yeni oyda ağ başına oy sınırları da uygulanır (son 24 saatteki oy kayıtlarından sayılır).
-  if (current === 0 && ipHash) {
-    const recent = await db
-      .prepare(
-        `SELECT (SELECT COUNT(*) FROM question_votes WHERE ip_hash = ?1 AND created_at >= ?2) AS ip_day,
-                (SELECT COUNT(*) FROM question_votes WHERE ip_hash = ?1 AND question_id = ?3 AND created_at >= ?2) AS ip_question`,
-      )
-      .bind(ipHash, addDays(nowMs, -1), questionId)
-      .first<{ ip_day: number; ip_question: number }>();
-    if (
-      (recent?.ip_question ?? 0) >= LIMITS.votes.perIpPerQuestionPerDay ||
-      (recent?.ip_day ?? 0) >= LIMITS.votes.perIpPerDay
-    ) {
-      throw new HttpError(429, "Bu ağdan kısa sürede çok fazla oy verildi. Lütfen daha sonra tekrar dene.");
-    }
-  }
+  const limited = voteLimitError(state, value, ipHash);
+  if (limited) throw limited;
 
+  // Her yazma VOTE_ALLOWED'a bağlıdır ve koşul hepsinde aynı sonucu verir: koşulun okuduğu sayaçlar en son yazılır,
+  // oy kaydı da silinip yeniden eklenmez (eklenir ya da değiştirilir), yani "bu cihazın oyu var mı" sorusunun cevabı
+  // ancak koşul tuttuysa ve evet yönünde değişir. Toplu işlemler sırayla çalıştığı için aynı anda gelen istekler
+  // sınırı birlikte aşamaz. İlk sorgu, koşulun bu toplu işlemdeki sonucunu ve dolan sınırı okur.
   const statements = [
-    // Eski oyun payı düşülür ve kaydı silinir.
+    db.prepare(VOTE_STATE).bind(...params),
+    // Eski oyun payı düşülür.
     db
       .prepare(
         `UPDATE questions SET like_count = MAX(0, like_count - ${SHARE(1)}),
                               dislike_count = MAX(0, dislike_count - ${SHARE(-1)})
-          WHERE id = ?1`,
+          WHERE id = ?1 AND ${VOTE_ALLOWED}`,
       )
-      .bind(questionId, voterHash),
-    db.prepare("DELETE FROM question_votes WHERE question_id = ?1 AND voter_hash = ?2").bind(questionId, voterHash),
+      .bind(...params),
   ];
-  if (value !== 0) {
+  if (value === 0) {
     statements.push(
-      // Soru bu arada yayından kalktıysa oy yazılmaz.
+      db
+        .prepare(`DELETE FROM question_votes WHERE question_id = ?1 AND voter_hash = ?2 AND ${VOTE_ALLOWED}`)
+        .bind(...params),
+    );
+  } else {
+    statements.push(
       db
         .prepare(
           `INSERT INTO question_votes (question_id, voter_hash, value, ip_hash, created_at)
-           SELECT ?1, ?2, ?3, ?4, ?5 WHERE EXISTS (SELECT 1 FROM questions WHERE id = ?1 AND status = 'published')`,
+           SELECT ?1, ?2, ?6, ?3, ?7 WHERE ${VOTE_ALLOWED}
+           ON CONFLICT (question_id, voter_hash) DO UPDATE
+             SET value = excluded.value, ip_hash = excluded.ip_hash, created_at = excluded.created_at`,
         )
-        .bind(questionId, voterHash, value, ipHash, nowIso(nowMs)),
-      // Yeni oyun payı eklenir (kayıt yazılamadıysa pay sıfırdır).
+        .bind(...params, nowIso(nowMs)),
+      // Yeni oyun payı eklenir.
       db
         .prepare(
           `UPDATE questions SET like_count = like_count + ${SHARE(1)}, dislike_count = dislike_count + ${SHARE(-1)}
-            WHERE id = ?1`,
+            WHERE id = ?1 AND ${VOTE_ALLOWED}`,
         )
-        .bind(questionId, voterHash),
+        .bind(...params),
     );
   }
-  statements.push(...countVoteStatements(db, voterHash, ipHash, day));
   statements.push(
+    // İşlem cihazın, sitenin ve ağın günlük sayacına sayılır: tek sorguda, koşul bütün satırlar için yazmadan önce
+    // değerlendirilir (sorgu yazdığı tabloyu okuduğu için SQLite seçilen satırları önce ayrı bir tabloya alır).
+    db
+      .prepare(
+        `INSERT INTO vote_counts (scope, hash, day, actions)
+         SELECT column1, column2, ?4, 1 FROM (VALUES ('device', ?2), ('site', ''), ('ip', ?3))
+          WHERE column2 IS NOT NULL AND ${VOTE_ALLOWED}
+         ON CONFLICT (scope, hash, day) DO UPDATE SET actions = actions + 1`,
+      )
+      .bind(...params),
     db
       .prepare(
         `SELECT like_count AS likes, dislike_count AS dislikes,
@@ -154,8 +197,14 @@ export async function castVote(
       )
       .bind(questionId, voterHash),
   );
-  const results = await db.batch<{ likes: number; dislikes: number; mine: VoteValue }>(statements);
-  const after = results.at(-1)?.results[0];
+  const results = await db.batch(statements);
+  const measured = results[0]?.results[0] as VoteState | undefined;
+  if (!measured?.allowed) {
+    // Okumadan sonra soru yayından kalktı ya da aynı anda gelen istekler sınırı doldurdu: hiçbir şey yazılmadı.
+    if (!measured?.published) return null;
+    throw voteLimitError(measured, value, ipHash) ?? new Error("Oy yazılmadı ama dolan bir sınır da bulunamadı.");
+  }
+  const after = results.at(-1)?.results[0] as { likes: number; dislikes: number; mine: VoteValue } | undefined;
   if (!after) return null;
   return { path, mine: after.mine, likes: after.likes, dislikes: after.dislikes, changed: true };
 }

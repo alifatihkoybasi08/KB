@@ -13,6 +13,7 @@ import {
   cleanMessage,
   cleanNickname,
   containsLink,
+  crowdedReconnectDelay,
   isReservedNickname,
   messageProblem,
   NICKNAME_MESSAGES,
@@ -253,6 +254,19 @@ describe("yeniden bağlanma aralığı", () => {
       const upper = reconnectDelay(attempt, 1);
       expect(upper).toBeGreaterThanOrEqual(previous);
       previous = upper;
+    }
+  });
+
+  it("bağlantı sınırı doluyken 1, 2, 4 ve en çok 5 dakika; normal denemeden hep seyrek", () => {
+    const minute = 60_000;
+    expect([crowdedReconnectDelay(0, 0), crowdedReconnectDelay(0, 1)]).toEqual([minute / 2, minute]);
+    expect([crowdedReconnectDelay(1, 0), crowdedReconnectDelay(1, 1)]).toEqual([minute, 2 * minute]);
+    expect([crowdedReconnectDelay(2, 0), crowdedReconnectDelay(2, 1)]).toEqual([2 * minute, 4 * minute]);
+    expect([crowdedReconnectDelay(3, 0), crowdedReconnectDelay(3, 1)]).toEqual([2.5 * minute, 5 * minute]);
+    expect(crowdedReconnectDelay(50, 1)).toBe(5 * minute);
+    expect(crowdedReconnectDelay(-3, 1)).toBe(minute);
+    for (let attempt = 0; attempt < 10; attempt++) {
+      expect(crowdedReconnectDelay(attempt, 0)).toBeGreaterThanOrEqual(reconnectDelay(attempt, 1));
     }
   });
 });

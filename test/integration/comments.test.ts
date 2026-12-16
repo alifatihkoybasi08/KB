@@ -617,6 +617,29 @@ describe("yorum formunun denetimleri ve ayarlar", () => {
     expect(page).not.toContain(`href="/sorular/${questionId}/yorum"`);
   });
 
+  it("aynı anda gönderilen yorumlar günlük sınırı birlikte aşamaz; reddedilenlerin fotoğrafları silinir", async () => {
+    const admin = await signedInAdmin();
+    const questionId = await publishedQuestion(admin);
+    const visitor = new Browser("203.0.113.84");
+    expect((await visitor.get(`/sorular/${questionId}/yorum`)).status).toBe(200);
+    const forms = await Promise.all(
+      Array.from({ length: 8 }, (_, i) => commentForm({ yorum: `${COMMENT} (${i + 1})` }, { photos: [jpeg()] })),
+    );
+    const responses = await Promise.all(forms.map((form) => visitor.post(`/sorular/${questionId}/yorum`, form)));
+    // Varsayılan sınır günde 5 yorum.
+    expect(responses.map((response) => response.status).sort()).toEqual([201, 201, 201, 201, 201, 429, 429, 429]);
+    for (const response of responses.filter((item) => item.status === 429)) {
+      expect(await response.text()).toContain("Bir günde en çok 5 yorum yazabilirsin");
+    }
+    const count = async (sql: string) => (await env.DB.prepare(sql).first<{ n: number }>())?.n;
+    expect(await comments()).toHaveLength(5);
+    expect(await count("SELECT COUNT(*) AS n FROM submission_log WHERE kind = 'comment'")).toBe(5);
+    expect(await count("SELECT COUNT(*) AS n FROM comment_images")).toBe(5);
+    expect(await count("SELECT COUNT(*) AS n FROM email_outbox WHERE kind = 'new_comment'")).toBe(5);
+    expect(await listKeys(env.UPLOADS, "yorumlar/")).toHaveLength(5);
+    expect(await trashCount()).toBe(0);
+  });
+
   it("Ayarlar → Yorumlar ve Sayfa metinleri → Soru-Cevap panelden kaydedilir", async () => {
     const admin = await signedInAdmin();
     const settingsPage = await (await admin.get("/yonetim/ayarlar")).text();

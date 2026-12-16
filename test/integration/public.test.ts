@@ -225,6 +225,67 @@ describe("soru sorma", () => {
     expect(await limited.text()).toContain("Günlük soru sınırına ulaştın");
   });
 
+  it("aynı anda gönderilen sorular günlük sınırı birlikte aşamaz; reddedilenlerin fotoğrafları silinir", async () => {
+    const browser = new Browser();
+    await browser.get("/soru-sor");
+    const forms = await Promise.all(
+      Array.from({ length: 6 }, async (_, i) => {
+        const form = await askForm({ soru: `${QUESTION} (${i + 1})` });
+        form.append("fotograf", new File([fromBase64(JPEG_24x16)], "soru.jpg", { type: "image/jpeg" }));
+        return form;
+      }),
+    );
+    const responses = await Promise.all(forms.map((form) => browser.post("/soru-sor", form)));
+    expect(responses.map((response) => response.status).sort()).toEqual([201, 201, 201, 429, 429, 429]);
+    for (const response of responses.filter((item) => item.status === 429)) {
+      expect(await response.text()).toContain("Bir günde en çok 3 soru gönderebilirsin");
+    }
+    const count = async (sql: string) => (await env.DB.prepare(sql).first<{ n: number }>())?.n;
+    expect(await count("SELECT COUNT(*) AS n FROM questions")).toBe(3);
+    expect(await count("SELECT COUNT(*) AS n FROM submission_log")).toBe(3);
+    expect(await count("SELECT COUNT(*) AS n FROM question_images")).toBe(3);
+    expect(await count("SELECT COUNT(*) AS n FROM email_outbox WHERE kind = 'new_question'")).toBe(3);
+    // Yazılmayan soruların fotoğrafları depodan ve silinecekler listesinden hemen silinir.
+    expect((await env.UPLOADS.list({ prefix: "sorular/" })).objects).toHaveLength(3);
+    expect(await count("SELECT COUNT(*) AS n FROM storage_trash")).toBe(0);
+
+    // Bağlantı (IP) sınırı da aynı anda gelen gönderimlerde aşılmaz: ayrı cihazlar, aynı ağ.
+    await env.DB.prepare("INSERT INTO settings (key, value) VALUES ('questions', ?)")
+      .bind(JSON.stringify({ perIpPerDay: 5 }))
+      .run();
+    const network = await Promise.all(
+      Array.from({ length: 4 }, async (_, i) => {
+        const visitor = new Browser();
+        await visitor.get("/soru-sor");
+        return visitor.post("/soru-sor", await askForm({ soru: `${QUESTION} (ağ ${i + 1})` }));
+      }),
+    );
+    expect(network.map((response) => response.status).sort()).toEqual([201, 201, 429, 429]);
+    for (const response of network.filter((item) => item.status === 429)) {
+      expect(await response.text()).toContain("Bu internet bağlantısından bugün çok sayıda soru gönderildi");
+    }
+    expect(await count("SELECT COUNT(*) AS n FROM questions")).toBe(5);
+  });
+
+  it("aynı soru iki kez gönderilip ikincisi sınıra takılsa da tek kayıt ve tek e-posta olur", async () => {
+    const browser = new Browser();
+    await browser.get("/soru-sor");
+    for (let i = 0; i < 2; i++) {
+      expect((await browser.post("/soru-sor", await askForm({ soru: `${QUESTION} (${i + 1})` }))).status).toBe(201);
+    }
+    // Üçüncü (son hakkı) soru çift tıklamayla aynı anda iki kez gider: biri kaydedilir, diğeri aynı takip bağlantısını
+    // görür; sınır mesajı, ikinci kayıt ya da ikinci e-posta olmaz.
+    const form = await askForm({ soru: `${QUESTION} (3)` });
+    const [first, second] = await Promise.all([browser.post("/soru-sor", form), browser.post("/soru-sor", form)]);
+    expect([first?.status, second?.status].sort()).toEqual([200, 201]);
+    const [firstHtml, secondHtml] = [await first?.text(), await second?.text()];
+    expect(trackingToken(firstHtml ?? "")).toBe(trackingToken(secondHtml ?? ""));
+    const count = async (sql: string) => (await env.DB.prepare(sql).first<{ n: number }>())?.n;
+    expect(await count("SELECT COUNT(*) AS n FROM questions")).toBe(3);
+    expect(await count("SELECT COUNT(*) AS n FROM submission_log")).toBe(3);
+    expect(await count("SELECT COUNT(*) AS n FROM email_outbox WHERE kind = 'new_question'")).toBe(3);
+  });
+
   it("silinen soru da günlük sınıra sayılır; sınırın kaydı iki gün sonra silinir", async () => {
     const browser = new Browser();
     await browser.get("/soru-sor");
@@ -350,6 +411,34 @@ describe("iletişim formu", () => {
     const outbox = await env.DB.prepare("SELECT kind FROM email_outbox").all<{ kind: string }>();
     expect(outbox.results.map((row) => row.kind)).toContain("contact_message");
   });
+
+  it("aynı anda gönderilen mesajlar bağlantının günlük sınırını birlikte aşamaz", async () => {
+    const browser = new Browser();
+    await browser.get("/iletisim");
+    const message = (i: number) =>
+      publicForm("iletisim", {
+        ad: "Deniz Yılmaz",
+        eposta: "deniz@ornek.com",
+        telefon: "",
+        mesaj: `Merhaba hocam, okulumuzda bir söyleşi düzenlemek istiyoruz (${i}).`,
+        onay: "1",
+      });
+    const forms = await Promise.all(Array.from({ length: 8 }, (_, i) => message(i + 1)));
+    const responses = await Promise.all(forms.map((form) => browser.post("/iletisim", form)));
+    // Varsayılan sınır günde 5 mesaj.
+    expect(responses.map((response) => response.status).sort()).toEqual([303, 303, 303, 303, 303, 429, 429, 429]);
+    const count = async (sql: string) => (await env.DB.prepare(sql).first<{ n: number }>())?.n;
+    expect(await count("SELECT COUNT(*) AS n FROM contact_messages")).toBe(5);
+    expect(await count("SELECT COUNT(*) AS n FROM email_outbox WHERE kind = 'contact_message'")).toBe(5);
+
+    // Sınır dolduktan sonra aynı form ikinci kez gelirse (çift tıklama) kaydedilmiş mesaj yine "gönderildi" görünür,
+    // kaydedilmeyen yine sınıra takılır; ikinci kayıt ya da ikinci e-posta olmaz.
+    const again: number[] = [];
+    for (const form of forms) again.push((await browser.post("/iletisim", form)).status);
+    expect(again.sort()).toEqual([303, 303, 303, 303, 303, 429, 429, 429]);
+    expect(await count("SELECT COUNT(*) AS n FROM contact_messages")).toBe(5);
+    expect(await count("SELECT COUNT(*) AS n FROM email_outbox WHERE kind = 'contact_message'")).toBe(5);
+  });
 });
 
 describe("ziyaretçi fotoğraflarının payı ve günlük sınırı", () => {
@@ -454,6 +543,29 @@ describe("ziyaretçi fotoğraflarının payı ve günlük sınırı", () => {
     const refused = await askWithPhoto(new Browser());
     expect(refused.status).toBe(422);
     expect(await refused.text()).toContain(PHOTO_SHARE_FULL);
+  });
+
+  it("aynı anda gönderilen fotoğraflı sorular ayrılan alanı birlikte aşamaz", async () => {
+    // Bir sorunun fotoğraflarının boyutu ölçülür, sonra alanda bir buçuk soruluk yer bırakılır.
+    const first = await askWithPhoto(new Browser());
+    expect(first.status).toBe(201);
+    const size = (await photoBytes()).all ?? 0;
+    expect(size).toBeGreaterThan(0);
+    await env.DB.prepare("UPDATE visitor_photo_bytes SET bytes = ? WHERE period = 'all'")
+      .bind(2000 * 1000 * 1000 - Math.floor(size * 1.5))
+      .run();
+    const responses = await Promise.all(
+      Array.from({ length: 3 }, (_, i) => askWithPhoto(new Browser(), `${QUESTION} (${i + 1})`)),
+    );
+    expect(responses.map((response) => response.status).sort()).toEqual([201, 422, 422]);
+    for (const response of responses.filter((item) => item.status === 422)) {
+      expect(await response.text()).toContain(PHOTO_SHARE_FULL);
+    }
+    expect((await photoBytes()).all).toBe(2000 * 1000 * 1000 - Math.floor(size * 1.5) + size);
+    // İlk soru ve alana sığan soru: iki sorunun fotoğrafları depoda kalır, reddedilenlerinki silinir.
+    expect((await env.UPLOADS.list({ prefix: "sorular/" })).objects).toHaveLength(4);
+    const trash = await env.DB.prepare("SELECT COUNT(*) AS n FROM storage_trash").first<{ n: number }>();
+    expect(trash?.n).toBe(0);
   });
 
   it("bugün yüklenen fotoğraflar günlük sınırdaysa fotoğraflı soru kaydedilmez", async () => {

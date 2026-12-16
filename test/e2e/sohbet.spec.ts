@@ -229,6 +229,57 @@ test("bağlantı koparsa yeniden bağlanır ve kaçırdığı mesajları alır; 
   await viewer.context.close();
 });
 
+test("ağdan ya da tarayıcıdan çok bağlantı varsa nedenini yazar, birkaç dakikada bir dener; yer açılınca bağlanır", async ({
+  browser,
+}) => {
+  const viewer = await newViewer(browser);
+  // Oda bağlantı sınırı doluyken bağlantıyı kabul edip nedenini bildiren kodla kapatır (src/chat/room.ts).
+  const state = { crowded: 4001 as number | null, opened: 0, current: null as WebSocketRoute | null };
+  await viewer.page.routeWebSocket(SOCKET, (ws) => {
+    state.opened += 1;
+    if (state.crowded !== null) {
+      void ws.close({ code: state.crowded, reason: "Çok fazla bağlantı var" });
+      return;
+    }
+    ws.connectToServer();
+    state.current = ws;
+  });
+  const clock = viewer.page.clock;
+  await clock.install();
+  await viewer.page.goto("/canli-yayin");
+  const status = viewer.page.locator("[data-chat-status]");
+  await expect(status).toHaveText(
+    "Bu internet bağlantısından (okul, yurt ya da operatör ağı) sohbete çok kişi bağlı. Yayın oynamaya devam eder; sohbete bağlanmak birkaç dakika içinde yeniden denenecek.",
+  );
+  expect(state.opened).toBe(1);
+  // Kopan bağlantı bir saniye içinde yeniden denenirdi; sınır doluyken en az yarım dakika beklenir.
+  await clock.fastForward("00:29");
+  await viewer.page.waitForTimeout(300);
+  expect(state.opened).toBe(1);
+  // Yer açılınca bir sonraki denemede bağlanır, neden kalkar.
+  state.crowded = null;
+  await clock.fastForward("00:32");
+  await expect(viewer.page.locator("[data-chat]")).toHaveAttribute("data-chat-open", "");
+  await expect(status).toBeHidden();
+  expect(state.opened).toBe(2);
+
+  // Aynı tarayıcıda sohbet çok sekmede açıksa: neden sekmeler.
+  state.crowded = 4002;
+  await state.current?.close({ code: 4002, reason: "Çok fazla bağlantı var" });
+  await expect(status).toHaveText(
+    "Bu yayının sohbeti bu tarayıcının başka sekmelerinde de açık. Onlardan birini kapatıp bu sekmeye dönünce sohbet burada açılır.",
+  );
+  await clock.fastForward("00:29");
+  await viewer.page.waitForTimeout(300);
+  expect(state.opened).toBe(2);
+  state.crowded = null;
+  await clock.fastForward("00:32");
+  await expect(status).toBeHidden();
+  expect(state.opened).toBe(3);
+  expect(viewer.errors).toEqual([]);
+  await viewer.context.close();
+});
+
 test("yayın bitirilince izleyiciye hemen bildirilir: sayaç ve sohbet kapanır, yeniden bağlanılmaz", async ({
   page,
   browser,

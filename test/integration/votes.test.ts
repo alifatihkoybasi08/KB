@@ -317,6 +317,69 @@ describe("soru oyları", () => {
     expect(await counts(id)).toEqual({ likes: 1, dislikes: 0 });
   });
 
+  it("aynı anda gelen oy işlemleri cihazın günlük sınırını birlikte aşamaz; aynı oy iki kez gelse de sayılar bozulmaz", async () => {
+    const ids = [await insertQuestion()];
+    for (let i = 0; i < 5; i++) ids.push(await insertQuestion());
+    const [firstId, ...others] = ids as [number, ...number[]];
+    const visitor = new Browser("203.0.113.60");
+    // İlk oy cihaz çerezini yazar. Sonra aynı oy aynı anda iki kez gelir: tek kayıt, tek beğeni.
+    expect(await voteJson(visitor, firstId, "-1")).toMatchObject({ mine: -1, likes: 0, dislikes: 1 });
+    const twice = await Promise.all([vote(visitor, firstId, "1"), vote(visitor, firstId, "1")]);
+    expect(twice.map((response) => response.status)).toEqual([200, 200]);
+    expect(await counts(firstId)).toEqual({ likes: 1, dislikes: 0 });
+    expect((await voteRows(firstId)).map((row) => row.value)).toEqual([1]);
+
+    const device = await hmacHex(env.HASH_SECRET, "device", visitor.cookies.get("kb_cihaz") ?? "");
+    const day = new Date().toISOString().slice(0, 10);
+    await env.DB.prepare("UPDATE vote_counts SET actions = ? WHERE scope = 'device' AND hash = ? AND day = ?")
+      .bind(LIMITS.votes.actionsPerDevicePerDay - 2, device, day)
+      .run();
+    const responses = await Promise.all(others.map((id) => vote(visitor, id, "1")));
+    const statuses = responses.map((response) => response.status).sort();
+    expect(statuses).toEqual([200, 200, 429, 429, 429]);
+    for (const response of responses.filter((item) => item.status === 429)) {
+      expect(((await response.json()) as { detail: string }).detail).toBe(
+        "Bugün çok fazla oy verdin ya da oyunu çok kez değiştirdin. Yarın tekrar dene.",
+      );
+    }
+    const deviceRow = await env.DB.prepare("SELECT actions FROM vote_counts WHERE scope = 'device' AND hash = ?")
+      .bind(device)
+      .first<{ actions: number }>();
+    expect(deviceRow?.actions).toBe(LIMITS.votes.actionsPerDevicePerDay);
+    // Yazılmayan oyların hiçbir izi kalmaz: sayılar oy kayıtlarıyla aynı.
+    let likes = 0;
+    let rows = 0;
+    for (const id of others) {
+      likes += (await counts(id))?.likes ?? 0;
+      rows += (await voteRows(id)).length;
+    }
+    expect({ likes, rows }).toEqual({ likes: 2, rows: 2 });
+  });
+
+  it("aynı ağdan aynı anda gelen yeni oylar ağın soru başına sınırını birlikte aşamaz", async () => {
+    const id = await insertQuestion();
+    const limit = LIMITS.votes.perIpPerQuestionPerDay;
+    const responses = await Promise.all(
+      Array.from({ length: limit + 5 }, () => vote(new Browser("198.51.100.70"), id, "1")),
+    );
+    const statuses = responses.map((response) => response.status);
+    expect(statuses.filter((status) => status === 200)).toHaveLength(limit);
+    expect(statuses.filter((status) => status === 429)).toHaveLength(5);
+    for (const response of responses.filter((item) => item.status === 429)) {
+      expect(((await response.json()) as { detail: string }).detail).toBe(
+        "Bu ağdan kısa sürede çok fazla oy verildi. Lütfen daha sonra tekrar dene.",
+      );
+    }
+    expect(await counts(id)).toEqual({ likes: limit, dislikes: 0 });
+    expect(await voteRows(id)).toHaveLength(limit);
+    const ip = await hmacHex(env.HASH_SECRET, "ip", "198.51.100.70");
+    const counters = (await voteCounts()).filter((row) => row.scope !== "device");
+    expect(counters.map(({ scope, hash, actions }) => ({ scope, hash, actions }))).toEqual([
+      { scope: "ip", hash: ip, actions: limit },
+      { scope: "site", hash: "", actions: limit },
+    ]);
+  });
+
   it("oy kayıtları 30 gün sonra silinir, sayılar kalır; soru silinince oy kayıtları da silinir", async () => {
     const id = await insertQuestion();
     expect((await vote(new Browser("203.0.113.1"), id, "1")).status).toBe(200);

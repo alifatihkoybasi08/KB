@@ -32,6 +32,13 @@ export const CHAT_PONG = "pong";
 export const CHAT_CLOSE_ENDED = 4000;
 /** Kurallara uymayan bağlantı (çok sık ya da çok büyük çerçeve) bu kodla kapanır. */
 export const CHAT_CLOSE_POLICY = 1008;
+/**
+ * Bağlantı sınırı dolu: aynı ağdan (IP) ya da aynı tarayıcıdan bu yayının sohbetine çok bağlantı var. Oda bağlantıyı
+ * kabul edip hemen bu kodlarla kapatır (HTTP hatası tarayıcıya nedeni söylemez); tarayıcı nedenini gösterir ve seyrek
+ * dener (crowdedReconnectDelay).
+ */
+export const CHAT_CLOSE_NETWORK_FULL = 4001;
+export const CHAT_CLOSE_DEVICE_FULL = 4002;
 
 const MINUTE = 60 * 1000;
 const HOUR = 60 * MINUTE;
@@ -467,5 +474,15 @@ export function answerErrorText(code: string): string {
  */
 export function reconnectDelay(attempt: number, random: number = Math.random()): number {
   const base = Math.min(30_000, 1000 * 2 ** Math.max(0, Math.min(attempt, 5)));
+  return Math.round(base / 2 + (Math.min(Math.max(random, 0), 1) * base) / 2);
+}
+
+/**
+ * Bağlantı sınırı doluyken (CHAT_CLOSE_NETWORK_FULL, CHAT_CLOSE_DEVICE_FULL) kaçıncı denemede ne kadar beklenir: 1, 2,
+ * 4 ve en çok 5 dakika; her bekleme yarısıyla tamamı arasında rastgele. Sınır dolu bir ağdaki her deneme bir Worker ve
+ * bir sohbet odası isteği harcar; yer açılınca da hepsi aynı anda bağlanmaz.
+ */
+export function crowdedReconnectDelay(attempt: number, random: number = Math.random()): number {
+  const base = Math.min(5 * MINUTE, MINUTE * 2 ** Math.max(0, Math.min(attempt, 3)));
   return Math.round(base / 2 + (Math.min(Math.max(random, 0), 1) * base) / 2);
 }

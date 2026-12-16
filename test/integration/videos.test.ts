@@ -28,6 +28,7 @@ import {
   racingEnv,
   signedSrc,
   start,
+  startAudio,
   trashCount,
   uploadParts,
   uploadVideo,
@@ -410,6 +411,36 @@ describe("yükleme denetimleri", () => {
     expect(list).toContain("10 GB&#39;ın 10,2 GB&#39;ı kullanılıyor; 0 B boş.");
     expect(list).toContain("Süren yüklemeler");
     expect(list).toContain("Yükleniyor");
+  });
+
+  it("aynı anda başlayan yüklemeler depodaki boş yeri birlikte aşamaz", async () => {
+    const { id: questionId } = await ask();
+    const admin = await signedInAdmin();
+    const csrf = hiddenValue(await editPage(admin, questionId), "_csrf");
+    // Süren yüklemeler 9,7 GB ayırmış: 300 MB boş yer var.
+    await env.DB.batch(
+      Array.from({ length: 33 }, (_, index) =>
+        env.DB.prepare(
+          `INSERT INTO answer_videos (question_id, video_key, upload_id, byte_size, duration_ms, width, height)
+           VALUES (?, ?, 'u', ?, 1000, 2, 2)`,
+        ).bind(questionId, `videolar/deneme/${index}.mp4`, index === 0 ? 100_000_000 : 300_000_000),
+      ),
+    );
+    // Üç sekmeden aynı anda 200 MB'lık video ve 40 MB'lık ses kaydı: videolardan yalnız biri sığar, ses kaydı da sığar.
+    const [audio, ...videos] = await Promise.all([
+      startAudio(admin, csrf, questionId, 40_000_000),
+      ...Array.from({ length: 3 }, () => start(admin, csrf, questionId, 200_000_000)),
+    ]);
+    expect(audio?.status).toBe(200);
+    expect(videos.map((response) => response.status).sort()).toEqual([200, 422, 422]);
+    for (const response of videos.filter((item) => item.status === 422)) {
+      expect(((await response.json()) as { detail: string }).detail).toMatch(/^Depoda yer yok: video 200 MB, boş alan/);
+    }
+    const reserved = await env.DB.prepare(
+      `SELECT (SELECT COALESCE(SUM(byte_size), 0) FROM answer_videos WHERE status = 'uploading')
+            + (SELECT COALESCE(SUM(byte_size), 0) FROM answer_audios WHERE status = 'uploading') AS bytes`,
+    ).first<{ bytes: number }>();
+    expect(reserved?.bytes).toBe(9_700_000_000 + 200_000_000 + 40_000_000);
   });
 });
 

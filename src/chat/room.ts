@@ -60,7 +60,9 @@ import { settingsFromRows } from "../lib/settings.ts";
 import { tickRun } from "../services/question-runs.ts";
 import {
   type AnswerFrame,
+  CHAT_CLOSE_DEVICE_FULL,
   CHAT_CLOSE_ENDED,
+  CHAT_CLOSE_NETWORK_FULL,
   CHAT_CLOSE_POLICY,
   CHAT_PING,
   CHAT_PONG,
@@ -229,6 +231,20 @@ export interface RoomSnapshot {
 export type AdminPostResult = { ok: true; id: number } | { ok: false; code: ChatErrorCode | "missing" };
 export type ModerationResult = "ok" | "missing" | "admin";
 
+/**
+ * Bağlantı sınırı dolu: bağlantı kabul edilip hemen nedenini bildiren kodla kapatılır. HTTP hatası (429) tarayıcıya
+ * yalnız "bağlantı kurulamadı" (1006) olarak ulaşır; kodla kapanınca tarayıcı nedenini gösterir ve seyrek dener. Bu
+ * bağlantı odaya kaydedilmez (uykudan uyanan bağlantılardan değildir) ve sınıra sayılmaz.
+ */
+function refuseConnection(streamId: number, code: number, reason: string): Response {
+  console.warn(JSON.stringify({ msg: "chat_connection_refused", stream: streamId, code }));
+  const pair = new WebSocketPair();
+  const server = pair[1];
+  server.accept();
+  server.close(code, reason);
+  return new Response(null, { status: 101, webSocket: pair[0] });
+}
+
 function toMessage(row: MessageRow): ChatMessage {
   const message: ChatMessage = { id: row.id, n: row.nick, b: row.body, at: row.created_at };
   if (row.seq !== null) message.q = row.seq;
@@ -357,10 +373,10 @@ export class ChatRoom extends DurableObject<Bindings> {
     if (role === "viewer") {
       if (this.isEnded(config, now)) return new Response("Yayın sona erdi.", { status: 410 });
       if (ip && this.ctx.getWebSockets(`i:${ip}`).length >= LIMITS.chat.connectionsPerIp) {
-        return new Response("Bu ağdan çok fazla bağlantı var.", { status: 429 });
+        return refuseConnection(streamId, CHAT_CLOSE_NETWORK_FULL, "Bu ağdan çok fazla bağlantı var");
       }
       if (device && this.ctx.getWebSockets(`d:${device}`).length >= LIMITS.chat.connectionsPerDevice) {
-        return new Response("Bu tarayıcıdan çok fazla bağlantı var.", { status: 429 });
+        return refuseConnection(streamId, CHAT_CLOSE_DEVICE_FULL, "Bu tarayıcıdan çok fazla bağlantı var");
       }
     }
 
