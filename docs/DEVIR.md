@@ -215,7 +215,7 @@ Kesinlik:
 
 ### Faz 6: Sınırların eşzamanlılığı
 
-Göç gerekirse sıradaki boş numara alınır (bugün `0014`); ders notları dalının göçü bir sonrakine kayar (CLAUDE.md).
+Göç gerekirse sıradaki boş numara alınır (bugün `0015`; `0014` ders notlarının).
 
 1. **Aynı anda gönderilen formlar günlük sınırı aşıyor (10).** Sayım (`src/lib/submission-log.ts`) ayrı bir sorgu,
    gönderim sonra `batch` ile yazılıyor; arada başka istek girebiliyor (soru, yorum, iletişim). Denetim gönderimle aynı

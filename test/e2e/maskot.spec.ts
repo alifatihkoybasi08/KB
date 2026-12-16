@@ -7,11 +7,18 @@ import { ASSETS } from "../../src/generated/assets.ts";
 import { JPEG_24x16, WEBP_ANIM_24x16 } from "../fixtures/images.ts";
 import { expectNoHorizontalOverflow, signInAdmin, watchErrors } from "./support.ts";
 
+/** Üst bölümün hâli: imza ya da yazı logosu; menüde altı ya da yedi bağlantı (Ders Notları da açıkken). */
+interface Header {
+  signature: boolean;
+  crowded: boolean;
+}
+
 /**
  * Animasyonun görünmesi gereken genişlikler (src/styles/site.css): telefonda ve tablette her zaman, masaüstünde
- * menüyle arasında yer kaldığında. İmza logosu yazıdan geniştir.
+ * menüyle arasında yer kaldığında. İmza logosu yazıdan, yedi bağlantılı menü altı bağlantılıdan geniştir.
  */
-const visibleAt = (width: number, signature: boolean) => width <= 960 || width >= (signature ? 1250 : 1200);
+const visibleAt = (width: number, header: Header) =>
+  width <= 960 || width >= (header.signature ? 1250 : 1200) + (header.crowded ? 10 : 0);
 /** Kutunun boyu: telefonda clamp(44px, 16vw - 8px, 56px), masaüstünde 88 piksel. */
 const sizeAt = (width: number) => (width <= 960 ? Math.min(56, Math.max(44, 0.16 * width - 8)) : 88);
 
@@ -64,13 +71,18 @@ function expectCentered(logo: Box, header: Box, button: Box, mascot: Box | null,
  * Bütün genişliklerde üst bölüm. Telefonda ve tablette logo ortada, animasyon solda, menü düğmesi sağda; logo yalnız
  * en dar telefonlarda küçülür. Masaüstünde animasyon yalnız rahat sığdığı yerde, logonun solunda durur.
  */
-async function checkWidths(page: Page, signature: boolean): Promise<void> {
+async function checkWidths(page: Page, header: Header): Promise<void> {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/");
+  await page.evaluate(() => document.fonts.ready);
+  await expect(page.locator(".site-nav__link")).toHaveCount(header.crowded ? 7 : 6);
+  await expect(page.locator(".site-header .logo__signature")).toHaveCount(header.signature ? 1 : 0);
   for (const width of WIDTHS) {
     await page.setViewportSize({ width, height: 800 });
-    const at = `${width}px, ${signature ? "imza" : "yazı"}`;
+    const at = `${width}px, ${header.signature ? "imza" : "yazı"}, ${header.crowded ? 7 : 6} bağlantı`;
     const m = await measure(page);
     if (!m.logo || !m.neighbour || !m.header) throw new Error(`Üst bölüm ölçülemedi (${at}).`);
-    expect(Boolean(m.mascot), at).toBe(visibleAt(width, signature));
+    expect(Boolean(m.mascot), at).toBe(visibleAt(width, header));
     const gap = m.neighbour.left - (m.logo.left + m.logo.width);
     if (width <= 960) {
       expectCentered(m.logo, m.header, m.neighbour, m.mascot, at);
@@ -104,11 +116,9 @@ test("telefonda ve tablette logo ortada, animasyon solda, menü sağda; masaüst
 }, testInfo) => {
   test.skip(isMobile, "Genişlikler masaüstü tarayıcısında denenir; telefon görünümü aşağıdaki testte.");
   const errors = watchErrors(page);
-  await page.goto("/");
-  await page.evaluate(() => document.fonts.ready);
-  await checkWidths(page, true);
+  // Örnek veride Kendini Dene ve Ders notları ikisi de açık: menüde yedi bağlantı.
+  await checkWidths(page, { signature: true, crowded: true });
 
-  // Canlıdaki gibi yazı logosu: panelden imza kapatılır, ölçülür, sonra imzaya dönülür.
   const panel = await page.context().newPage();
   await signInAdmin(panel, testInfo);
   const appearanceBox = async (label: string, on: boolean) => {
@@ -118,13 +128,34 @@ test("telefonda ve tablette logo ortada, animasyon solda, menü sağda; masaüst
     await panel.locator("#form-gorunum").getByRole("button", { name: "Kaydet" }).click();
     await expect(panel.locator(".flash")).toContainText("“Görünüm” kaydedildi.");
   };
+  // Ders notlarının kategorileri gizlenince menüde altı bağlantı kalır (henüz not yokken canlıdaki gibi).
+  const noteCategories = async (visible: boolean) => {
+    for (const name of ["Sözcükte anlam", "Paragraf", "Yazım kuralları"]) {
+      await panel.goto("/yonetim/icerik/ders-notlari-kategoriler");
+      await panel.getByRole("link", { name, exact: true }).click();
+      const box = panel.getByLabel("Sitede göster");
+      await (visible ? box.check() : box.uncheck());
+      await panel.getByRole("button", { name: "Kaydet" }).click();
+      await expect(panel.locator(".flash")).toContainText("Değişiklikler kaydedildi.");
+    }
+  };
+  await noteCategories(false);
+  try {
+    await checkWidths(page, { signature: true, crowded: false });
+  } finally {
+    await noteCategories(true);
+  }
+
+  // Canlıdaki gibi yazı logosu: panelden imza kapatılır, altı ve yedi bağlantıyla ölçülür, sonra imzaya dönülür.
   await appearanceBox("Logo olarak imzamı göster", false);
   try {
-    await page.setViewportSize({ width: 1280, height: 800 });
-    await page.goto("/");
-    await expect(page.locator(".site-header .logo__name")).toBeVisible();
-    await page.evaluate(() => document.fonts.ready);
-    await checkWidths(page, false);
+    await checkWidths(page, { signature: false, crowded: true });
+    await noteCategories(false);
+    try {
+      await checkWidths(page, { signature: false, crowded: false });
+    } finally {
+      await noteCategories(true);
+    }
 
     // Animasyon kapalıyken de logo telefonda ve tablette ortada durur.
     await appearanceBox("Logonun solunda animasyonu göster", false);

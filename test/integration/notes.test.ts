@@ -1,10 +1,14 @@
 // Ders notları: menü ve ana sayfa şeridi, İçindekiler ve not sayfaları, taslak ve gizli kategori, "Google'da
-// görünsün" ayarı, site haritası, Sayfa metinleri formu ve önbellek.
+// görünsün" ayarı, site haritası, Sayfa metinleri formu, önbellek ve panel (not kaydı, resim yükleme ve silme).
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
 import { DEFAULT_SETTINGS } from "../../src/lib/settings.ts";
-import { sanitizeNoteHtml } from "../../src/shared/notes.ts";
-import { Browser, freshDatabase, hiddenValue, signedInAdmin } from "./helpers.ts";
+import { purgeDue } from "../../src/lib/storage.ts";
+import { NOTE_IMAGE_GRACE_MS } from "../../src/services/notes.ts";
+import { NOTE_LIMITS, sanitizeNoteHtml } from "../../src/shared/notes.ts";
+import { fromBase64, PNG_24x16 } from "../fixtures/images.ts";
+import { Browser, freshDatabase, hiddenValue, insertExam, signedInAdmin } from "./helpers.ts";
+import { ask, listKeys, trashCount } from "./media-support.ts";
 
 beforeEach(freshDatabase);
 
@@ -298,5 +302,264 @@ describe("Ders notları önbelleği", () => {
     for (const path of ["/ders-notlari", "/ders-notlari/ana-dusunce", "/sitemap.xml"]) {
       expect((await visitor.get(path)).headers.get("X-Cache"), path).toBe("MISS");
     }
+  });
+});
+
+// ---------------------------------------------------------------------------------------------------------------
+// Panel
+
+const NOTES_ADMIN = "/yonetim/icerik/ders-notlari";
+const UPLOAD_PATH = `${NOTES_ADMIN}/gorsel`;
+
+interface UploadedImage {
+  key: string;
+  url: string;
+  width: number;
+  height: number;
+}
+
+/** Düzenleyicinin resim yüklemesi (src/client/note-editor.ts → sendImage). */
+function uploadImage(admin: Browser, csrf: string, bytes: Uint8Array | null, type = "image/png"): Promise<Response> {
+  const form = new FormData();
+  form.set("_csrf", csrf);
+  if (bytes) form.set("gorsel", new File([bytes], "resim.png", { type }));
+  return admin.fetch(UPLOAD_PATH, { method: "POST", body: form, headers: { Accept: "application/json" } });
+}
+
+async function uploaded(admin: Browser, csrf: string): Promise<UploadedImage> {
+  const response = await uploadImage(admin, csrf, fromBase64(PNG_24x16));
+  expect(response.status, await response.clone().text()).toBe(200);
+  return (await response.json()) as UploadedImage;
+}
+
+const imageTag = (key: string) => `<img data-gorsel="${key}" width="24" height="16" alt="">`;
+
+async function panelCsrf(admin: Browser): Promise<string> {
+  return hiddenValue(await (await admin.get(`${NOTES_ADMIN}/yeni`)).text(), "_csrf");
+}
+
+/** Panelde not formunu gönderir: yeni not için `${NOTES_ADMIN}/yeni`, düzenleme için notun adresi. */
+async function saveNote(admin: Browser, path: string, fields: Record<string, string>): Promise<Response> {
+  const page = await (await admin.get(path)).text();
+  const form = new FormData();
+  const values: Record<string, string> = {
+    _csrf: hiddenValue(page, "_csrf"),
+    surum: /name="surum" value="([^"]*)"/.exec(page)?.[1] ?? "",
+    category_id: "",
+    title: "Paragrafta ana düşünce",
+    slug: "",
+    summary: "",
+    body_html: "<p>Paragrafın özü.</p>",
+    status: "published",
+    sort_order: "0",
+    ...fields,
+  };
+  for (const [name, value] of Object.entries(values)) form.set(name, value);
+  return admin.post(path, form);
+}
+
+async function deleteRow(admin: Browser, path: string): Promise<Response> {
+  const form = new FormData();
+  form.set("_csrf", hiddenValue(await (await admin.get(path)).text(), "_csrf"));
+  return admin.post(`${path}/sil`, form);
+}
+
+async function rowCount(table: "notes" | "note_categories"): Promise<number> {
+  return (await env.DB.prepare(`SELECT COUNT(*) AS n FROM ${table}`).first<{ n: number }>())?.n ?? 0;
+}
+
+describe("Panelde ders notları", () => {
+  it("resim yükleme: JSON cevap; resim depoya yazılır ve not kaydedilmezse silinmek üzere 24 saat bekler", async () => {
+    const admin = await signedInAdmin();
+    const page = await (await admin.get(`${NOTES_ADMIN}/yeni`)).text();
+    expect(page).toContain("data-note-editor");
+    expect(page).toContain(`data-upload-url="${UPLOAD_PATH}"`);
+    const csrf = hiddenValue(page, "_csrf");
+
+    const before = Date.now();
+    const image = await uploaded(admin, csrf);
+    expect(image.key).toMatch(/^ders-notlari\/[0-9a-f]{20}\.png$/);
+    expect(image).toMatchObject({ url: `/medya/${image.key}`, width: 24, height: 16 });
+    expect(await listKeys(env.MEDIA, "ders-notlari/")).toEqual([image.key]);
+    const reserved = await env.DB.prepare("SELECT bucket, not_before FROM storage_trash WHERE key = ?")
+      .bind(image.key)
+      .first<{ bucket: string; not_before: string }>();
+    expect(reserved?.bucket).toBe("media");
+    const due = Date.parse(reserved?.not_before ?? "");
+    expect(due).toBeGreaterThanOrEqual(before + NOTE_IMAGE_GRACE_MS - 1000);
+    expect(due).toBeLessThanOrEqual(Date.now() + NOTE_IMAGE_GRACE_MS + 1000);
+    // Aynı dosya iki kez yüklenirse iki ayrı resim olur: biri silinince öteki bozulmaz.
+    expect((await uploaded(admin, csrf)).key).not.toBe(image.key);
+
+    const empty = await uploadImage(admin, csrf, null);
+    expect(empty.status).toBe(400);
+    expect(await empty.json()).toEqual({ error: "Resim dosyası gelmedi. Tekrar deneyin." });
+    const svg = new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg"/>');
+    const notImage = await uploadImage(admin, csrf, svg, "image/svg+xml");
+    expect(notImage.status).toBe(422);
+    expect(await notImage.json()).toEqual({ error: "Yalnız JPEG, PNG veya WebP görseller kabul edilir." });
+    // Panelin güvenlik belirteci olmadan yüklenmez.
+    expect((await uploadImage(admin, "yanlis", fromBase64(PNG_24x16))).status).toBe(403);
+    expect(await listKeys(env.MEDIA, "ders-notlari/")).toHaveLength(2);
+  });
+
+  it("depo doluyken resim yüklenmez: 422 ve açıklama; depoya bir şey yazılmaz", async () => {
+    await insertExam();
+    const { id: questionId } = await ask();
+    // Süren video yüklemelerinin ayırdığı alan da sayılır: 34 × 300 MB > 10 GB.
+    await env.DB.batch(
+      Array.from({ length: 34 }, (_, index) =>
+        env.DB.prepare(
+          `INSERT INTO answer_videos (question_id, video_key, upload_id, byte_size, duration_ms, width, height)
+           VALUES (?, ?, 'u', 300000000, 1000, 2, 2)`,
+        ).bind(questionId, `videolar/deneme/${index}.mp4`),
+      ),
+    );
+    const admin = await signedInAdmin();
+    const refused = await uploadImage(admin, await panelCsrf(admin), fromBase64(PNG_24x16));
+    expect(refused.status).toBe(422);
+    const { error } = (await refused.json()) as { error: string };
+    expect(error).toMatch(
+      /^Depoda yer yok: resim \d+ B, boş alan 0 B\. Öğrenciler → Cevap dosyaları sayfasından eski videoları ve ses kayıtlarını silerek yer açabilirsiniz\.$/,
+    );
+    expect(await listKeys(env.MEDIA, "ders-notlari/")).toEqual([]);
+    expect(await trashCount()).toBe(0);
+  });
+
+  it("kayıtta resmin bekleme işareti kalkar; metinden çıkan resim silinir; not silinince resmi de silinir, başka notta geçen kalır", async () => {
+    const categoryId = String(await insertCategory());
+    const admin = await signedInAdmin();
+    const csrf = await panelCsrf(admin);
+    const first = await uploaded(admin, csrf);
+    const second = await uploaded(admin, csrf);
+
+    const created = await saveNote(admin, `${NOTES_ADMIN}/yeni`, {
+      category_id: categoryId,
+      body_html: `<h2>Ana düşünce</h2><p>Paragrafın özü.</p><p>${imageTag(first.key)}</p><p>${imageTag(second.key)}</p>`,
+    });
+    expect(created.status, await created.clone().text()).toBe(303);
+    const notePath = created.headers.get("Location") ?? "";
+    expect(notePath).toMatch(/^\/yonetim\/icerik\/ders-notlari\/\d+$/);
+    expect(await trashCount()).toBe(0);
+    const html = await pageOf(new Browser(), "/ders-notlari/paragrafta-ana-dusunce");
+    expect(html).toContain(`src="/medya/${first.key}"`);
+    expect(html).toContain(`src="/medya/${second.key}"`);
+
+    // İkinci resim metinden çıkınca depodan da silinir.
+    const edited = await saveNote(admin, notePath, {
+      category_id: categoryId,
+      body_html: `<p>Paragrafın özü.</p><p>${imageTag(first.key)}</p>`,
+    });
+    expect(edited.status, await edited.clone().text()).toBe(303);
+    expect(await listKeys(env.MEDIA, "ders-notlari/")).toEqual([first.key]);
+    expect(await trashCount()).toBe(0);
+
+    // Aynı resim ikinci bir notta da kullanılıyor (panelde bir nottan kopyalanıp ötekine yapıştırıldı).
+    const copy = await saveNote(admin, `${NOTES_ADMIN}/yeni`, {
+      category_id: categoryId,
+      title: "Yardımcı düşünce",
+      body_html: `<p>${imageTag(first.key)}</p>`,
+    });
+    expect(copy.status, await copy.clone().text()).toBe(303);
+    expect((await deleteRow(admin, notePath)).status).toBe(303);
+    expect(await listKeys(env.MEDIA, "ders-notlari/")).toEqual([first.key]);
+    expect((await deleteRow(admin, copy.headers.get("Location") ?? "")).status).toBe(303);
+    expect(await listKeys(env.MEDIA, "ders-notlari/")).toEqual([]);
+    expect(await trashCount()).toBe(0);
+    expect(await rowCount("notes")).toBe(0);
+  });
+
+  it("metinde olup sunucuda bulunmayan resimle not kaydedilmez; kaydedilmeyen notun resmi 24 saat sonra silinir", async () => {
+    const categoryId = String(await insertCategory());
+    const admin = await signedInAdmin();
+    const image = await uploaded(admin, await panelCsrf(admin));
+    const missingText = "1 resim sunucuda bulunamadı";
+
+    // Hiç yüklenmemiş bir anahtar.
+    const unknown = await saveNote(admin, `${NOTES_ADMIN}/yeni`, {
+      category_id: categoryId,
+      body_html: `<p>Metin</p><p>${imageTag(IMAGE_KEY)}</p><p>${imageTag(image.key)}</p>`,
+    });
+    expect(unknown.status).toBe(422);
+    expect(await unknown.text()).toContain(missingText);
+
+    // Not kaydedilmeden 24 saat geçti: bakım görevi resmi siler, not artık o resimle kaydedilemez.
+    expect(await purgeDue(env, Date.now() + NOTE_IMAGE_GRACE_MS - 60_000)).toBe(0);
+    expect(await purgeDue(env, Date.now() + NOTE_IMAGE_GRACE_MS + 60_000)).toBe(1);
+    expect(await listKeys(env.MEDIA, "ders-notlari/")).toEqual([]);
+    const expired = await saveNote(admin, `${NOTES_ADMIN}/yeni`, {
+      category_id: categoryId,
+      body_html: `<p>Metin</p><p>${imageTag(image.key)}</p>`,
+    });
+    expect(expired.status).toBe(422);
+    expect(await expired.text()).toContain(missingText);
+    expect(await rowCount("notes")).toBe(0);
+  });
+
+  it("notun metni zorunlu (boş paragraflar boş sayılır); çok uzun ve çok resimli not kaydedilmez", async () => {
+    const categoryId = String(await insertCategory());
+    const admin = await signedInAdmin();
+    const path = `${NOTES_ADMIN}/yeni`;
+
+    const empty = await saveNote(admin, path, { category_id: categoryId, body_html: "<p></p><p> </p><h2></h2>" });
+    expect(empty.status).toBe(422);
+    expect(await empty.text()).toContain("Bu alan zorunlu.");
+
+    const long = await saveNote(admin, path, {
+      category_id: categoryId,
+      body_html: `<p>${"a".repeat(NOTE_LIMITS.bodyMax)}</p>`,
+    });
+    expect(long.status).toBe(422);
+    expect(await long.text()).toContain("Not çok uzun: 100.007 karakter (en çok 100.000). Notu iki ayrı nota bölün.");
+
+    const images = Array.from(
+      { length: NOTE_LIMITS.imagesPerNote + 1 },
+      (_, index) => `<p>${imageTag(`ders-notlari/${index.toString(16).padStart(20, "0")}.png`)}</p>`,
+    );
+    const many = await saveNote(admin, path, { category_id: categoryId, body_html: images.join("") });
+    expect(many.status).toBe(422);
+    expect(await many.text()).toContain("Bir notta en çok 200 resim olabilir (şu an 201).");
+    expect(await rowCount("notes")).toBe(0);
+  });
+
+  it("notu olan kategori silinemez; notu silinince kategori de silinebilir", async () => {
+    const categoryId = await insertCategory();
+    const noteId = await insertNote(categoryId);
+    const admin = await signedInAdmin();
+    const categoryPath = `/yonetim/icerik/ders-notlari-kategoriler/${categoryId}`;
+    expect(await (await admin.get(categoryPath)).text()).toContain("Notu olan kategori silinemez");
+
+    const blocked = await deleteRow(admin, categoryPath);
+    expect(blocked.headers.get("Location")).toBe(categoryPath);
+    expect(await rowCount("note_categories")).toBe(1);
+    expect((await deleteRow(admin, `${NOTES_ADMIN}/${noteId}`)).status).toBe(303);
+    const removed = await deleteRow(admin, categoryPath);
+    expect(removed.headers.get("Location")).toBe("/yonetim/icerik/ders-notlari-kategoriler");
+    expect(await rowCount("note_categories")).toBe(0);
+  });
+
+  it("panelde not kaydedilince ana sayfa, İçindekiler, not sayfası ve site haritası önbellekten silinir", async () => {
+    const categoryId = await insertCategory();
+    const noteId = await insertNote(categoryId);
+    const visitor = new Browser();
+    visitor.envOverride = CACHED;
+    const admin = await signedInAdmin();
+    admin.envOverride = CACHED;
+    const paths = ["/", "/ders-notlari", "/ders-notlari/ana-dusunce", "/sitemap.xml"];
+    for (const path of paths) {
+      expect((await visitor.get(path)).headers.get("X-Cache"), path).toBe("MISS");
+      expect((await visitor.get(path)).headers.get("X-Cache"), path).toBe("HIT");
+    }
+
+    const saved = await saveNote(admin, `${NOTES_ADMIN}/${noteId}`, {
+      category_id: String(categoryId),
+      slug: "ana-dusunce",
+      body_html: "<p>Yeni metin.</p>",
+    });
+    expect(saved.status, await saved.clone().text()).toBe(303);
+    for (const path of paths) {
+      expect((await visitor.get(path)).headers.get("X-Cache"), path).toBe("MISS");
+    }
+    expect(await pageOf(visitor, "/ders-notlari/ana-dusunce")).toContain("Yeni metin.");
   });
 });

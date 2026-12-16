@@ -2,7 +2,7 @@
 
 Bu kılavuz, kadirbasar.com yönetim panelinde yapabileceğiniz her şeyi adım adım anlatır. Panelde kaybolursanız sol menünün en altındaki **Kullanım kılavuzu** bağlantısıyla bu sayfaya dönebilirsiniz.
 
-Kısaca: sitenin **yapısı** (menüler, sayfa düzeni) sabittir; **içindeki her şey** (yazılar, fotoğraflar, kitaplar, videolar, canlı yayınlar, soru-cevaplar ve yorumları, Kendini Dene soruları, duyurular, sosyal medya hesapları) bu panelden değiştirilebilir. Sitenin renklerini de hazır temalardan biriyle değiştirebilirsiniz (13. bölüm).
+Kısaca: sitenin **yapısı** (menüler, sayfa düzeni) sabittir; **içindeki her şey** (yazılar, fotoğraflar, kitaplar, videolar, canlı yayınlar, soru-cevaplar ve yorumları, Kendini Dene soruları, ders notları, duyurular, sosyal medya hesapları) bu panelden değiştirilebilir. Sitenin renklerini de hazır temalardan biriyle değiştirebilirsiniz (14. bölüm).
 
 ## 1. Panele giriş
 
@@ -71,7 +71,7 @@ Sorunun üzerine tıklayın. Ekranın solunda (telefonda üstte) öğrencinin **
 1. **Soru metni:** Sitede görünecek soru metni. Öğrencinin yazdığını düzeltebilirsiniz: yazım hatası, gereksiz selamlaşma, öğrencinin yanlışlıkla yazdığı telefon numarası gibi kişisel bilgiler. Özgün metin değişmez; solda durur.
 2. **Takma ad:** Öğrenci bir takma ad yazdıysa burada görünür. “Takma ad sitede görünsün” işaretli değilse sitede “Bir öğrenci” yazar.
 3. **Sınav, konu, kitap, sayfa:** Sorunun sitede doğru süzgeçlerde görünmesi için seçin. Özellikle **konu** seçmek, öğrencilerin benzer soruları bulmasını kolaylaştırır.
-4. **Cevap:** Çözümünüzü yazın. Kalın, italik, madde işareti kullanabilirsiniz (bkz. 17. bölüm, “Yazı biçimlendirme”).
+4. **Cevap:** Çözümünüzü yazın. Kalın, italik, madde işareti kullanabilirsiniz (bkz. 18. bölüm, “Yazı biçimlendirme”).
 5. **Çözüm fotoğrafları:** Kâğıda yazdığınız çözümün fotoğrafını ekleyebilirsiniz (en çok 3).
 6. **Cevap dosyası (video ya da ses kaydı):** Soruyu video ya da ses kaydıyla da cevaplayabilirsiniz. **Ses ya da video ekle** düğmesine basın; açılan seçeneklerden cihazınızdaki bir dosyayı seçin ya da kamerayla, mikrofonla orada kaydedin. Bir soruya bir dosya eklenir; dosya en çok 10 dakika olabilir. Yükleme bitince “Video yüklendi.” ya da “Ses kaydı yüklendi.” yazar ve dosya formda oynar. Ayrıntılar aşağıda, “Cevap dosyası eklemek” bölümünde.
 7. **Videolu anlatım:** Bu soruyu YouTube kanalınızdaki bir videoda çözdüyseniz videoyu listeden seçin ve isterseniz başlangıç dakikasını yazın (örnek: 12:30). Video öğrenciye o dakikadan başlar.
@@ -182,7 +182,7 @@ Biriniz kaydettikten sonra diğeriniz kaydetmeye çalışırsa site “Bu soru s
 Yayındaki her sorunun sayfasında, cevabın altında **Yorumlar** bölümü vardır. Ziyaretçiler üye olmadan cevaba yorum yazar; her yorumun altındaki **Cevap yaz** bağlantısıyla birbirlerinin yorumlarına da cevap yazabilirler. Yorumlar ve cevaplar siz onaylamadan sitede görünmez.
 
 - **Ne yazılabilir?** En çok 1000 karakterlik bir yazı, isteğe bağlı bir fotoğraf ve bir takma ad (boş bırakılırsa “Bir öğrenci” yazar). Cevaplara cevap yazılmaz: bir yoruma yazılan bütün cevaplar o yorumun altında sırayla görünür.
-- **Sınır:** Bir kişi günde en çok 5 yorum ya da cevap yazabilir; aynı internet bağlantısından günde en çok 30 (**Ayarlar → Yorumlar**). Yazan kişinin sonradan sildiği yorumlar da o günün sınırına sayılır. Yasaklı kelimeler (13. bölüm) yorumlarda da geçerlidir.
+- **Sınır:** Bir kişi günde en çok 5 yorum ya da cevap yazabilir; aynı internet bağlantısından günde en çok 30 (**Ayarlar → Yorumlar**). Yazan kişinin sonradan sildiği yorumlar da o günün sınırına sayılır. Yasaklı kelimeler (14. bölüm) yorumlarda da geçerlidir.
 - **Size bildirim:** Yeni bir yorum ya da cevap gelince size e-posta gelir; e-postadaki bağlantı yorum listesini açar. Paneldeki **Onay bekleyen yorum** kutusu ve sol menüde **Yorumlar**ın yanındaki sayı da bekleyenleri gösterir. E-postayı istemezseniz **Ayarlar → Yorumlar** bölümünden kapatın.
 
 **Yorum listesi:** Sol menüde **Öğrenciler → Yorumlar**. Sekmeler: **Bekleyen** (en eskisi en üstte), **Yayında**, **Yayınlanmayan** ve **Hepsi**. Arama kutusuyla yorum metninde arama yapabilirsiniz. Bir yoruma yazılan cevabın altında “Yorum #12 için cevap” gibi bir not durur. Soru ekranındaki bilgilerde **Yorumlar** satırı (örnek: “3 yorum, 1 onay bekliyor”) yalnız o sorunun yorumlarını açar.
@@ -284,7 +284,7 @@ Silme, engelleme, engeli kaldırma, temizleme ve mod değişikliği **İşlem ka
 
 **Sohbetin kişisel verileri** (takma adlar, mesajlar, onay kuyruğu, engeller) en çok 24 saat saklanır, sonra kendiliğinden silinir. Yayından sonra sohbete bakmak isterseniz ertesi güne bırakmayın.
 
-**Yasaklı kelimeler:** Site yaygın küfür ve hakaretleri zaten tanır. Kendi eklemek istediğiniz kelimeler **Ayarlar → Yasaklı kelimeler** bölümündedir (13. bölüm); eklediğiniz kelime açık sohbetlerde hemen geçerli olur.
+**Yasaklı kelimeler:** Site yaygın küfür ve hakaretleri zaten tanır. Kendi eklemek istediğiniz kelimeler **Ayarlar → Yasaklı kelimeler** bölümündedir (14. bölüm); eklediğiniz kelime açık sohbetlerde hemen geçerli olur.
 
 ### Canlı soru
 
@@ -364,7 +364,7 @@ Başlangıcının üzerinden 12 saatten fazla geçmiş bir yayın **Planlandı**
 Yayın bittikten sonra kaydının sitede görünmesi için yeni bir şey eklemeniz gerekmez:
 
 1. YouTube’da yayının kaydını **Herkese açık** yapın.
-2. Kaydı, sitede bir **Video serisi**ne bağlı oynatma listesine ekleyin. Örneğin YouTube’da “Canlı yayın kayıtları” adlı bir oynatma listesi açın ve sitede aynı adla, o listenin kimliğiyle bir seri ekleyin (bkz. 8. bölüm, “Seriler ve otomatik ekleme”).
+2. Kaydı, sitede bir **Video serisi**ne bağlı oynatma listesine ekleyin. Örneğin YouTube’da “Canlı yayın kayıtları” adlı bir oynatma listesi açın ve sitede aynı adla, o listenin kimliğiyle bir seri ekleyin (bkz. 9. bölüm, “Seriler ve otomatik ekleme”).
 3. Video o gece kendiliğinden **Videolar**a eklenir. Hemen eklenmesini isterseniz **Videolar** sayfasındaki **YouTube’dan eşitle** düğmesine basın.
 4. **Sayfa metinleri → Canlı yayın** bölümünde **Geçmiş yayınların kayıtlarının bulunduğu seri** olarak bu seriyi seçin. Yayın sayfasındaki “Geçmiş yayınların kayıtları” bağlantısı Videolar sayfasında bu serinin bölümünü açar. Seri seçmezseniz bağlantı Videolar sayfasını açar.
 
@@ -413,7 +413,7 @@ Sorusu olan kategori silinemez: önce sorularını silin ya da başka bir katego
 3. **Soru metni:** Boş bırakırsanız kategorinin varsayılan soru metni görünür.
 4. Şıklı soruda **Şıklar** kutusunda A–E şıkları (en az A ve B; sırayla doldurun) ve **Doğru şık**.
 5. Yazarak cevaplanan soruda **Kabul edilen cevaplar**: her satıra bir doğru cevap; ilki ziyaretçiye “Doğru cevap” olarak gösterilir. Baştaki ve sondaki boşluklar, sondaki nokta ve büyük/küçük harf önemsenmez; şapka (â) ve kesme işareti önemsenir, “bir kaç” ile “birkaç” da farklıdır. Özel adların yazımını soruyorsanız **Büyük/küçük harf ayrımı yap** kutusunu işaretleyin. Kabul edilen cevap girmezseniz cevap denetlenmez, ziyaretçi açıklamaya bakıp kendini değerlendirir; o zaman açıklama yazmanız gerekir.
-6. **Açıklama:** Cevaptan sonra görünür (kategoride doğru cevap ve açıklama gösteriliyorsa). Kalın yazı için `**iki yıldız**` kullanın (17. bölüm).
+6. **Açıklama:** Cevaptan sonra görünür (kategoride doğru cevap ve açıklama gösteriliyorsa). Kalın yazı için `**iki yıldız**` kullanın (18. bölüm).
 7. **Durum** (**Yayında** ya da **Taslak**) ve **Sıra** (kategorideki sırası; küçük sayı önce gelir).
 
 Soru listesinde üstteki kutudan bir kategori seçerek yalnız o kategorinin sorularını görebilir, sorularda arama yapabilirsiniz. Listede her sorunun cevap sayısı ve doğru cevap oranı da görünür.
@@ -461,7 +461,81 @@ Sınavı birçok öğrenci aynı günlerde çözüyorsa, sınavı erken bitiren 
 
 Kendini Dene sayfalarındaki yazılar (sayfanın başlığı ve giriş yazısı, düğmeler, “Doğru!”, “Yanlış.”, “Doğru cevap”, “Senin cevabın”, “Toplam cevap”, sonuç özetinin yazıları…) **Sayfa metinleri → Kendini Dene** bölümündedir. Deneme sınavının yazıları (**Sınava başla**, sınavın giriş yazısı, “4 yanlış 1 doğruyu götürür.”, **Kalan süre**, **Sınavı bitir**, onay penceresinin yazıları, sonuçtaki Doğru, Yanlış, Boş ve Net, sonuç belirlenen zamanda açılacaksa “Cevapların kaydedildi” ekranı ve sonuç bağlantısının yazıları…) aynı formun sonundadır. Ana sayfadaki şeridin başlığı, yazısı ve düğmesi **Sayfa metinleri → Ana sayfa** bölümündedir (**Kendini Dene şeridi başlığı**, **Kendini Dene şeridi yazısı**, **Kendini Dene şeridinin düğmesi**). Menüdeki “Kendini Dene” adı sitenin yapısının parçasıdır, değişmez.
 
-## 7. Yayınlar (kitaplar) ve yayınevleri
+## 7. Ders notları
+
+Ders notlarınız sitede spiral bir defterde, el yazısıyla yazılmış gibi görünür. Bilgisayarda defter iki yana açılır, telefonda tek sayfa görünür. Ziyaretçi sayfaları **Sonraki sayfa** ve **Önceki sayfa** düğmeleriyle, klavyede ← ve → oklarıyla, telefonda parmağını sağa sola kaydırarak çevirir. El yazısını okumakta zorlanan ziyaretçi **Düz yazı** düğmesiyle sitenin yazı tipine geçer; seçimi kendi tarayıcısında saklanır.
+
+Defterin ilk sayfası **İçindekiler**dir: kategoriler, açıklamaları ve notların adları. Ziyaretçi bir notun adına dokununca o not açılır. Her notun kendi adresi vardır (ör. kadirbasar.com/ders-notlari/paragrafta-ana-dusunce); bu adresi öğrencilerinizle paylaşabilirsiniz. Notun son sayfasında sıradaki notun bağlantısı durur.
+
+Notlar sitede yalnız okunur. İndirme düğmesi yoktur; metin seçilemez ve kopyalanamaz; sağ tık ve resmi sürükleme çalışmaz. Sayfa yazdırılmak ya da PDF olarak kaydedilmek istenince kâğıtta yalnız “Ders notları yazdırılamaz.” uyarısı çıkar. Ekran görüntüsü almayı ise hiçbir site engelleyemez.
+
+Menüdeki **Ders Notları** bağlantısı ve ana sayfadaki şerit, sitede görünen bir kategoride yayında en az bir not varken görünür; not yokken ikisi de görünmez. Kendini Dene de yayındaysa ana sayfadaki şerit ikiye bölünür: solda Kendini Dene, sağda Ders notları.
+
+### Kategoriler
+
+**Ders notları → Kategoriler → Yeni kategori**:
+
+- **Kategori adı** (ör. “Paragraf”, “Dil bilgisi”) ve **Açıklama**. Açıklama isteğe bağlıdır; İçindekiler'de kategorinin adının altında görünür.
+- **Kısa ad:** Kategorinin sistemdeki adı, sitede görünmez. Boş bırakırsanız addan üretilir.
+- **Sıra:** İçindekiler'deki sırası; küçük sayı önce gelir.
+- **Sitede göster:** Kaldırırsanız kategori ve notları sitede görünmez; notlar silinmez.
+
+Notu olan kategori silinemez: önce notlarını silin ya da başka bir kategoriye taşıyın. Kategoriyi gizlemek için **Sitede göster** kutusunu kaldırmanız yeterlidir.
+
+### Not eklemek
+
+**Ders notları → Notlar → Yeni not**:
+
+1. **Kategori** ve **Notun adı** (ör. “Paragrafta ana düşünce”). Ad, İçindekiler'de ve notun ilk sayfasında görünür.
+2. **Adres (kısa ad):** Boş bırakırsanız addan üretilir. Sonradan değiştirirseniz paylaşılmış eski bağlantılar çalışmaz.
+3. **Kısa açıklama** (isteğe bağlı): İçindekiler'de notun adının yanında, notun ilk sayfasında başlığın altında ve Google sonuçlarında görünür.
+4. **Notun metni:** Word'deki notu kopyalayıp buraya yapıştırırsınız (aşağıda).
+5. **Durum** (**Yayında** ya da **Taslak**) ve **Sıra** (kategorideki sırası; küçük sayı önce gelir).
+6. **Not ekle** ile kaydedin; **Sitede gör** bağlantısıyla notu defterde görün.
+
+Taslak not sitede görünmez. Notu geçici olarak kaldırmak için silmek yerine durumunu **Taslak** yapın.
+
+### Word'den yapıştırmak
+
+1. Notu Word'de açın. Notun tamamını seçin (Ctrl+A) ve kopyalayın (Ctrl+C); Mac'te Cmd+A ve Cmd+C.
+2. Panelde **Notun metni** alanına tıklayın ve yapıştırın (Ctrl+V).
+
+Alınanlar:
+
+- başlıklar (Word'ün başlık stilleri; defterde büyük, orta ve küçük başlık olur);
+- kalın, eğik, altı çizili ve üstü çizili yazılar; alt ve üst simgeler (H₂O, x²);
+- renkli yazılar: siyah ve gri dışındaki her renk defterde **kırmızı kalem** olur;
+- Word'ün vurgu rengi (fosforlu kalem) ve yazının arka plan rengi: defterde **fosforlu kalem** olur;
+- madde işaretli ve numaralı listeler, iç içe listeler;
+- ortalanmış paragraflar ve alıntılar;
+- tablolar (ilk satırı kalın yazılmışsa başlık satırı olur);
+- resimler (aşağıda, “Resimler”).
+
+Yazı tipi, yazı boyutu ve satır aralığı alınmaz: sitede bütün notlar defterin el yazısıyla ve aynı boyutta yazılır. Word'deki gizli yazılar ve sayfa sonları atılır.
+
+Yapıştırdıktan sonra metni düzenleyebilirsiniz. Üstteki araç çubuğunda yazı türü (**Normal yazı**, **Büyük başlık**, **Orta başlık**, **Küçük başlık**), **Kalın**, **İtalik**, **Altı çizili**, **Üstü çizili**, **Alt simge**, **Üst simge**, **Fosforlu kalem**, **Kırmızı kalem**, listeler ve girinti, **Ortala**, **Alıntı**, **Ayırma çizgisi**, **Resim ekle**, **Tablo ekle**, **Geri al**, **Yinele** ve **Biçimi temizle** vardır. Ctrl+B (kalın), Ctrl+I (italik), Ctrl+U (altı çizili) ve Ctrl+Z (geri al) da çalışır. Telefonda araç çubuğu tek satırdır: öteki düğmeler için çubuğu parmağınızla sola kaydırın. Bir tablonun içine tıklayınca araç çubuğunun altında **Satır ekle**, **Sütun ekle**, **Satırı sil**, **Sütunu sil** ve **Tabloyu sil** düğmeleri çıkar.
+
+Alanın altında notun uzunluğu ve resim sayısı yazar. Bir not en çok 100.000 karakter (defterde yaklaşık 60–100 sayfa) ve 200 resim olabilir; daha uzun notu iki ayrı nota bölün.
+
+### Resimler
+
+- Word'den kopyaladığınız metindeki resimler kendiliğinden alınır ve yüklenir. Yüklenirken soluk görünür ve yavaşça yanıp söner; yüklenince normale döner.
+- Resmi **Resim ekle** düğmesiyle bilgisayarınızdan ya da telefonunuzdan da seçebilir, alana sürükleyip bırakabilir ya da kopyaladığınız ekran görüntüsünü doğrudan yapıştırabilirsiniz. JPEG, PNG ve WebP resimler alınır; resim yüklenmeden önce küçültülür (uzun kenarı en çok 1600 piksel).
+- Resme tıklayınca araç çubuğunun altında **Açıklama** kutusu ve **Resmi kaldır** düğmesi çıkar. Açıklamaya görme engelli ziyaretçiler için resimde ne olduğunu yazın (ör. “Paragrafın yapısı: alt alta üç kutu.”).
+- Word'deki grafikler, SmartArt ve çizilmiş şekiller alınamaz. O zaman alanın üstünde “… resim alınamadı” uyarısı çıkar: bu resimleri Word'de tek tek kopyalayıp yapıştırın ya da ekran görüntüsünü alıp **Resim ekle** ile ekleyin.
+- Yüklenemeyen resim kırmızı çerçeveli görünür: resme tıklayıp **Tekrar dene**ye basın ya da resmi kaldırın. Resimler yüklenirken **Not ekle**ye basarsanız not, yüklemeler bitince kaydedilir.
+- Resimler sitenin deposunda durur ve videolar ile ses kayıtlarıyla aynı alanı paylaşır (**Öğrenciler → Cevap dosyaları**). Depo doluysa resim yüklenmez; eski videoları ve ses kayıtlarını silerek yer açabilirsiniz.
+- Notu silince resimleri de silinir. Metinden çıkardığınız resim, notu kaydedince silinir. Bir resmi bir nottan kopyalayıp başka bir nota yapıştırdıysanız resim, onu kullanan son not da bırakana kadar durur.
+- Yeni bir nota resim ekleyip notu kaydetmezseniz resim bir gün sonra silinir. Notu bir günden uzun süre kaydetmeden açık bıraktıysanız kaydederken “… resim sunucuda bulunamadı” uyarısı çıkabilir: kırmızı çerçeveli resimleri silip yeniden ekleyin.
+
+### Google ve yazılar
+
+- **Google'da görünsün** kutusu **Sayfa metinleri → Ders notları** bölümündedir. Açıkken notlar Google'da çıkabilir ve site haritasında yer alır; kapalıyken arama motorlarına kapalıdır, sitede yine okunur.
+- Ders notları sayfalarındaki yazılar da aynı bölümdedir: sayfanın başlığı ve giriş yazısı, İçindekiler başlığı, not yokken gösterilen yazı, sayfa çevirme düğmeleri, sayfa numarasının yazısı (“Sayfa 3 / 8”), sıradaki notun bağlantısı, **Düz yazı** ve **El yazısı** düğmeleri ve yazdırma uyarısı.
+- Ana sayfadaki şeridin yazıları **Sayfa metinleri → Ana sayfa** bölümündedir (**Ders notları şeridi başlığı**, **Ders notları şeridi yazısı**, **Ders notları şeridinin düğmesi**). Menüdeki “Ders Notları” adı sitenin yapısının parçasıdır, değişmez.
+- Ders notları ziyaretçilerden hiçbir bilgi toplamaz; KVKK metnine bir şey eklemek gerekmez.
+
+## 8. Yayınlar (kitaplar) ve yayınevleri
 
 ### Yeni kitap eklemek
 
@@ -487,7 +561,7 @@ Kitabı geçici olarak gizlemek için durumunu **Taslak** yapın. Tamamen silmek
 
 Kitap formundaki yayınevi listesi buradan gelir. Yeni bir yayınevinden kitabınız çıktıysa önce **Yayınevleri → Yeni yayınevi** ile ekleyin.
 
-## 8. Videolar ve seriler
+## 9. Videolar ve seriler
 
 ### Yeni video eklemek
 
@@ -509,15 +583,15 @@ Oynatma listesi kimliği, YouTube’da oynatma listesinin bağlantısındaki `li
 
 > Otomatik ekleme için sitenin YouTube anahtarının tanımlı olması gerekir (bir kez, kurulumda yapılır). Tanımlı değilse düğme bunu söyler; videoları elle eklemeye devam edebilirsiniz.
 
-## 9. Sınavlar ve konular
+## 10. Sınavlar ve konular
 
 Sitedeki süzgeçlerde görünen sınav (ALES, DGS…) ve konu (Paragraf, Sözcükte Anlam…) listeleridir. Yeni bir sınava hazırlık vermeye başlarsanız buradan ekleyin; kitap, video ve soru formlarında seçenek olarak çıkar.
 
-**Açıklama:** Yayınlar sayfasında bir sınav seçildiğinde başlık “ALES kitapları” gibi değişir ve altında o sınavın **Açıklama**sı görünür. Videolar sayfasında bir konu seçildiğinde de başlık “Paragraf videoları” olur ve altında konunun açıklaması görünür. Açıklamayı boş bırakırsanız genel yazı görünür (bkz. 12. bölüm, “Yayınlar ve Videolar sayfalarının giriş yazısı”).
+**Açıklama:** Yayınlar sayfasında bir sınav seçildiğinde başlık “ALES kitapları” gibi değişir ve altında o sınavın **Açıklama**sı görünür. Videolar sayfasında bir konu seçildiğinde de başlık “Paragraf videoları” olur ve altında konunun açıklaması görünür. Açıklamayı boş bırakırsanız genel yazı görünür (bkz. 13. bölüm, “Yayınlar ve Videolar sayfalarının giriş yazısı”).
 
 Bir sınavı ya da konuyu silmek yerine **Sitede göster** kutusunu kaldırmanız önerilir: böylece eski soruların ve videoların bağlantıları bozulmaz.
 
-## 10. Duyurular
+## 11. Duyurular
 
 Sitenin en üstünde, bütün sayfalarda görünen ince şerittir. Yeni kitap, kampanya, canlı yayın gibi haberler için kullanın.
 
@@ -528,17 +602,17 @@ Sitenin en üstünde, bütün sayfalarda görünen ince şerittir. Yeni kitap, k
 
 Ziyaretçi duyuruyu kapatırsa, o duyuru o ziyaretçiye bir daha gösterilmez; yeni bir duyuru eklediğinizde yeniden görünür.
 
-## 11. Sosyal medya
+## 12. Sosyal medya
 
 Sitenin alt bölümünde (alt bilgide) görünen hesaplarınız. Üst menüde ve telefondaki açılır menüde sosyal medya simgesi yoktur. Her hesap için platformu, görünen adı ve adresi (örnek: `https://www.instagram.com/kadirbasar`) yazın. Simge, seçtiğiniz **Platform**a göre kendiliğinden gelir: YouTube, Instagram, X (Twitter), TikTok, Facebook, LinkedIn ve Telegram’ın kendi simgesi vardır; **Web sitesi** seçilirse dünya simgesi görünür. Bir hesabı geçici olarak gizlemek için **Sitede göster** kutusunu kaldırın.
 
-## 12. Sayfa metinleri
+## 13. Sayfa metinleri
 
 **Sayfa metinleri** bölümünden sitedeki yazıları değiştirirsiniz:
 
 | Sayfa                     | Neler var?                                                                                                                               |
 | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| **Ana sayfa**             | Karşılama başlığı ve yazısı, fotoğrafınız, bölüm başlıkları ve yazıları, Kendini Dene şeridi                                             |
+| **Ana sayfa**             | Karşılama başlığı ve yazısı, fotoğrafınız, bölüm başlıkları ve yazıları, Kendini Dene ve Ders notları şeritleri                          |
 | **Hakkımda**              | Biyografiniz ve fotoğrafınız                                                                                                             |
 | **Soru sor**              | Soru formunun üstündeki açıklama, gönderimden sonraki mesaj                                                                              |
 | **İletişim**              | Formun üstündeki açıklama                                                                                                                |
@@ -548,11 +622,12 @@ Sitenin alt bölümünde (alt bilgide) görünen hesaplarınız. Üst menüde ve
 | **Canlı sohbet**          | Sohbetin yazıları ve kuralları, yönetici mesajlarında görünen ad ve rozet                                                                |
 | **Canlı soru**            | Soru kartının yazıları; şıklı cevapların sohbette görünmesi ve doğru şıkkın gösterilmesi                                                 |
 | **Kendini Dene**          | Kendini Dene sayfalarının yazıları ve düğmeleri                                                                                          |
+| **Ders notları**          | Ders notları sayfalarının yazıları ve düğmeleri, yazdırma uyarısı, “Google'da görünsün”                                                  |
 | **Soru-Cevap**            | Soru kartlarındaki etiketler (Fotoğraflı, Cevaplandı…), cevaptaki ses ve video başlıkları, yorumlar bölümünün ve yorum formunun yazıları |
 
 Her sayfada **Kaydet**ten sonra **Sitede gör** bağlantısıyla sonucu kontrol edin.
 
-**Yayınlar ve Videolar sayfalarının giriş yazısı:** Bu iki sayfanın başlığının altındaki yazı, **Ana sayfa** metinlerindeki **Kitaplar bölümü açıklaması** ve **Videolar bölümü yazısı**dır; ana sayfadaki bölümlerle aynı yazıyı paylaşır. Birini değiştirdiğinizde iki yerde birden değişir. Ziyaretçi bir sınav (Yayınlar) ya da konu (Videolar) seçtiğinde bu yazının yerine o sınavın ya da konunun kendi açıklaması görünür (bkz. 9. bölüm).
+**Yayınlar ve Videolar sayfalarının giriş yazısı:** Bu iki sayfanın başlığının altındaki yazı, **Ana sayfa** metinlerindeki **Kitaplar bölümü açıklaması** ve **Videolar bölümü yazısı**dır; ana sayfadaki bölümlerle aynı yazıyı paylaşır. Birini değiştirdiğinizde iki yerde birden değişir. Ziyaretçi bir sınav (Yayınlar) ya da konu (Videolar) seçtiğinde bu yazının yerine o sınavın ya da konunun kendi açıklaması görünür (bkz. 10. bölüm).
 
 **Ana sayfadaki video bölümünün başlığı** da buradadır: **Ana sayfa** metinlerindeki **Videolar bölümü başlığı** (ilk hâli “Derslerim”). Başlıklar sitede büyük harfle yazılır.
 
@@ -562,16 +637,16 @@ Her sayfada **Kaydet**ten sonra **Sitede gör** bağlantısıyla sonucu kontrol 
 
 **KVKK metni** yasal bir metindir; değiştirirseniz bir hukukçuya kontrol ettirmeniz önerilir. Hazır metin, soru oylamasını (oy kayıtlarında cihaz ve bağlantı özeti, 30 gün), canlı yayın sohbetini (takma ad ve mesajlar, en çok 24 saat), canlı yayında sorulan sorulara verilen cevapları (en çok 24 saat), Kendini Dene cevaplarını (cihaz özeti 30 gün, bağlantı özeti yalnız günlük sayaçta ve ertesi güne kadar) ve soru-cevaplara yazılan yorumları (takma ad, yorum ve fotoğraf; onay bekleyen ve yayınlanmayan yorumlar en çok 90 gün) da anlatır. KVKK metnini panelden daha önce değiştirip kaydettiyseniz bu paragraflar sizin metninize kendiliğinden eklenmez; metninizde oylamanın, sohbetin, canlı sorunun, Kendini Dene'nin ve yorumların anlatıldığından emin olun.
 
-## 13. Ayarlar
+## 14. Ayarlar
 
 **Ayarlar** sayfasında altı bölüm vardır; her biri kendi **Kaydet** düğmesiyle kaydedilir:
 
 - **Görünüm:** Sitenin renk teması, üst bölümdeki logo ve logonun solundaki animasyon. Sekiz hazır tema vardır; hepsinde yazıların rahat okunduğu denetlenmiştir. Listede “ilk renkler” etiketiyle gösterilen **Lacivert**, sitenin ilk tasarımındaki renklerdir.
   1. Bir temanın altındaki **Önizle** bağlantısına basın. Site o renklerle yeni sekmede açılır; sayfalar arasında gezebilirsiniz. Üstteki şerit önizlemede olduğunuzu hatırlatır. Ziyaretçiler bu sırada hiçbir değişiklik görmez.
   2. Beğendiğiniz temayı seçip **Kaydet**e basın. Site artık bütün ziyaretçilere bu renklerle görünür. Yönetim paneli kendi renklerini korur; sitenin gönderdiği e-postalar da değişmez.
-  3. Değişiklik genellikle hemen görünür; bazı sayfalar en çok 2 dakika eski renklerle görünebilir (18. bölüm).
+  3. Değişiklik genellikle hemen görünür; bazı sayfalar en çok 2 dakika eski renklerle görünebilir (19. bölüm).
   4. **Logo:** Sitenin sol üstünde imzanız görünür; rengi seçtiğiniz temanın yazı rengidir. İmzanın çizimi sitenin bir parçasıdır, panelden değiştirilmez. **Logo olarak imzamı göster** kutusunun işaretini kaldırıp **Kaydet**e basarsanız imzanın yerine site adı yazıyla, üstünde kavisli kısa tanıtım yazısıyla görünür (ikisi de **Sayfa metinleri → Genel bilgiler** bölümündedir). İmzaya dönmek için kutuyu yeniden işaretleyip kaydedin.
-  5. **Logonun solundaki animasyon:** Logonun solunda, tahtanın yanında duran çizgi karakteriniz görünür. Sayfa açılınca iki tur oynar (yaklaşık 4 saniye) ve başparmağını kaldırdığı karede durur; ziyaretçi fareyle üstüne gelince ya da telefonda dokununca bir kez daha oynar. Cihazında hareketi azaltmayı seçmiş ziyaretçiler hareketsiz ilk kareyi görür. Telefonda ve tablette üst bölüm üç parçadır: solda animasyon, ortada logo, sağda menü düğmesi. Logo ekranın tam ortasında durur, animasyon kapalıyken de. Çok dar telefonlarda üçü birden sığsın diye logo biraz küçülür. Bilgisayarda animasyon logonun hemen solundadır. Menünün logoyla aynı satıra ancak sığdığı küçük dizüstü ve yatay tutulmuş tablet ekranlarında (961–1199 piksel; logo imzanızsa 1249 piksele kadar) menü ve logo sıkışmasın diye gizlenir.
+  5. **Logonun solundaki animasyon:** Logonun solunda, tahtanın yanında duran çizgi karakteriniz görünür. Sayfa açılınca iki tur oynar (yaklaşık 4 saniye) ve başparmağını kaldırdığı karede durur; ziyaretçi fareyle üstüne gelince ya da telefonda dokununca bir kez daha oynar. Cihazında hareketi azaltmayı seçmiş ziyaretçiler hareketsiz ilk kareyi görür. Telefonda ve tablette üst bölüm üç parçadır: solda animasyon, ortada logo, sağda menü düğmesi. Logo ekranın tam ortasında durur, animasyon kapalıyken de. Çok dar telefonlarda üçü birden sığsın diye logo biraz küçülür. Bilgisayarda animasyon logonun hemen solundadır. Menünün logoyla aynı satıra ancak sığdığı küçük dizüstü ve yatay tutulmuş tablet ekranlarında (961–1199 piksel; logo imzanızsa 1249 piksele kadar; menüde Kendini Dene ve Ders Notları ikisi birden varken 10 piksel daha geniş ekranlara kadar) menü ve logo sıkışmasın diye gizlenir.
      - Kapatmak için **Logonun solunda animasyonu göster** kutusunun işaretini kaldırıp **Kaydet**e basın. Açmak için kutuyu yeniden işaretleyip kaydedin.
      - Başka bir animasyon kullanmak için **Yeni animasyon seç** ile dosyayı seçip **Kaydet**e basın. Dosya saydam arka planlı, hareketli bir WebP ya da PNG (APNG) olmalı; kare biçimli olması en iyisidir. En çok 400 KB olabilir (her sayfada yüklenir) ve bir turu en çok 5 saniye sürebilir. Bir turu 2,5 saniyeden uzunsa sayfa açılınca tek tur oynar. Animasyon dosyanın son karesinde durur; hareketi azaltmayı seçenler ilk kareyi görür. Hareketsiz bir WebP ya da PNG de seçilebilir; o zaman resim oynamadan durur. Uygun olmayan bir dosyada kayıt yapılmaz; formun üstünde “Kaydedilmedi.” ve nedeni yazar.
      - Sitenin kendi animasyonuna dönmek için **Sitenin kendi animasyonuna dön** kutusunu işaretleyip **Kaydet**e basın. Yüklediğiniz dosya silinir.
@@ -585,7 +660,7 @@ Her sayfada **Kaydet**ten sonra **Sitede gör** bağlantısıyla sonucu kontrol 
   - `!kelime`: yanlışlıkla engellenen masum bir kelimeye izin verir.
 - **Saklama süreleri:** Kişisel verilerin gereğinden uzun tutulmaması için (KVKK) eski kayıtlar her gece kendiliğinden silinir. Cevaplanmamış sorular ve iletişim mesajlarının kaç gün saklanacağını buradan ayarlayın. Onay bekleyen ve yayınlanmayan yorumların süresi sabittir (90 gün; 3. bölüm, “Yorumlar”).
 
-## 14. Giden posta
+## 15. Giden posta
 
 Sitenin gönderdiği bütün e-postaların listesidir: öğrencilere “sorunuz cevaplandı” bildirimleri ve size gelen “yeni soru”, “yeni yorum”, “yeni mesaj” bildirimleri.
 
@@ -595,11 +670,11 @@ Sitenin gönderdiği bütün e-postaların listesidir: öğrencilere “sorunuz 
 
 > Demo sürümünde hiçbir e-posta gönderilmez; gönderilecek e-postaları burada okuyabilirsiniz (“Demo: gönderilmedi”).
 
-## 15. İşlem kaydı
+## 16. İşlem kaydı
 
 Panelde kimin, ne zaman, ne yaptığının listesidir: soru cevaplama, kitap ekleme, ayar değiştirme, giriş gibi. Bir şeyin neden değiştiğini merak ederseniz buraya bakın. Kayıtlar iki yıl saklanır.
 
-## 16. Hesap ve güvenlik
+## 17. Hesap ve güvenlik
 
 - **Hesabım:** Giriş hesabınız, iki adımlı doğrulamanın durumu ve kalan kurtarma kodu sayısı. Kodlarınız azaldıysa **Yeni kurtarma kodları oluştur**a basın; yeni kodları yazdırın. Eski kodlar artık çalışmaz.
 - **Açık oturumlarım:** Panelin açık olduğu cihazlar. Tanımadığınız bir cihaz görürseniz **Diğer oturumları kapat**a basın ve Google şifrenizi değiştirin.
@@ -607,7 +682,7 @@ Panelde kimin, ne zaman, ne yaptığının listesidir: soru cevaplama, kitap ekl
 
 Yönetici e-posta adresleri güvenlik gereği panelden değiştirilemez; sitenin kurulum ayarlarındadır (yayına alma belgesine bakın).
 
-## 17. Yazı biçimlendirme (Markdown)
+## 18. Yazı biçimlendirme (Markdown)
 
 Uzun metin alanlarında (cevaplar, tanıtım yazıları, biyografi) şu basit işaretlerle biçim verebilirsiniz:
 
@@ -636,7 +711,7 @@ Bu konuyu [Paragraf serisinin 3. videosunda](/videolar) ayrıntılı anlattım.
 
 Güvenlik gereği metinlere HTML kodu ya da betik eklenemez; eklenirse düz yazı olarak görünür.
 
-## 18. Sık karşılaşılan durumlar
+## 19. Sık karşılaşılan durumlar
 
 **Yaptığım değişiklik sitede görünmüyor.**
 Site hızlı açılsın diye sayfalar kısa süre (en çok 2 dakika) önbellekte tutulur. Değişiklikler genellikle hemen görünür; görünmezse 2 dakika bekleyip sayfayı yenileyin.
@@ -652,6 +727,9 @@ Tarayıcılar güvenlik gereği seçilen dosyayı sayfa yenilendiğinde hatırla
 
 **Cevap dosyası yüklenmiyor ya da kayıt başlamıyor.**
 Nedeni cevap dosyası alanında yazar. Sık nedenler: soruda zaten bir dosya var (bir soruya bir dosya; önce şimdikini silin); dosya 10 dakikadan uzun (kısaltıp yeniden seçin); depo dolu (**Öğrenciler → Cevap dosyaları** sayfasından eski videoları ve ses kayıtlarını silin); tarayıcı dosyayı çeviremiyor ya da kaydı sitenin biçiminde yapamıyor (bilgisayarda Chrome ya da Edge ile deneyin ya da kaydı cihazınızın kendi uygulamasıyla yapıp dosya olarak seçin); kameraya ya da mikrofona izin verilmedi (adres çubuğundaki izin simgesinden izin verin); kamera başka bir uygulamada açık (o uygulamayı kapatın); bağlantı koptu (dosyayı yeniden seçin, yükleme baştan başlar). Yarıda kalan yükleme yer kaplamaz: en geç yaklaşık 6 saat sonra kendiliğinden silinir.
+
+**Word'den yapıştırdığım notta bir resim yok ya da kırmızı çerçeveli.**
+Word'deki grafikler, SmartArt ve çizilmiş şekiller alınamaz; alanın üstündeki uyarı kaç resmin alınamadığını söyler. O resimleri Word'de tek tek kopyalayıp yapıştırın ya da ekran görüntüsünü alıp **Resim ekle** ile ekleyin. Kırmızı çerçeveli resim yüklenemedi demektir: resme tıklayıp **Tekrar dene**ye basın. Ayrıntılar 7. bölümde, “Resimler”.
 
 **Bir öğrenci takip bağlantısını kaybetmiş.**
 Takip bağlantısı yalnız öğrencide olan gizli bir anahtardır; sitede bir kopyası yoktur (öğrencinin gizliliği için). Öğrenci aynı tarayıcıdan **Sorularım** sayfasına bakabilir. Bulamazsa sorusunu yeniden göndermesini isteyin. Soru herkese açık yayınlandıysa Soru-Cevap sayfasında da bulabilir.

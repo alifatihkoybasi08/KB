@@ -27,6 +27,10 @@ Türkçe öğretmeni Kadir Başar'ın kişisel sitesi. ALES ve DGS'ye hazırlana
   yazarak cevaplanan, görselli ya da görselsiz. Sorular kategorilere ayrılır; her kategori açılıp kapanır, sırası ve
   cevaptan sonra ne gösterileceği (doğru cevap ve açıklama, her şıkkı kaç kişinin seçtiği) panelden ayarlanır.
   Ziyaretçi soruları tek tek çözer, sonunda sonucunu görür; cevapları yalnız kendi tarayıcısında saklanır.
+- **Ders notları:** hoca notlarını panelde yazar ya da Word'den yapıştırır (başlıklar, listeler, renkli yazı,
+  tablolar ve resimlerle). Sitede notlar kategorilere ayrılmış bir İçindekiler'de listelenir; her not spiral bir
+  defterde, el yazısıyla okunur: sayfalara bölünür, düğmeyle, klavyeyle ya da parmakla çevrilir. İndirme yoktur;
+  metin seçilemez, kopyalanamaz ve yazdırılamaz. Notların Google'da görünüp görünmeyeceği panelden seçilir.
 - **İletişim:** mesaj formu.
 - **Yönetim paneli:** hoca ve site yöneticisi Google hesabı + iki adımlı doğrulama ile girer. Sitenin yapısı
   dışında her şey panelden düzenlenir; sitenin renkleri de sekiz hazır pastel temadan biriyle değiştirilir.
@@ -110,14 +114,16 @@ src/
   config.ts         Ortam değişkenlerinin doğrulanması (eksik/hatalıysa site çalışmayı reddeder)
   routes/           Herkese açık sayfalar ve yönetim paneli rotaları
   services/         İş kuralları: soru gönderme, cevaplama, oylar, yorumlar ve onayları, Kendini Dene cevabı,
-                    canlı yayının durumu, soru setlerinin sırayla verilmesi, sohbet odalarının uyarılması, bakım
+                    canlı yayının durumu, soru setlerinin sırayla verilmesi, sohbet odalarının uyarılması, ders
+                    notlarının resimleri, bakım
   chat/             Canlı sohbet odası (Durable Object, WebSocket); canlı sorunun cevapları, sonucu ve süreli soru
                     setinin zamanlayıcısı da burada
   lib/              Altyapı: veritabanı, depo, e-posta, şifreleme, CSRF, Turnstile, Access, TOTP, görseller
   views/            Sunucuda üretilen sayfalar (JSX)
   admin/            Panelde düzenlenen içerik türlerinin ve ayar formlarının tanımları
   client/           Tarayıcıda çalışan betikler (fotoğraf küçültme, cevap dosyasının kaydı, çevrilmesi ve
-                    yüklenmesi, video oynatıcı, menü, geri sayım, sohbet, canlı soru, Kendini Dene)
+                    yüklenmesi, video oynatıcı, menü, geri sayım, sohbet, canlı soru, Kendini Dene, ders
+                    notlarının defteri ve paneldeki düzenleyicisi)
   styles/           Site ve panel stilleri
   shared/           Sunucu ve tarayıcının ortak kodu (metin işleme, sınırlar, içerik filtresi, renk temaları)
   generated/        Derlemenin ürettikleri (tema stilleri, derlenen dosyaların adları, kılavuz); depoya girmez

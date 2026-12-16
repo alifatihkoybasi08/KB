@@ -32,7 +32,7 @@ Bu belge sitenin nasıl çalıştığını ve hangi kurallara göre yazıldığ�
 - **Dosyalar:** R2. `UPLOADS` herkese kapalıdır (öğrenci fotoğraflarının ham kopyaları, cevap videoları ve
   kapakları; videoları Worker sunar); `MEDIA` herkese açık
   görselleri tutar (kitap kapakları, video kapakları, yayınlanmış soru ve çözüm fotoğrafları, Kendini Dene
-  görselleri).
+  görselleri, ders notlarının resimleri).
 - **Yapılandırma:** `src/config.ts` her ortam değişkenini doğrular. Canlıda eksik, yer tutucu (`DOLDURULACAK`)
   ya da güvensiz bir değer varsa site çalışmayı reddeder ve bakım sayfası gösterir (fail-closed).
 
@@ -76,6 +76,7 @@ Bu belge sitenin nasıl çalıştığını ve hangi kurallara göre yazıldığ�
 | `quiz_categories`, `quiz_questions`                     | Kendini Dene: kategoriler (ayarlarıyla) ve sorular; sayılar sorudadır         |
 | `quiz_answers`                                          | Kendini Dene cevapları: cihaz özeti başına ilk cevap (30 gün)                 |
 | `quiz_ip_counts`, `quiz_day_counts`                     | Kendini Dene'nin günlük sayaçları: ağ (IP özeti) ve site (ertesi gün silinir) |
+| `note_categories`, `notes`                              | Ders notları: kategoriler ve notlar (temizlenmiş HTML; resimler MEDIA'da)     |
 | `contact_messages`                                      | İletişim formu mesajları                                                      |
 | `email_outbox`                                          | Giden e-posta kuyruğu (alıcı ve içerik şifreli)                               |
 | `storage_trash`                                         | Depodan silinecek dosyalar (aşağıda: "Depo ile veritabanının tutarlılığı")    |
@@ -655,6 +656,86 @@ sonunda; aşağıda). Üyelik yoktur; ziyaretçi cihaz çerezinin özetiyle tan�
 - **Saklama (KVKK):** cevap kayıtları (cihaz özeti) 30 gün sonra, günlük sayaçlar (ağınki IP özetiyle) ertesi gün
   silinir (`src/services/maintenance.ts`); sorunun toplu sayıları kalır.
 
+## Ders notları
+
+Hocanın ders notları sitede spiral bir defterde, el yazısıyla okunur (`note_categories`, `notes`, göç `0014`).
+Notlar yalnız okunur: indirme yoktur, metin seçilemez ve kopyalanamaz, yazdırılamaz. Ziyaretçiden hiçbir veri
+toplanmaz (KVKK metni değişmedi).
+
+```text
+ Panel:  Word'de kopyala ──yapıştır──▶ düzenleyici (tarayıcıda: Word HTML'i ve RTF'teki resimler → sınırlı HTML)
+         resim ──POST /yonetim/icerik/ders-notlari/gorsel──▶ Worker: doğrular, MEDIA'ya yazar (24 saat bekleme payı)
+         Not ekle (body_html) ──▶ Worker: yeniden temizler, yeni resimlerin depoda olduğunu denetler, tek batch
+ Site:   GET /ders-notlari, /ders-notlari/<not> (önbellekten, herkese aynı) ──▶ tarayıcı metni defter sayfalarına böler
+```
+
+- **Veri:** `note_categories` (ad, kısa ad, açıklama, sıra, sitede göster) ve `notes` (kategori, ad, adres, kısa
+  açıklama, metin, durum, sıra). Metin (`body_html`) temizlenmiş, sınırlı bir HTML'dir; en çok 100.000 karakter
+  (veritabanı da denetler; defterde 60-100 sayfa). Ücretsiz planda istek başına işlemci süresi 10 ms'dir: 100.000
+  karakteri temizlemek yaklaşık 3 ms, 300.000 karakteri 10 ms'den uzun sürer (ölçüldü). Bir notta en çok 200 resim
+  olur. Notu olan kategori silinemez.
+- **İzin verilen HTML** (`sanitizeNoteHtml`, `src/shared/notes.ts`; Worker'da ve panelin tarayıcısında aynı kod, dış
+  bağımlılığı yok): `p`, `br`, `h2`–`h4`, `strong`, `em`, `u`, `s`, `sub`, `sup`, `mark`, `span` (yalnız `vurgu`
+  sınıfıyla: kırmızı kalem), `ul`, `ol` (`start`, harfli ve Roma rakamlı liste için `type`), `li`, `blockquote`, `hr`,
+  `table`, `thead`, `tbody`, `tr`, `th`, `td` (`colspan`, `rowspan`), `img` (yalnız `data-gorsel` anahtarı, `width`,
+  `height`, `alt`); paragraf ve başlıkta `orta` sınıfı (ortalanmış). Eş anlamlılar çevrilir (`b` → `strong`, `h1` →
+  `h2`…). Girdi her zaman baştan kurulur: metin kaçışlanır, öznitelikler tek tek denetlenir (stil, bağlantı ve olay
+  yok), betik ve stil içerikleriyle atılır, yerinde olmayan öğeler düzeltilir, açık kalan kapatılır, iç içelik
+  sınırlıdır. Sayfada `img`'nin `src`'si gösterimde anahtardan kurulur (`noteHtmlForDisplay`): metinde hiçbir adres
+  saklanmaz.
+- **Sayfalar** (`src/routes/notes.tsx`, `src/views/public/notes.tsx`, `src/data/notes.ts`): `/ders-notlari`
+  İçindekiler'dir (görünür kategoriler ve yayındaki notları sırayla), `/ders-notlari/<not>` notun kendisi (başlık,
+  kategori, kısa açıklama, metin, sıradaki not). İkisi de herkese aynıdır ve önbelleğe alınır. Taslak not ve gizli
+  kategorideki not 404'tür. Menüdeki **Ders Notları** ve ana sayfa şeridi, görünür bir kategoride yayında not varken
+  çıkar; Kendini Dene de varsa şerit ikiye bölünür. **Sayfa metinleri → Ders notları**ndaki **Google'da görünsün**
+  kapalıyken (ya da hiç not yokken) sayfalara `noindex` konur ve notlar site haritasından çıkar.
+- **Defter** (`src/client/notebook.ts`, `src/styles/site.css` "Ders notları"; yalnız ders notu sayfalarında yüklenir):
+  - Betik kapalıyken not tek uzun kâğıttır. Betik metni sayfalara böler: `.notebook__flow` sayfa boyunda, tek
+    sütunlu bir CSS çok sütun kutusudur; içerik sağa doğru yeni sütunlara taşar, her sütun bir sayfadır. Her sayfa
+    yuvası (sol, sağ, çevrilen yaprağın iki yüzü) metnin bir kopyasını taşır ve `scrollLeft` ile kendi sütununu
+    gösterir. Sayfa sayısı, metnin sonuna eklenen `.notebook__tail` öğesinin konumundan okunur. Asıl metin sayfada
+    kalır ama görünmezdir: ekran okuyucular onu okur, defterdeki kopyalar `aria-hidden`'dır.
+  - Satır aralığı (`--nb-line`) her yerde aynıdır; başlık, liste ve tablo boşlukları çizgi katıdır, tablo kenarları
+    gölgeyle çizilir (yer kaplamaz). Görselin yüksekliğini betik çizgi katına yuvarlar (`data-satir`, en çok yarım
+    sayfa); sığmayan geniş tabloyu sıkıştırır (`data-sik`). Satır içi stil yoktur.
+  - 880 pikselden geniş defter iki yana açılır, daha darı tek sayfadır. Sayfa düğmelerle, klavyede ← ve → ile,
+    telefonda parmakla kaydırarak çevrilir; adresteki `#sayfa-N` o sayfayı açar, çevirdikçe adres güncellenir (geçmişe
+    kayıt eklenmez). Çevirme Web Animations ile 3B bir yapraktır; hareketi azaltma ayarında animasyon yoktur.
+  - Yazı tipi Kalam'dır (`@fontsource/kalam`, 400 ve 700, latin ve latin-ext, yaklaşık 68 KB; OFL); yalnız bu
+    sayfalarda yüklenir. **Düz yazı** sitenin yazı tipine geçer; tercih tarayıcıda saklanır (`localStorage`).
+  - Koruma: defterde `user-select: none`; `copy` ve `cut` (seçim defterdeyse), `contextmenu`, `dragstart` ve
+    `selectstart` olayları ile Ctrl/Cmd+S ve Ctrl/Cmd+P engellenir. Yazdırılınca `@media print` sayfanın yerine yalnız
+    uyarıyı gösterir (`body[data-no-print]`, `.print-guard`). Ekran görüntüsü engellenemez.
+- **Panel** (`src/admin/resources.ts`): **Ders notları → Notlar** ve **Kategoriler**. Notun metni yeni bir alan
+  türüdür (`richtext`): sunucuda yeniden temizlenir, boş paragraflardan ibaret metin boş sayılır. Kayıtta metne yeni
+  giren resimlerin depoda olduğu denetlenir (`missingNoteImages`: bekleme payı dolmamış bir yükleme ya da başka bir
+  notta geçen resim); yoksa 422 ve açıklama. Kaydetme ve silme, notun bütün sayfalarını taşıyan önbelleği siler (bir
+  istekte en çok 30 adres, `PURGE_LIMIT`: ücretsiz planda istek başına 50 Cache API çağrısı; kalanlar en geç önbellek
+  süresi dolunca yenilenir).
+- **Düzenleyici** (`src/client/note-editor.ts`, `note-schema.ts`, `word-paste.ts`, `paste-rules.ts`): ProseMirror ve
+  yardımcı paketleri (MIT; derlenen dosyanın başında lisans notu, `scripts/build.mjs`). Yaklaşık 300 KB'tır ve yalnız
+  not formunda yüklenir; form gönderilmeden önce metni gizli `textarea`'ya yazar. Word'den yapıştırma:
+  - Word'ün panoya yazdığı HTML çözülür: sınıf stilleri (`<style>`) ve satır içi stiller okunur; sahte listeler
+    (`mso-list`) gerçek listeye, siyah ve gri dışı yazı rengi kırmızı kaleme (`vurgu`), arka plan rengi ve Word'ün
+    vurgusu fosforlu kaleme (`mark`), başlıklar `h2`–`h4`'e (belgedeki en üst düzey `h2` olur) çevrilir; ilk satırı
+    kalın tablonun ilk satırı başlık satırı olur; gizli yazı, sayfa sonu ve boş paragraf yığınları atılır.
+  - Word masaüstünden gelen HTML'deki resmin adresi bilgisayardaki geçici bir dosyadır (`file:///`). Resmin kendisi
+    panonun RTF kopyasındadır: `\shppict` içindeki PNG ya da JPEG alınır, eski programlar için yazılan `\nonshppict`
+    yedeği atlanır. RTF'teki resim sayısı HTML'deki `file:` resimlerinin sayısını tutmazsa resimler alınmaz; kaç resmin
+    alınamadığı söylenir (grafik, SmartArt gibi EMF/WMF biçimleri de böyle).
+  - Resimler tarayıcıda küçültülür (uzun kenar en çok 1600 piksel) ve hemen, aynı anda en çok üç tane yüklenir;
+    yüklenirken soluk, yüklenemeyince kırmızı çerçeveli görünür. Yükleme sürerken form gönderilirse gönderim
+    yüklemelerin bitmesini bekler; yüklenemeyen resim varsa form gönderilmez.
+- **Resimler** (`src/services/notes.ts`): `MEDIA` kovasında `ders-notlari/<20 onaltılık>.(jpg|png|webp)`; anahtar
+  rastgeledir (aynı dosya iki kez yüklenirse iki resim olur). Yüklemede resim doğrulanır, üst verisi silinir ve depo
+  sınırı denetlenir (videolar ve ses kayıtlarıyla aynı 10 GB; doluysa 422). Depo ile veritabanı arasındaki kurallar
+  işlem kutusu desenidir (aşağıda: "Depo ile veritabanının tutarlılığı"): yüklenen resim 24 saatlik bekleme payıyla
+  "silinecek" diye işaretlenir (not, hoca kaydedince yazılır); not kaydedilince metindeki resimlerin işareti aynı
+  `batch` içinde kalkar (güncellemede yalnız not gerçekten yazıldıysa); metinden çıkan ya da silinen notun resimleri,
+  hiçbir notun metninde geçmiyorsa aynı `batch` içinde işaretlenir ve hemen silinir. Kaydedilmeyen notun resimlerini
+  bekleme payı dolunca bakım görevi siler. Resimler `/medya` adresinden, öteki içerik görselleri gibi kenar önbelleğiyle
+  sunulur.
+
 ## Tutarlılık kuralları
 
 **Toplu işlemler.** Birbirine bağlı yazmalar tek bir D1 toplu işleminde (`batch`) yapılır; toplu işlem tek bir
@@ -677,6 +758,9 @@ veritabanı hiçbir an depoda olmayan bir dosyayı göstermez ve depoda sahipsiz
   15 dakikada bir çalışan görev yeniden dener.
 - Cevap dosyalarında (video, ses kaydı) yeni dosyanın işareti, yükleme sürerken dosyanın kendi satırıdır (yukarıda:
   "Cevap dosyaları").
+- Ders notlarının resimlerinde bekleme payı 24 saattir: resim not yazılırken yüklenir, not ancak hoca kaydedince
+  yazılır. Aynı resim birden çok notta geçebilir; onu kullanan son not da bırakınca silinir (yukarıda: "Ders
+  notları").
 
 **E-posta kuyruğu** (`src/lib/email.ts`). E-posta, onu doğuran değişiklikle aynı toplu işlemde kuyruğa yazılır,
 hemen gönderilmeye çalışılır, olmazsa artan aralıklarla (en çok 6 deneme, son aralık 12 saat) yeniden denenir.
@@ -753,7 +837,9 @@ stillerde sabit renk yoktur.
   en az 60 piksel kalır (52 piksellik menü düğmesi ve arada 8 piksel). Yaklaşık 345 pikselden dar ekranlarda logo aynı
   oranla küçülür: yazı logosunun ölçüleri em iledir, `font-size` ekran genişliğinden hesaplanır; imzanın genişliği de
   aynı sınırla küçülür. Masaüstünde yer dar olduğunda (961–1199 piksel; imza logosuyla 1249 piksele kadar) animasyon
-  gizlenir, menü hiç daralmaz.
+  gizlenir, menü hiç daralmaz. Menüde yedi bağlantı varken (Kendini Dene ve Ders Notları ikisi de açık) bu sınırlar
+  1209 ve 1259 pikseldir; menünün aralıkları 18 pikselde durur, böylece sayfa kabı 1200 pikselde sabitlendikten sonra
+  da logo ile menü arasında en az 40 piksel kalır.
 - **Okunabilirlik:** `test/unit/themes.test.ts`, her temada sitede birlikte kullanılan yazı/zemin çiftlerinin
   WCAG AA kontrastını (yazı 4,5:1, arayüz öğeleri 3:1) denetler.
 - **Yeni tema:** `THEMES` listesine bir kayıt eklemek yeter; panel listesi, ayarın izinli değerleri, stiller ve
@@ -810,7 +896,8 @@ kalır. YouTube eşitlemesi 50 videoluk her sayfa için iki sorgu yapar ve bir t
   sorusunun canlı soruya dönüşmesi ve geri sayımın yazısı, Kendini Dene'de yazılan cevabın karşılaştırılması ve sorunun
   denetimi, deneme sınavının puanı, neti, kalan süresi, sonucun zamanı ve sonuç bağlantısı, cevap videosunun parçalara yazılması ve bölünmesi, hedef
   boyutu, `Range` başlığı, depo göstergesi, hareketli WebP ve APNG dosyasının çözümlenmesi, tur sayısının yazılması ve
-  ilk karenin çıkarılması…).
+  ilk karenin çıkarılması, ders notunun HTML temizleyicisi, Word'den yapıştırmanın RTF'teki resimleri, stil sayfası,
+  renkleri ve liste imleri…).
 - `test/integration`: gerçek Workers çalışma ortamında (Miniflare) uçtan uca istekler: soru gönderme, cevaplama, çakışma
   (409), güvenlik (sonu eğik çizgili adresin aynı sitede kalması, bozuk yüzde kodlaması, aynı anda gönderilen yanlış
   TOTP kodları, Content-Length'siz ve sınırı aşan gövdeler, silinen soru ve yorumun günlük sınıra sayılması), depo
@@ -836,7 +923,10 @@ kalır. YouTube eşitlemesi 50 videoluk her sayfa için iki sorgu yapar ve bir t
   imzasız adresi, takip ve durum sorgusu, yayınlama, düzeltme, fotoğrafı gizleme, yayın tarihinin korunması, yayından
   kaldırma, cevaplar ve cevaba cevap yazılamaması, yazanın silmesi, doğrulama ve günlük sınır, kapalı form, panelde
   sekmeler, arama ve sürüm çakışması, yoruma ses kaydıyla cevap ve dosyanın soruya ait olması, soru silinince ve
-  saklama süresi dolunca yorumların silinmesi).
+  saklama süresi dolunca yorumların silinmesi); ders notları (menü ve ana sayfa şeridi, İçindekiler ve not sayfaları,
+  taslak ve gizli kategori, Google ayarı ve site haritası, önbellek; panelde resim yükleme, depo sınırı, kayıtta
+  resmin işaretinin kalkması ve metinden çıkan, silinen notun resminin silinmesi, sunucuda olmayan resim, zorunlu
+  metin ve sınırlar, notu olan kategorinin silinememesi).
 - `test/e2e`: Playwright ile gerçek tarayıcıda masaüstü ve telefon boyutunda: menüler, kitap bağlantıları, video
   oynatıcı, fotoğraflı soru, takip ve silme, yönetici girişi (TOTP kurulumu dahil), cevaplama ve yayınlama, tema
   önizlemesi ve seçimi, canlı yayın penceresi (cihaz saati yanlışken geri sayım, küçültme, düzen kayması, betik
@@ -863,5 +953,9 @@ kalır. YouTube eşitlemesi 50 videoluk her sayfa için iki sorgu yapar ve bir t
   hareketi azaltma; panelden değiştirme), panel menüsünün üstünde kaydırma (telefonda parmakla, bilgisayarda
   tekerlekle sayfanın kayması), yorumlar (fotoğraflı yorum, takip sayfası ve kutuların arasının ölçülmesi,
   "Sorularım", hocanın yazıyla ve gerçek bir ses kaydı yükleyerek cevap vermesi, sitede çalma, başka bir ziyaretçinin
-  yoruma cevabı ve girintisi).
+  yoruma cevabı ve girintisi), ders notları (ana sayfada ikiye bölünen şeritte başlık, yazı ve düğmelerin hizasının
+  ölçülmesi, masaüstünde yedi bağlantılı menü, İçindekiler'den açılan notun deftere bölünmesi, düğmeyle, klavyeyle ve
+  adresle çevrilmesi, kopyalama, sağ tık, sürükleme, kaydetme ve yazdırmanın kapalı olması, "Düz yazı" tercihi;
+  panelde Word'den yapıştırılan notun biçimleri ve resmiyle kaydedilip defterde görünmesi, araç çubuğu, başlık, kalın
+  yazı, resim ve tablo, boş notun kaydedilmemesi, telefonda araç çubuğunun yana kaymasıyla sayfanın taşmaması).
 - `scripts/sohbet-yuk-testi.mjs`: canlı sohbetin ve canlı sorunun yük testi; elle çalıştırılır (yukarıda).

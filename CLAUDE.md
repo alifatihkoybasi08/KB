@@ -115,15 +115,17 @@ Bu durumda ya `npm install -g npm@11` ile npm'i güncelleyin ya da araçları do
 
 ## Açık işler
 
-- **Ders notları yapılıyor.** Depo sahibinin isteği (10 Aralık): hocanın ders notları sitede spiral defter görünümünde
-  okunur; indirme, kopyalama ve yazdırma kapalıdır. Bölüm menüde ve ana sayfada (Kendini Dene şeridinin yarısında) yer
-  alır. İş `claude/exciting-darwin-sqy5ln` dalında yürüyor. Kararlar, tasarım ve nerede kalındığı o daldaki
-  `docs/DURUM-DERS-NOTLARI.md` dosyasında. Bu işin göçü canlıda değil. `0007`–`0012` numaraları `main`'de
-  deneme sınavına (`0007_deneme_sinavi.sql`), cevap videolarına (`0008_video_cevap.sql`), ses ile cevaba
-  (`0009_ses_cevap.sql`), cevaplara yoruma (`0010_yorumlar.sql`), gönderim kaydına (`0011_gonderim_kaydi.sql`) ve
-  sınav sonucunun zamanına (`0012_sinav_sonuc_zamani.sql`) verildi (12–13 Aralık); bu iş kendi göçünü
-  (`0007_ders_notlari.sql`) `main`'deki sıradaki boş numaraya taşır: `0013` ikinci güvenlik incelemesinin Faz 3'üne
-  ayrıldı ([docs/DEVIR.md](docs/DEVIR.md)), sıradaki `0014`.
+- **Ders notları yapıldı.** Depo sahibinin isteği (10 Aralık): hocanın ders notları sitede spiral defter görünümünde,
+  el yazısıyla okunur; indirme, kopyalama ve yazdırma kapalıdır (ekran görüntüsü engellenemez). Bölüm menüde ve ana
+  sayfada (Kendini Dene şeridinin yarısında) yer alır; görünür bir kategoride yayında not yokken ikisi de çıkmaz.
+  Depo sahibinin kararları: İçindekiler `/ders-notlari`, her notun kendi adresi; resim ve tablo altyapısı; notların
+  Google'da görünmesi panelden seçilir (**Sayfa metinleri → Ders notları**). Hoca notu panelde yazar ya da Word'den
+  yapıştırır (**Ders notları → Notlar**, **Kategoriler**); resimler `MEDIA` kovasında durur, depo sınırı cevap
+  dosyalarıyla ortaktır. Kurallar [docs/MIMARI.md](docs/MIMARI.md) "Ders notları" bölümünde. 16 Aralık'ta canlıya
+  alındı (göç `0014` koddan önce; kurulum kaydında "Yayından sonraki değişiklikler"). Word'den yapıştırma yalnız
+  Chromium'da, Word'ün panoya yazdığı örnek bir içerikle denendi: hoca gerçek bir notu Word'den (Windows ya da Mac)
+  bir kez yapıştırıp sitede görmeli. "Word dosyasından al" (.docx yükleme) istenmedi; Claude'un önerisidir, karar
+  depo sahibinin.
 - **Soru setleri (canlı yayın) yapıldı.** Depo sahibinin isteği (10 Aralık): hoca yayından önce panelde soru setleri
   hazırlar (**Canlı yayın → Soru setleri**, **Set soruları**). Yayında Canlı sohbet ekranında seti seçip "Sırayla ver"
   der, sorular sırayla gelir: sette süre varsa kendiliğinden (izleyici kalan süreyi görür), yoksa "Sıradaki soru"
@@ -145,14 +147,14 @@ Bu durumda ya `npm install -g npm@11` ile npm'i güncelleyin ya da araçları do
   (4 saniye) ve başparmak karesinde durur; üstüne gelince ya da dokununca yeniden oynar; hareketi azaltmayı seçenler
   ilk kareyi görür. Telefonda ve tablette üst bölüm üç sütundur: solda animasyon, ortada logo, sağda menü düğmesi
   (depo sahibinin isteği, 13 Aralık: bütün telefon boylarında; en dar telefonlarda logo biraz küçülür). Masaüstünde
-  961–1199 piksel (imza logosuyla 1249) arasında gizlenir. Panelde **Ayarlar → Görünüm** (kapatma, dosya
-  değiştirme). Kurallar [docs/MIMARI.md](docs/MIMARI.md) "Renk temaları" bölümünde. Göç gerekmedi. Yalnız Chromium'da denendi; Safari'de ve
-  Firefox'ta durduğu kareye depo sahibi bir kez bakmalı. Taslaktaki iki kusur dosyada olduğu gibi duruyor: 2. ve son
-  karede kıvılcımların yanında tahtanın sol çerçevesi kesik, tur başa dönerken tahtadaki tik kaybolur. Düzeltilmiş
-  dosya gelirse `src/assets/maskot.webp` değiştirilir. Depo sahibi 13 Aralık'ta telefonda "masaüstü görünümü"nde
-  animasyonu göremediğini bildirdi: o görünümde sayfa yaklaşık 980 piksel genişlikte açılır, 961–1199 aralığına düşer.
-  Değerlendirme verildi (gizli kalması önerildi; göstermek, küçük dizüstü ekranlarında menüyü sıkıştırır). Karar
-  gelmedikçe değiştirilmez.
+  961–1199 piksel (imza logosuyla 1249; menüde yedi bağlantı varken 1209 ve 1259) arasında gizlenir. Panelde
+  **Ayarlar → Görünüm** (kapatma, dosya değiştirme). Kurallar [docs/MIMARI.md](docs/MIMARI.md) "Renk temaları"
+  bölümünde. Göç gerekmedi. Yalnız Chromium'da denendi; Safari'de ve Firefox'ta durduğu kareye depo sahibi bir kez
+  bakmalı. Taslaktaki iki kusur dosyada olduğu gibi duruyor: 2. ve son karede kıvılcımların yanında tahtanın sol
+  çerçevesi kesik, tur başa dönerken tahtadaki tik kaybolur. Düzeltilmiş dosya gelirse `src/assets/maskot.webp`
+  değiştirilir. Depo sahibi 13 Aralık'ta telefonda "masaüstü görünümü"nde animasyonu göremediğini bildirdi: o
+  görünümde sayfa yaklaşık 980 piksel genişlikte açılır, 961–1199 aralığına düşer. Değerlendirme verildi (gizli kalması
+  önerildi; göstermek, küçük dizüstü ekranlarında menüyü sıkıştırır). Karar gelmedikçe değiştirilmez.
 - **Ses ile cevap ve tarayıcıda kayıt yapıldı.** Depo sahibinin isteği (13 Aralık): hoca bir soruyu ses kaydıyla da
   cevaplar. Soru ekranındaki "Ses ya da video ekle" düğmesi seçenekleri açar: video ya da ses kaydı için cihazdan
   dosya seçmek ya da kamerayla, mikrofonla orada kaydetmek; kayıt yüklenmeden önce önizlenir. Kararlar: bir soruya bir
