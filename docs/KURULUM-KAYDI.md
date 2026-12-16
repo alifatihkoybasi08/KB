@@ -563,6 +563,23 @@ panelden girilmiş gibidir: her biri için **İşlem kaydı**'nda bir "Kayıt ek
     dönüyordu); ana sayfa, Soru-Cevap, Ders Notları, Kendini Dene, Yayınlar, Videolar, Canlı yayın ve site haritası
     açılıyor. Panel bu oturumdan açılamadığı için panel değişiklikleri canlıda denenmedi; yerelde testlerle ve masaüstü
     ile telefon boyutunda gerçek tarayıcıda denetlendi.
+- **Faz 6, sınırların eşzamanlılığı (16 Aralık 2026 21.46, `dfb2b3f`, derleme `55834291`):** ikinci hesabın test
+  kampanyasından ([DEVIR.md](DEVIR.md)); dört bulgunun dördü de bugünkü kodda doğrulandı. 1. ve 3. maddeler ile 4.
+  maddenin ilk yarısı düzeltildi; 2. madde (çerezsiz gönderimde cihaz sınırı) ve sohbet sınırının panelden
+  ayarlanması depo sahibinin kararını bekliyor.
+  - **Formlar:** aynı anda gönderilen sorular, yorumlar ve iletişim mesajları günlük sınırları ve ziyaretçi
+    fotoğraflarının alanını birlikte aşamaz. Reddedilen gönderim hangi sınıra takıldığını söyler, fotoğrafları hemen
+    silinir; e-posta ve gönderim kaydı yalnız yazılan gönderim için oluşur.
+  - **Oylar:** aynı açık soru oylarının günlük sayaçlarında da vardı (bulgu listesinde yoktu, doğrularken bulundu);
+    aynı yolla kapatıldı.
+  - **Depo:** aynı anda başlayan video ve ses yüklemeleri depodaki boş yeri birlikte aşamaz.
+  - **Canlı sohbet:** bağlantı sınırı dolunca izleyici nedenini görür (aynı internet bağlantısından çok kişi ya da aynı
+    tarayıcıda çok sekme); sohbet saniyede bir yerine 30 saniye ile 5 dakika arasında bir yeniden denenir.
+  - **Göç ve canlı içerik:** göç yok; canlı içerik ve ayarlar değişmedi. Öncesinde açık yayın yoktu.
+  - **Yayından sonra denendi:** ana sayfa, Soru-Cevap, Soru sor, İletişim, Canlı yayın, Ders Notları, Kendini Dene,
+    Yayınlar, Videolar ve site haritası açılıyor; canlıdaki sohbet betiği yeni sürüm (yeni uyarı yazısını içeriyor).
+    Canlı formlara gönderim yapılmadı (gerçek kayıt ve e-posta oluşturur); eşzamanlılık yerelde testlerle denetlendi
+    (aynı testler eski kodda sınırın aşıldığını gösteriyor).
 - **Önizleme güncellenmedi:** aşağıda Kapanışta yapılacaklar.
 
 ## Diğer kayıtlar (gizli değil)

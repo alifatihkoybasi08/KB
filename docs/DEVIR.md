@@ -219,8 +219,9 @@ Göç gerekirse sıradaki boş numara alınır (bugün `0015`; `0014` ders notla
 
 1. **Aynı anda gönderilen formlar günlük sınırı aşıyor (10).** Sayım (`src/lib/submission-log.ts`) ayrı bir sorgu,
    gönderim sonra `batch` ile yazılıyor; arada başka istek girebiliyor (soru, yorum, iletişim). Denetim gönderimle aynı
-   `batch`'e SQL koşulu olarak taşınır, aşımda `batch`'in tamamı geri alınır (Faz 3'teki oy sayaçları örnek). Canlıda
-   her gönderim ayrı bir Turnstile çözümü istediği için risk sınırlı.
+   `batch`'e SQL koşulu olarak taşınır, aşımda `batch`'in tamamı geri alınır. (Faz 3'teki oy sayaçları da okumadan
+   sonra yazıyordu; Faz 6'da onlar da aynı yolla düzeltildi.) Canlıda her gönderim ayrı bir Turnstile çözümü istediği
+   için risk sınırlı.
 2. **Cihaz çerezi gelmezse cihaz sınırı sayılmıyor (11).** Cihaz özeti yoksa sayı 0 dönüyor, yalnız bağlantı (IP)
    sınırı kalıyor. Karar: çerezsiz gönderimde cihaz sınırı bağlantı özetine uygulanır ya da gönderim reddedilir.
 3. **Depo doluluğu (15).** Yükleme başında boş alan okunup kayıt sonra yazılıyor (`src/services/videos.ts` ~195); aynı
@@ -276,8 +277,10 @@ canlıda TEST kayıtları açıp sildi (İşlem kaydında görünür); listeler 
   dört site ayarı en sonda. Her bulgu düzeltilmeden önce kodda yeniden doğrulanır; düzeltilmeyenler gerekçesiyle
   raporlanır. Ders notları canlıya alındı (göç `0014` 16.42'de, `ff52a03`, derleme `101dafea`); depo sahibinin
   isteğiyle canlıya örnek notlar eklendi (20.34, kurulum kaydında). Faz 5'in yedi bulgusunun yedisi de bugünkü kodda
-  doğrulandı ve düzeltildi; canlıda (`4c88df6`, derleme `ea2a09db`, 21.07, göç yok). Sırada Faz 6 (iki karar depo
-  sahibinde: 2. ve 4. maddeler).
+  doğrulandı ve düzeltildi; canlıda (`4c88df6`, derleme `ea2a09db`, 21.07, göç yok). Faz 6'nın dört bulgusu da
+  doğrulandı: 1. ve 3. maddeler ile 4. maddenin ilk yarısı (sohbetin nedeni söylemesi ve seyrek deneme) canlıda
+  (`dfb2b3f`, derleme `55834291`, 21.46, göç yok); aynı açık oy sayaçlarında da vardı, o da kapatıldı. Açık kararlar:
+  2. madde (çerezsiz gönderimde cihaz sınırı) ve sohbet sınırının panelden ayarlanması. Sırada Faz 8.
 - İnceleyen hesabın raporu bir ara rapordu: ikinci dalga (nesne düzeyinde yetki envanteri, kapsam eleştirmeni, ikinci
   doğrulayıcı) sürüyordu. Son rapor gelince yeni bulgular aynı yolla değerlendirilir: kaynakta doğrula, fazla, tek tek
   teslim et.
