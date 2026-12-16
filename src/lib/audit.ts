@@ -23,6 +23,9 @@ export const AUDIT_ENTITY_LABELS = {
   quiz_questions: "Kendini Dene sorusu",
   question_sets: "Soru seti",
   question_set_items: "Set sorusu",
+  answer_videos: "Cevap videosu",
+  answer_audios: "Cevap ses kaydı",
+  question_comments: "Yorum",
 } as const;
 
 export type AuditEntity = keyof typeof AUDIT_ENTITY_LABELS;
@@ -93,4 +96,14 @@ export const AUDIT_LABELS: Record<string, string> = {
   "live.set_end": "Soru seti bitti",
   "live.set_stop": "Soru seti panelden bitirildi",
   "quiz.reset_stats": "Kendini Dene sorusunun istatistiği sıfırlandı",
+  "video.upload": "Cevap videosu yüklendi",
+  "video.delete": "Cevap videosu silindi",
+  "audio.upload": "Cevap ses kaydı yüklendi",
+  "audio.delete": "Cevap ses kaydı silindi",
+  "comment.publish": "Yorum yayınlandı",
+  "comment.save": "Yorum kaydedildi",
+  "comment.reject": "Yorum yayınlanmadı",
+  "comment.unpublish": "Yorum yayından kaldırıldı",
+  "comment.delete": "Yorum silindi",
+  "comment.deleted_by_author": "Yorum, yazan kişi tarafından silindi",
 };

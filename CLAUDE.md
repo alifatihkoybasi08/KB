@@ -18,6 +18,9 @@ Hono JSX sunucuda üretir, veriler D1'de, dosyalar R2'de durur. Arayüz, belgele
   - [docs/KULLANIM-KILAVUZU.md](docs/KULLANIM-KILAVUZU.md): hocanın panel kılavuzu. Derlemede panele gömülür.
   - [docs/KURULUM-KAYDI.md](docs/KURULUM-KAYDI.md): canlı kurulumun kaydı (hangi ayar ve değer nerede, nereden geldi;
     gizli değerlerin kendisi değil). Teslim belgesinin kaynağıdır; kurulumda yapılan her işten sonra güncellenir.
+  - [docs/DEVIR.md](docs/DEVIR.md): yarıda kalan işlerin devir notu (fazlar, durum, nerede kalındı). Açık işlere
+    başlamadan önce okunur.
+  - [docs/OLAY-MUDAHALE.md](docs/OLAY-MUDAHALE.md): bir hesap ya da gizli değer ele geçirilirse yapılacaklar.
 
 ## Çalışma kuralları (depo sahibinin istekleri)
 
@@ -93,10 +96,20 @@ Bu durumda ya `npm install -g npm@11` ile npm'i güncelleyin ya da araçları do
   bağlıdır: arada değişiklik olduysa kayıt yazılmaz, 409 döner. R2 ile D1 arasındaki kurallar
   `src/lib/storage.ts` dosyasındadır.
 - **Önbellek.** İçeriği değiştiren her işlem, etkilenen sayfaları `purgePages` ile önbellekten siler
-  (`src/lib/page-cache.ts`).
+  (`src/lib/page-cache.ts`). Yayından kalkabilen görseller (soru ve çözüm fotoğrafları) kenar önbelleğine yazılmaz
+  (`src/lib/media.ts`): kenardaki kopya yalnız bir veri merkezinden silinebilir.
+- **İstek gövdeleri ve sınırlar.** Gövde yalnız `readForm` (site), `adminForm` (panel) ya da `readBounded` (JSON) ile
+  okunur; `c.req.formData()`, `c.req.parseBody()` ve `c.req.json()` kullanılmaz: boyut sınırı Content-Length gelmese de
+  uygulanmalı, panelde gövdeyi ara katman zaten okumuştur. Ham yüklemeler (panelde `PUT`) Content-Length ister. Soru ve
+  yorum sınırları gönderim kaydından sayılır (`src/lib/submission-log.ts`); kayıt gönderimle aynı `batch` içinde
+  yazılır. İki adımlı doğrulamanın deneme hakkı kod denetlenmeden önce ayrılır (`reserveAttempt`). Kullanıcının yolundan
+  kurulan yönlendirme adresi `canonicalPath` ile kurulur (`//ornek.com` başka siteye götürmemeli).
 - **Kişisel veri.** Veri en az tutulur: IP ve cihaz bilgisi yalnız özet olarak ve 30 gün saklanır. Canlı
   sohbetteki kişisel veriler (takma ad, mesaj, onay kuyruğu, cihaz özeti, engel, soru cevapları) 24 saat dolmadan
   silinir; IP özeti hiç yazılmaz. Yeni bir kişisel veri toplanırsa KVKK metni ve kılavuz da güncellenir.
+- **Tedarik zinciri.** Kurulumda betik çalıştıran paketler `package.json` → `allowScripts`'te onaylıdır. Workers Builds
+  npm 10 ile kurar ve bu listeye bakmaz. Betikli yeni bir paket ya da sürüm gelirse `test/unit/supply-chain.test.ts`
+  durur: paket gözden geçirilmeden listeye yazılmaz.
 - **Testler.** Her değişikliğe test eklenir: saf işlevler `test/unit`, istekler `test/integration`, tarayıcıdaki
   davranış ve ölçümler (hizalama gibi) `test/e2e` altında.
 
@@ -105,22 +118,99 @@ Bu durumda ya `npm install -g npm@11` ile npm'i güncelleyin ya da araçları do
 - **Ders notları yapılıyor.** Depo sahibinin isteği (10 Aralık): hocanın ders notları sitede spiral defter görünümünde
   okunur; indirme, kopyalama ve yazdırma kapalıdır. Bölüm menüde ve ana sayfada (Kendini Dene şeridinin yarısında) yer
   alır. İş `claude/exciting-darwin-sqy5ln` dalında yürüyor. Kararlar, tasarım ve nerede kalındığı o daldaki
-  `docs/DURUM-DERS-NOTLARI.md` dosyasında. Bu işin göçü canlıda değil; `main`'de sıradaki göç numarası (`0007`)
-  kullanılırsa bu iş kendi göçünü yeniden numaralar.
+  `docs/DURUM-DERS-NOTLARI.md` dosyasında. Bu işin göçü canlıda değil. `0007`–`0012` numaraları `main`'de
+  deneme sınavına (`0007_deneme_sinavi.sql`), cevap videolarına (`0008_video_cevap.sql`), ses ile cevaba
+  (`0009_ses_cevap.sql`), cevaplara yoruma (`0010_yorumlar.sql`), gönderim kaydına (`0011_gonderim_kaydi.sql`) ve
+  sınav sonucunun zamanına (`0012_sinav_sonuc_zamani.sql`) verildi (12–13 Aralık); bu iş kendi göçünü
+  (`0007_ders_notlari.sql`) `main`'deki sıradaki boş numaraya taşır: `0013` ikinci güvenlik incelemesinin Faz 3'üne
+  ayrıldı ([docs/DEVIR.md](docs/DEVIR.md)), sıradaki `0014`.
 - **Soru setleri (canlı yayın) yapıldı.** Depo sahibinin isteği (10 Aralık): hoca yayından önce panelde soru setleri
   hazırlar (**Canlı yayın → Soru setleri**, **Set soruları**). Yayında Canlı sohbet ekranında seti seçip "Sırayla ver"
   der, sorular sırayla gelir: sette süre varsa kendiliğinden (izleyici kalan süreyi görür), yoksa "Sıradaki soru"
   düğmesiyle (depo sahibinin cevabı: ikisi de). Kurallar ve zamanlayıcı [docs/MIMARI.md](docs/MIMARI.md) "Soru
   setleri" bölümünde. 10 Aralık'ta canlıya alındı (göç `0006` koddan önce; kurulum kaydında "Yayından sonraki
-  değişiklikler"). Canlıda henüz set yok; panel Access arkasında olduğu için set canlıda depo sahibince denenir.
-- **Video ile cevap (5. aşama) depo sahibinin kararını bekliyor.** İstek ve araştırma
-  [docs/ASAMA-5-VIDEO-CEVAP.md](docs/ASAMA-5-VIDEO-CEVAP.md) dosyasında. Depo sahibi videoyu YouTube'a elle yükleyip
-  bağlantıyı panele yapıştırmayı hoca için külfetli buldu; panelde tek düğmeyle yükleme araştırıldı (bölüm 4). YouTube'a
-  API ile yüklenen video Google denetimi olmadan özel kilitlendiği için öneri sitenin kendi deposu (R2). Yöntemi depo
-  sahibi seçer.
-- **Kendini Dene.** 4. aşama 10 Aralık'ta canlıya alındı (kurulum kaydında "Yayından sonraki değişiklikler"). Canlıdaki
-  örnek soruları depo sahibi kendi soruları gelince silecek; onaysız silinmez. Deneme sınavı türü (süre, puan ve
-  cevaplar sınav sonunda, karışık sıra; `quiz_categories.mode` sütunu bunun için ayrıldı) depo sahibi isteyince yapılır.
+  değişiklikler"). Depo sahibi 11 Aralık'ta canlıda bir set (4 soru) hazırlayıp bir deneme yayınında sırayla verdi;
+  deneme yayını sonra silindi, set panelde duruyor (İşlem kaydı).
+- **Video ile cevap (5. aşama) yapıldı.** Depo sahibinin isteği (10 Aralık): hoca Soru-Cevap'ta bir soruya video ile
+  cevap verir; panelde tek düğmeyle yükler. Depo sahibi 12 Aralık'ta sitenin kendi deposunu (R2) seçti. Kararları:
+  video en çok 10 dakika; panel kullanılan ve kalan depolama alanını (R2'nin ücretsiz 10 GB'ı) gösterir, hoca eski
+  videoları silerek yer açar (**Öğrenciler → Cevap dosyaları**); güvenlik ve performans sorunu olmamalı. Alan dolunca
+  yükleme durur, site ücret yazmaz. Video tarayıcıda 720p H.264'e çevrilir (Mediabunny) ve parçalar hâlinde kapalı
+  `UPLOADS` kovasına yüklenir; Worker sunar. Kurallar [docs/MIMARI.md](docs/MIMARI.md) "Cevap dosyaları" bölümünde.
+  12 Aralık'ta canlıya alındı (göç `0008` koddan önce; kurulum kaydında "Yayından sonraki değişiklikler"). Gerçek
+  telefonda (iPhone'da Safari, Android'de Chrome) yükleme denenmedi: Claude'un ortamında yalnız Chromium var. Depo
+  sahibi ya da hoca bir kez denemeli; sorun çıkarsa ekrandaki uyarı ve cihaz/tarayıcı sürümü yeterli.
+- **Logonun solundaki animasyon yapıldı.** Depo sahibinin isteği (12 Aralık): kendi hazırladığı taslak animasyon
+  (tahtanın yanındaki çizgi karakter; yüzü değiştirilmedi) logonun solunda, yerinde durur. Sayfa açılınca iki tur oynar
+  (4 saniye) ve başparmak karesinde durur; üstüne gelince ya da dokununca yeniden oynar; hareketi azaltmayı seçenler
+  ilk kareyi görür. Telefonda ve tablette üst bölüm üç sütundur: solda animasyon, ortada logo, sağda menü düğmesi
+  (depo sahibinin isteği, 13 Aralık: bütün telefon boylarında; en dar telefonlarda logo biraz küçülür). Masaüstünde
+  961–1199 piksel (imza logosuyla 1249) arasında gizlenir. Panelde **Ayarlar → Görünüm** (kapatma, dosya
+  değiştirme). Kurallar [docs/MIMARI.md](docs/MIMARI.md) "Renk temaları" bölümünde. Göç gerekmedi. Yalnız Chromium'da denendi; Safari'de ve
+  Firefox'ta durduğu kareye depo sahibi bir kez bakmalı. Taslaktaki iki kusur dosyada olduğu gibi duruyor: 2. ve son
+  karede kıvılcımların yanında tahtanın sol çerçevesi kesik, tur başa dönerken tahtadaki tik kaybolur. Düzeltilmiş
+  dosya gelirse `src/assets/maskot.webp` değiştirilir. Depo sahibi 13 Aralık'ta telefonda "masaüstü görünümü"nde
+  animasyonu göremediğini bildirdi: o görünümde sayfa yaklaşık 980 piksel genişlikte açılır, 961–1199 aralığına düşer.
+  Değerlendirme verildi (gizli kalması önerildi; göstermek, küçük dizüstü ekranlarında menüyü sıkıştırır). Karar
+  gelmedikçe değiştirilmez.
+- **Ses ile cevap ve tarayıcıda kayıt yapıldı.** Depo sahibinin isteği (13 Aralık): hoca bir soruyu ses kaydıyla da
+  cevaplar. Soru ekranındaki "Ses ya da video ekle" düğmesi seçenekleri açar: video ya da ses kaydı için cihazdan
+  dosya seçmek ya da kamerayla, mikrofonla orada kaydetmek; kayıt yüklenmeden önce önizlenir. Kararlar: bir soruya bir
+  dosya (video ya da ses kaydı); dosya varken düğme pasif, basılınca "zaten yüklü" uyarısı; ses kaydı da en çok 10
+  dakika. Ses kaydı AAC'ye (M4A) çevrilir, `answer_audios` tablosunda durur, `/ses/<id>` adresinden sunulur. Soru
+  kartının altına ikinci satır eklendi: site adı, cevabın yayınlandığı gün ve cevabın türü ("Cevaplandı", "Sesli
+  Cevaplandı", "Videolu Cevaplandı"); ilk satırda "Fotoğraflı" büyük harfle başlar. Sorulduğu gün **Ayarlar → Soru
+  alma**dan gizlenebilir (depo sahibinin isteği: cevaplama süresi uzarsa ziyaretçi görmesin; yalnız sorulduğu gün
+  gizlenir). Etiketler **Sayfa metinleri → Soru-Cevap**ta. Kurallar [docs/MIMARI.md](docs/MIMARI.md) "Cevap
+  dosyaları" bölümünde. 13 Aralık'ta canlıya alındı (göç `0009` koddan önce; kurulum kaydında "Yayından sonraki
+  değişiklikler"). Kaydı sitenin biçiminde (AAC) yapamayan tarayıcıda (ör. Linux'taki Chrome; Firefox'ta denenmedi)
+  kayıt hiç başlamaz; hoca dosya seçmeye yönlendirilir. Gerçek telefonda kayıt ve yükleme denenmedi (Claude'un
+  ortamında yalnız Linux Chromium var; AAC üretemez, testlerde kaydedici taklit edildi): depo sahibi ya da hoca
+  iPhone'da Safari, Android'de Chrome ve bilgisayarda Chrome ile bir kez kaydedip yüklemeli.
+- **Cevaplara yorum yapıldı.** Depo sahibinin isteği (13 Aralık): ziyaretçiler cevabın altına yorum, yorumlara da
+  cevap yazar (iki düzey; cevaba cevap yazılmaz). Kararları: her yorum ve cevap yönetici onayıyla yayınlanır; yazan
+  takip bağlantısıyla izler (Sorularım'da da listelenir) ve kendisi silebilir; yorumda yazı (en çok sorunun yarısı,
+  1000 karakter) ve en çok bir fotoğraf olur; hoca yorumlara yazıyla ve bir dosyayla (video ya da ses kaydı) cevap
+  verir; yeni yorumda hocaya e-posta gider; KVKK paragraflarını Claude yazdı. Claude'un seçip rapor ettiği
+  varsayılanlar: günde cihaz başına 5, bağlantı başına 30 yorum (**Ayarlar → Yorumlar**); bekleyen ve yayınlanmayan
+  yorumlar 90 gün sonra silinir (sabit, `LIMITS.comment.retentionDays`); fotoğraf onaylanınca görünür (panelde
+  **Yayında göster**). Panelde **Öğrenciler → Yorumlar**; yazılar **Sayfa metinleri → Soru-Cevap**ta. Kurallar
+  [docs/MIMARI.md](docs/MIMARI.md) "Yorumlar" bölümünde. 13 Aralık'ta canlıya alındı (göç `0010` koddan önce; KVKK
+  metninin yorum paragrafları canlı metne panelden kaydedilmiş gibi eklendi; kurulum kaydında "Yayından sonraki
+  değişiklikler"). Gerçek telefonda fotoğraflı yorum göndermek ve hocanın yoruma dosyayla cevabı denenmedi (Claude'un
+  ortamında yalnız Linux Chromium var): depo sahibi bir kez denemeli (kurulum kaydında "Sonraya kalanlar").
+- **Güvenlik denetiminin bulguları düzeltildi.** Depo sahibi 13 Aralık'ta bağımsız bir hesaba yaptırdığı güvenlik
+  denetiminin (`c67fd97` üzerinde) bulgularını iletti; Claude değerlendirdi, depo sahibi düzeltilmesini istedi.
+  Doğrulanan altı bulgu: sonu eğik çizgili adreste açık yönlendirme (`//ornek.com/`), `/medya` adresinde bozuk yüzde
+  kodlamasının 500 vermesi, aynı anda gönderilen TOTP kodlarının beş deneme sınırını aşması, yayından kalkan soru
+  fotoğrafının kenar önbelleğinde günlerce kalması, silinen soru ve yorumun günlük sınırdan düşmesi (göç `0011`,
+  gönderim kaydı; soru ve yorum satırlarına artık özet yazılmaz) ve Content-Length'siz gövdelerin sınırsız okunması.
+  Canlıda kötüye kullanım izi görülmedi. Kurallar [docs/MIMARI.md](docs/MIMARI.md) "İstek akışı", "Yönetim paneline
+  giriş", "Soru-cevap" ve "Güvenlik ve kişisel veriler" bölümlerinde. 13 Aralık'ta canlıya alındı (göç `0011` koddan
+  önce; kurulum kaydında "Yayından sonraki değişiklikler").
+- **İkinci güvenlik incelemesi ve fazlar.** Depo sahibi 13 Aralık'ta ikinci bir incelemenin ara raporunu iletti ve
+  kalanların fazlara ayrılıp tek tek teslim edilmesini istedi. Fazlar, tasarımlar ve nerede kalındığı
+  [docs/DEVIR.md](docs/DEVIR.md) dosyasında: Faz 1 küçük sağlamlaştırmalar (canlıda), Faz 2 deneme sınavında sonucun
+  zamanı (canlıda, göç `0012`), Faz 3 kaynak tüketimi sınırları (oy işlemlerinin günlük sayaçları, ziyaretçi
+  fotoğraflarının alanı ve günlük sınırı; canlıda, göç `0013`), Faz 4 işletim (olay müdahale listeleri, tedarik
+  zinciri testi, Workers Logs ve derleme ortamının denetimi; `main`'de). Depo sahibinin on kararı DEVIR'de
+  Faz 4'ün altında. 14 Aralık'ta test kapısı, günlüklerin KVKK metnine eklenmesi, CAA kaydı ve DMARC izleme
+  onaylandı (şartı: ücretsiz olmalı, başka yeri bozmamalı); uygulanmadı, adımlar DEVIR'de "Onaylanan kararlar"da.
+  Kalan kararlar gelmedikçe uygulanmaz. İnceleyenin son raporu gelince yeni bulgular aynı yolla ele alınır.
+  İkinci hesabın 13 Aralık'taki test kampanyası (748 vaka) değerlendirildi: Faz 5–8, DEVIR'de.
+- **Kendini Dene.** 4. aşama 10 Aralık'ta, deneme sınavı türü 12 Aralık'ta canlıya alındı (kurulum kaydında "Yayından
+  sonraki değişiklikler"). Canlıdaki örnek soruları depo sahibi kendi soruları gelince silecek; onaysız silinmez.
+  Deneme sınavı süreli olabilir; doğru cevaplar ve puan sınav bitince görünür. Kurallar [docs/MIMARI.md](docs/MIMARI.md)
+  "Kendini Dene" bölümünde. Depo sahibinin kararları: "4 yanlış 1 doğruyu götürür" kategori başına panelden seçilir;
+  her denemede yalnız soruların sırası karışır, şıkların harfleri değişmez. Canlıdaki "Yazım kuralları denemesi"
+  kategorisi alıştırma olarak kaldı (canlı içerik onaysız değiştirilmez); deneme sınavına çevirmek isterse depo sahibi
+  panelden çevirir (**Kendini Dene → Kategoriler → Tür**). **Sonucun zamanı yapıldı (Faz 2, docs/DEVIR.md):** depo
+  sahibi 13 Aralık'ta doğru cevapların sınav biter bitmez görünmesini sordu (biri sonuca gelip cevapları öğrenir,
+  başkası onlarla tam puan alır). Claude'un önerisini onayladı ("Önerin mantıklı. Ekle."): kategoride **Sonuçların
+  açılacağı zaman** (boşsa sonuç sınav bitince görünür). Zamandan önce gönderim sayılır ama yalnız "Cevapların
+  kaydedildi", zaman ve kişisel sonuç bağlantısı (cevaplar `#` sonrasında) görünür; sonuç aynı tarayıcıda sayfa
+  yeniden açılınca ya da bağlantıyla açılır. Zamandan sonraki gönderimler sayılmaz. Sunucuda yeni veri tutulmaz.
+  13 Aralık'ta canlıya alındı (göç `0012` koddan önce; kurulum kaydında "Faz 2").
 - **Kurulumun kalanı.** Site canlıda. Yapılanlar ve kullanılan değerler [docs/KURULUM-KAYDI.md](docs/KURULUM-KAYDI.md)
   dosyasına yazılır. Hazır olanlar (8–9 Aralık 2026): Cloudflare hesabı, D1 (`database_id` `wrangler.jsonc`'de, göçler
   canlı veritabanına uygulandı), iki kapalı R2 kovası, Turnstile, Zero Trust ve Google girişi, Access uygulaması
@@ -131,7 +221,9 @@ Bu durumda ya `npm install -g npm@11` ile npm'i güncelleyin ya da araçları do
   kaydında "İlk içerik"), alan adına geçiş ve www yönlendirmesi (kurulum kaydında "Siteye geçiş"), bildirim
   e-postasının iletişim formuyla denenmesi (başarılı). `STUDENT_EMAIL` `"off"` (Workers Paid'e geçilmeyecek). DNSSEC
   Cloudflare'de açık; sırada DS kaydının Squarespace'e girilmesi (değerler kurulum kaydında "DNSSEC"; depo sahibi
-  girer, sonra DNS'ten denetlenir). Google Search Console ve depo sahibinin bakacakları kurulum kaydında "Sonraya
+  girer, sonra DNS'ten denetlenir). Google Search Console 12 Aralık'ta istendi: depo sahibi Search Console'da alan
+  adı (Domain) mülkü açıp doğrulama TXT değerini getirir, Claude kaydı Cloudflare DNS'e ekler (posta kayıtlarına
+  dokunmadan), depo sahibi doğrular ve site haritasını gönderir. Depo sahibinin bakacakları kurulum kaydında "Sonraya
   kalanlar" bölümündedir. Kapanış işleri
   (Cloudflare girişindeki iki adımlı doğrulamanın hocaya devri dahil) kurulum kaydındadır. **Ana alan adında Email
   Routing açılmaz:** posta Google Workspace'tedir ([docs/YAYINA-ALMA.md](docs/YAYINA-ALMA.md) bölüm 4). Panel Email
@@ -165,9 +257,6 @@ Bu durumda ya `npm install -g npm@11` ile npm'i güncelleyin ya da araçları do
 - **Canlı sohbet ve ücretsiz plan.** Ücretsiz planın günlük Durable Object sınırları yaklaşık 14.000 sohbet
   mesajına yeter. Yayınları düzenli olarak 1000'den çok kişi izlerse Workers Paid önerilir (YAYINA-ALMA, "Canlı
   sohbet ve ücretsiz plan"). Karar depo sahibinindir.
-- **Cevap bekleyen soru.** Depo sahibi "YouTube ikonu olmasın ana barda" dedi ve simge masaüstü üst menüden
-  kaldırıldı. Telefondaki açılır menünün altında sosyal medya simgeleri hâlâ duruyor. Oradan da kaldırılsın mı
-  diye soruldu, cevap gelmedi.
 - **Canlı yayında yerleştirme denenmeli.** Kadir Hoca'nın kanalında canlı yayınların başka sitelerde oynatılmasına
   (yerleştirme) izin verildiği, liste dışı bir deneme yayınıyla doğrulanmalı (YAYINA-ALMA, yayın sonrası kontrol
   listesi). Depo sahibi 10 Aralık'ta canlıda bir deneme yayını açtı ("Canlı Yayın", 16.20): sohbet, engelleme, canlı

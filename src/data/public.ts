@@ -92,6 +92,12 @@ export interface VideoDetail extends VideoSummary {
   updated_at: string;
 }
 
+/**
+ * Cevabın türü (soru kartında yazar): video (hocanın yüklediği video ya da YouTube videosu), ses (ses kaydı) ya da
+ * yalnız metin ve fotoğraf.
+ */
+export type AnswerKind = "video" | "audio" | "text";
+
 export interface QuestionSummary {
   id: number;
   slug: string;
@@ -99,7 +105,10 @@ export interface QuestionSummary {
   answer_md: string;
   nickname: string;
   show_nickname: number;
+  /** Sorunun sorulduğu an (öğrencinin gönderdiği). Sitede gösterilmesi ayara bağlıdır (Ayarlar → Soru alma). */
+  created_at: string;
   published_at: string | null;
+  answer_kind: AnswerKind;
   exam_name: string | null;
   exam_slug: string | null;
   topic_name: string | null;
@@ -118,6 +127,13 @@ export interface QuestionDetail extends QuestionSummary {
   answer_video_slug: string | null;
   answer_video_title: string | null;
   answer_video_thumb: string | null;
+  /** Hocanın yüklediği cevap videosu (answer_videos, hazır olan). */
+  upload_video_id: number | null;
+  upload_video_width: number | null;
+  upload_video_height: number | null;
+  upload_video_poster: number | null;
+  /** Hocanın yüklediği ses kaydı (answer_audios, hazır olan). */
+  upload_audio_id: number | null;
   answered_at: string | null;
   updated_at: string;
 }
@@ -343,9 +359,17 @@ export async function getVideo(
 }
 
 const QUESTION_SUMMARY_COLUMNS = `
-  q.id, q.slug, q.public_body, q.answer_md, q.nickname, q.show_nickname, q.published_at, q.like_count, q.dislike_count,
-  e.name AS exam_name, e.slug AS exam_slug, t.name AS topic_name, t.slug AS topic_slug,
-  (SELECT COUNT(*) FROM question_images qi WHERE qi.question_id = q.id AND qi.is_public = 1) AS image_count`;
+  q.id, q.slug, q.public_body, q.answer_md, q.nickname, q.show_nickname, q.created_at, q.published_at, q.like_count,
+  q.dislike_count, e.name AS exam_name, e.slug AS exam_slug, t.name AS topic_name, t.slug AS topic_slug,
+  (SELECT COUNT(*) FROM question_images qi WHERE qi.question_id = q.id AND qi.is_public = 1) AS image_count,
+  CASE
+    WHEN q.answer_video_id IS NOT NULL
+      OR EXISTS (SELECT 1 FROM answer_videos xv
+                  WHERE xv.question_id = q.id AND xv.comment_id IS NULL AND xv.status = 'ready') THEN 'video'
+    WHEN EXISTS (SELECT 1 FROM answer_audios xa
+                  WHERE xa.question_id = q.id AND xa.comment_id IS NULL AND xa.status = 'ready') THEN 'audio'
+    ELSE 'text'
+  END AS answer_kind`;
 
 export async function listPublishedQuestions(
   db: D1Database,
@@ -405,12 +429,16 @@ export async function getPublishedQuestion(
       `SELECT ${QUESTION_SUMMARY_COLUMNS}, q.book_page, q.answer_video_start, q.answered_at, q.updated_at,
               b.slug AS book_slug, b.title AS book_title,
               v.youtube_id AS answer_youtube_id, v.slug AS answer_video_slug, v.title AS answer_video_title,
-              v.thumbnail_key AS answer_video_thumb
+              v.thumbnail_key AS answer_video_thumb,
+              av.id AS upload_video_id, av.width AS upload_video_width, av.height AS upload_video_height,
+              av.poster_key IS NOT NULL AS upload_video_poster, aa.id AS upload_audio_id
          FROM questions q
          LEFT JOIN exams e ON e.id = q.exam_id
          LEFT JOIN topics t ON t.id = q.topic_id
          LEFT JOIN books b ON b.id = q.book_id AND b.status = 'published'
          LEFT JOIN videos v ON v.id = q.answer_video_id
+         LEFT JOIN answer_videos av ON av.question_id = q.id AND av.comment_id IS NULL AND av.status = 'ready'
+         LEFT JOIN answer_audios aa ON aa.question_id = q.id AND aa.comment_id IS NULL AND aa.status = 'ready'
         WHERE q.id = ? AND q.status = 'published'`,
     )
     .bind(id)

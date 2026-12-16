@@ -28,6 +28,7 @@ import {
   requireAdmin,
   text,
 } from "./support.tsx";
+import { adminAudioFor, adminVideoFor } from "./videos.tsx";
 
 export const questionRoutes = new Hono<AppEnv>();
 
@@ -99,8 +100,8 @@ async function editPage(
   const db = c.env.DB;
   const loaded = await loadAdminQuestion(db, id);
   if (!loaded) throw new HttpError(404, "Soru bulunamadı; silinmiş olabilir.");
-  const { question, images } = loaded;
-  const [exams, topics, books, videos, book] = await db.batch<unknown>([
+  const { question, images, video, audio } = loaded;
+  const [exams, topics, books, videos, book, comments] = await db.batch<unknown>([
     db.prepare("SELECT id AS value, name AS label FROM exams ORDER BY sort_order, id"),
     db.prepare("SELECT id AS value, name AS label FROM topics ORDER BY sort_order, id"),
     db.prepare("SELECT id AS value, title AS label FROM books ORDER BY sort_order, id"),
@@ -110,15 +111,24 @@ async function editPage(
         ORDER BY s.sort_order IS NULL, s.sort_order, v.series_position, v.id`,
     ),
     db.prepare("SELECT title FROM books WHERE id = ?").bind(question.book_id),
+    db
+      .prepare(
+        "SELECT COUNT(*) AS total, COALESCE(SUM(status = 'pending'), 0) AS pending FROM question_comments WHERE question_id = ?",
+      )
+      .bind(id),
   ]);
   const toOptions = (rows: unknown) =>
     ((rows as { results?: { value: number; label: string }[] } | undefined)?.results ?? []).map((row) => ({
       value: String(row.value),
       label: row.label,
     }));
-  const withUrls = await Promise.all(
-    images.map(async (image) => ({ ...image, src: await signedImageUrl(c.var.config, image.id) })),
-  );
+  const [withUrls, adminVideo, adminAudio] = await Promise.all([
+    Promise.all(images.map(async (image) => ({ ...image, src: await signedImageUrl(c.var.config, image.id) }))),
+    video ? adminVideoFor(c, video) : null,
+    audio ? adminAudioFor(c, audio) : null,
+  ]);
+  // Cevaba ses ya da video kaydı bu sayfada yapılır: kamera, mikrofon ve kaydın önizlemesi yalnız burada açılır.
+  c.set("csp", { ...c.var.csp, recorder: true });
   return renderAdmin(
     c,
     {
@@ -135,6 +145,8 @@ async function editPage(
       csrf={admin.csrf}
       question={question}
       images={withUrls}
+      video={adminVideo}
+      audio={adminAudio}
       exams={toOptions(exams)}
       topics={toOptions(topics)}
       books={toOptions(books)}
@@ -144,6 +156,9 @@ async function editPage(
       publicPath={question.status === "published" ? publicPathFor(question) : null}
       bookTitle={((book?.results ?? [])[0] as { title: string } | undefined)?.title ?? null}
       wantsEmail={question.notify_enc !== null}
+      comments={
+        ((comments?.results ?? [])[0] as { total: number; pending: number } | undefined) ?? { total: 0, pending: 0 }
+      }
       studentEmails={c.var.config.email.students}
     />,
   );

@@ -104,12 +104,14 @@ p {
   min-height: 100vh;
 }
 
+/* Menü ekrana sığmazsa kendisi kayar, sonuna gelince kaydırma sayfaya geçer. overscroll-behavior: contain
+   kullanılmaz: Chrome taşmayan kutuda da kaydırmayı sayfaya geçirmez, fare ya da parmak menünün üstündeyken sayfa
+   kaymaz (test/e2e/admin.spec.ts). */
 .sidebar {
   position: sticky;
   top: 0;
   height: 100dvh;
   overflow-y: auto;
-  overscroll-behavior: contain;
   padding: 22px 18px;
   background: var(--navy);
   color: var(--cream);
@@ -248,10 +250,13 @@ p {
     grid-template-columns: minmax(0, 1fr);
   }
 
+  /* Dar ekranda açılan menü sayfanın bir parçasıdır, kendi kaydırması yoktur: parmak menünün üstündeyken de sayfa
+     kayar. */
   .sidebar {
     display: none;
     position: static;
     height: auto;
+    overflow: visible;
   }
 
   .sidebar.is-open {
@@ -673,6 +678,48 @@ p {
   align-content: start;
 }
 
+/*
+ * Yan yana iki alan (src/admin/form-layout.ts): etiket, açıklama, kutu ve hata iki alanda da aynı satırlara oturur;
+ * birinin açıklaması uzun ya da hiç yokken de kutular aynı çizgide durur. Alt ızgaranın satırları arasında boşluk
+ * olmasın diye satır aralığı ızgaradan kalkar, yerine her kutunun altına aynı boşluk (margin) girer.
+ */
+@supports (grid-template-rows: subgrid) {
+  .form-grid:has(> .field--paired) {
+    row-gap: 0;
+    margin-bottom: -18px;
+  }
+
+  .form-grid:has(> .field--paired) > * {
+    margin-bottom: 18px;
+  }
+
+  .form-grid > .field--paired {
+    grid-row: span 4;
+    grid-template-rows: subgrid;
+    row-gap: 0;
+  }
+
+  .field--paired > .field__label {
+    grid-row: 1;
+  }
+
+  .field--paired > .field__hint {
+    grid-row: 2;
+    margin-top: 6px;
+  }
+
+  .field--paired > .input,
+  .field--paired > .select {
+    grid-row: 3;
+    margin-top: 6px;
+  }
+
+  .field--paired > .field__error {
+    grid-row: 4;
+    margin-top: 6px;
+  }
+}
+
 .field__label {
   font-size: 0.92rem;
   font-weight: 800;
@@ -746,10 +793,16 @@ p {
 }
 
 .check input {
+  flex: none;
   width: 20px;
   height: 20px;
   margin: 1px 0 0;
   accent-color: var(--navy);
+}
+
+/* Onay kutusunun açıklaması etiketin yazısıyla aynı hizada başlar (kutu 20px + aralık 10px). */
+.field__hint--check {
+  padding-left: 30px;
 }
 
 .checks {
@@ -1003,11 +1056,9 @@ p {
   gap: 8px 16px;
 }
 
-/* Set sorusunun kaydının altındaki bağlantılar. */
+/* Set sorusunun kaydının altındaki bölüm (aynı sete yeni soru, setin bütün soruları). */
 .set-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 12px;
+  margin-top: 28px;
 }
 
 /* Şıklar ve sonuç: harf, yazı, yüzde (sayı), altında çubuk. */
@@ -1139,11 +1190,18 @@ p {
   display: none;
 }
 
+/* Başlık, açıklamalar ve silme düğmesi arasında eşit boşluk (başlık düğmeye yapışmaz). */
 .danger-zone {
+  display: grid;
+  gap: 12px;
   margin-top: 28px;
   padding: 18px 20px;
   border: 2px dashed rgba(164, 22, 26, 0.4);
   border-radius: 16px;
+}
+
+.danger-zone p {
+  margin: 0;
 }
 
 /* ---------- Canlı sohbet (moderasyon ekranı) ---------- */
@@ -2537,6 +2595,316 @@ img.ProseMirror-separator {
   .image-field,
   .image-field--wide {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ---------- Cevap videoları (src/views/admin/videos.tsx) ---------- */
+
+.storage__summary {
+  margin: 0 0 12px;
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.storage__bar,
+.video-upload__bar {
+  display: block;
+  width: 100%;
+  height: 10px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--navy-soft);
+  appearance: none;
+  overflow: hidden;
+}
+
+.storage__bar::-webkit-progress-bar,
+.video-upload__bar::-webkit-progress-bar {
+  border-radius: 999px;
+  background: var(--navy-soft);
+}
+
+.storage__bar::-webkit-progress-value,
+.video-upload__bar::-webkit-progress-value {
+  border-radius: 999px;
+  background: var(--navy);
+}
+
+.storage__bar::-moz-progress-bar,
+.video-upload__bar::-moz-progress-bar {
+  border-radius: 999px;
+  background: var(--navy);
+}
+
+.storage--warning .storage__bar::-webkit-progress-value {
+  background: var(--terracotta);
+}
+
+.storage--warning .storage__bar::-moz-progress-bar {
+  background: var(--terracotta);
+}
+
+.storage--full .storage__bar::-webkit-progress-value {
+  background: var(--danger);
+}
+
+.storage--full .storage__bar::-moz-progress-bar {
+  background: var(--danger);
+}
+
+.storage__note {
+  margin: 16px 0 0;
+  padding: 10px 14px;
+  border-left: 6px solid var(--terracotta);
+  border-radius: 10px;
+  background: var(--terracotta-soft);
+  font-weight: 700;
+}
+
+.storage--full .storage__note {
+  border-left-color: var(--danger);
+  background: var(--danger-soft);
+}
+
+/* Telefonda başlık ve değer alt alta: yan yana dururken sol sütun en uzun başlık kadar genişler, değere yer kalmaz. */
+@media (max-width: 560px) {
+  .storage .meta-list {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  .storage .meta-list dd + dt {
+    margin-top: 10px;
+  }
+}
+
+.video-list {
+  margin-top: 28px;
+}
+
+.video-list__title {
+  margin-bottom: 14px;
+}
+
+/* Soru ve "Yükleniyor" etiketi yan yana; sığmazsa etiket alt satıra girintisiz geçer. */
+.video-list__question {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+
+/* Süre ve boyut tek satırda kalır ("16,2 MB" sayı ile birim arasından bölünmez). */
+.video-list__number {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Tür ("Ses kaydı") tek satırda kalır. */
+.video-list__kind {
+  white-space: nowrap;
+}
+
+/* Hocanın bir yoruma cevabının dosyası: sorunun yanında hangi yorumun cevabı olduğu. */
+.video-list__comment {
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
+/* Yorumlar: listede cevabın hangi yoruma yazıldığı ve bir sorunun yorumlarına süzülmüş liste. */
+.comment-kind {
+  display: block;
+  margin-top: 2px;
+  font-weight: 500;
+}
+
+.comment-filter {
+  margin: 0 0 18px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: var(--paper);
+}
+
+.video-preview {
+  display: grid;
+  gap: 10px;
+  max-width: 560px;
+}
+
+/* Dikey (telefon) videolar ekranı kaplamasın: yükseklik sınırlı, görüntü çerçeveye sığar. */
+.video-preview__file {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 420px;
+  border-radius: 12px;
+  background: var(--navy);
+}
+
+.video-preview__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.video-upload {
+  display: grid;
+  gap: 8px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--cream);
+}
+
+.video-upload[hidden] {
+  display: none;
+}
+
+.video-upload__step {
+  margin: 0;
+  font-weight: 700;
+}
+
+.video-upload .button {
+  justify-self: start;
+}
+
+.video-field__done {
+  margin: 0;
+  font-weight: 700;
+}
+
+/* ---------- Cevap dosyası alanı: ekle düğmesi, seçenekler, tarayıcıda kayıt ---------- */
+
+.media-field [hidden] {
+  display: none;
+}
+
+.audio-preview__file {
+  display: block;
+  width: 100%;
+}
+
+.media-add {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+}
+
+/* Soruda dosya varken düğme pasif görünür ama basılabilir: basılınca neden eklenemediği yazılır. */
+.media-add__toggle[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.media-add__toggle[aria-disabled="true"]:hover {
+  background: transparent;
+}
+
+.media-add__toggle[aria-expanded="true"] {
+  background: var(--navy-soft);
+}
+
+.media-add__options {
+  display: grid;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper);
+}
+
+/* Başlık ve düğmeler yan yana; sığmazsa iki düğme birlikte başlığın altına geçer. */
+.media-add__group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+
+.media-add__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+}
+
+.media-add__title {
+  min-width: 5.5em;
+  font-size: 0.9rem;
+  font-weight: 800;
+}
+
+.media-field__notice {
+  margin: 0;
+  padding: 10px 14px;
+  border-left: 6px solid var(--terracotta);
+  border-radius: 10px;
+  background: var(--terracotta-soft);
+  font-weight: 700;
+}
+
+.recorder {
+  display: grid;
+  gap: 10px;
+  max-width: 560px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--cream);
+}
+
+.recorder__title {
+  margin: 0;
+  font-weight: 800;
+}
+
+.recorder__live,
+.recorder__review {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 420px;
+  border-radius: 12px;
+  background: var(--navy);
+}
+
+/* Ön kamera ayna gibi gösterilir; kaydın kendisi çevrilmez. */
+.recorder__live--mirror {
+  transform: scaleX(-1);
+}
+
+.recorder__review-audio {
+  display: block;
+  width: 100%;
+}
+
+.recorder__status {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+/* Kayıt sürerken süre yazısının önünde kırmızı nokta. */
+.recorder--recording .recorder__status::before {
+  content: "";
+  display: inline-block;
+  width: 0.7em;
+  height: 0.7em;
+  margin-right: 0.5em;
+  border-radius: 50%;
+  background: var(--danger);
+  vertical-align: 0.05em;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .recorder--recording .recorder__status::before {
+    animation: recorder-blink 1.4s ease-in-out infinite;
+  }
+}
+
+@keyframes recorder-blink {
+  50% {
+    opacity: 0.25;
   }
 }
 

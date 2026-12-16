@@ -1,5 +1,6 @@
 // Yönetim panelinin genel ekranları: pano, mesajlar, sayfa metinleri ve ayarlar, giden posta,
 // işlem kaydı, hesap güvenliği ve kullanım kılavuzu.
+import { pairedFields } from "../../admin/form-layout.ts";
 import {
   MARKDOWN_HINT,
   type SettingField,
@@ -9,6 +10,7 @@ import {
   type SettingValues,
 } from "../../admin/settings-forms.ts";
 import type { AppConfig } from "../../config.ts";
+import { ASSETS } from "../../generated/assets.ts";
 import { AUDIT_ENTITY_LABELS, AUDIT_LABELS } from "../../lib/audit.ts";
 import { formatDateTime, formatShortDateTime } from "../../lib/format.ts";
 import { mediaUrl } from "../../lib/media.ts";
@@ -23,6 +25,7 @@ import { AdminPagination, CsrfField, EmptyRow, StatusBadge } from "./layout.tsx"
 export interface DashboardData {
   counts: {
     pending: number;
+    pendingComments: number;
     published: number;
     answeredWeek: number;
     newMessages: number;
@@ -54,6 +57,12 @@ export function DashboardView(props: { config: AppConfig; data: DashboardData })
           value={counts.pending}
           label="Cevap bekleyen soru"
           alert={counts.pending > 0}
+        />
+        <Stat
+          href="/yonetim/yorumlar?durum=pending"
+          value={counts.pendingComments}
+          label="Onay bekleyen yorum"
+          alert={counts.pendingComments > 0}
         />
         <Stat
           href="/yonetim/mesajlar"
@@ -425,9 +434,17 @@ function SettingInput(props: {
   value: string;
   error?: string | undefined;
   options?: SettingOption[];
+  paired: boolean;
 }) {
   const { field } = props;
-  const common = { name: field.name, label: field.label, hint: field.hint, error: props.error, full: field.full };
+  const common = {
+    name: field.name,
+    label: field.label,
+    hint: field.hint,
+    error: props.error,
+    full: field.full,
+    paired: props.paired,
+  };
   switch (field.kind) {
     case "text":
       return <TextField {...common} value={props.value} required={field.required} maxLength={field.max} />;
@@ -468,7 +485,15 @@ function SettingInput(props: {
         />
       );
     case "bool":
-      return <CheckField name={field.name} label={field.label} checked={props.value === "1"} error={props.error} />;
+      return (
+        <CheckField
+          name={field.name}
+          label={field.label}
+          checked={props.value === "1"}
+          hint={field.hint}
+          error={props.error}
+        />
+      );
     case "theme":
       return <ThemePicker field={field} value={props.value} error={props.error} />;
     case "select":
@@ -518,6 +543,46 @@ function SettingInput(props: {
         </div>
       );
     }
+    case "animation": {
+      // Yüklenmiş bir animasyon yoksa sitenin kendi animasyonu (src/assets/maskot.webp) gösterilir.
+      const uploaded = props.value ? mediaUrl(props.config, props.value) : null;
+      const id = `alan-${field.name}`;
+      return (
+        <div class="field field--full">
+          <span class="field__label">{field.label}</span>
+          {field.hint ? <p class="field__hint">{field.hint}</p> : null}
+          <div class="image-field">
+            <img
+              class="image-field__preview"
+              src={uploaded ?? ASSETS.mascot.src}
+              alt={uploaded ? "Yüklediğiniz animasyon" : "Sitenin kendi animasyonu"}
+            />
+            <div class="field">
+              <label class="field__label" for={id}>
+                Yeni animasyon seç (şu ankinin yerine geçer)
+              </label>
+              <input
+                class="input"
+                id={id}
+                name={field.name}
+                type="file"
+                accept="image/webp,image/png"
+                data-image-input
+              />
+              {uploaded ? (
+                <label class="check" for={`${id}-kaldir`}>
+                  <input type="checkbox" id={`${id}-kaldir`} name={`${field.name}_kaldir`} value="1" />
+                  <span>Sitenin kendi animasyonuna dön</span>
+                </label>
+              ) : (
+                <p class="field__hint">Şu an sitenin kendi animasyonu kullanılıyor.</p>
+              )}
+              {props.error ? <p class="field__error">{props.error}</p> : null}
+            </div>
+          </div>
+        </div>
+      );
+    }
   }
 }
 
@@ -537,9 +602,10 @@ export function SettingsFormView(props: {
   options?: SettingOptions;
 }) {
   const { form } = props;
-  const multipart = form.fields.some((field) => field.kind === "image");
+  const multipart = form.fields.some((field) => field.kind === "image" || field.kind === "animation");
   const labels = new Map(form.fields.map((field) => [field.name, field.label]));
   const errorEntries = Object.entries(props.errors);
+  const paired = pairedFields(form.fields);
   return (
     <form
       class="form"
@@ -576,6 +642,7 @@ export function SettingsFormView(props: {
               value={props.values[field.name] ?? ""}
               error={props.errors[field.name]}
               options={props.options?.[field.name]}
+              paired={paired.has(field.name)}
             />
           ))}
         </div>
@@ -643,6 +710,7 @@ const OUTBOX_KINDS: Record<string, string> = {
   question_answered: "Öğrenciye: sorunuz cevaplandı",
   question_rejected: "Öğrenciye: sorunuz yanıtlanmayacak",
   new_question: "Size: yeni soru",
+  new_comment: "Size: yeni yorum",
   contact_message: "Size: yeni iletişim mesajı",
 };
 

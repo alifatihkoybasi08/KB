@@ -3,20 +3,24 @@ import type { Exam, QuestionDetail, QuestionSummary, Topic } from "../../data/pu
 import { formatClock, formatDate, formatNumber } from "../../lib/format.ts";
 import { excerpt } from "../../shared/text.ts";
 import { Icon } from "../icon.tsx";
+import { type CommentsData, CommentsSection } from "./comments.tsx";
 import {
   Breadcrumb,
   bookPath,
   EmptyState,
   FilterChips,
+  initial,
   Markdown,
   PageHead,
   Pagination,
   PlainText,
   Player,
   QuestionCard,
+  type QuestionCardMeta,
   QuestionTags,
   QuestionVotes,
   SectionHead,
+  teacherInitials,
 } from "./components.tsx";
 
 export interface ThreadImage {
@@ -27,6 +31,7 @@ export interface ThreadImage {
 
 export interface ThreadData {
   askerName: string;
+  /** Sorulduğu gün; panelden gizlendiyse (Ayarlar → Soru alma) null. */
   askedAt: string | null;
   body: string;
   questionImages: ThreadImage[];
@@ -36,11 +41,13 @@ export interface ThreadData {
     answeredAt: string | null;
     images: ThreadImage[];
     video: { youtubeId: string; title: string; thumbnailKey: string | null; start: number | null } | null;
+    /** Hocanın panelden yüklediği video: sitenin içinde, tarayıcının kendi oynatıcısıyla. */
+    upload: { src: string; poster: string | null; width: number; height: number } | null;
+    /** Hocanın panelden yüklediği ses kaydı (bir soruda video ya da ses kaydından en çok biri olur). */
+    audio: { src: string } | null;
   } | null;
-}
-
-function initial(name: string): string {
-  return name.trim().charAt(0).toLocaleUpperCase("tr") || "?";
+  /** Videonun ve ses kaydının başlıkları (Sayfa metinleri → Soru-Cevap). */
+  labels: { video: string; audio: string };
 }
 
 function ImageGrid(props: { images: ThreadImage[]; label: string }) {
@@ -93,12 +100,7 @@ export function QaThread(props: { config: AppConfig; teacherName: string; thread
         <article class="qa-bubble qa-bubble--answer" aria-label="Cevap">
           <div class="qa-bubble__who">
             <span class="avatar" aria-hidden="true">
-              {props.teacherName
-                .split(/\s+/)
-                .map((part) => part.charAt(0))
-                .join("")
-                .slice(0, 2)
-                .toLocaleUpperCase("tr")}
+              {teacherInitials(props.teacherName)}
             </span>
             <div>
               <strong>{props.teacherName}</strong>
@@ -107,10 +109,43 @@ export function QaThread(props: { config: AppConfig; teacherName: string; thread
           </div>
           {answer.markdown ? <Markdown source={answer.markdown} class="qa-bubble__text" /> : null}
           <ImageGrid images={answer.images} label="Çözüm fotoğrafı" />
+          {answer.upload ? (
+            <div class="qa-video">
+              <p class="qa-video__label">{thread.labels.video}</p>
+              {/* Kapak varsa video oynatılana kadar indirilmez; yoksa ilk karesi için yalnız başı istenir. */}
+              {/* biome-ignore lint/a11y/useMediaCaption: Hocanın yüklediği videoların altyazı dosyası yok; cevabın metni sayfada. */}
+              <video
+                class="qa-video__file"
+                src={answer.upload.src}
+                poster={answer.upload.poster ?? undefined}
+                width={answer.upload.width}
+                height={answer.upload.height}
+                preload={answer.upload.poster ? "none" : "metadata"}
+                controls
+                playsinline
+                aria-label={thread.labels.video}
+              />
+            </div>
+          ) : null}
+          {answer.audio ? (
+            <div class="qa-video qa-audio">
+              <p class="qa-video__label">{thread.labels.audio}</p>
+              {/* Oynatılana kadar yalnız başı (süresi) indirilir. */}
+              {/* biome-ignore lint/a11y/useMediaCaption: Hocanın ses kayıtlarının yazıya dökümü yok; cevabın metni sayfada. */}
+              <audio
+                class="qa-audio__file"
+                src={answer.audio.src}
+                preload="metadata"
+                controls
+                aria-label={thread.labels.audio}
+              />
+            </div>
+          ) : null}
           {answer.video ? (
             <div class="qa-video">
               <p class="qa-video__label">
-                Videolu anlatım{answer.video.start ? ` (${formatClock(answer.video.start)} dakikasından itibaren)` : ""}
+                {thread.labels.video}
+                {answer.video.start ? ` (${formatClock(answer.video.start)} dakikasından itibaren)` : ""}
               </p>
               <Player
                 config={props.config}
@@ -144,6 +179,7 @@ export function questionsHref(filters: QuestionFilters, page = 1): string {
 }
 
 export function QuestionsPage(props: {
+  cardMeta: QuestionCardMeta;
   questions: QuestionSummary[];
   total: number;
   page: number;
@@ -222,7 +258,7 @@ export function QuestionsPage(props: {
           {props.questions.length > 0 ? (
             <div class="qa-grid">
               {props.questions.map((question) => (
-                <QuestionCard question={question} />
+                <QuestionCard question={question} meta={props.cardMeta} />
               ))}
             </div>
           ) : (
@@ -245,8 +281,11 @@ export function QuestionsPage(props: {
 export function QuestionPage(props: {
   config: AppConfig;
   teacherName: string;
+  cardMeta: QuestionCardMeta;
   question: QuestionDetail;
   thread: ThreadData;
+  /** Cevabın altındaki yorumlar. */
+  comments: CommentsData;
   related: QuestionSummary[];
 }) {
   const { question } = props;
@@ -267,6 +306,7 @@ export function QuestionPage(props: {
           </div>
           <QaThread config={props.config} teacherName={props.teacherName} thread={props.thread} />
           <QuestionVotes question={question} />
+          <CommentsSection teacherName={props.teacherName} data={props.comments} />
           <div class="band__center question-cta">
             <p>Senin de takıldığın bir soru mu var?</p>
             <a class="button" href="/soru-sor">
@@ -285,7 +325,7 @@ export function QuestionPage(props: {
             </SectionHead>
             <div class="qa-grid">
               {props.related.map((item) => (
-                <QuestionCard question={item} />
+                <QuestionCard question={item} meta={props.cardMeta} />
               ))}
             </div>
           </div>

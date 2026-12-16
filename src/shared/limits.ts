@@ -1,8 +1,12 @@
 // Form alanı sınırları. Sunucu doğrulaması ve tarayıcıdaki maxlength/uyarılar aynı değerleri kullanır.
+
+/** Bir sorunun en uzun metni (karakter). Yorumun sınırı bundan türetilir. */
+const QUESTION_BODY_MAX = 2000;
+
 export const LIMITS = {
   question: {
     bodyMin: 10,
-    bodyMax: 2000,
+    bodyMax: QUESTION_BODY_MAX,
     nicknameMin: 2,
     nicknameMax: 30,
     bookPageMax: 60,
@@ -17,6 +21,19 @@ export const LIMITS = {
     imagesMax: 3,
     rejectionMax: 500,
   },
+  /**
+   * Cevaplara yorum ve yorumlara cevap. Depo sahibinin kararları (13 Aralık 2026): bir yorum en çok sorunun yarısı
+   * kadar uzun olabilir ve en çok bir fotoğraf eklenir. Göç 0010'daki CHECK ile aynı (1000 karakter).
+   */
+  comment: {
+    bodyMin: 2,
+    bodyMax: QUESTION_BODY_MAX / 2,
+    nicknameMin: 2,
+    nicknameMax: 30,
+    imagesMax: 1,
+    /** Onay bekleyen (gönderildiği günden) ve yayınlanmayan (karardan) yorumlar bu kadar gün sonra silinir; KVKK metni bölüm 6. */
+    retentionDays: 90,
+  },
   contact: {
     nameMin: 2,
     nameMax: 100,
@@ -24,10 +41,18 @@ export const LIMITS = {
     messageMin: 10,
     messageMax: 5000,
   },
-  /** Soru oyları: aynı ağdan (IP) 24 saatte verilebilecek en çok oy. Okul ve yurt gibi ortak ağlar düşünülerek geniş tutuldu. */
+  /**
+   * Soru oyları (src/services/votes.ts). perIp…: aynı ağdan (IP) 24 saatte verilebilecek en çok yeni oy. actions…: bir
+   * günde (UTC) yapılabilecek en çok oy işlemi (oy vermek, değiştirmek, geri almak); her işlem birkaç satır yazar,
+   * site sınırı veritabanının günlük yazma hakkını sitenin geri kalanına bırakır. Okul ve yurt gibi ortak ağlar
+   * düşünülerek geniş tutuldu.
+   */
   votes: {
     perIpPerQuestionPerDay: 20,
     perIpPerDay: 300,
+    actionsPerDevicePerDay: 100,
+    actionsPerIpPerDay: 600,
+    actionsPerDay: 3000,
   },
   /**
    * Canlı sohbet (src/chat/room.ts). Cihaz: rastgele cihaz çerezinin özeti (bir tarayıcı); bağlantı: tek bir
@@ -52,6 +77,8 @@ export const LIMITS = {
     history: 50,
     /** Onay kuyruğunda bekleyebilecek en çok mesaj; kuyruk doluyken yeni mesaj kabul edilmez. */
     queueMax: 300,
+    /** Bir cihazın onay kuyruğunda aynı anda bekleyebilecek en çok mesajı: tek kişi kuyruğu dolduramaz. */
+    pendingPerDevice: 3,
     /** Sohbet biletinin geçerlilik süresi: Turnstile doğrulamasından sonra bu süre içinde kullanılmalı. */
     ticketMs: 5 * 60 * 1000,
     /**
@@ -68,4 +95,4 @@ export const LIMITS = {
 } as const;
 
 /** KVKK aydınlatma metni sürümü: metin değiştiğinde artırılır ve her kayıtta saklanır. */
-export const CONSENT_VERSION = "2026-12-10";
+export const CONSENT_VERSION = "2026-12-13";

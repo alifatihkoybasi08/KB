@@ -4,10 +4,11 @@
 import { raw } from "hono/html";
 import type { Child } from "hono/jsx";
 import type { AppConfig } from "../../config.ts";
-import type { BookLink, BookSummary, QuestionSummary, VideoSummary } from "../../data/public.ts";
+import type { AnswerKind, BookLink, BookSummary, QuestionSummary, VideoSummary } from "../../data/public.ts";
 import { formatClock, formatDate, formatNumber } from "../../lib/format.ts";
 import { markdownToText, renderMarkdown, renderPlainText } from "../../lib/markdown.ts";
 import { mediaUrl } from "../../lib/media.ts";
+import type { Settings } from "../../lib/settings.ts";
 import { watchUrl } from "../../lib/youtube.ts";
 import { excerpt } from "../../shared/text.ts";
 import { Icon } from "../icon.tsx";
@@ -231,6 +232,21 @@ export function VideoCard(props: { config: AppConfig; video: VideoSummary; meta?
 }
 
 /** Soran kişinin görünen adı: takma ad yoksa ya da gizlenmişse "Bir öğrenci". */
+/** Öğrencinin (soran, yorum yazan) baş harfi: avatarda. */
+export function initial(name: string): string {
+  return name.trim().charAt(0).toLocaleUpperCase("tr") || "?";
+}
+
+/** Hocanın adının baş harfleri (en çok iki): avatarda. */
+export function teacherInitials(name: string): string {
+  return name
+    .split(/\s+/)
+    .map((part) => part.charAt(0))
+    .join("")
+    .slice(0, 2)
+    .toLocaleUpperCase("tr");
+}
+
 export function askerName(question: { nickname: string; show_nickname: number }): string {
   return question.show_nickname === 1 && question.nickname ? question.nickname : "Bir öğrenci";
 }
@@ -270,9 +286,37 @@ export function QuestionTags(props: {
   );
 }
 
-export function QuestionCard(props: { question: QuestionSummary }) {
-  const { question } = props;
+/** Soru kartlarının alt satırları: Ayarlar → Soru alma (sorulduğu gün) ve Sayfa metinleri → Soru-Cevap (etiketler). */
+export interface QuestionCardMeta {
+  showAskedDate: boolean;
+  /** Cevabı verenin adı: sitenin adı (Genel bilgiler). */
+  answerer: string;
+  labels: Settings["qa"];
+}
+
+export function questionCardMeta(settings: Settings): QuestionCardMeta {
+  return { showAskedDate: settings.questions.showAskedDate, answerer: settings.site.name, labels: settings.qa };
+}
+
+/** Kartta cevabın türü: "Cevaplandı", "Sesli Cevaplandı" ya da "Videolu Cevaplandı" (panelden değişir). */
+export function answerKindLabel(kind: AnswerKind, labels: Settings["qa"]): string {
+  if (kind === "video") return labels.videoAnsweredLabel;
+  if (kind === "audio") return labels.audioAnsweredLabel;
+  return labels.answeredLabel;
+}
+
+/**
+ * Soru kartı. Alttaki ilk satır soru (soran, sorduğu gün, fotoğraf), ikinci satır cevaptır (cevaplayan, cevabın
+ * yayınlandığı gün, cevabın türü). Sorulduğu gün panelden gizlenebilir.
+ */
+export function QuestionCard(props: { question: QuestionSummary; meta: QuestionCardMeta }) {
+  const { question, meta } = props;
   const href = questionPath(question);
+  const asked = [
+    askerName(question),
+    meta.showAskedDate ? formatDate(question.created_at) : "",
+    question.image_count > 0 ? meta.labels.photoLabel : "",
+  ].filter(Boolean);
   return (
     <article class="qa-card">
       <QuestionTags question={question} />
@@ -281,10 +325,12 @@ export function QuestionCard(props: { question: QuestionSummary }) {
       </h3>
       <p class="qa-card__answer">{excerpt(markdownToText(question.answer_md), 220)}</p>
       <div class="qa-card__footer">
-        <span>
-          {askerName(question)} · {formatDate(question.published_at)}
-          {question.image_count > 0 ? " · fotoğraflı" : ""}
-        </span>
+        <p class="qa-card__meta">
+          <span>{asked.join(" · ")}</span>
+          <span>
+            {meta.answerer} · {formatDate(question.published_at)} · {answerKindLabel(question.answer_kind, meta.labels)}
+          </span>
+        </p>
         <a class="link-arrow" href={href}>
           Cevap
           <span class="visually-hidden">: {excerpt(question.public_body, 60)}</span>
@@ -487,7 +533,9 @@ interface FieldBase {
   hint?: string | undefined;
   error?: string | undefined;
   optional?: boolean;
-  full?: boolean;
+  full?: boolean | undefined;
+  /** Panelde yan yana duran iki basit alandan biri: kutular aynı çizgiye oturur (src/admin/form-layout.ts). */
+  paired?: boolean | undefined;
 }
 
 function fieldIds(name: string, hint?: string, error?: string) {
@@ -500,7 +548,7 @@ function fieldIds(name: string, hint?: string, error?: string) {
 
 function FieldFrame(props: FieldBase & { ids: ReturnType<typeof fieldIds>; children: Child }) {
   return (
-    <div class={props.full ? "field field--full" : "field"}>
+    <div class={props.full ? "field field--full" : props.paired ? "field field--paired" : "field"}>
       <label class="field__label" for={props.ids.id}>
         {props.label}
         {props.optional ? <span class="field__optional">(isteğe bağlı)</span> : null}
@@ -643,10 +691,11 @@ export function CheckField(props: {
   label: Child;
   checked?: boolean;
   required?: boolean;
+  /** Kutunun altında, etiketin hizasında görünen açıklama. */
+  hint?: string | undefined;
   error?: string | undefined;
 }) {
-  const id = `alan-${props.name}`;
-  const errorId = props.error ? `${id}-hata` : undefined;
+  const { id, hintId, errorId, describedBy } = fieldIds(props.name, props.hint, props.error);
   return (
     <div class="field field--full">
       <label class="check" for={id}>
@@ -658,10 +707,15 @@ export function CheckField(props: {
           checked={props.checked}
           required={props.required}
           aria-invalid={props.error ? "true" : undefined}
-          aria-describedby={errorId}
+          aria-describedby={describedBy}
         />
         <span>{props.label}</span>
       </label>
+      {props.hint ? (
+        <p class="field__hint field__hint--check" id={hintId}>
+          {props.hint}
+        </p>
+      ) : null}
       {props.error ? (
         <p class="field__error" id={errorId}>
           {props.error}

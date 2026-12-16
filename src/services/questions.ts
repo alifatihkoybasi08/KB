@@ -7,13 +7,15 @@ import type { Bindings } from "../bindings.ts";
 import { type AppConfig, isEmail } from "../config.ts";
 import { auditStatement, PREVIOUS_CHANGED } from "../lib/audit.ts";
 import { encryptJson, randomBytes, sha256Hex, toHex } from "../lib/crypto.ts";
-import { addDays, errorText, nowIso } from "../lib/db.ts";
+import { errorText, nowIso } from "../lib/db.ts";
 import { enqueueEmailStatement } from "../lib/email.ts";
 import { newQuestionEmail } from "../lib/email-templates.ts";
 import { ImageError, type SanitizedImage, sanitizeImage } from "../lib/images.ts";
 import { signedImageUrl } from "../lib/media.ts";
 import type { Settings } from "../lib/settings.ts";
 import {
+  discardAnswerMediaStatements,
+  discardCommentImageFilesStatements,
   discardImageFilesStatements,
   forgetStatements,
   purge,
@@ -21,6 +23,9 @@ import {
   returnedObjects,
   type StoredObject,
 } from "../lib/storage.ts";
+import { logSubmissionStatement, recentSubmissions } from "../lib/submission-log.ts";
+import { abortMultipartUploads, questionMediaUploads, signedMediaUrl } from "../lib/videos.ts";
+import { checkVisitorPhotos, QUESTION_PHOTO_PREFIX } from "../lib/visitor-photos.ts";
 import { createContentFilter } from "../shared/content-filter.ts";
 import { CONTENT_FILTER_DATA } from "../shared/content-filter-data.ts";
 import { CONSENT_VERSION, LIMITS } from "../shared/limits.ts";
@@ -58,7 +63,8 @@ export type SubmitResult =
   | { kind: "limited"; message: string }
   | { kind: "closed" };
 
-const IMAGE_MESSAGES: Record<string, string> = {
+/** Fotoğraf doğrulama hatalarının öğrenciye gösterilen açıklamaları (soru ve yorum formu). */
+export const IMAGE_MESSAGES: Record<string, string> = {
   unsupported: "yalnız JPEG, PNG veya WebP fotoğraf yüklenebilir",
   corrupt: "dosya bozuk görünüyor",
   too_large: "dosya çok büyük",
@@ -66,28 +72,38 @@ const IMAGE_MESSAGES: Record<string, string> = {
   too_many_pixels: "fotoğrafın çözünürlüğü çok yüksek",
 };
 
-function filterFor(settings: Settings) {
+export function filterFor(settings: Settings) {
   return createContentFilter(CONTENT_FILTER_DATA, settings.moderation.extraWords);
+}
+
+/** Takma adın kuralları (soru ve yorum formu): boşsa hata yok. Hata varsa açıklaması döner. */
+export function nicknameError(
+  nickname: string,
+  filter: ReturnType<typeof filterFor>,
+  limits: { nicknameMin: number; nicknameMax: number } = LIMITS.question,
+): string | null {
+  if (!nickname) return null;
+  if (nickname.length < limits.nicknameMin || nickname.length > limits.nicknameMax) {
+    return `Takma ad ${limits.nicknameMin}-${limits.nicknameMax} karakter olmalı.`;
+  }
+  if (/[@/\\<>]|https?:|www\./i.test(nickname) || nickname.includes("\n")) {
+    return "Takma ad bağlantı, e-posta ya da özel karakter içeremez.";
+  }
+  if (filter.contains(nickname)) return "Takma adda uygunsuz bir ifade var.";
+  return null;
 }
 
 function validateText(input: QuestionInput, settings: Settings): Record<string, string> {
   const errors: Record<string, string> = {};
   const filter = filterFor(settings);
-  const { bodyMin, bodyMax, nicknameMin, nicknameMax, bookPageMax } = LIMITS.question;
+  const { bodyMin, bodyMax, bookPageMax } = LIMITS.question;
 
   if (input.body.length < bodyMin) errors.soru = `Sorun en az ${bodyMin} karakter olmalı.`;
   else if (input.body.length > bodyMax) errors.soru = `Sorun en çok ${bodyMax} karakter olabilir.`;
   else if (filter.contains(input.body)) errors.soru = "Sorunda uygunsuz bir ifade var. Lütfen düzeltip tekrar gönder.";
 
-  if (input.nickname) {
-    if (input.nickname.length < nicknameMin || input.nickname.length > nicknameMax) {
-      errors.takma_ad = `Takma ad ${nicknameMin}-${nicknameMax} karakter olmalı.`;
-    } else if (/[@/\\<>]|https?:|www\./i.test(input.nickname) || input.nickname.includes("\n")) {
-      errors.takma_ad = "Takma ad bağlantı, e-posta ya da özel karakter içeremez.";
-    } else if (filter.contains(input.nickname)) {
-      errors.takma_ad = "Takma adda uygunsuz bir ifade var.";
-    }
-  }
+  const nickname = nicknameError(input.nickname, filter);
+  if (nickname) errors.takma_ad = nickname;
   if (input.bookPage.length > bookPageMax) errors.sayfa = `En çok ${bookPageMax} karakter yazabilirsin.`;
   else if (input.bookPage.includes("\n")) errors.sayfa = "Tek satır olmalı.";
   else if (input.bookPage && filter.contains(input.bookPage)) errors.sayfa = "Bu alanda uygunsuz bir ifade var.";
@@ -162,21 +178,15 @@ export async function submitQuestion(input: QuestionInput, ctx: SubmitContext): 
   if (Object.keys(errors).length > 0) return { kind: "invalid", errors };
 
   const nowMs = ctx.nowMs ?? Date.now();
-  const since = addDays(nowMs, -1);
-  const counts = await db
-    .prepare(
-      `SELECT (SELECT COUNT(*) FROM questions WHERE device_hash = ?1 AND created_at > ?3) AS device_count,
-              (SELECT COUNT(*) FROM questions WHERE ip_hash = ?2 AND created_at > ?3) AS ip_count`,
-    )
-    .bind(ctx.deviceHash ?? "", ctx.ipHash ?? "", since)
-    .first<{ device_count: number; ip_count: number }>();
-  if (ctx.deviceHash && (counts?.device_count ?? 0) >= settings.questions.perDevicePerDay) {
+  // Sınır gönderim kaydından sayılır: soran kişi sorusunu silse de gönderimi o gün sayılır (src/lib/submission-log.ts).
+  const recent = await recentSubmissions(db, "question", ctx.deviceHash, ctx.ipHash, nowMs);
+  if (ctx.deviceHash && recent.device >= settings.questions.perDevicePerDay) {
     return {
       kind: "limited",
       message: `Bir günde en çok ${settings.questions.perDevicePerDay} soru gönderebilirsin. Yarın yeni sorularını bekliyorum.`,
     };
   }
-  if (ctx.ipHash && (counts?.ip_count ?? 0) >= settings.questions.perIpPerDay) {
+  if (ctx.ipHash && recent.ip >= settings.questions.perIpPerDay) {
     return {
       kind: "limited",
       message: "Bu internet bağlantısından bugün çok sayıda soru gönderildi. Lütfen yarın tekrar dene.",
@@ -185,12 +195,14 @@ export async function submitQuestion(input: QuestionInput, ctx: SubmitContext): 
 
   const processed = await processImages(ctx.files);
   if (processed.error) return { kind: "invalid", errors: { fotograf: processed.error } };
+  const photoError = await checkVisitorPhotos(db, processed.images, settings.questions, nowMs);
+  if (photoError) return { kind: "invalid", errors: { fotograf: photoError } };
 
   const createdAt = nowIso(nowMs);
   const month = createdAt.slice(0, 7).replace("-", "/");
   const uploads = processed.images.map((image) => ({
     image,
-    key: `sorular/${month}/${toHex(randomBytes(16))}.${image.extension}`,
+    key: `${QUESTION_PHOTO_PREFIX}${month}/${toHex(randomBytes(16))}.${image.extension}`,
   }));
 
   const token = await trackingToken(config, ctx.idempotencyKey);
@@ -216,9 +228,8 @@ export async function submitQuestion(input: QuestionInput, ctx: SubmitContext): 
     db
       .prepare(
         `INSERT INTO questions (status, exam_id, book_id, book_page, nickname, show_nickname, body, public_body,
-                                tracking_hash, idempotency_key, device_hash, ip_hash, notify_enc, consent_version,
-                                created_at, updated_at)
-         VALUES ('pending', ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                                tracking_hash, idempotency_key, notify_enc, consent_version, created_at, updated_at)
+         VALUES ('pending', ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .bind(
         examId,
@@ -229,8 +240,6 @@ export async function submitQuestion(input: QuestionInput, ctx: SubmitContext): 
         input.body,
         trackingHash,
         ctx.idempotencyKey,
-        ctx.deviceHash,
-        ctx.ipHash,
         notifyEnc,
         CONSENT_VERSION,
         createdAt,
@@ -264,11 +273,19 @@ export async function submitQuestion(input: QuestionInput, ctx: SubmitContext): 
       imageCount: uploads.length,
     });
     statements.push(
-      await enqueueEmailStatement(db, config, { kind: "new_question", to: config.email.notifyTo, ...mail }),
+      await enqueueEmailStatement(db, config, {
+        kind: "new_question",
+        to: config.email.notifyTo,
+        questionKey: ctx.idempotencyKey,
+        ...mail,
+      }),
     );
   }
 
-  statements.push(...forgetStatements(db, stored));
+  statements.push(
+    ...forgetStatements(db, stored),
+    logSubmissionStatement(db, "question", ctx.deviceHash, ctx.ipHash, createdAt),
+  );
 
   try {
     await db.batch(statements);
@@ -316,6 +333,10 @@ export interface TrackedQuestion {
   video_title: string | null;
   video_thumb: string | null;
   images: { id: number; kind: "question" | "answer"; width: number; height: number; src: string }[];
+  /** Hocanın yüklediği cevap videosu: imzalı (süreli) adreslerle. */
+  upload: { src: string; poster: string | null; width: number; height: number } | null;
+  /** Hocanın yüklediği ses kaydı (imzalı adresle). Bir soruda video ya da ses kaydından en çok biri olur. */
+  audio: { src: string } | null;
 }
 
 export async function findQuestionByToken(
@@ -329,14 +350,26 @@ export async function findQuestionByToken(
     `SELECT q.id, q.status, q.body, q.nickname, q.show_nickname, q.slug, q.answer_md, q.answer_video_start,
             q.rejection_reason, q.created_at, q.answered_at, q.book_page,
             b.slug AS book_slug, b.title AS book_title,
-            v.youtube_id AS video_youtube_id, v.title AS video_title, v.thumbnail_key AS video_thumb
+            v.youtube_id AS video_youtube_id, v.title AS video_title, v.thumbnail_key AS video_thumb,
+            av.id AS upload_id, av.width AS upload_width, av.height AS upload_height,
+            av.poster_key IS NOT NULL AS upload_poster, aa.id AS audio_id
        FROM questions q
        LEFT JOIN books b ON b.id = q.book_id AND b.status = 'published'
        LEFT JOIN videos v ON v.id = q.answer_video_id
+       LEFT JOIN answer_videos av ON av.question_id = q.id AND av.comment_id IS NULL AND av.status = 'ready'
+       LEFT JOIN answer_audios aa ON aa.question_id = q.id AND aa.comment_id IS NULL AND aa.status = 'ready'
       WHERE q.tracking_hash = ?`,
   )
     .bind(trackingHash)
-    .first<Omit<TrackedQuestion, "images">>();
+    .first<
+      Omit<TrackedQuestion, "images" | "upload" | "audio"> & {
+        upload_id: number | null;
+        upload_width: number | null;
+        upload_height: number | null;
+        upload_poster: number | null;
+        audio_id: number | null;
+      }
+    >();
   if (!question) return null;
   const images = await env.DB.prepare(
     "SELECT id, kind, width, height FROM question_images WHERE question_id = ? ORDER BY kind DESC, sort_order, id",
@@ -346,7 +379,18 @@ export async function findQuestionByToken(
   const withUrls = await Promise.all(
     images.results.map(async (image) => ({ ...image, src: await signedImageUrl(config, image.id) })),
   );
-  return { ...question, images: withUrls };
+  const { upload_id, upload_width, upload_height, upload_poster, audio_id, ...rest } = question;
+  const upload =
+    upload_id !== null
+      ? {
+          src: await signedMediaUrl(config, upload_id, "video"),
+          poster: upload_poster ? await signedMediaUrl(config, upload_id, "poster") : null,
+          width: upload_width ?? 1280,
+          height: upload_height ?? 720,
+        }
+      : null;
+  const audio = audio_id !== null ? { src: await signedMediaUrl(config, audio_id, "audio") } : null;
+  return { ...rest, images: withUrls, upload, audio };
 }
 
 /** Soran kişinin kendi sorusunu silmesi (KVKK: silme hakkı). Fotoğraflar depodan da silinir. */
@@ -362,9 +406,20 @@ export async function deleteQuestionByToken(
     .bind(trackingHash)
     .first<{ id: number; status: QuestionStatus; slug: string }>();
   if (!question) return { deleted: false, wasPublic: false, path: null };
-  const results = await db.batch([
-    // Önce bütün fotoğraflar "silinecek" diye işaretlenir (aynı işlemde), sonra satırlar silinir.
+  const uploads = await questionMediaUploads(db, question.id);
+  const discard = [
+    // Önce bütün fotoğraflar ve cevap dosyaları (video, ses kaydı) "silinecek" diye işaretlenir (aynı işlemde), sonra
+    // satırlar silinir (question_images, answer_videos, answer_audios, yorumlar ve yorumların fotoğrafları soruyla
+    // birlikte silinir: ON DELETE CASCADE). Hocanın yorumlara cevaplarının dosyaları da sorunun cevap dosyalarıyladır.
     ...discardImageFilesStatements(db, { sql: "question_id = ?", params: [question.id] }, "all"),
+    ...discardCommentImageFilesStatements(db, {
+      sql: "comment_id IN (SELECT id FROM question_comments WHERE question_id = ?)",
+      params: [question.id],
+    }),
+    ...discardAnswerMediaStatements(db, { sql: "question_id = ?", params: [question.id] }),
+  ];
+  const results = await db.batch([
+    ...discard,
     db.prepare("DELETE FROM email_outbox WHERE question_id = ? AND status IN ('pending', 'stored')").bind(question.id),
     db.prepare("DELETE FROM questions WHERE id = ?").bind(question.id),
     auditStatement(
@@ -377,7 +432,8 @@ export async function deleteQuestionByToken(
       PREVIOUS_CHANGED,
     ),
   ]);
-  await purge(env, returnedObjects(results.slice(0, 2)));
+  await purge(env, returnedObjects(results.slice(0, discard.length)));
+  await abortMultipartUploads(env, uploads);
   const wasPublic = question.status === "published";
   return {
     deleted: true,

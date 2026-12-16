@@ -8,6 +8,11 @@ export interface CspNeeds {
   youtube?: boolean;
   /** Canlı sohbet: sayfa sitenin kendi adresine WebSocket bağlantısı açar. */
   chat?: boolean;
+  /**
+   * Cevaba ses ya da video kaydı (yönetim panelinde soru sayfası): kamera ve mikrofon yalnız bu sayfada istenebilir,
+   * kaydın önizlemesi blob: adresinden oynatılır.
+   */
+  recorder?: boolean;
 }
 
 export interface AppVariables {

@@ -6,7 +6,16 @@ import type { Settings } from "../../lib/settings.ts";
 import { NOTES_PATH } from "../../shared/notes.ts";
 import { QUIZ_PATH } from "../../shared/quiz.ts";
 import { Icon } from "../icon.tsx";
-import { BookCard, ExternalLabel, Markdown, Player, QuestionCard, SectionHead, VideoCard } from "./components.tsx";
+import {
+  BookCard,
+  ExternalLabel,
+  Markdown,
+  Player,
+  QuestionCard,
+  questionCardMeta,
+  SectionHead,
+  VideoCard,
+} from "./components.tsx";
 
 export interface HomeData {
   books: BookSummary[];
@@ -59,6 +68,7 @@ export function HomePage(props: {
   const heroImage = mediaUrl(config, home.heroImageKey);
   const youtube = props.social.find((link) => link.platform === "youtube");
   const [featured, ...others] = data.videos;
+  const cardMeta = questionCardMeta(settings);
   const halves: BandHalf[] = [];
   if (props.quizReady) {
     halves.push({
@@ -199,7 +209,7 @@ export function HomePage(props: {
             </SectionHead>
             <div class="qa-grid">
               {data.questions.map((question) => (
-                <QuestionCard question={question} />
+                <QuestionCard question={question} meta={cardMeta} />
               ))}
             </div>
           </div>

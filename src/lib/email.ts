@@ -12,13 +12,23 @@ import { nowIso, type SqlGuard } from "./db.ts";
 import { maskEmail } from "./format.ts";
 
 export interface OutgoingEmail {
-  kind: "question_answered" | "question_rejected" | "new_question" | "contact_message";
+  kind: "question_answered" | "question_rejected" | "new_question" | "new_comment" | "contact_message";
   to: string;
   subject: string;
   text: string;
   html: string;
   replyTo?: string;
   questionId?: number;
+  /**
+   * Sorunun tekrar gönderim anahtarı (soru aynı toplu işlemde yazılır, kimliği henüz bilinmez). Kuyruk satırı soruya
+   * bağlanır; soran kişi sorusunu silince gönderilmemiş e-postası da silinir.
+   */
+  questionKey?: string;
+  /**
+   * E-postanın ilgili olduğu yorumun tekrar gönderim anahtarı (yorum aynı toplu işlemde yazılır, kimliği henüz
+   * bilinmez). Kuyruk satırı yoruma bağlanır; yorum silinince bekleyen e-postası da silinir.
+   */
+  commentKey?: string;
 }
 
 interface StoredPayload {
@@ -61,16 +71,23 @@ export async function enqueueEmailStatement(
     encrypted,
     config.email.mode === "outbox" ? "stored" : "pending",
     email.questionId ?? null,
+    email.questionKey ?? null,
+    email.commentKey ?? null,
     nowIso(),
     nowIso(),
   ];
-  const insert =
-    "INSERT INTO email_outbox (kind, recipient_hint, subject, payload_enc, status, question_id, created_at, next_attempt_at)";
+  const insert = `INSERT INTO email_outbox (kind, recipient_hint, subject, payload_enc, status, question_id, comment_id,
+                                            created_at, next_attempt_at)`;
+  // Soru ve yorum, e-postayla aynı toplu işlemde yazılıyorsa kimliği tekrar gönderim anahtarından bulunur: soru ya da
+  // yorum silinince gönderilmemiş e-postası da silinir.
+  const row =
+    "?, ?, ?, ?, ?, COALESCE(?, (SELECT id FROM questions WHERE idempotency_key = ?)), " +
+    "(SELECT id FROM question_comments WHERE idempotency_key = ?), ?, ?";
   // Koşullu biçim: e-posta yalnız çağıranın değişikliği gerçekten yazılıyorsa kuyruğa girer (ör. sürüm denetimi).
   if (onlyIf) {
-    return db.prepare(`${insert} SELECT ?, ?, ?, ?, ?, ?, ?, ? WHERE ${onlyIf.sql}`).bind(...values, ...onlyIf.params);
+    return db.prepare(`${insert} SELECT ${row} WHERE ${onlyIf.sql}`).bind(...values, ...onlyIf.params);
   }
-  return db.prepare(`${insert} VALUES (?, ?, ?, ?, ?, ?, ?, ?)`).bind(...values);
+  return db.prepare(`${insert} VALUES (${row})`).bind(...values);
 }
 
 export async function readStoredEmail(

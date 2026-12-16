@@ -4,6 +4,7 @@
 import { z } from "zod";
 import { DEFAULT_KVKK_MD } from "../content/kvkk.ts";
 import { DEFAULT_THEME_ID, THEME_IDS } from "../shared/themes.ts";
+import { MAX_CYCLE_MS } from "./animation.ts";
 
 const text = (max: number) => z.string().max(max);
 
@@ -53,6 +54,22 @@ export const SETTINGS_SCHEMAS = {
     closedMessage: text(300),
     perDevicePerDay: z.number().int().min(1).max(50),
     perIpPerDay: z.number().int().min(1).max(500),
+    /**
+     * Ziyaretçi fotoğraflarına (soru ve yorum fotoğrafları birlikte) ayrılan depolama alanı ve bütün ziyaretçilerin bir
+     * günde (UTC) yükleyebileceği fotoğraf (MB; src/lib/visitor-photos.ts). 0: fotoğraf alınmaz.
+     */
+    photoShareMb: z.number().int().min(0).max(8000),
+    photoDailyMb: z.number().int().min(0).max(2000),
+    notifyTeacher: z.boolean(),
+    /** Soru kartlarında ve soru sayfasında sorunun sorulduğu gün görünsün mü (cevap tarihi her zaman görünür). */
+    showAskedDate: z.boolean(),
+  }),
+  /** Cevaplara yorum (Soru-Cevap): formun açık olup olmadığı, günlük sınırlar ve hocaya e-posta. */
+  comments: z.object({
+    open: z.boolean(),
+    closedMessage: text(300),
+    perDevicePerDay: z.number().int().min(1).max(50),
+    perIpPerDay: z.number().int().min(1).max(500),
     notifyTeacher: z.boolean(),
   }),
   contactForm: z.object({
@@ -73,6 +90,14 @@ export const SETTINGS_SCHEMAS = {
     theme: z.enum(THEME_IDS),
     /** Üst bölümdeki logo: imza (src/assets/imza.svg) ya da site adı yazıyla. */
     signatureLogo: z.boolean(),
+    /** Logonun solundaki animasyon görünsün mü. */
+    mascot: z.boolean(),
+    /** Panelden yüklenen animasyon (MEDIA anahtarı); boşsa sitenin kendi animasyonu (src/assets/maskot.webp). */
+    mascotKey: text(200),
+    /** Yüklenen animasyonun ilk karesi ("hareketi azalt" ayarı açık ziyaretçiler için); hareketsiz görselde boş. */
+    mascotStillKey: text(200),
+    /** Yüklenen animasyonun sayfa açılınca oynama süresi (ms; src/lib/animation.ts); hareketsiz görselde 0. */
+    mascotPlayMs: z.number().int().min(0).max(MAX_CYCLE_MS),
   }),
   live: z.object({
     /** Yayın sayfasının üst başlığı; yayın yokken sayfanın başlığı. */
@@ -160,6 +185,56 @@ export const SETTINGS_SCHEMAS = {
     unansweredLabel: text(40).min(1),
     restartLabel: text(30).min(1),
     allLabel: text(40).min(1),
+    // Deneme sınavı
+    examStartLabel: text(30).min(1),
+    examIntroText: text(300),
+    minutesLabel: text(20).min(1),
+    penaltyText: text(120).min(1),
+    timerLabel: text(30).min(1),
+    finishExamLabel: text(30).min(1),
+    clearLabel: text(30).min(1),
+    confirmTitle: text(80).min(1),
+    confirmText: text(200),
+    blankWarningLabel: text(60).min(1),
+    backLabel: text(30).min(1),
+    timeUpText: text(120).min(1),
+    answeredStateText: text(30).min(1),
+    correctCountLabel: text(20).min(1),
+    wrongCountLabel: text(20).min(1),
+    blankCountLabel: text(20).min(1),
+    netLabel: text(20).min(1),
+    ungradedCountLabel: text(30).min(1),
+    reviewTitle: text(60).min(1),
+    // Deneme sınavında sonucun zamanı
+    resultsOnFinishText: text(120),
+    resultsAtLabel: text(60).min(1),
+    pendingTitle: text(60).min(1),
+    pendingText: text(300),
+    reopenText: text(200),
+    resultLinkLabel: text(40).min(1),
+    resultLinkNote: text(300),
+    showResultLabel: text(30).min(1),
+  }),
+  /** Soru-Cevap kartlarındaki ve soru sayfasındaki yazılar. */
+  qa: z.object({
+    /** Kartta fotoğraflı sorunun etiketi. */
+    photoLabel: text(30).min(1),
+    /** Kartın cevap satırındaki cevap türleri. */
+    answeredLabel: text(40).min(1),
+    audioAnsweredLabel: text(40).min(1),
+    videoAnsweredLabel: text(40).min(1),
+    /** Soru sayfasında cevabın ses kaydının ve videosunun başlığı. */
+    audioLabel: text(40).min(1),
+    videoLabel: text(40).min(1),
+    /** Soru sayfasındaki yorumlar bölümü (cevaplara yorum). */
+    commentsTitle: text(60).min(1),
+    commentsIntro: text(300),
+    commentsEmpty: text(200).min(1),
+    commentButton: text(30).min(1),
+    replyButton: text(30).min(1),
+    /** Yorum formunun üstündeki açıklama ve yorum gönderildikten sonraki mesaj. */
+    commentFormMd: text(2000),
+    commentAfterSubmitMd: text(2000),
   }),
   notes: z.object({
     /** Ders notları sayfasının başlığı (menüdeki ad sitenin yapısıdır, değişmez). */
@@ -239,13 +314,23 @@ export const DEFAULT_SETTINGS: Settings = {
   },
   kvkk: {
     bodyMd: DEFAULT_KVKK_MD,
-    updatedOn: "10 Aralık 2026",
+    updatedOn: "13 Aralık 2026",
   },
   questions: {
     open: true,
     closedMessage: "Soru alımına kısa bir ara verdim. Lütfen daha sonra tekrar deneyin.",
     perDevicePerDay: 3,
     perIpPerDay: 10,
+    photoShareMb: 2000,
+    photoDailyMb: 200,
+    notifyTeacher: true,
+    showAskedDate: true,
+  },
+  comments: {
+    open: true,
+    closedMessage: "Yorum alımına kısa bir ara verdim. Lütfen daha sonra tekrar deneyin.",
+    perDevicePerDay: 5,
+    perIpPerDay: 30,
     notifyTeacher: true,
   },
   contactForm: {
@@ -263,6 +348,10 @@ export const DEFAULT_SETTINGS: Settings = {
   appearance: {
     theme: DEFAULT_THEME_ID,
     signatureLogo: true,
+    mascot: true,
+    mascotKey: "",
+    mascotStillKey: "",
+    mascotPlayMs: 0,
   },
   live: {
     title: "Canlı yayın",
@@ -352,6 +441,51 @@ export const DEFAULT_SETTINGS: Settings = {
     unansweredLabel: "Cevaplanmadı",
     restartLabel: "Baştan çöz",
     allLabel: "Bütün kategoriler",
+    examStartLabel: "Sınava başla",
+    examIntroText: "Sorular karışık sırayla gelir. İstediğin soruya dönüp cevabını değiştirebilirsin.",
+    minutesLabel: "dakika",
+    penaltyText: "4 yanlış 1 doğruyu götürür.",
+    timerLabel: "Kalan süre",
+    finishExamLabel: "Sınavı bitir",
+    clearLabel: "Cevabı sil",
+    confirmTitle: "Sınavı bitirmek istiyor musun?",
+    confirmText: "Sınavı bitirince cevaplarını değiştiremezsin.",
+    blankWarningLabel: "Boş bıraktığın soru",
+    backLabel: "Sınava dön",
+    timeUpText: "Süre doldu; cevapların gönderildi.",
+    answeredStateText: "Cevaplandı",
+    correctCountLabel: "Doğru",
+    wrongCountLabel: "Yanlış",
+    blankCountLabel: "Boş",
+    netLabel: "Net",
+    ungradedCountLabel: "Değerlendirilmeyen",
+    reviewTitle: "Cevapların",
+    resultsOnFinishText: "Cevapların ve sonucun sınavı bitirince görünür.",
+    resultsAtLabel: "Sonuçların açıklanacağı zaman",
+    pendingTitle: "Cevapların kaydedildi",
+    pendingText: "Sonucun ve doğru cevaplar aşağıdaki zamanda açıklanacak.",
+    reopenText: "O zaman bu sayfayı bu tarayıcıda yeniden aç; sonucun kendiliğinden görünür.",
+    resultLinkLabel: "Sonuç bağlantın",
+    resultLinkNote:
+      "Sonucuna başka bir cihazdan bakmak için bu bağlantıyı bir yere kaydet. Bağlantıda cevapların var: paylaşırsan başkaları da görür.",
+    showResultLabel: "Sonucu göster",
+  },
+  qa: {
+    photoLabel: "Fotoğraflı",
+    answeredLabel: "Cevaplandı",
+    audioAnsweredLabel: "Sesli Cevaplandı",
+    videoAnsweredLabel: "Videolu Cevaplandı",
+    audioLabel: "Sesli anlatım",
+    videoLabel: "Videolu anlatım",
+    commentsTitle: "Yorumlar",
+    commentsIntro: "Cevapla ilgili düşünceni ya da takıldığın yeri yazabilirsin. Yorumlar onaylandıktan sonra görünür.",
+    commentsEmpty: "Henüz yorum yok.",
+    commentButton: "Yorum yaz",
+    replyButton: "Cevap yaz",
+    commentFormMd:
+      "Onayladığımda soru sayfasında görünür. Kendini ya da başkalarını tanıtan bilgiler (ad soyad, telefon, adres) yazma.",
+    commentAfterSubmitMd:
+      "Onayladığımda soru sayfasında görünecek. Durumunu ve sana yazılan cevapları aşağıdaki takip bağlantısından görebilirsin.",
   },
   notes: {
     title: "Ders Notları",

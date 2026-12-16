@@ -150,6 +150,93 @@ export function discardUnusedNoteImagesStatements(
   );
 }
 
+/**
+ * comment_images satırlarının dosyalarını (yorum fotoğrafları, UPLOADS'ta) hemen silinecek diye işaretleyen sorgu;
+ * satırları silen sorgudan ÖNCE, aynı toplu işlemde çalıştırılır. `where`, comment_images üzerinde bir koşuldur
+ * (ör. "comment_id = ?").
+ */
+export function discardCommentImageFilesStatements(
+  db: D1Database,
+  where: SqlGuard,
+  nowMs = Date.now(),
+): D1PreparedStatement[] {
+  return [
+    db
+      .prepare(
+        `INSERT INTO storage_trash (bucket, key, not_before)
+         SELECT 'uploads', upload_key, ? FROM comment_images WHERE (${where.sql})
+         ${ON_CONFLICT} RETURNING bucket, key`,
+      )
+      .bind(nowIso(nowMs), ...where.params),
+  ];
+}
+
+/**
+ * Yorumların bütün dosyaları: fotoğrafları ve hocanın cevaplarındaki videolar, kapaklar ve ses kayıtları. `comments`,
+ * question_comments'tan kimlik seçen bir sorgudur (ör. "SELECT id FROM question_comments WHERE question_id = ?").
+ */
+export function discardCommentFilesStatements(
+  db: D1Database,
+  comments: SqlGuard,
+  nowMs = Date.now(),
+): D1PreparedStatement[] {
+  const where = { sql: `comment_id IN (${comments.sql})`, params: comments.params };
+  return [
+    ...discardCommentImageFilesStatements(db, where, nowMs),
+    ...discardVideoFilesStatements(db, where, nowMs),
+    ...discardAudioFilesStatements(db, where, nowMs),
+  ];
+}
+
+/**
+ * answer_videos satırlarının dosyalarını (video ve kapak, UPLOADS'ta) hemen silinecek diye işaretleyen sorgular;
+ * satırları silen sorgudan ÖNCE, aynı toplu işlemde çalıştırılır. `where`, answer_videos üzerinde bir koşuldur.
+ */
+export function discardVideoFilesStatements(
+  db: D1Database,
+  where: SqlGuard,
+  nowMs = Date.now(),
+): D1PreparedStatement[] {
+  return (["video_key", "poster_key"] as const).map((column) =>
+    db
+      .prepare(
+        `INSERT INTO storage_trash (bucket, key, not_before)
+         SELECT 'uploads', ${column}, ? FROM answer_videos WHERE ${column} IS NOT NULL AND (${where.sql})
+         ${ON_CONFLICT} RETURNING bucket, key`,
+      )
+      .bind(nowIso(nowMs), ...where.params),
+  );
+}
+
+/** answer_audios satırları için aynısı (ses dosyası, UPLOADS'ta). `where`, answer_audios üzerinde bir koşuldur. */
+export function discardAudioFilesStatements(
+  db: D1Database,
+  where: SqlGuard,
+  nowMs = Date.now(),
+): D1PreparedStatement[] {
+  return [
+    db
+      .prepare(
+        `INSERT INTO storage_trash (bucket, key, not_before)
+         SELECT 'uploads', audio_key, ? FROM answer_audios WHERE (${where.sql})
+         ${ON_CONFLICT} RETURNING bucket, key`,
+      )
+      .bind(nowIso(nowMs), ...where.params),
+  ];
+}
+
+/**
+ * Bir sorunun (ya da soruların) bütün cevap dosyaları: videolar, kapakları ve ses kayıtları. `where` iki tabloda da
+ * geçerli bir koşuldur (ör. "question_id = ?").
+ */
+export function discardAnswerMediaStatements(
+  db: D1Database,
+  where: SqlGuard,
+  nowMs = Date.now(),
+): D1PreparedStatement[] {
+  return [...discardVideoFilesStatements(db, where, nowMs), ...discardAudioFilesStatements(db, where, nowMs)];
+}
+
 /** Toplu işlem sonuçlarından RETURNING bucket, key satırlarını toplar. */
 export function returnedObjects(results: readonly D1Result<unknown>[]): StoredObject[] {
   return results.flatMap((result) => (result.results ?? []) as StoredObject[]);

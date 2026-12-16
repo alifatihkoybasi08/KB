@@ -29,7 +29,8 @@ Bu belge sitenin nasıl çalıştığını ve hangi kurallara göre yazıldığ�
   betikler gider (fotoğraf küçültme, video oynatıcı, menü); sayfalar betik kapalıyken de çalışır.
 - **Veritabanı:** D1 (SQLite). Bütün tablolar `STRICT`; kimlikler `AUTOINCREMENT` (silinen kaydın numarası
   başka kayda verilmez, eski bir sayfadan gelen istek yanlış kayda dokunamaz).
-- **Dosyalar:** R2. `UPLOADS` herkese kapalıdır (öğrenci fotoğraflarının ham kopyaları); `MEDIA` herkese açık
+- **Dosyalar:** R2. `UPLOADS` herkese kapalıdır (öğrenci fotoğraflarının ham kopyaları, cevap videoları ve
+  kapakları; videoları Worker sunar); `MEDIA` herkese açık
   görselleri tutar (kitap kapakları, video kapakları, yayınlanmış soru ve çözüm fotoğrafları, Kendini Dene
   görselleri).
 - **Yapılandırma:** `src/config.ts` her ortam değişkenini doğrular. Canlıda eksik, yer tutucu (`DOLDURULACAK`)
@@ -42,9 +43,12 @@ Bu belge sitenin nasıl çalıştığını ve hangi kurallara göre yazıldığ�
 1. Bir istek kimliği alır; yapılandırma doğrulanır.
 2. Durum değiştiren isteklerde (POST) köken denetlenir: `Origin` aynı site değilse istek reddedilir.
    Formlarda ayrıca oturuma bağlı CSRF belirteci (panel) ya da imzalı form damgası (herkese açık formlar) vardır.
-3. Herkese açık sayfalar kenar önbelleğinden sunulabilir (aşağıda).
-4. Rota çalışır. Beklenmeyen hata kullanıcıya düzgün bir sayfayla döner, ayrıntısı istek kimliğiyle loglanır.
-5. Her yanıta güvenlik başlıkları eklenir (CSP, HSTS, `X-Content-Type-Options`, `Referrer-Policy`,
+3. Sonu eğik çizgiyle biten adres (kök dışında) aynı sitedeki eğik çizgisiz adrese 301 ile gider. Yol
+   `canonicalPath` ile kurulur (`src/lib/http.ts`): baştaki fazla eğik çizgiler de atılır, `//ornek.com/` başka bir
+   siteye değil `/ornek.com` adresine gider.
+4. Herkese açık sayfalar kenar önbelleğinden sunulabilir (aşağıda).
+5. Rota çalışır. Beklenmeyen hata kullanıcıya düzgün bir sayfayla döner, ayrıntısı istek kimliğiyle loglanır.
+6. Her yanıta güvenlik başlıkları eklenir (CSP, HSTS, `X-Content-Type-Options`, `Referrer-Policy`,
    `Permissions-Policy`, çerçeveleme yasağı).
 
 ## Veri modeli
@@ -58,7 +62,12 @@ Bu belge sitenin nasıl çalıştığını ve hangi kurallara göre yazıldığ�
 | `publishers`, `books`, `book_exams`, `book_links`       | Yayınevleri, kitaplar, satın alma bağlantıları                                |
 | `video_series`, `videos`, `video_exams`, `video_topics` | YouTube oynatma listeleri ve videolar                                         |
 | `questions`, `question_images`                          | Öğrenci soruları, cevaplar, soru/çözüm fotoğrafları                           |
+| `answer_videos`, `answer_audios`                        | Cevap dosyaları: video ya da ses kaydı (soruda en çok biri), süre ve boyut    |
+| `question_comments`, `comment_images`                   | Cevaplara yorumlar, yorumlara cevaplar, hocanın cevabı; yorumun fotoğrafı     |
 | `question_votes`                                        | Ziyaretçi oyları: cihaz özeti başına tek oy (30 gün; sayılar sorudadır)       |
+| `submission_log`                                        | Soru ve yorum sınırlarının kaydı: tür, cihaz ve bağlantı özeti (2 gün)        |
+| `vote_counts`                                           | Oy işlemlerinin günlük sayaçları: cihaz, ağ, site (ertesi gün silinir)        |
+| `visitor_photo_bytes`                                   | Ziyaretçi fotoğraflarının toplamı ve günlük yüklenen (tetikleyicilerle)       |
 | `announcements`, `social_links`                         | Duyuru şeridi, sosyal medya bağlantıları                                      |
 | `live_streams`                                          | Canlı yayınlar: başlık, YouTube kimliği, saat (UTC), durum, sohbet modu       |
 | `live_questions`                                        | Canlı sorular: soru, şıklar, doğru şık, durum, kapanınca toplu sonuç          |
@@ -83,7 +92,10 @@ odasında (Durable Object'in kendi SQLite deposunda) en çok 24 saat durur (aşa
    olmalıdır. Yerelde Access yerine deneme giriş ekranı vardır (`ADMIN_AUTH_MODE=dev`): canlıda yasaktır ve
    yalnız bu bilgisayardan ya da yerel ağdan açılan adreslerde çalışır.
 2. **İkinci adım:** TOTP (doğrulama uygulaması, RFC 6238) ya da tek kullanımlık kurtarma kodu. Aynı kod iki kez
-   kullanılamaz; art arda yanlış denemede hesap geçici olarak kilitlenir. TOTP gizli anahtarı şifreli tutulur.
+   kullanılamaz; 5 yanlış denemede hesap 15 dakika kilitlenir. Deneme hakkı kod denetlenmeden önce tek bir koşullu
+   sorguyla ayrılır (`reserveAttempt`, `src/lib/admin-auth.ts`): aynı anda gönderilen çok sayıda kod da sınırı aşamaz,
+   doğru kod sayacı sıfırlar. İlk kurulumdaki kod denetimi de aynı kurala bağlıdır. TOTP gizli anahtarı şifreli
+   tutulur.
 3. **Oturum:** Çerezde yalnız rastgele bir anahtar vardır (`HttpOnly`, `Secure`, `SameSite=Strict`);
    veritabanında bu anahtarın SHA-256 özeti durur. Oturum 12 saat, işlemsiz 3 saat sürer. Her istekte oturum
    sahibiyle o anki Access kimliğinin aynı kişi olduğu yeniden denetlenir.
@@ -92,16 +104,40 @@ odasında (Durable Object'in kendi SQLite deposunda) en çok 24 saat durur (aşa
 
 - **Gönderme:** Metin, 0–3 fotoğraf, sınav, isteğe bağlı kitap/sayfa, takma ad ve e-posta. Bot koruması
   (Turnstile), tuzak alan, en kısa doldurma süresi, içerik filtresi ve günlük sınırlar (cihaz başına ve
-  bağlantı başına; ayarlardan değişir) uygulanır. IP ve cihaz bilgisi yalnız HMAC özeti olarak, 30 gün tutulur.
+  bağlantı başına; ayarlardan değişir) uygulanır. Sınırlar soruların kendisinden değil, gönderim kaydından sayılır
+  (`submission_log`, `src/lib/submission-log.ts`, göç `0011`): kayıt soruyla aynı toplu işlemde yazılır, soran kişi
+  sorusunu silse de gönderim o gün sınıra sayılır. Kayıtta yalnız tür, cihazın ve bağlantının HMAC özeti ve zaman
+  vardır; 2 gün sonra silinir. Soru satırına özet yazılmaz (eski satırlardaki özetler 30 gün sonra boşaltılır).
 - **Fotoğraflar:** Tarayıcı fotoğrafı yüklemeden önce küçültür. Sunucu dosyanın türünü ilk baytlarından
   belirler, görüntüyü yeniden kurarak EXIF/GPS dahil bütün üst verileri ve dosyaya eklenmiş fazlalıkları atar
   (`src/lib/images.ts`). Ham kopya kapalı depoya yazılır; hoca yayınlamayı seçerse açık depoya bir kopyası çıkar,
-  yayından kalkınca bu kopya silinir.
+  yayından kalkınca bu kopya silinir. Açık depodaki soru ve çözüm fotoğrafları (`/medya/sorular/…`) kenar önbelleğine
+  yazılmaz, tarayıcıda en çok bir saat kalır (`serveMedia`, `src/lib/media.ts`): yayından kalkan ya da silinen soru
+  fotoğrafı en geç bir saatte hiçbir yerden açılmaz. Kenardaki kopya yalnız o veri merkezinden silinebildiği için
+  önbelleğe alınsaydı günlerce açık kalırdı. Kapakların ve sayfa görsellerinin adı içerikleriyle değiştiği için bunlar
+  bir yıl önbellekte kalır.
+- **Ziyaretçi fotoğraflarının payı** (`src/lib/visitor-photos.ts`, göç `0013`): Soru ve yorum fotoğrafları (kapalı
+  depoda `sorular/` ve `yorumlar/`) birlikte bir payı aşamaz (varsayılan 2000 MB) ve bütün ziyaretçiler günde (UTC)
+  en çok belli bir miktar yükler (varsayılan 200 MB); ikisi de **Ayarlar → Soru alma**dan ayarlanır. Böylece deponun
+  ücretsiz alanı (10 GB) ziyaretçi fotoğraflarıyla dolup hocanın video ve ses yüklemesini durduramaz. Boyutlar
+  `visitor_photo_bytes` tablosundadır: `question_images` (`kind = 'question'`) ve `comment_images` üzerindeki
+  tetikleyiciler eklemede toplamı ve günün satırını artırır, silmede toplamı azaltır (sorunun ya da yorumun silinmesiyle
+  zincirleme silinenler dahil); denetim iki satır okur. Aşan gönderim fotoğraf alanında hatayla döner, fotoğraf depoya
+  yazılmadan önce; ziyaretçi fotoğrafsız gönderebilir. Panelde **Cevap dosyaları**nın depo kutusu ziyaretçi
+  fotoğraflarını ayrılan alanla birlikte gösterir ve alan dolarken uyarır. Günün satırları ertesi gün bakım göreviyle
+  silinir.
 - **Takip bağlantısı:** Formdaki tekrar gönderim anahtarından HMAC ile türetilir; aynı form iki kez
   gönderilirse soru ikinci kez kaydedilmez, öğrenci aynı bağlantıyı görür. Veritabanında yalnız bağlantının
   özeti durur. Bağlantı adres çubuğunda `#` sonrasında taşınır (sunucu günlüklerine ve önbelleklere girmez).
-- **Cevaplama:** Hoca öğrenci metnini (yazım, kişisel bilgi) düzeltebilir, cevabı, çözüm fotoğraflarını ve video
-  bağlantısını ekler; soruyu sitede yayınlar ya da yalnız soran kişiye özel bırakır, reddeder veya spam sayar.
+- **Cevaplama:** Hoca öğrenci metnini (yazım, kişisel bilgi) düzeltebilir, cevabı, çözüm fotoğraflarını, sitedeki
+  bir videonun bağlantısını ve kendi yüklediği video ya da ses kaydını (aşağıda: "Cevap dosyaları") ekler; soruyu
+  sitede yayınlar ya da yalnız soran kişiye özel bırakır, reddeder veya spam sayar.
+- **Soru kartı:** Kartın altında iki satır vardır: soru (soran, sorduğu gün, yayında gösterilen fotoğrafı varsa
+  "Fotoğraflı") ve cevap (site adı, cevabın yayınlandığı gün, cevabın türü: "Cevaplandı", "Sesli Cevaplandı", "Videolu
+  Cevaplandı"). Tür sorguda hesaplanır (`answer_kind`, `src/data/public.ts`): YouTube videosu seçilmiş ya da hazır bir
+  cevap videosu varsa video, hazır bir ses kaydı varsa ses, yoksa yazı. Sorulduğu gün `questions.showAskedDate` ayarıyla
+  (**Ayarlar → Soru alma**) gizlenir: hoca cevaplama süresinin uzadığı dönemlerde bunu ziyaretçilere göstermemeyi
+  seçebilir. Etiketler **Sayfa metinleri → Soru-Cevap** (`qa`) bölümündedir.
 - **Bildirim:** Öğrenci e-posta bıraktıysa ilk cevapta (ya da reddedilince) bir e-posta kuyruğa girer ve adres
   hemen silinir. Öğrencilere e-posta göndermek Cloudflare'in ücretli planını gerektirdiği için
   `STUDENT_EMAIL=off` ile kapatılabilir; o zaman formda e-posta alanı hiç görünmez.
@@ -109,12 +145,162 @@ odasında (Durable Object'in kendi SQLite deposunda) en çok 24 saat durur (aşa
   yoktur; ziyaretçi rastgele cihaz çerezinin HMAC özetiyle tanınır ve bir soruya tek oy verir. Sayılar
   (`like_count`, `dislike_count`) sorunun satırındadır ve oy kaydıyla aynı toplu işlemde güncellenir: eski oyun
   payı düşülür, yenisi eklenir; aynı anda gelen istekler sayıları bozamaz. Aynı bağlantıdan bir soruya günde en
-  çok 20, bütün sorulara günde en çok 300 yeni oy verilir (`src/shared/limits.ts`); oyu değiştirmek ve geri almak
-  her zaman serbesttir. Oy kayıtları 30 gün sonra silinir, sayılar kalır (bu süreden sonra aynı cihaz o soruya
+  çok 20, bütün sorulara günde en çok 300 yeni oy verilir (`src/shared/limits.ts`). Her oy işlemi (vermek,
+  değiştirmek, geri almak) birkaç satır yazdığı için ayrıca günlük sayaçlarla sınırlıdır (`vote_counts`, göç `0013`;
+  UTC günü): cihaz başına 100, ağ başına 600, bütün sitede 3000. Denetim üç satır okur; sınırdaki istek hiçbir şey
+  yazmaz (429), oyu değişmeyen istek sayılmaz. Site sınırı, veritabanının günlük yazma hakkını sitenin geri kalanına
+  bırakır. Oy değişince yalnız sorunun sayfası önbellekten silinir (betiksiz tarayıcı oydan sonra oraya döner);
+  listelerdeki sayılar en geç `PUBLIC_CACHE_SECONDS` sonra tazelenir. Oy kayıtları 30 gün sonra silinir, sayılar kalır (bu süreden sonra aynı cihaz o soruya
   yeniden oy verebilir; kişisel veriyi az tutmanın bilinen bedeli). Sayfalar önbellekten herkese aynı
   geldiği için düğmenin basılı hâlini tarayıcı betiği kurar: oy, sunucunun döndüğü sayılar ve sunucu saatiyle
   tarayıcıda saklanır; sayfadaki sayılar daha eskiyse (önbellekteki kopya, "geri" ile dönülen sayfa, başka sekme)
   kayıttaki sayılar gösterilir. Betik çalışmazsa form gönderilir ve soru sayfasına dönülür.
+
+### Cevap dosyaları (video ve ses kaydı)
+
+Hoca cevaba panelden bir video (5. aşama, 12 Aralık 2026) ya da ses kaydı (13 Aralık 2026) ekler. Dosya sitenin
+kendi deposunda (`UPLOADS`, kapalı) durur ve Worker sunar; YouTube'a ya da başka bir şirkete gitmez. Sınırlar ve saf
+yardımcılar `src/shared/video.ts`, sunucu `src/lib/videos.ts`, `src/services/videos.ts` ve
+`src/routes/admin/videos.tsx` (iki tür için aynı uçlar: videolar `/yonetim/videolar`, ses kayıtları
+`/yonetim/sesler` altında), tarayıcı tarafı `src/client/video-upload.ts` dosyasındadır. Videolar `answer_videos`,
+ses kayıtları `answer_audios` tablosundadır (göç `0009`: yalnız yeni tablo, eski kod etkilenmez).
+
+- **Sınırlar (depo sahibinin kararları):** Bir soruya en çok bir dosya eklenir: video ya da ses kaydı. Dosya en çok
+  10 dakika olur. Soruda dosya varken yenisi eklenmez (409); hoca önce şimdikini siler. Deponun ücretsiz alanı 10
+  GB'tır ve iki kovadaki bütün dosyalar (fotoğraflar dahil) bu alana sayılır. Alan dolunca yeni dosya yüklenmez; site
+  ücret yazmaz. Hoca **Öğrenciler → Cevap dosyaları** sayfasında kullanılan ve boş alanı görür, eski videoları ve ses
+  kayıtlarını silerek yer açar. Alanın %80'i dolunca panel uyarır.
+- **Tek dosya kuralı iki tabloda:** Yüklemenin başında sorunun iki tablodaki hazır dosyalarına bakılır. Asıl güvence
+  tamamlama sorgusundadır: dosya ancak soruda (iki tabloda da) hazır bir dosya yoksa hazır yapılır (`NOT EXISTS`).
+  Aynı soruya iki sekmeden aynı anda dosya yüklenirse önce tamamlanan kalır; diğer yükleme ve dosyaları silinir, hocaya
+  409 ve sayfayı yenilemesi söylenir. Her tabloda soru başına tek hazır satır ayrıca benzersiz dizinle korunur.
+- **Tarayıcıda hazırlama:** Dosya tarayıcıda Mediabunny ile (tarayıcının kendi kodekleri, WebCodecs) hazırlanır.
+  - **Video** en çok 1280×720'ye (dikey videoda 720×1280) çevrilir: H.264 görüntü (2 Mbit/sn, en çok 30 kare/sn) ve
+    AAC ses (128 kbit/sn). 10 dakikalık video yaklaşık 160 MB olur. Döndürme bilgisi karelere işlenir. Videonun bir
+    karesinden kapak görseli (JPEG) çıkarılır.
+  - **Ses kaydı** AAC'ye (M4A; tek kanal, 48 kHz, 96 kbit/sn) çevrilir; 10 dakika yaklaşık 7 MB olur. Zaten AAC olan
+    ve 160 kbit/sn'yi aşmayan kayıt (telefonların ses kaydedicisi) çevrilmeden yeniden paketlenir. Okunan biçimler:
+    M4A/MP4, MOV, MP3, WAV, OGG, WebM, MKV, AAC, FLAC. Ses dosyasındaki kapak görüntüsü atılır. En çok 40 MB.
+  - İki türde de telefonun eklediği üst bilgiler (konum, cihaz) atılır ve oynatma bilgisi dosyanın başına yazılır.
+  - Tarayıcı çeviremiyorsa (WebCodecs ya da kodlayıcı yoksa) ve dosya zaten sitenin biçimindeyse (H.264 ve AAC), dosya
+    küçültülmeden yeniden paketlenir (video en çok 300 MB). Değilse hocaya dosyayı bilgisayarda Chrome ya da Edge ile
+    yüklemesi söylenir.
+  - Mediabunny (MPL-2.0) yalnız soru ekranında yüklenir (yaklaşık 140 KB, sıkıştırılmış). Derlenen dosyanın başında
+    lisans notu ve kaynak kodunun adresi vardır (`scripts/build.mjs`).
+- **Tarayıcıda kayıt:** "Ses ya da video ekle" düğmesi seçenekleri açar: dosya seçmek ya da kamerayla, mikrofonla
+  kaydetmek. Kayıt `MediaRecorder` ile yapılır: tarayıcının kaydedebildiği ilk biçim seçilir, önce sitenin biçimi
+  (MP4: H.264 ve AAC; `pickRecorderType`). Video 2 Mbit/sn, ses 128 kbit/sn kaydedilir; 10 dakika dolunca kayıt
+  kendiliğinden biter. Kayıt bitince kamera ve mikrofon hemen kapanır, kayıt sayfada önizlenir (`blob:` adresi);
+  **Yükle** ile seçilen bir dosya gibi hazırlanıp yüklenir. Ön kamera önizlemede ayna gibi gösterilir, kayıt
+  çevrilmez; iki kameralı cihazda kamera çevrilebilir.
+  - Kayıt başlamadan tarayıcının kaydı sitenin biçiminde yapıp yapamayacağına ya da o biçime çevirip çeviremeyeceğine
+    bakılır (`recordingUsable`). Yapamıyorsa (Linux'taki Chrome gibi AAC üretemeyen tarayıcılar; Firefox'ta
+    denenmedi) kamera ve mikrofon hiç açılmaz; hocaya kaydı cihazının kendi uygulamasıyla yapıp dosya olarak seçmesi
+    söylenir.
+  - Kamera ve mikrofon izni yalnız soru ekranında açıktır: o sayfada `Permissions-Policy: camera=(self),
+    microphone=(self)` ve CSP'de `media-src 'self' blob:` vardır (`CspNeeds.recorder`). Bütün diğer sayfalarda
+    `camera=()`, `microphone=()` ve `media-src 'self'`.
+- **Bellek:** Video için oynatma bilgisi (MP4'ün `moov` kutusu) dosyanın başına yer ayrılarak yazılır
+  (`fastStart: "reserve"`) ve çevrilen video doğrudan 8 MiB'lık yükleme parçalarına yazılır (`VideoParts`). 10
+  dakikalık 720p videoda sayfanın belleği en çok yaklaşık 395 MB olur (Chromium'da ölçüldü). Bütün videoyu bellekte
+  toplayan yol (`"in-memory"`) yaklaşık 570 MB'a çıkıyordu. Ayrılan yerin kullanılmayan kısmı dosyada boş kalır: 10
+  dakikada yaklaşık 3 MB, dosyanın %2'si kadar. Ses kaydı küçük olduğu için bellekte hazırlanır (`"in-memory"`).
+- **Yükleme:** R2'nin çok parçalı yüklemesiyle yapılır (iki tür için aynı akış).
+  1. Tarayıcı `POST …/yeni` ile dosyanın boyutunu ve süresini (videoda en-boyunu da) gönderir.
+  2. Sunucu bu bilgileri denetler, soruda dosya olmadığına ve depoda yer olduğuna bakar; süren yüklemelerin ayırdığı
+     alan da sayılır. Sonra çok parçalı yüklemeyi açar ve satırı `uploading` durumunda ekler.
+  3. Kapak (yalnız videoda) ve parçalar `PUT` ile gelir: aynı anda 3 parça yüklenir, ağ hatasında bir parça 4 kez
+     yeniden denenir. Parçanın gövdesi Worker'ın belleğine alınmadan R2'ye akar. Uzunluğu tam olarak beklenen kadar
+     olmalıdır (8 MiB, son parça kalan kadar). `PUT` istekleri CSRF belirtecini `X-CSRF-Token` başlığında taşır; köken
+     denetimi bunlarda da yapılır.
+  4. `tamamla` parçaları birleştirir, dosyanın boyutunu ve MP4 olduğunu (`ftyp` kutusu; ses kaydı da M4A, yani MP4)
+     denetler. Dosyayı hazır yapan sorgu, işlem kaydıyla birlikte tek toplu işlemdedir.
+
+  Yükleme ya da kayıt sürerken (önizlenen kayıt yüklenmemişken de) cevap formu gönderilmez, sayfadan çıkılmak
+  istenince tarayıcı uyarır. **Vazgeç** yüklemeyi iptal eder.
+- **Sunma:** Video `/video/<id>`, kapağı `/video/<id>/kapak`, ses kaydı `/ses/<id>` adresinden sunulur.
+  - Soru yayındaysa adres herkese açıktır. Yayında değilse (yalnız soran kişiye özel cevap, panelde önizleme) adres
+    yalnız imzalıyken açılır: HMAC'li, 6 saat geçerli, paylaşılan önbelleğe girmez, arama motorlarına kapalıdır. İmza
+    türe bağlıdır: bir videonun imzası aynı numaralı ses kaydını açmaz.
+  - Dosya parça parça sunulur (`Range`, 206). İleri sarınca yalnız gereken bölüm iner. `If-None-Match` ile 304 döner;
+    `If-Range` da desteklenir.
+  - Yanıtlarda `Content-Security-Policy: default-src 'none'; sandbox` ve `nosniff` vardır.
+  - Sayfada tarayıcının kendi oynatıcısı kullanılır. Kapak varsa video, oynatılana kadar indirilmez (`preload="none"`);
+    ses kaydının yalnız başı (süresi) iner (`preload="metadata"`).
+- **Depo ile veritabanı:** `uploading` durumundaki satır, dosyalarının "kullanılmazsa silinecek" işaretidir;
+  fotoğraflardaki `storage_trash` bekleme payının yerini tutar. Satır, depoya bir şey yazılmadan önce eklenir.
+  - Yükleme 6 saatte tamamlanmazsa 15 dakikalık bakım görevi (turda en çok 5) yüklemeyi iptal eder, dosyalarını siler
+    ve satırı kaldırır. R2 de yarım kalan yüklemeyi 7 günde kendisi siler.
+  - Silinen dosyalar, silme sorgusuyla aynı toplu işlemde `storage_trash`'e işaretlenir.
+  - Soru silinince, istenmeyen işaretlenince, soran kişi sorusunu silince ve saklama süresi dolunca cevap dosyası da
+    silinir.
+- **Cevabın tek içeriği:** Cevap yalnız bir dosyadan (video ya da ses kaydı) oluşabilir. O durumda dosya silinmez,
+  çünkü cevap boş kalırdı. Kural silme sorgusunun içinde denetlenir: aynı anda başka bir sekmede cevabın metni silinse
+  de bozulmaz. Tersi de korunur: metinsiz bir cevap kaydedilirken dosya aynı anda silinirse kayıt yazılmaz (409).
+- **Panel:** **Öğrenciler → Cevap dosyaları** (`/yonetim/videolar`) sayfasında depo göstergesi ve dosyaların listesi
+  vardır (türüyle; en yeni, en eski ve en büyük sırasıyla), her dosyanın yanında **Sil** düğmesi durur. Soru
+  ekranındaki **Cevap dosyası** alanında ekleme seçenekleri, kayıt, ilerleme, önizleme ve silme düğmesi bulunur.
+  Soruda dosya varken ekle düğmesi pasiftir (`aria-disabled`); basılınca neden eklenemediği yazılır.
+
+### Yorumlar
+
+Ziyaretçiler cevabın altına yorum yazar, birbirinin yorumuna da cevap verir (13 Aralık 2026). Depo sahibinin kararları:
+her yorum ve cevap yönetici onayından sonra yayınlanır; yazan kişi takip bağlantısıyla izler; yorumda yazı (en çok
+sorunun yarısı kadar, 1000 karakter) ve en çok bir fotoğraf olur; hoca her yoruma yazıyla ve bir dosyayla (video ya da
+ses kaydı) cevap verebilir; yeni yorum gelince hocaya e-posta gider (kapatılabilir). Ziyaretçi tarafı
+`src/services/comments.ts`, panel `src/services/comment-moderation.ts` ve `src/routes/admin/comments.tsx`, görünümler
+`src/views/public/comments.tsx` ve `src/views/admin/comments.tsx` dosyalarındadır. Tablolar `question_comments` ve
+`comment_images` (göç `0010`).
+
+- **İki düzey:** Soruya yazılan yorum (`parent_id` boş) ve bir yoruma yazılan cevap. Cevaba cevap yazılmaz; cevaplar
+  yorumun altında sırayla akar. "Cevap yaz" bağlantısı yalnız yayındaki yorumlarda ve yorum formu açıkken görünür.
+  Yorum silinince cevapları da silinir.
+- **Gönderme:** Form ayrı bir sayfadadır (`/sorular/<id>/yorum`, cevapta `?cevap=<yorum>`); önbelleğe alınmaz, arama
+  motorlarına kapalıdır. Yalnız yayındaki bir soruya ve yayındaki bir yoruma yazılır. Soru göndermedeki korumalar
+  aynen uygulanır: imzalı zaman damgası, tuzak alan, Turnstile, tekrar gönderim anahtarı, içerik süzgeci ve günlük
+  sınırlar (son 24 saatte cihaz başına varsayılan 5, bağlantı başına 30; yorum ve cevap birlikte sayılır). Metin 2–1000
+  karakter, takma ad isteğe bağlıdır (2–30). Fotoğraf sunucuda yeniden kurulur, üst bilgileri atılır ve kapalı `UPLOADS`
+  kovasına yazılır. Sınırlar sorudaki gibi gönderim kaydından sayılır (yukarıda: "Soru-cevap"): yazan kişinin
+  sildiği yorum da o gün sınıra sayılır. Kayıt yalnız yorum gerçekten yazıldıysa yazılır (aynı koşulla, aynı toplu
+  işlemde). Yorum satırına özet yazılmaz.
+- **Takip:** `/yorum-takip#<bağlantı>`, soru takibindeki gibidir (veritabanında yalnız özeti durur). Yazan kişi durumu,
+  özgün metnini, fotoğrafını (yayında gizlenmiş olsa da), hocanın cevabını ve yorumuna gelen yayındaki cevapları görür;
+  cevap yazdıysa cevap yazdığı yorumu da. Yorumunu oradan kalıcı olarak siler: cevapları, fotoğrafı, hocanın cevap
+  dosyası ve kuyrukta bekleyen e-postası da silinir. "Sorularım" sayfası bu tarayıcıdan gönderilen yorumları da
+  listeler (`localStorage`'da `kb-yorumlarim`; durumlar `/api/yorumlar/durum`'dan).
+- **Panel:** **Öğrenciler → Yorumlar** (`/yonetim/yorumlar`): Bekleyen, Yayında, Yayınlanmayan ve Hepsi sekmeleri,
+  arama ve soru süzgeci (`?soru=`; soru ekranındaki "Yorumlar" satırı buraya götürür). Yorum ekranında yazanın özgün
+  metni değişmez. Hoca sitede görünecek metni (`public_body`) ve takma adı düzeltir, fotoğrafı "Yayında göster"
+  kutusuyla gizler, cevabını yazar (Markdown) ve bir dosya ekler. Dosya, cevap dosyalarıyla aynı yoldan yüklenir ve
+  aynı tablolarda `comment_id` ile durur. Yükleyici yorumla birlikte ekrandaki sorunun kimliğini de gönderir; yorum o
+  soruya ait değilse yükleme reddedilir (404). İşlemler: **Yayınla**, **Kaydet**, **Yayından kaldır** (yayında
+  değilse **Yayınlama**), **Kalıcı olarak sil**. Kayıt sürüm koşuludur (409). Menü ve pano onay bekleyenlerin
+  sayısını gösterir.
+- **Sitede:** Soru sayfasının altında "Yorumlar" bölümü. Yalnız yayındaki yorumlar ve yayındaki yorumların yayındaki
+  cevapları görünür; soru yayında değilse hiçbiri görünmez. Görünen metin `public_body`'dir; özgün metne hiç
+  dönülmez. Tarih ilk yayın günüdür (`published_at`; onayın gecikmesi görünmez), sıra da ona göredir. Bir soru
+  sayfasında en çok 300 yorum ve cevap gösterilir. Hocanın cevabı yorumun içinde, dosyası tarayıcının oynatıcısıyla
+  görünür. Cevabın günü, metnin ve dosyanın ilk hazır olduğu anların en erkenidir. Soru kartındaki cevap türü yalnız
+  sorunun kendi dosyasından gelir.
+- **Dosyalar:** Fotoğraf `/yorum-gorseli/<id>` adresinden sunulur. Yorum (cevapsa bağlı olduğu yorum da) ve sorusu
+  yayındayken ve fotoğraf yayında gösteriliyorsa adres herkese açıktır; değilse yalnız imzalıyken açılır (takip
+  sayfası, panel). İmza anahtarı soru fotoğraflarınınkinden ayrıdır. Arama motorlarına kapalıdır (`noindex`,
+  `robots.txt`). Hocanın cevap dosyası da aynı kurala uyar. Yoruma en çok bir hazır dosya eklenir (benzersiz dizin);
+  soruda tek dosya kuralı yalnız sorunun kendi dosyalarını (`comment_id` boş) kapsar.
+- **E-posta:** Yeni yorumda ve cevapta hocaya "Yeni yorum (onay bekliyor)" ya da "Yeni cevap (onay bekliyor)" gider
+  (**Ayarlar → Yorumlar**'dan kapanır). Kuyruktaki e-posta yoruma bağlıdır (`email_outbox.comment_id`): yorum
+  silinince, içinde yorumdan bir alıntı olan bekleyen e-postası da silinir.
+- **Silme ve saklama:** Soru silinince, istenmeyen işaretlenince ya da soran kişi sorusunu silince yorumları da
+  (cevapları, fotoğrafları ve dosyalarıyla) silinir. Onay bekleyen yorumlar gönderildikleri günden, yayınlanmayanlar
+  karardan 90 gün sonra silinir (`LIMITS.comment.retentionDays`; KVKK metni bölüm 6). Yayından kaldırılan yorum
+  yayınlanmayan sayılır.
+- **Ayarlar:** **Ayarlar → Yorumlar** (`comments`): formun açık olması (kapalıyken yayındaki yorumlar görünür, yeni
+  yorum ve cevap yazılamaz, form sayfası kapalı mesajını gösterir), iki günlük sınır, e-posta. Yazılar **Sayfa
+  metinleri → Soru-Cevap**'tadır; formun açıklaması ve gönderildi mesajı yorumda ve cevapta ortaktır.
+- **Göç `0010`:** Yeni tablolar ve üç boş sütun (`answer_videos.comment_id`, `answer_audios.comment_id`,
+  `email_outbox.comment_id`). Cevap dosyalarının "soruda tek hazır dosya" dizinleri yalnız sorunun kendi dosyalarını
+  kapsayacak biçimde yeniden kurulur. Arada çalışan eski kod yeni tabloları görmez; `comment_id` dolu satır olmadığı
+  için dizinlerin değişmesi onun için bir şey değiştirmez.
 
 ## Canlı yayın
 
@@ -192,14 +378,17 @@ seçildi: bin izleyicinin birkaç saniyede bir sorması ücretsiz planın günl�
   geçerek) yapılır ve Worker odayı RPC ile çağırır.
 - **Katılım:** İzleyici okumak için katılmaz; yazmak için takma ad seçer. Ad tarayıcıda denetlenir (yalnız
   uyarı), Worker'da kesin olarak: uzunluk, izinli karakterler, içerik filtresi ve panelden eklenen kelimeler,
-  ayrılmış adlar ("hoca", "yönetici", "admin" içerenler ve panelde yönetici mesajları için seçilen ad). Sonra
+  ayrılmış adlar ("hoca", "yönetici", "admin" içerenler ve panelde yönetici mesajları için seçilen ad). Harfler yalnız
+  Latin alfabesinden olabilir (Türkçe ve vurgulu harfler dahil; ad sadeleştirilince düz `a-z` kalmalı): başka
+  alfabelerin benzer harfleriyle ("Кadir") ayrılmış ad taklit edilemez. Sonra
   Turnstile doğrulanır ve kısa ömürlü (5 dakika), imzalı bir **sohbet bileti** verilir (`src/lib/chat-ticket.ts`:
   yayın, cihaz özeti, takma ad, süre; HMAC). Bilet bağlantıdan odaya gönderilir; oda imzayı, süreyi, yayını ve
   cihazı denetler, takma adın bu odada başka bir cihaza ait olmadığına bakar. Cihaz, soru oylarındaki rastgele
   cihaz çerezinin özetiyle tanınır: aynı tarayıcının bütün sekmeleri aynı adla yazar.
 - **Modlar** (yayının kaydında; panelde yayının kaydından ya da Canlı sohbet ekranından değişir): `closed` (kimse
   yazamaz), `admins` (yalnız yönetici, panelden), `approval` (izleyicinin mesajı onay kuyruğuna düşer; yazan
-  "onay bekliyor" görür; onaylanınca herkese görünür, reddedilirse yalnız yazanı "onaylanmadı" görür), `open`
+  "onay bekliyor" görür; onaylanınca herkese görünür, reddedilirse yalnız yazanı "onaylanmadı" görür; kuyrukta en çok
+  300 mesaj, bir cihazın en çok 3 mesajı bekler: `LIMITS.chat.queueMax`, `pendingPerDevice`), `open`
   (kurallardan geçen mesaj hemen görünür). Mod ya da yavaş mod değişince, yayın bitince ya da silinince, yasaklı
   kelimeler değişince Worker ilgili odaları uyarır (`src/services/chat.ts`, `refresh`); oda ayarları D1'den
   yeniden okur ve değişeni bağlı herkese hemen bildirir. Uyarı bir sebeple ulaşmazsa oda ayarları en çok bir
@@ -362,18 +551,24 @@ canlı soruya kopyalanır: cevap, sonuç, saklama ve doğru şıkkın sızmamas�
 
 Hocanın panelden eklediği sorular (ör. tabela ve broşürlerdeki yazım yanlışları): şıklı (2–5 şık) ya da yazarak
 cevaplanan, görselli ya da görselsiz. Sorular kategorilere ayrılır (`quiz_categories`, `quiz_questions`, göç `0005`).
-Üyelik yoktur; ziyaretçi cihaz çerezinin özetiyle tanınır (oylardaki gibi).
+Kategori bir **alıştırma** (her sorunun sonucu cevaptan hemen sonra) ya da bir **deneme sınavıdır** (sonuç sınavın
+sonunda; aşağıda). Üyelik yoktur; ziyaretçi cihaz çerezinin özetiyle tanınır (oylardaki gibi).
 
 ```text
  Tarayıcı ──GET /kendini-dene/<kategori> (önbellekten, herkese aynı; doğru şık ve sayılar yok)──▶ Worker ──▶ D1
+ Alıştırma:
  Tarayıcı ──POST /kendini-dene/<kategori>/<soru>/cevap (JSON)──▶ Worker: değerlendirir, ilk cevapsa sayar (batch)
           ◀── doğru mu · doğru cevap ve açıklama (ayara göre) · sayılar (ayara göre) · sayıldı mı, tekrar mı
+ Deneme sınavı (sınavın sonunda, bütün cevaplar birlikte):
+ Tarayıcı ──POST /kendini-dene/<kategori>/sinav (JSON)──▶ Worker: bütün soruları değerlendirir, ilk cevapları sayar
+          ◀── her sorunun sonucu (alıştırmadaki gibi) · 4 yanlış 1 doğruyu götürür mü
 ```
 
 - **Kategori:** ad, kısa ad (adres), açıklama, varsayılan soru metni (sorunun kendi metni boşsa), sıra, sitede
   göster. Kategori başına iki ayar: **Cevaptan sonra** (doğru cevap ve açıklama, yalnız doğru mu yanlış mı, ya da
-  hiçbiri) ve **her şıkkı kaç kişinin seçtiği**. `mode` sütunu (alıştırma, deneme sınavı) sonraki faz için
-  ayrılmıştır; panelde görünmez. İçinde soru olan kategori silinemez.
+  hiçbiri) ve **her şıkkı kaç kişinin seçtiği**. **Tür** (`mode`): alıştırma ya da deneme sınavı; deneme sınavında
+  ayrıca **süre** (dakika, 1–300; boşsa süresiz), **4 yanlış 1 doğruyu götürür** (göç `0007`) ve **sonucun açılacağı
+  zaman** (göç `0012`; aşağıda). İçinde soru olan kategori silinemez.
 - **Sayfalar** (`src/routes/quiz.tsx`, `src/views/public/quiz.tsx`): `/kendini-dene` görünür kategorileri sırayla,
   `/kendini-dene/<kategori>` kategorinin yayındaki bütün sorularını listeler. İkisi de herkese aynıdır ve önbelleğe
   alınır. Doğru şık, kabul edilen cevaplar, açıklama ve sayılar sayfada yoktur (`src/data/quiz.ts` onları okumaz);
@@ -396,6 +591,44 @@ cevaplanan, görselli ya da görselsiz. Sorular kategorilere ayrılır (`quiz_ca
   Tekrar cevap değerlendirilir ama sayılmaz; kartta "istatistiğe ilk cevabın sayıldı" notu çıkar. Sayılar sürüm
   sayılmaz: `updated_at` değişmez, panelde açık form çakışmaya (409) düşmez. Yazılan cevabın metni saklanmaz, yalnız
   doğru mu yanlış mı olduğu.
+- **Deneme sınavı** (`src/views/public/quiz-exam.tsx`, `src/client/quiz-exam.ts`, `submitExam`): sayfa yine
+  herkese aynıdır ve önbelleğe alınır: sınavın girişi (soru sayısı, süre, kural), bütün soruları içeren tek bir form,
+  sonuç bölümü ve sınavı bitirirken açılan onay penceresi (`<dialog>`). Betik "Sınava başla" ile sınavı başlatır:
+  **soruların sırası her denemede karışır** (şıkların harfleri değişmez), sorular tek tek gelir; soru numaralarıyla
+  istenen soruya gidilir, cevap değiştirilir ya da silinir (boş bırakılır). Sıra, başlangıç anı ve cevaplar bu
+  tarayıcıda saklanır (`localStorage`, `kb-kendini-dene-sinav:<kategori>`): sayfaya dönen ziyaretçi sınava kaldığı
+  yerden devam eder. **Süre yalnız tarayıcıda işler** (başlangıç anından hesaplanır, sayfa kapatılıp açılsa da sürer;
+  son dakikada şerit kırmızıya döner): süre dolunca cevaplar kilitlenir ve kendiliğinden gönderilir. Kendini
+  değerlendirme aracıdır; cihazın saatini değiştiren ziyaretçi süreyi uzatabilir, bunun bir zararı yoktur. Cevaplar
+  sunucuya yalnız sınav bitince, birlikte gider; sonuç sayfada açılır (soru numaraları sonuçlarıyla, ardından sorular
+  sınavdaki sırayla). Bitirilen sınavın sayfasına dönülünce cevaplar yeniden gönderilip sonuç yeniden alınır
+  (istatistiğe yeniden sayılmaz). Betik kapalıyken sorular alt alta görünür, form "Sınavı bitir" ile gider ve sonuç
+  ayrı bir sayfada gelir (`QuizExamResultPage`, `no-store`; süre ve karışık sıra yalnız betikle). Sonuç: doğru,
+  yanlış, boş, (varsa) değerlendirilmeyen (kabul edilen cevabı girilmemiş açık uçlu soru) ve kategoride açıksa
+  **net = doğru − yanlış / 4** (`quizExamScore`). "Hiçbirini gösterme" seçili kategoride puan da gösterilmez; yalnız
+  cevaplanan soru sayısı. Sunucu kategorinin yayındaki bütün sorularını tek sorguda okur ve hepsini değerlendirir
+  (gönderilmeyen soru boştur; sorunun şıkları arasında olmayan harf boş sayılır). Kurallar alıştırmadaki gibidir: ilk
+  cevap sayılır, ağ ve site sınırları uygulanır. Bir gönderim ağın ve sitenin günlük sınırına ya bütünüyle sayılır ya
+  hiç (sınır en çok bir sınavın soru sayısı kadar aşılabilir); soru başına sınır soru soru uygulanır. Yazma, soru
+  sayısından bağımsız olarak 6 ifadelik tek bir `batch`tır: cevaplar tek JSON parametresiyle gider (`json_each`);
+  sayılar `UPDATE … FROM … RETURNING` ile artar, sayaçlar ve cevap kayıtları aynı kümeyi görür (cevap kayıtları en
+  son yazılır). Aynı cihazdan aynı anda gelen iki gönderim bir kez sayılır. Alıştırmanın tek soruluk cevabı deneme
+  sınavının sorularına kapalıdır (sonuç sınav bitmeden öğrenilemez); `…/sinav` da alıştırma kategorisine kapalıdır.
+- **Sonucun zamanı** (göç `0012`, `quiz_categories.results_at`; panelde **Sonuçların açılacağı zaman**, Türkiye
+  saati): deneme sınavında boşsa sonuç sınav bitince görünür. Doluysa zamandan önce gelen gönderim yukarıdaki
+  kurallarla sayılır ama yanıtta yalnız `{pending, resultsAt, resultsAtText}` döner (`QuizExamPending`): puan, doğru
+  cevap, açıklama ve sayılar sunucudan çıkmaz. Zamandan sonra sonuç döner ve **hiçbir gönderim sayılmaz** (doğru
+  cevaplar artık biliniyor olabilir; `examResultsOpen`). Sınavı bitirmiş tarayıcı, sayfa yeniden açılınca cevapları
+  `yalniz-sonuc=1` alanıyla yeniden gönderir; bu gönderim hiçbir zaman sayılmaz (zaman olmayan kategoride de).
+  Son yanıt "sonuç henüz açılmadı" ise tarayıcı zamanı da saklar (`pending`): sayfa açılınca "Cevapların kaydedildi"
+  bölümü hemen görünür, sonuç yeniden sorulur. **Sonuç bağlantısı** sınav sayfasının adresidir; ziyaretçinin cevapları `#cevaplarim:`
+  önekinden sonra, sınavdaki sırayla ve form alanlarının adlarıyla durur (`examLinkHash`, `parseExamLinkHash`). `#`
+  sonrası sunucuya gitmez: cevaplar günlüklere ve önbelleğe girmez, sunucuda yeni veri tutulmaz. Bağlantıyla açılan
+  sayfa cevapları adresten okur, sonucu (ya da zamanı) gösterir ve o tarayıcıda saklı sınava dokunmaz; "Baştan çöz"
+  bağlantısız sayfayı açar. Betik kapalıyken bekletme sayfası (`QuizExamPendingPage`) zamanı, sonuç bağlantısını ve
+  cevapları gizli alanlarda taşıyan **Sonucu göster** düğmesini gösterir. Sınavın girişi sayfa üretilirken zamana
+  bakar: zaman ileride ise girişte yazar, değilse "sonuç sınav bitince görünür" yazısı çıkar (sayfa en geç
+  önbellek süresi dolunca yenilenir).
 - **Sınırlar** (`QUIZ_LIMITS`; gün UTC): aynı ağdan (IP özeti) bir soruya günde 200, bütün sorulara günde 3.000;
   bütün siteden günde 10.000 cevap sayılır. Sınırı aşan cevap değerlendirilir ama sayılmaz ve hiçbir şey yazılmaz
   (429 dönmez: aynı okul ağındaki öğrenciler çözmeyi sürdürür). Sayaçlar ayrı tablolardadır (`quiz_ip_counts`,
@@ -406,7 +639,10 @@ cevaplanan, görselli ya da görselsiz. Sorular kategorilere ayrılır (`quiz_ca
   ölçüldü): sayılan cevap 7–10 satır okur, 6 satır yazar; tekrar cevap 6 satır okur, yazmaz. Ücretsiz planın günlük
   100.000 satırlık yazma hakkından Kendini Dene en çok 60.000 satır kullanır (sitenin günlük sınırı); kalanı
   sorulara, iletişime ve panele kalır. Worker isteği: 20 soruluk görselli bir çözüm yaklaşık 41 istektir (sayfa,
-  20 görsel, 20 cevap); görseller kenar önbelleğinden gelse de Worker'dan geçer ve sayılır.
+  20 görsel, 20 cevap); görseller kenar önbelleğinden gelse de Worker'dan geçer ve sayılır. Deneme sınavı (aynı
+  koşullarda, 20 soru): bütün soruları cevaplanıp sayılan gönderim 401 satır okur, 82 satır yazar (7 sorgu; sayılan
+  cevap başına yaklaşık 4 satır yazma); tekrar gönderim 63 satır okur, yazmaz (1 sorgu). 20 soruluk sınav 21 istektir
+  (sayfa, 20 görsel ve sınavın sonunda tek gönderim).
 - **Panel** (`src/admin/resources.ts`): **Kendini Dene → Kategoriler** ve **Sorular** (kategoriye göre süzülen
   liste; soru başına toplam cevap ve doğru oranı). Soru `validateQuizQuestion` ile denetlenir (şıklı soruda en az A
   ve B, şıklar arada boş şık bırakmadan, doğru şık doldurulan şıklardan biri; yazarak cevaplanan soruda şık yok, en
@@ -439,18 +675,27 @@ veritabanı hiçbir an depoda olmayan bir dosyayı göstermez ve depoda sahipsiz
 - Bir değişiklik dosyayı gereksiz kılıyorsa (soru silindi, fotoğraf yayından kalktı) dosya aynı toplu işlemde
   "silinecek" diye işaretlenir; toplu işlem başarılı olduktan sonra depodan silinir. Silme başarısız olursa
   15 dakikada bir çalışan görev yeniden dener.
+- Cevap dosyalarında (video, ses kaydı) yeni dosyanın işareti, yükleme sürerken dosyanın kendi satırıdır (yukarıda:
+  "Cevap dosyaları").
 
 **E-posta kuyruğu** (`src/lib/email.ts`). E-posta, onu doğuran değişiklikle aynı toplu işlemde kuyruğa yazılır,
 hemen gönderilmeye çalışılır, olmazsa artan aralıklarla (en çok 6 deneme, son aralık 12 saat) yeniden denenir.
 Aynı e-postayı iki görevin birden göndermesi "sahiplenme" sorgusuyla engellenir. Alıcı ve içerik şifrelidir;
-gönderilince içerik silinir. Yerelde (`EMAIL_MODE=outbox`) e-posta gönderilmez, panelde okunur.
+gönderilince içerik silinir. Yerelde (`EMAIL_MODE=outbox`) e-posta gönderilmez, panelde okunur. Soru ya da yorumla
+ilgili e-posta kuyrukta ona bağlıdır (`question_id`, `comment_id`; aynı toplu işlemde yazılan soru ve yorum tekrar
+gönderim anahtarından bulunur): soru ya da yorum silinince gönderilmemiş e-postası da silinir. Hocaya giden "yeni soru"
+e-postası da buna dahildir; soran kişi sorusunu silince gönderilmemişse gitmez.
 
 ## Önbellek
 
 Herkese açık sayfalar Cloudflare Cache API ile `PUBLIC_CACHE_SECONDS` (canlıda 120 sn) boyunca kenarda tutulur
 (`src/lib/page-cache.ts`). Panelde bir değişiklik yapılınca ilgili sayfalar o veri merkezinin önbelleğinden hemen
 silinir (Cache API veri merkezine özeldir); diğer veri merkezlerinde en geç bu süre dolunca yenilenir. Bir soruya
-oy verilince de o sorunun sayfası, Soru-Cevap ve ana sayfa silinir; süzülmüş ve sayfalanmış listeler (ör.
+oy değişince de o sorunun sayfası silinir; Soru-Cevap ve ana sayfadaki sayılar en geç bu süre dolunca tazelenir (oy
+veren, kendi oyunu ve güncel sayıları tarayıcısındaki kayıttan görür). Sitede görünen ya da görünecek bir yorum
+yayınlanınca, yayından kalkınca, düzenlenince ya da silinince (yazanın silmesi ve hocanın cevap dosyası dahil) o
+sorunun sayfası silinir. Bütün soru sayfalarını etkileyen ayarlar (**Ayarlar → Yorumlar**, **Sayfa metinleri →
+Soru-Cevap**) soru sayfalarına en geç bu süre dolunca yansır; süzülmüş ve sayfalanmış listeler (ör.
 `/sorular?konu=paragraf`) en geç bu süre dolunca yenilenir. Kendini Dene'de cevap sayfaları silmez: sayılar sayfada
 değil, cevabın yanıtındadır. Formlar,
 takip sayfası ve panel hiç önbelleğe alınmaz. Sayfa yeniden üretilirken veritabanı hata verirse son başarılı
@@ -474,7 +719,8 @@ stillerde sabit renk yoktur.
   ve e-postalar sabit renklerindedir.
 - **Önizleme:** Herkese açık bir sayfa `?tema=<kimlik>` ile açılınca o temayla çizilir; hiçbir şey kaydedilmez.
   Böyle bir yanıt önbellekten okunmaz, önbelleğe yazılmaz (`no-store`), arama motorlarına kapalıdır (`noindex`)
-  ve sayfanın üstünde önizleme şeridi görünür. Tarayıcı betiği site içi bağlantılara ve arama formlarına `tema`
+  ve sayfanın üstünde önizleme şeridi görünür. Şeritteki "Önizlemeyi kapat" bağlantısı yolu `canonicalPath` ile
+  kurar: bulunamayan bir sayfada da (`//ornek.com?tema=…`) bağlantı sitede kalır. Tarayıcı betiği site içi bağlantılara ve arama formlarına `tema`
   değerini ekler; önizlemede site içinde gezilir. Tanınmayan değer yok sayılır.
 - **Simgeler:** Sitenin simgesi `public/favicon.svg`'dir: mürekkep renginde daire, içinde imzadaki dolma kalemin
   ucu (varsayılan temanın renkleriyle). Derleme her tema için o temanın renklerinde SVG sekme simgesini ve
@@ -492,6 +738,22 @@ stillerde sabit renk yoktur.
   adla yayınlar (`ASSETS.signature`), sayfa `<use>` ile çağırır. Çizim `currentColor` ile boyanır: rengi temanın
   yazı rengidir (`--ink`), her tema için ayrı dosya gerekmez. **Ayarlar → Görünüm**'deki kutu (`signatureLogo`)
   kaldırılırsa imzanın yerine site adı yazıyla çizilir.
+- **Logonun solundaki animasyon:** `src/assets/maskot.webp` (176×176, saydam, hareketli WebP). Derleme dosyayı
+  `src/lib/animation.ts` ile hazırlar: tur sayısını yazar (bir tur 2,5 saniyeye kadarsa iki, daha uzunsa bir tur;
+  dosyanın kendi değeri ne olursa olsun) ve hareketi azaltmayı seçenler için ilk kareden tek karelik bir kopya çıkarır
+  (`ASSETS.mascot`; sayfada `<picture>` içinde `prefers-reduced-motion` kaynağı). Böylece hareket sayfa açılınca en
+  çok 5 saniyede durur (WCAG 2.2.2) ve son karede kalır. Tarayıcı betiği (`src/client/mascot.ts`) fareyle üstüne
+  gelince ya da dokununca dosyayı bir kez indirir ve her oynatmada yeni bir `blob:` adresiyle yeniden yükler; oynarken
+  gelen istekler yok sayılır, hareketi azaltmayı seçenlerde oynatmaz. **Ayarlar → Görünüm**'de animasyon kapatılır
+  (`mascot`) ya da değiştirilir: panel yüklenen WebP ya da APNG dosyasını aynı kurallarla hazırlar (en çok 400 KB,
+  bir turu en çok 5 saniye), iki dosyayı `MEDIA` kovasına yazar; ilk karenin adresi ve oynama süresi
+  `mascotStillKey` ile `mascotPlayMs` alanlarına girer. Telefonda ve tablette (960 piksel ve altı) üst bölüm üç
+  sütunlu bir ızgaradır (`minmax(0, 1fr) auto minmax(0, 1fr)`, `.brand` için `display: contents`): solda animasyon,
+  ortada logo, sağda menü düğmesi. Yan sütunlar eşit olduğu için logo animasyon kapalıyken de ortadadır. Yan sütunda
+  en az 60 piksel kalır (52 piksellik menü düğmesi ve arada 8 piksel). Yaklaşık 345 pikselden dar ekranlarda logo aynı
+  oranla küçülür: yazı logosunun ölçüleri em iledir, `font-size` ekran genişliğinden hesaplanır; imzanın genişliği de
+  aynı sınırla küçülür. Masaüstünde yer dar olduğunda (961–1199 piksel; imza logosuyla 1249 piksele kadar) animasyon
+  gizlenir, menü hiç daralmaz.
 - **Okunabilirlik:** `test/unit/themes.test.ts`, her temada sitede birlikte kullanılan yazı/zemin çiftlerinin
   WCAG AA kontrastını (yazı 4,5:1, arayüz öğeleri 3:1) denetler.
 - **Yeni tema:** `THEMES` listesine bir kayıt eklemek yeter; panel listesi, ayarın izinli değerleri, stiller ve
@@ -505,6 +767,12 @@ stillerde sabit renk yoktur.
 - **Girdi:** Her form alanı sunucuda doğrulanır (uzunluk, biçim, izinli değerler). Markdown ham HTML'e izin
   vermeden işlenir; tehlikeli bağlantı türleri (`javascript:`, `data:` vb.) reddedilir, dış bağlantılar yeni
   sekmede `noopener noreferrer` ile açılır.
+- **Gövde boyutu:** Formlar ve JSON istekleri sınırlı okunur (`readBounded`, `src/lib/forms.ts`). Content-Length
+  bildirildiyse ona bakılır; bildirilmediyse (parçalı gönderim) baytlar okunurken sayılır, sınır aşılınca okuma durur
+  ve 413 döner. Sınırı aşan gövde hiçbir zaman bütünüyle belleğe alınmaz. Panelin sınırı 32 MB'tır (`ADMIN_BODY_LIMIT`);
+  panel formu ara katmanda (güvenlik belirteci) ve rotada aynı okumayla açılır.
+- **Adresler:** Bozuk yüzde kodlaması (ör. `/medya/%FF`) hata değil, bulunamayan adrestir (404; `decodePathPart`).
+  Sitenin kurduğu yönlendirmeler yalnız aynı siteye gider (yukarıda: "İstek akışı").
 - **Başlıklar:** Sıkı CSP (satır içi betik yok; YouTube yalnız `youtube-nocookie.com` çerçevesi, Turnstile ve
   Web Analytics dışında dış kaynak yok; WebSocket yalnız sitenin kendi `wss://` adresine), HSTS, çerçeveleme
   yasağı.
@@ -518,15 +786,18 @@ stillerde sabit renk yoktur.
   (`src/services/maintenance.ts`). Öğrenci sorusunu takip bağlantısından kendisi de kalıcı olarak silebilir.
   Canlı sohbetin takma adları, mesajları, cihaz özetleri ve engelleri ile canlı soruya verilen cevaplar en çok 24
   saat tutulur (yukarıda). Kendini Dene cevapları cihaz özetiyle 30 gün, ağların günlük sayaçları ertesi güne kadar
-  tutulur; yazılan cevabın metni hiç saklanmaz (yukarıda).
+  tutulur; yazılan cevabın metni hiç saklanmaz (yukarıda). Onay bekleyen ve yayınlanmayan yorumlar 90 gün sonra
+  silinir; yazan kişi yorumunu takip bağlantısından kendisi silebilir (yukarıda: "Yorumlar"). Soru ve yorum
+  sınırlarının gönderim kaydı (cihaz ve bağlantı özeti) 2 gün sonra silinir; soru ve yorum satırlarında özet tutulmaz,
+  göç `0011`'den önce yazılmış satırlardaki özetler 30 gün sonra boşaltılır.
 
 ## Zamanlanmış görevler
 
-| Zaman                | Görev                                                                              |
-| -------------------- | ---------------------------------------------------------------------------------- |
-| Dakikada bir         | Canlı yayının durumu (yalnız yayın penceresinde YouTube'a tek istek; yukarıda)     |
-| 15 dakikada bir      | Bekleyen e-postaların gönderimi (tur başına 15), silinecek dosyaların silinmesi    |
-| Her gece 06:15 (TSİ) | YouTube oynatma listelerinin eşitlenmesi, saklama süresi dolan verilerin silinmesi |
+| Zaman                | Görev                                                                                                                                       |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| Dakikada bir         | Canlı yayının durumu (yalnız yayın penceresinde YouTube'a tek istek; yukarıda)                                                              |
+| 15 dakikada bir      | Bekleyen e-postaların gönderimi (tur başına 15), silinecek dosyaların silinmesi, yarıda kalan video yüklemelerinin temizliği (tur başına 5) |
+| Her gece 06:15 (TSİ) | YouTube oynatma listelerinin eşitlenmesi, saklama süresi dolan verilerin silinmesi                                                          |
 
 Workers ücretsiz planında tek bir çağrı en çok 50 veritabanı sorgusu (toplu işlem tek sorgu sayılır) ve 50 dış
 istek yapabilir. Görevler bu sınırların altında kalacak şekilde parça parça çalışır: kalan iş bir sonraki tura
@@ -537,9 +808,13 @@ kalır. YouTube eşitlemesi 50 videoluk her sayfa için iki sorgu yapar ve bir t
 - `test/unit`: saf işlevler (yapılandırma, şifreleme, CSRF, TOTP, görsel temizleme, Markdown, içerik filtresi, tema
   renklerinin kontrastı, canlı yayının durumu ve geri sayımı, canlı sorunun yüzdeleri ve denetimi, soru setinin
   sorusunun canlı soruya dönüşmesi ve geri sayımın yazısı, Kendini Dene'de yazılan cevabın karşılaştırılması ve sorunun
-  denetimi…).
+  denetimi, deneme sınavının puanı, neti, kalan süresi, sonucun zamanı ve sonuç bağlantısı, cevap videosunun parçalara yazılması ve bölünmesi, hedef
+  boyutu, `Range` başlığı, depo göstergesi, hareketli WebP ve APNG dosyasının çözümlenmesi, tur sayısının yazılması ve
+  ilk karenin çıkarılması…).
 - `test/integration`: gerçek Workers çalışma ortamında (Miniflare) uçtan uca istekler: soru gönderme, cevaplama, çakışma
-  (409), depo tutarlılığı, saklama süreleri, YouTube eşitlemesinin sorgu ve istek sayıları, tema seçimi, önizleme ve
+  (409), güvenlik (sonu eğik çizgili adresin aynı sitede kalması, bozuk yüzde kodlaması, aynı anda gönderilen yanlış
+  TOTP kodları, Content-Length'siz ve sınırı aşan gövdeler, silinen soru ve yorumun günlük sınıra sayılması), depo
+  tutarlılığı, saklama süreleri, YouTube eşitlemesinin sorgu ve istek sayıları, tema seçimi, önizleme ve
   önbellek, canlı yayın kayıtları ve dakikalık YouTube denetimi; canlı sohbet (gerçek WebSocket bağlantılarıyla:
   katılım, modlar, filtre ve sınırlar, moderasyon, yayının bitmesi, oda uykudan uyanınca süreklilik, çok izleyicide
   parça parça gönderim, kişisel verilerin 24 saat dolmadan silinmesi); canlı soru (panelde soru kaydı ve sürüm koşulu,
@@ -548,7 +823,20 @@ kalır. YouTube eşitlemesi 50 videoluk her sayfa için iki sorgu yapar ve bir t
   sürüm koşulu, set sürerken soru yayınlanamaması, süreli sette odanın zamanlayıcısıyla ilerleme, duraklatma, yayın
   bitince setin bitmesi, işlem kaydı); Kendini Dene (sayfalar ve menü, doğru cevabın sayfada olmaması, kategorinin
   ayarları, ilk cevabın sayılması, günlük sınırlar ve sayaçlar, yazma hatasında sonuç, betik kapalıyken sonuç sayfası,
-  panel, saklama süreleri).
+  deneme sınavının cevaplarının birlikte değerlendirilmesi, neti ve sınırları, aynı anda gelen iki gönderim, sonucun
+  zamanı: zamandan önce yalnız "kaydedildi" ve sayılması, sonuca bakmanın sayılmaması, zamandan sonra sonuç, betik
+  kapalıyken bekletme sayfası; panel, saklama süreleri); cevap dosyaları (videoda ve ses kaydında parçalı yükleme ve tamamlama, boyut ve biçim
+  denetimleri, başlıktaki belirteç ve köken, depo sınırı, imzalı adresler ve imzanın türe bağlı olması, `Range` ve
+  304, bir soruya bir dosya kuralı ve iki türün aynı anda yüklenmesi, cevabın tek içeriği olan dosyanın korunması ve
+  aynı anda iki sekme, soru silinince ve saklama süresi dolunca dosyanın silinmesi, yarıda kalan yüklemenin temizliği,
+  kamera ve mikrofon izninin yalnız soru ekranında açık olması); soru kartının satırları (soran, gün, Fotoğraflı;
+  cevaplayan, gün, cevabın türü), sorulduğu günün ayarla gizlenmesi ve etiketlerin panelden değişmesi; logonun
+  solundaki animasyon (varsayılanı, kapatılması, WebP ve APNG yükleme, reddedilen
+  dosyalar, varsayılana dönüşte dosyaların silinmesi); yorumlar (gönderme ve tekrar gönderim, fotoğrafın imzalı ve
+  imzasız adresi, takip ve durum sorgusu, yayınlama, düzeltme, fotoğrafı gizleme, yayın tarihinin korunması, yayından
+  kaldırma, cevaplar ve cevaba cevap yazılamaması, yazanın silmesi, doğrulama ve günlük sınır, kapalı form, panelde
+  sekmeler, arama ve sürüm çakışması, yoruma ses kaydıyla cevap ve dosyanın soruya ait olması, soru silinince ve
+  saklama süresi dolunca yorumların silinmesi).
 - `test/e2e`: Playwright ile gerçek tarayıcıda masaüstü ve telefon boyutunda: menüler, kitap bağlantıları, video
   oynatıcı, fotoğraflı soru, takip ve silme, yönetici girişi (TOTP kurulumu dahil), cevaplama ve yayınlama, tema
   önizlemesi ve seçimi, canlı yayın penceresi (cihaz saati yanlışken geri sayım, küçültme, düzen kayması, betik
@@ -556,6 +844,24 @@ kalır. YouTube eşitlemesi 50 videoluk her sayfa için iki sorgu yapar ve bir t
   yayın bitince sohbetin kapanması, betik kapalıyken görünüm), canlı soru (şıklı ve açık uçlu soru, sonuçlar, soru kartı
   açılıp değişirken sayfa kaymasının ölçülmesi), soru seti (düğmeyle ve süreyle sırayla verme, izleyicinin geri sayımı
   ve başlığa sığması, duraklatma, kendiliğinden geçişte sayfanın kaymaması), Kendini Dene (ana sayfa şeridi, soruları
-  tek tek çözme, sonuç özeti, kaldığı yerden devam, deneme kategorisi, betik kapalıyken çözme, panelde görselli soru ve
-  istatistik, masaüstü menüsünün tek satıra sığması).
+  tek tek çözme, sonuç özeti, kaldığı yerden devam, deneme sınavı: karışık sıra, soru numaraları, cevabı silme, onay
+  penceresi, sonuç ve net, kaldığı yerden devam, süre dolması, kalan süre şeridinin soruyu örtmemesinin ölçülmesi,
+  sonucun belirlenen zamanda açılması ve sonuç bağlantısının başka tarayıcıda açılması;
+  betik kapalıyken çözme, panelde görselli soru ve istatistik, masaüstü menüsünün tek satıra sığması), cevap videosu
+  (ekle seçenekleri, gerçek bir 1080p videonun tarayıcıda 720p'ye çevrilip yüklenmesi, kapak, oynatma bilgisinin başta
+  olması, sitede oynatma ve kartta "Videolu Cevaplandı"; çeviremeyen tarayıcıda küçültmeden yükleme, uzun ya da video
+  olmayan dosya, silme; süren yüklemenin listedeki etiketinin hizası ve iptali), ses kaydı (AAC kaydın olduğu gibi
+  kalması, üst bilgilerin atılması, sitede çalma, ana sayfada ve Soru-Cevap'ta kartın iki satırı, pasif düğmenin
+  uyarısı, birden çok dosya, ses kaydı varken video eklenmemesi, tek içerik olan kaydın korunması, uzun ya da ses
+  olmayan dosya, çevrilmesi gereken WAV), tarayıcıda kayıt (sahte kamera ve mikrofonla: kaydı sitenin biçiminde
+  yapamayan tarayıcıda kaydın hiç başlamaması, başlat, süre, bitir, önizleme, yeniden kaydet, vazgeç, kamera ve
+  mikrofonun kapanması, kayıt sürerken formun gönderilmemesi, 10 dakikada kendiliğinden bitme, ayna görüntü ve iki
+  kamerada çevirme, izin verilmemesi, sitenin biçiminde kaydeden tarayıcıda ses kaydının ve videonun yüklenmesi),
+  logonun solundaki animasyon (320–1920
+  piksel genişliklerde boyutu; telefonda ve tablette logonun ortada, animasyonla menü düğmesinin kenarlarda durması,
+  animasyon kapalıyken de; masaüstünde gizlendiği aralıklar ve menüyle arasının ölçülmesi; durması, yeniden oynaması,
+  hareketi azaltma; panelden değiştirme), panel menüsünün üstünde kaydırma (telefonda parmakla, bilgisayarda
+  tekerlekle sayfanın kayması), yorumlar (fotoğraflı yorum, takip sayfası ve kutuların arasının ölçülmesi,
+  "Sorularım", hocanın yazıyla ve gerçek bir ses kaydı yükleyerek cevap vermesi, sitede çalma, başka bir ziyaretçinin
+  yoruma cevabı ve girintisi).
 - `scripts/sohbet-yuk-testi.mjs`: canlı sohbetin ve canlı sorunun yük testi; elle çalıştırılır (yukarıda).

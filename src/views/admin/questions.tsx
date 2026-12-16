@@ -1,5 +1,6 @@
 // Yönetim: soru listesi ve cevaplama ekranı.
 
+import { ASSETS } from "../../generated/assets.ts";
 import { formatClock, formatDateTime, formatNumber, formatShortDateTime } from "../../lib/format.ts";
 import type { AdminImageRow, AdminQuestionRow } from "../../services/answers.ts";
 import { LIMITS } from "../../shared/limits.ts";
@@ -7,6 +8,7 @@ import { type QuestionStatus, STATUS_ADMIN_LABELS } from "../../shared/status.ts
 import { excerpt } from "../../shared/text.ts";
 import { SelectField, TextAreaField, TextField } from "../public/components.tsx";
 import { AdminPagination, CsrfField, EmptyRow, StatusBadge } from "./layout.tsx";
+import { type AdminAudio, type AdminVideo, MediaDeleteForm, MediaField } from "./videos.tsx";
 
 export interface AdminQuestionListItem {
   id: number;
@@ -128,6 +130,9 @@ export function QuestionEditView(props: {
   csrf: string;
   question: AdminQuestionRow;
   images: (AdminImageRow & { src: string })[];
+  /** Panelden yüklenen cevap videosu ya da ses kaydı (src/views/admin/videos.tsx); en çok biri olur. */
+  video: AdminVideo | null;
+  audio: AdminAudio | null;
   exams: Option[];
   topics: Option[];
   books: Option[];
@@ -153,6 +158,8 @@ export function QuestionEditView(props: {
   publicPath: string | null;
   bookTitle: string | null;
   wantsEmail: boolean;
+  /** Cevaba yazılan yorumlar (yorumlara cevaplar dahil). */
+  comments: { total: number; pending: number };
   /** Öğrenciye e-posta gönderimi açık mı (STUDENT_EMAIL). */
   studentEmails: boolean;
 }) {
@@ -220,6 +227,17 @@ export function QuestionEditView(props: {
               <dt>Ziyaretçi oyları</dt>
               <dd>
                 {formatNumber(question.like_count)} beğendi · {formatNumber(question.dislike_count)} beğenmedi
+              </dd>
+            </>
+          ) : null}
+          {props.comments.total > 0 ? (
+            <>
+              <dt>Yorumlar</dt>
+              <dd>
+                <a href={`/yonetim/yorumlar?durum=hepsi&soru=${question.id}`}>
+                  {formatNumber(props.comments.total)} yorum
+                  {props.comments.pending > 0 ? `, ${formatNumber(props.comments.pending)} onay bekliyor` : ""}
+                </a>
               </dd>
             </>
           ) : null}
@@ -392,6 +410,10 @@ export function QuestionEditView(props: {
             {errors.answer_images ? <p class="field__error">{errors.answer_images}</p> : null}
           </div>
 
+          {closed ? null : (
+            <MediaField csrf={props.csrf} questionId={question.id} video={props.video} audio={props.audio} />
+          )}
+
           <div class="form-grid">
             <SelectField
               name="video_id"
@@ -480,7 +502,7 @@ export function QuestionEditView(props: {
                 type="submit"
                 name="islem"
                 value="spam"
-                data-confirm="Soru istenmeyen olarak işaretlensin ve fotoğrafları silinsin mi?"
+                data-confirm="Soru istenmeyen olarak işaretlensin; fotoğrafları, cevap dosyası ve yorumları silinsin mi?"
               >
                 İstenmeyen olarak işaretle
               </button>
@@ -493,13 +515,19 @@ export function QuestionEditView(props: {
               type="submit"
               name="islem"
               value="sil"
-              data-confirm="Soru, fotoğrafları ve cevabı kalıcı olarak silinsin mi? Bu işlem geri alınamaz."
+              data-confirm="Soru, fotoğrafları, cevap dosyası (video ya da ses kaydı), cevabı ve yorumları kalıcı olarak silinsin mi? Bu işlem geri alınamaz."
             >
               Kalıcı olarak sil
             </button>
           </form>
         </div>
       </div>
+      {closed ? null : (
+        <>
+          <MediaDeleteForm csrf={props.csrf} next={`/yonetim/sorular/${question.id}`} />
+          <script type="module" src={ASSETS.videoJs} />
+        </>
+      )}
     </div>
   );
 }

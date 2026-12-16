@@ -5,6 +5,7 @@ import type { Child } from "hono/jsx";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import type { AdminContext } from "../../lib/admin-auth.ts";
 import { base64UrlDecode, base64UrlEncode, hmacBase64Url, timingSafeEqual } from "../../lib/crypto.ts";
+import { readFormBody } from "../../lib/forms.ts";
 import { HttpError } from "../../lib/http.ts";
 import { loadSettings } from "../../lib/settings.ts";
 import { cleanInput } from "../../shared/text.ts";
@@ -67,6 +68,7 @@ export async function adminChrome(c: AdminCtx): Promise<AdminChrome> {
     db
       .prepare(
         `SELECT (SELECT COUNT(*) FROM questions WHERE status = 'pending') AS pendingQuestions,
+                (SELECT COUNT(*) FROM question_comments WHERE status = 'pending') AS pendingComments,
                 (SELECT COUNT(*) FROM contact_messages WHERE status = 'new') AS newMessages,
                 (SELECT COUNT(*) FROM email_outbox WHERE status = 'failed') AS failedEmails`,
       )
@@ -78,7 +80,7 @@ export async function adminChrome(c: AdminCtx): Promise<AdminChrome> {
     email: admin.email,
     csrf: admin.csrf,
     path: new URL(c.req.url).pathname.replace(/\/+$/, "") || "/yonetim",
-    counts: counts ?? { pendingQuestions: 0, newMessages: 0, failedEmails: 0 },
+    counts: counts ?? { pendingQuestions: 0, pendingComments: 0, newMessages: 0, failedEmails: 0 },
     siteName: settings.site.name,
   };
 }
@@ -98,13 +100,12 @@ export async function renderAdmin(
   );
 }
 
-/** Ara katmanda CSRF denetimi için okunan form gövdesi; Hono gövdeyi önbelleğe aldığı için yeniden okunabilir. */
-export async function adminForm(c: AdminCtx): Promise<FormData> {
-  try {
-    return await c.req.formData();
-  } catch {
-    throw new HttpError(400, "Form verisi okunamadı.");
-  }
+/**
+ * Panel formunun gövdesi: en çok ADMIN_BODY_LIMIT, Content-Length gelmese de. Ara katman güvenlik belirteci için, rota
+ * alanlar için okur; aynı istekte ikinci çağrı ilk sonucu döner.
+ */
+export function adminForm(c: AdminCtx): Promise<FormData> {
+  return readFormBody(c.req.raw, ADMIN_BODY_LIMIT, "Yüklenen dosyalar çok büyük.");
 }
 
 export function text(form: FormData, name: string): string {

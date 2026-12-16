@@ -305,8 +305,54 @@ p {
   aspect-ratio: 737 / 170;
 }
 
+/* Logonun solundaki animasyon (Ayarlar → Görünüm): kare bir kutuda durur. Masaüstünde yer daralınca yalnız o küçülür;
+   logo ve menü küçülmez, kaymaz. Kutunun genişliği içeriğinden değil yerden gelir (contain), çok küçük kalacağı
+   masaüstü genişliklerinde gizlenir. Telefonda ve tablette üst bölüm üç sütundur (aşağıda, 960 piksel ve altı).
+   Ölçümleri test/e2e/maskot.spec.ts denetler. */
+.brand {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 14px;
+}
+
+.brand .logo {
+  flex-shrink: 0;
+}
+
+.mascot {
+  --mascot-size: 88px;
+  display: block;
+  flex: 0 1 var(--mascot-size);
+  min-width: 0;
+  height: var(--mascot-size);
+  contain: inline-size;
+}
+
+.mascot__img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+/* Animasyonun rahat sığmadığı dar masaüstünde gizlenir: menü altı bağlantıyla en geniştir, logo ile menü arası yazı
+   logosunda 1200, daha geniş olan imzada 1250 pikselden önce 40 pikselin altına iner. */
+@media (min-width: 961px) and (max-width: 1199px) {
+  .mascot {
+    display: none;
+  }
+}
+
+@media (min-width: 961px) and (max-width: 1249px) {
+  .brand--signature .mascot {
+    display: none;
+  }
+}
+
 .site-nav {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   gap: clamp(18px, 2.4vw, 34px);
 }
@@ -398,8 +444,15 @@ p {
   display: none;
 }
 
+/* Telefonda ve tablette üst bölüm üç sütundur: solda animasyon, ortada logo, sağda menü düğmesi. Yan sütunlar eşit
+   genişlikte olduğu için logo, animasyon kapalıyken de ekranın tam ortasında durur. Yan sütunda en az 60 piksel kalır
+   (52 piksellik menü düğmesi ve logoyla arasında 8 piksel). Buna yer kalmayan en dar telefonlarda (yaklaşık 345
+   pikselin altı) logo aynı oranla küçülür: yazı logosunun ölçüleri bu yüzden em ile yazılır, genişliği 11,5em'dir. */
 @media (max-width: 960px) {
   .site-header__inner {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    gap: 0;
     min-height: 92px;
   }
 
@@ -407,17 +460,39 @@ p {
     display: none;
   }
 
-  .mobile-nav {
-    display: block;
+  .brand {
+    display: contents;
+  }
+
+  .mascot {
+    --mascot-size: clamp(44px, 16vw - 8px, 56px);
+    grid-column: 1;
+    justify-self: start;
+    width: var(--mascot-size);
+  }
+
+  .brand .logo {
+    grid-column: 2;
+    font-size: min(1rem, (100vw - 2 * var(--gutter) - 120px) / 11.5);
   }
 
   .logo__arc {
-    width: 184px;
-    height: 26px;
+    width: 11.5em;
+    height: 1.625em;
+  }
+
+  .logo__name {
+    font-size: clamp(2em, 1.6em + 1.4vw, 2.6em);
   }
 
   .logo__signature {
-    width: clamp(180px, 30vw + 80px, 250px);
+    width: min(clamp(180px, 30vw + 80px, 250px), 100vw - 2 * var(--gutter) - 120px);
+  }
+
+  .mobile-nav {
+    display: block;
+    grid-column: 3;
+    justify-self: end;
   }
 }
 
@@ -474,12 +549,6 @@ p {
 
 .mobile-nav__list a[aria-current="page"] {
   color: var(--accent);
-}
-
-.mobile-nav__social {
-  display: flex;
-  gap: 10px;
-  margin-top: 20px;
 }
 
 /* ---------- Düğmeler ve bağlantılar ---------- */
@@ -1360,13 +1429,20 @@ p {
 .qa-card__footer {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-end;
   justify-content: space-between;
   gap: 8px;
   margin-top: auto;
   padding-top: 6px;
   color: var(--muted);
   font-size: 0.9rem;
+}
+
+/* Kartın alt satırları: üstte soru (soran, gün), altta cevap (cevaplayan, gün, cevabın türü). */
+.qa-card__meta {
+  display: grid;
+  gap: 2px;
+  margin: 0;
 }
 
 /* ---------- Soru oyları (beğen / beğenme) ---------- */
@@ -1576,12 +1652,231 @@ p {
   font-weight: 700;
 }
 
+/* Hocanın panelden yüklediği video: tarayıcının oynatıcısı, YouTube oynatıcısıyla aynı çerçevede. Dikey video
+   ekranı taşmasın diye yükseklik sınırlı; görüntü çerçeveye sığar. */
+.qa-video__file {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 80vh;
+  border-radius: var(--radius);
+  background: var(--ink-deep);
+}
+
+/* Hocanın ses kaydı: tarayıcının oynatıcısı, cevabın genişliğinde. */
+.qa-audio__file {
+  display: block;
+  width: 100%;
+}
+
 .question-head {
   margin-bottom: 20px;
 }
 
 .question-cta {
   margin-top: clamp(40px, 6vw, 64px);
+}
+
+/* ---------- Yorumlar (cevabın altında) ---------- */
+
+.comments {
+  margin-top: clamp(40px, 6vw, 56px);
+  padding-top: 28px;
+  border-top: 2px solid var(--line);
+}
+
+.comments__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+  margin-bottom: 14px;
+}
+
+.comments__head h2 {
+  font-size: clamp(1.35rem, 1.15rem + 0.8vw, 1.7rem);
+}
+
+.comments__count {
+  color: var(--muted);
+}
+
+.comments__intro {
+  margin: 0 0 22px;
+  color: var(--muted);
+  font-size: 1rem;
+}
+
+.comments .notice {
+  margin-bottom: 22px;
+}
+
+.comments__empty {
+  margin: 0;
+  padding: 20px 24px;
+  border-radius: var(--radius);
+  background: var(--paper);
+  color: var(--muted);
+  font-size: 1rem;
+}
+
+.comments__list,
+.comment__replies {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.comment__body {
+  padding: 20px 24px;
+  border-radius: var(--radius);
+  background: var(--paper);
+}
+
+/* Takip sayfasında kişinin kendi yorumu. */
+.comment--own > .comment__body {
+  box-shadow: inset 0 0 0 2px var(--ink);
+}
+
+.comment__who {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.comment__who strong {
+  display: block;
+  font-size: 0.98rem;
+  line-height: 1.3;
+}
+
+.comment__who span {
+  font-size: 0.85rem;
+  opacity: 0.8;
+}
+
+.avatar--small {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  font-size: 0.95rem;
+}
+
+.comment__text {
+  font-size: 1.02rem;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.comment__text p:last-child {
+  margin-bottom: 0;
+}
+
+.comment__image {
+  display: block;
+  width: min(100%, 280px);
+  margin-top: 14px;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+}
+
+.comment__image img {
+  width: 100%;
+  height: auto;
+  max-height: 360px;
+  object-fit: cover;
+}
+
+/* Hocanın cevabı: sorunun cevabı gibi koyu zeminde. */
+.comment-reply {
+  margin-top: 16px;
+  padding: 16px 20px;
+  border-radius: var(--radius-sm);
+  background: var(--ink);
+  color: var(--bg);
+}
+
+.comment-reply a {
+  color: var(--bg);
+}
+
+.comment-reply a:hover {
+  color: var(--highlight);
+}
+
+.comment-reply :focus-visible {
+  outline-color: var(--highlight);
+}
+
+.comment-reply .prose li::marker {
+  color: var(--highlight);
+}
+
+.comment-reply .prose code {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.comment-reply__media {
+  margin-top: 16px;
+}
+
+.comment__actions {
+  margin: 14px 0 0;
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+/* Bir yoruma yazılan cevaplar: yorumun altında, içeride. */
+.comment__replies {
+  gap: 12px;
+  margin: 12px 0 0 clamp(14px, 3vw, 32px);
+  padding-left: clamp(12px, 2.4vw, 20px);
+  border-left: 2px solid var(--line);
+}
+
+/* Yorum formunun üstünde: yorum yazılan soru ve cevap yazılan yorum. */
+.comment-target {
+  margin-bottom: 28px;
+  padding: 18px 22px;
+  border-radius: var(--radius);
+  background: var(--paper);
+}
+
+/* Takip sayfasında durum kutusundan sonra: iki kutu yapışmaz (soru takibindeki .track-thread aralığı). */
+.notice + .comment-target {
+  margin-top: 28px;
+}
+
+.comment-target__label {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.comment-target__quote {
+  margin: 0 0 12px;
+  padding-left: 14px;
+  border-left: 3px solid var(--line);
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.comment-target__quote p {
+  margin: 0;
+}
+
+.comment-target__question {
+  margin: 0;
+  font-weight: 700;
+  overflow-wrap: anywhere;
 }
 
 /* ---------- Arama ---------- */
@@ -2065,6 +2360,15 @@ p {
   font-size: 0.9rem;
 }
 
+.my-comments {
+  margin-top: 40px;
+}
+
+.my-comments__title {
+  margin-bottom: 16px;
+  font-size: clamp(1.35rem, 1.15rem + 0.8vw, 1.7rem);
+}
+
 /* ---------- Kitap ayrıntısı ---------- */
 
 .book-layout {
@@ -2144,6 +2448,7 @@ p {
 }
 
 /* ---------- Satın alma penceresi (kitap kartı; birden fazla mağaza varsa) ---------- */
+/* Deneme sınavını bitirirken açılan onay penceresi de bu sınıfları kullanır (.buy-dialog.quiz-dialog). */
 
 .buy-dialog {
   width: min(440px, calc(100% - 32px));
@@ -4929,6 +5234,298 @@ p {
   display: none;
 }
 
+/* ---------- Kendini Dene: deneme sınavı (src/views/public/quiz-exam.tsx, src/client/quiz-exam.ts) ---------- */
+
+/* Betiğin gizlediği parçalar: kendi display değerleri hidden'ı ezmesin. */
+.quiz-exam [hidden] {
+  display: none;
+}
+
+.quiz-exam {
+  display: grid;
+  gap: 24px;
+}
+
+/* Betik açık ama henüz yüklenmedi: sorular görünmez (sayfa uzun liste olarak görünüp sonra toplanmasın). Betik
+   yüklenemezse "Sınava başla" bağlantısı formu hedef alır (#sinav) ve sorular açılır. */
+@media (scripting: enabled) {
+  .quiz-exam:not(.quiz-exam--ready):not(.quiz-exam--done) .quiz-exam__form:not(:target) {
+    display: none;
+  }
+}
+
+/* Sınavın girişi: soru sayısı ve süre, yanlış cevap kuralı, kısa bilgi ve "Sınava başla". */
+.quiz-start {
+  justify-items: start;
+}
+
+.quiz-start__facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-family: var(--font-display);
+  font-size: clamp(1.6rem, 1.3rem + 1.2vw, 2.1rem);
+  font-weight: 600;
+  line-height: 1.15;
+}
+
+.quiz-start__facts li + li::before {
+  content: "·";
+  margin-right: 16px;
+  color: var(--muted);
+}
+
+.quiz-start__rule {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 800;
+}
+
+.quiz-start__text {
+  margin: 0;
+  max-width: 60ch;
+  color: var(--muted);
+}
+
+/* Sonuç henüz açılmadı: "Cevapların kaydedildi", sonucun açılacağı zaman ve sonuç bağlantısı. */
+.quiz-pending__text {
+  margin: 0;
+  max-width: 60ch;
+}
+
+.quiz-pending__when {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+}
+
+.quiz-pending__label {
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.quiz-pending__when strong {
+  font-family: var(--font-display);
+  font-size: clamp(1.35rem, 1.15rem + 0.8vw, 1.75rem);
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.quiz-pending__link {
+  margin: 0;
+}
+
+/* Kalan süre: sınav sürerken sorunun üstünde bir şerittir; sayfa aşağı kaydırılınca ekranın üstüne yapışır. Şerit
+   sütun genişliğindedir ve çevresi sayfanın zemin rengiyle örtülür (box-shadow): altından geçen soru yarım görünmez,
+   başlığın altından geçer gibi kaybolur. */
+.quiz-timer {
+  position: sticky;
+  top: 12px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+  padding: 10px 20px;
+  border-radius: var(--radius-sm);
+  background: var(--ink);
+  color: var(--bg);
+  font-weight: 800;
+  line-height: 1.2;
+  box-shadow: 0 0 0 12px var(--bg);
+}
+
+/* Sayfa bir soruya kaydırılırken (odak, soru değişimi) soru şeridin altında kalmasın. */
+html:has(.quiz-exam--running .quiz-timer:not([hidden])) {
+  scroll-padding-top: 84px;
+}
+
+.quiz-timer__label {
+  font-size: 0.8rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.quiz-timer__clock {
+  font-size: 1.2rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Son dakika. */
+.quiz-timer--low {
+  background: var(--danger);
+  color: #fff;
+}
+
+.quiz-exam__form {
+  display: grid;
+  gap: 24px;
+}
+
+/* Sınav sürerken bir anda tek soru görünür. */
+.quiz-exam--running .quiz__item:not(.quiz__item--current) {
+  display: none;
+}
+
+/* Sınav bitince sorular sonuçlarıyla alt alta durur; cevap alanları ve gezinme gizlenir. */
+.quiz-exam--done .quiz-card__fieldset,
+.quiz-exam--done .quiz-card__field,
+.quiz-exam--done .quiz-card__clear-row,
+.quiz-exam--done .quiz-card__nav,
+.quiz-exam--done .quiz-exam__foot {
+  display: none;
+}
+
+.quiz-exam__review {
+  margin-top: 8px;
+  font-size: 1.3rem;
+}
+
+/* Süre dolunca şıklar kilitlenir. */
+.quiz-option:has(.quiz-option__input:disabled) {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+/* Cevabı sil: seçilen şıkkı kaldırır, soru boş kalır. */
+.quiz-card__clear-row {
+  display: flex;
+  margin-top: -8px;
+}
+
+.quiz-card__clear {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+
+.quiz-card__clear:hover {
+  color: var(--accent);
+}
+
+/* Soru numaraları (cevaplananlar dolu, gösterilen soru halkalı) ve "Sınavı bitir". */
+.quiz-exam__foot {
+  display: grid;
+  gap: 18px;
+}
+
+.quiz-exam__map {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.quiz-exam__mark {
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  background: var(--paper);
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.quiz-exam__mark--answered,
+.quiz-exam__mark--answered:hover {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--bg);
+}
+
+.quiz-exam__mark[aria-current="step"] {
+  box-shadow:
+    0 0 0 3px var(--bg),
+    0 0 0 6px var(--accent);
+}
+
+.quiz-exam__error {
+  margin: 0;
+}
+
+/* Sonuç: doğru, yanlış, boş, (varsa) değerlendirilmeyen ve net. Sayı üstte, etiketi altta. */
+.quiz-summary__note {
+  margin: 0;
+  font-weight: 700;
+}
+
+.quiz-score {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+
+.quiz-score__item {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+  gap: 2px;
+  padding: 12px 16px;
+  border-radius: var(--radius-sm);
+  background: rgb(var(--ink-rgb) / 0.05);
+}
+
+.quiz-score__item dt {
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+
+.quiz-score__item dd {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.8rem, 1.4rem + 1.6vw, 2.4rem);
+  font-weight: 600;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.quiz-score__item--correct dd {
+  color: var(--success);
+}
+
+.quiz-score__item--wrong dd {
+  color: var(--danger);
+}
+
+.quiz-score__item--net {
+  background: var(--highlight-soft);
+}
+
+/* Sınavı bitirirken açılan pencere (kutusu satın alma penceresinin kutusudur). */
+.quiz-dialog__title {
+  margin: 0 0 14px;
+  font-size: 1.35rem;
+  line-height: 1.15;
+}
+
+.quiz-dialog__text {
+  margin: 0 0 10px;
+}
+
+.quiz-dialog .button-row {
+  margin-top: 22px;
+}
+
 /* ---------- Küçük ekranlar ---------- */
 
 @media (max-width: 960px) {
@@ -4985,6 +5582,14 @@ p {
 
   .my-questions li {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .comment__body {
+    padding: 16px 18px;
+  }
+
+  .comment-reply {
+    padding: 14px 16px;
   }
 
   .facts {

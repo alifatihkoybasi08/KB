@@ -27,6 +27,22 @@ run(["scripts/setup-local.mjs"]);
 run([...WRANGLER, "d1", "migrations", "apply", "DB", "--local", "--persist-to", PERSIST]);
 run(["scripts/seed.mjs", "--persist-to", PERSIST, "--offline"]);
 
+// Bütün testler 127.0.0.1'den gelir ve cevap dosyası testleri her biri kendi sorusunu sorar (bir soruya bir dosya).
+// Varsayılan "aynı bağlantıdan günde 10 soru" sınırı yalnız bu sunucuda yükseltilir; kayıtlı ayar varsayılanın
+// üzerine alan alan yazılır, diğer soru ayarları varsayılanda kalır. Cihaz sınırı (günde 3) değişmez: her test kendi
+// tarayıcı bağlamıyla, yani yeni bir cihaz çereziyle gelir.
+run([
+  ...WRANGLER,
+  "d1",
+  "execute",
+  "DB",
+  "--local",
+  "--persist-to",
+  PERSIST,
+  "--command",
+  `INSERT INTO settings (key, value) VALUES ('questions', '{"perIpPerDay":500}')`,
+]);
+
 // SITE_URL bu sunucunun adresi olmalı: takip bağlantıları ve e-posta içindeki adresler ondan üretilir.
 const server = spawn(
   process.execPath,

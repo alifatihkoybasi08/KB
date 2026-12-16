@@ -125,7 +125,7 @@ describe("ana sayfadaki kitaplar", () => {
 });
 
 describe("üst menü ve alt bilgi", () => {
-  it("sosyal medya simgeleri üst menüde yok; alt bilgide ve telefondaki menüde platformun simgesiyle görünür", async () => {
+  it("sosyal medya simgeleri üst menüde ve telefondaki menüde yok; alt bilgide platformun simgesiyle görünür", async () => {
     await insertSocial("youtube", "YouTube kanalım", "https://www.youtube.com/@benimhocam");
     await insertSocial("instagram", "Instagram", "https://www.instagram.com/kadirbasar");
     const html = await page("/");
@@ -133,8 +133,10 @@ describe("üst menü ve alt bilgi", () => {
     expect(nav).not.toContain("social-link");
     expect(nav).not.toContain("youtube.com");
     const mobile = part(html, '<nav class="mobile-nav__panel"', "</nav>");
-    expect(mobile).toContain("https://www.youtube.com/@benimhocam");
-    expect(mobile).toContain("https://www.instagram.com/kadirbasar");
+    expect(mobile).toContain('href="/soru-sor"');
+    expect(mobile).not.toContain("social-link");
+    expect(mobile).not.toContain("youtube.com");
+    expect(mobile).not.toContain("instagram.com");
     const footer = part(html, '<footer class="site-footer">', "</footer>");
     expect(footer).toContain(`<use href="${ASSETS.icons}#youtube">`);
     expect(footer).toContain(`<use href="${ASSETS.icons}#instagram">`);

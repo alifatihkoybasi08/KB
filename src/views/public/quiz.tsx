@@ -1,4 +1,5 @@
-// Kendini Dene sayfaları: kategoriler, bir kategorinin soruları ve betik kapalıyken cevabın sonucu.
+// Kendini Dene sayfaları: kategoriler, bir kategorinin soruları ve betik kapalıyken cevabın sonucu. Deneme sınavının
+// sayfaları src/views/public/quiz-exam.tsx dosyasındadır; soru kartının parçalarını ve sonucu buradan alır.
 //
 // Kategori sayfası herkese aynıdır ve önbelleğe alınır: bütün sorular sırayla listelenir, her sorunun kendi formu
 // vardır. Betik (src/client/quiz.ts) açıksa sorular tek tek gösterilir, cevap sayfa yenilenmeden gönderilir ve sonuç
@@ -16,6 +17,7 @@ import {
   QUIZ_LIMITS,
   QUIZ_PATH,
   type QuizResult,
+  type QuizVerdictTone,
   questionAnchor,
   quizClientTexts,
   quizPath,
@@ -28,7 +30,7 @@ import { type Crumb, EmptyState, Markdown, PageHead, Prose } from "./components.
 
 export type QuizTexts = Settings["quiz"];
 
-function crumbs(texts: QuizTexts, category?: QuizCategory): Crumb[] {
+export function quizCrumbs(texts: QuizTexts, category?: QuizCategory): Crumb[] {
   return category
     ? [{ href: "/", label: "Ana sayfa" }, { href: QUIZ_PATH, label: texts.title }, { label: category.name }]
     : [{ href: "/", label: "Ana sayfa" }, { label: texts.title }];
@@ -41,7 +43,7 @@ export function QuizIndexPage(props: { texts: QuizTexts; categories: QuizCategor
   const { texts, categories } = props;
   return (
     <>
-      <PageHead title={texts.title} breadcrumb={crumbs(texts)}>
+      <PageHead title={texts.title} breadcrumb={quizCrumbs(texts)}>
         {texts.introMd ? <Markdown source={texts.introMd} class="quiz-intro" /> : null}
       </PageHead>
       <section class="section">
@@ -62,6 +64,7 @@ export function QuizIndexPage(props: { texts: QuizTexts; categories: QuizCategor
                   class="quiz-category"
                   data-quiz-category={category.slug}
                   data-quiz-count={String(category.question_count)}
+                  data-quiz-mode={category.mode}
                 >
                   <h2 class="quiz-category__title">
                     <a href={quizPath(category.slug)}>{category.name}</a>
@@ -70,6 +73,9 @@ export function QuizIndexPage(props: { texts: QuizTexts; categories: QuizCategor
                   <div class="quiz-category__foot">
                     <span class="quiz-category__count">
                       {formatNumber(category.question_count)} {texts.questionCountLabel}
+                      {category.mode === "exam" && category.time_limit_minutes
+                        ? ` · ${formatNumber(category.time_limit_minutes)} ${texts.minutesLabel}`
+                        : null}
                     </span>
                     <a class="button button--small" href={quizPath(category.slug)} data-quiz-category-start>
                       {texts.startLabel}
@@ -88,13 +94,13 @@ export function QuizIndexPage(props: { texts: QuizTexts; categories: QuizCategor
 // ---------------------------------------------------------------------------------------------------
 // Soru kartı
 
-function QuizPrompt(props: { question: QuizQuestion; category: QuizCategory }) {
+export function QuizPrompt(props: { question: QuizQuestion; category: QuizCategory }) {
   if (props.question.prompt.trim()) return <Markdown source={props.question.prompt} class="quiz-card__prompt" />;
   const fallback = props.category.default_prompt.trim();
   return fallback ? <p class="quiz-card__prompt">{fallback}</p> : null;
 }
 
-function QuizFigure(props: { config: AppConfig; question: QuizQuestion; eager: boolean }) {
+export function QuizFigure(props: { config: AppConfig; question: QuizQuestion; eager: boolean }) {
   const src = mediaUrl(props.config, props.question.image_key);
   if (!src) return null;
   const { question } = props;
@@ -116,9 +122,70 @@ function QuizFigure(props: { config: AppConfig; question: QuizQuestion; eager: b
   );
 }
 
+/**
+ * Sorunun cevap alanı: şıklı soruda şıklar (radyo düğmeleri), yazarak cevaplanan soruda metin kutusu. Alıştırmada
+ * alan adları secim ve cevaptır, cevap zorunludur; deneme sınavında soru başına ayrı addır ve soru boş bırakılabilir.
+ */
+export function QuizAnswerField(props: {
+  texts: QuizTexts;
+  question: QuizQuestion;
+  label: string;
+  name: string;
+  required: boolean;
+}) {
+  const { texts, question } = props;
+  if (question.kind === "choice") {
+    return (
+      <fieldset class="quiz-card__fieldset" data-quiz-field>
+        <legend class="visually-hidden">{props.label}</legend>
+        <ol class="quiz-options">
+          {question.options.map((option, index) => (
+            <li>
+              <label class="quiz-option">
+                <input
+                  class="quiz-option__input"
+                  type="radio"
+                  name={props.name}
+                  value={QUIZ_LETTERS[index]}
+                  required={props.required}
+                />
+                <span class="quiz-option__letter" aria-hidden="true">
+                  {QUIZ_LETTERS[index]}
+                </span>
+                <span class="quiz-option__text">{option}</span>
+              </label>
+            </li>
+          ))}
+        </ol>
+      </fieldset>
+    );
+  }
+  const id = `${questionAnchor(question.id)}-cevap`;
+  return (
+    <div class="quiz-card__field" data-quiz-field>
+      <label class="visually-hidden" for={id}>
+        {props.label}
+      </label>
+      {/* Yazım sorusunda tarayıcının yazım denetimi ve otomatik düzeltmesi cevabı ele verir: kapalıdır. */}
+      <input
+        class="input quiz-card__input"
+        id={id}
+        name={props.name}
+        type="text"
+        required={props.required}
+        maxlength={QUIZ_LIMITS.textAnswerMax}
+        autocomplete="off"
+        autocapitalize="off"
+        autocorrect="off"
+        spellcheck={false}
+        placeholder={texts.textPlaceholder}
+      />
+    </div>
+  );
+}
+
 function QuizForm(props: { texts: QuizTexts; category: QuizCategory; question: QuizQuestion; label: string }) {
   const { texts, question } = props;
-  const anchor = questionAnchor(question.id);
   return (
     <form
       class="quiz-card__form"
@@ -126,44 +193,13 @@ function QuizForm(props: { texts: QuizTexts; category: QuizCategory; question: Q
       action={`${quizPath(props.category.slug)}/${question.id}/cevap`}
       data-quiz-form
     >
-      {question.kind === "choice" ? (
-        <fieldset class="quiz-card__fieldset">
-          <legend class="visually-hidden">{props.label}</legend>
-          <ol class="quiz-options">
-            {question.options.map((option, index) => (
-              <li>
-                <label class="quiz-option">
-                  <input class="quiz-option__input" type="radio" name="secim" value={QUIZ_LETTERS[index]} required />
-                  <span class="quiz-option__letter" aria-hidden="true">
-                    {QUIZ_LETTERS[index]}
-                  </span>
-                  <span class="quiz-option__text">{option}</span>
-                </label>
-              </li>
-            ))}
-          </ol>
-        </fieldset>
-      ) : (
-        <div class="quiz-card__field">
-          <label class="visually-hidden" for={`${anchor}-cevap`}>
-            {props.label}
-          </label>
-          {/* Yazım sorusunda tarayıcının yazım denetimi ve otomatik düzeltmesi cevabı ele verir: kapalıdır. */}
-          <input
-            class="input quiz-card__input"
-            id={`${anchor}-cevap`}
-            name="cevap"
-            type="text"
-            required
-            maxlength={QUIZ_LIMITS.textAnswerMax}
-            autocomplete="off"
-            autocapitalize="off"
-            autocorrect="off"
-            spellcheck={false}
-            placeholder={texts.textPlaceholder}
-          />
-        </div>
-      )}
+      <QuizAnswerField
+        texts={texts}
+        question={question}
+        label={props.label}
+        name={question.kind === "choice" ? "secim" : "cevap"}
+        required
+      />
       <p class="field__error quiz-card__error" role="alert" data-quiz-error hidden />
       <div class="quiz-card__actions">
         <button class="button" type="submit">
@@ -174,18 +210,22 @@ function QuizForm(props: { texts: QuizTexts; category: QuizCategory; question: Q
   );
 }
 
-/** Cevabın sonucu. Betik aynı yapıyı tarayıcıda kurar (src/client/quiz.ts, renderResult). */
+/** Cevabın sonucu. Betik aynı yapıyı tarayıcıda kurar (src/client/quiz-dom.ts, renderResult). */
 export function QuizResultView(props: {
   texts: QuizTexts;
   question: QuizQuestion;
   result: QuizResult;
   /** Yazarak cevaplanan soruda ziyaretçinin yazdığı. */
-  submittedText?: string;
+  submittedText?: string | undefined;
+  /** Sonucun ilk satırı (deneme sınavında boş bırakılan soruda "Cevaplanmadı"); yoksa quizVerdict. */
+  verdict?: { tone: QuizVerdictTone; text: string };
+  /** "İstatistiğe ilk cevabın sayıldı" notu gösterilmesin (deneme sınavında her soruda tekrarlanırdı). */
+  hideRepeat?: boolean;
 }) {
   const { texts, question, result } = props;
   const stats = result.stats;
   const shares = stats ? sharePercents(stats.counts) : [];
-  const verdict = quizVerdict(texts, result);
+  const verdict = props.verdict ?? quizVerdict(texts, result);
   return (
     <div class="quiz-card__result">
       <p class={`quiz-verdict quiz-verdict--${verdict.tone}`}>
@@ -239,7 +279,7 @@ export function QuizResultView(props: {
             );
           })}
         </ol>
-      ) : (
+      ) : props.submittedText || result.answerText ? (
         <dl class="quiz-text-result">
           {props.submittedText ? (
             <div>
@@ -254,9 +294,9 @@ export function QuizResultView(props: {
             </div>
           ) : null}
         </dl>
-      )}
+      ) : null}
       {stats ? <p class="quiz-total">{quizTotalLine(texts, stats)}</p> : null}
-      {result.repeat ? <p class="quiz-note">{texts.repeatText}</p> : null}
+      {result.repeat && !props.hideRepeat ? <p class="quiz-note">{texts.repeatText}</p> : null}
       {result.explanation ? (
         <div class="quiz-explanation">
           <h3 class="quiz-explanation__title">{texts.explanationTitle}</h3>
@@ -318,7 +358,7 @@ export function QuizCategoryPage(props: {
     <>
       <PageHead
         title={category.name}
-        breadcrumb={crumbs(texts, category)}
+        breadcrumb={quizCrumbs(texts, category)}
         lead={category.description || undefined}
         narrow
       />
@@ -395,7 +435,7 @@ export function QuizAnswerPage(props: {
   const { texts, category, next } = props;
   return (
     <>
-      <PageHead title={category.name} breadcrumb={crumbs(texts, category)} narrow />
+      <PageHead title={category.name} breadcrumb={quizCrumbs(texts, category)} narrow />
       <section class="section section--tight">
         <div class="container container--narrow">
           <QuizCard

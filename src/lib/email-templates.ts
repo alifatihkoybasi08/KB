@@ -90,6 +90,27 @@ export function newQuestionEmail(input: {
   };
 }
 
+/** Yeni yorum ya da bir yoruma cevap (yönetici onayı bekliyor). Metinler yalnız alıntıdır; tamamı panelde. */
+export function newCommentEmail(input: {
+  adminUrl: string;
+  question: string;
+  excerpt: string;
+  isReply: boolean;
+  hasImage: boolean;
+}): Rendered {
+  const what = input.isReply ? "Bir yoruma cevap yazıldı" : "Bir soruya yorum yazıldı";
+  const meta = [`Soru: “${input.question}”`, input.hasImage ? "1 fotoğraf" : ""].filter(Boolean).join(" · ");
+  return {
+    subject: input.isReply ? "Yeni cevap (onay bekliyor)" : "Yeni yorum (onay bekliyor)",
+    text: `${what}; onayınızı bekliyor.\n\n${meta}\n\n“${input.excerpt}”\n\nOnaylamak ya da cevaplamak için: ${input.adminUrl}\n`,
+    html: layout(
+      input.isReply ? "Yeni cevap" : "Yeni yorum",
+      [`${escapeHtml(what)}; onayınızı bekliyor.`, escapeHtml(meta), `<em>“${escapeHtml(input.excerpt)}”</em>`],
+      { label: "Yorumu aç", url: input.adminUrl },
+    ),
+  };
+}
+
 export function contactMessageEmail(input: {
   adminUrl: string;
   name: string;

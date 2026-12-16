@@ -561,6 +561,7 @@ export class ChatRoom extends DurableObject<Bindings> {
     const pending = config.mode === "approval";
     const queued = pending ? this.queueSize() : 0;
     if (queued >= LIMITS.chat.queueMax) return fail("queue");
+    if (pending && this.pendingCountOf(device) >= LIMITS.chat.pendingPerDevice) return fail("waiting");
 
     let message: ChatMessage;
     try {
@@ -1464,6 +1465,13 @@ export class ChatRoom extends DurableObject<Bindings> {
       )
       .toArray()
       .map(toMessage);
+  }
+
+  /** Bu cihazın onay kuyruğunda bekleyen mesajlarının sayısı (kuyruk en çok queueMax satırdır). */
+  private pendingCountOf(device: string): number {
+    return this.sql
+      .exec<{ count: number }>("SELECT COUNT(*) AS count FROM messages WHERE seq IS NULL AND device = ?", device)
+      .one().count;
   }
 
   private queueSize(): number {

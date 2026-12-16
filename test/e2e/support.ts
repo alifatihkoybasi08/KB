@@ -21,6 +21,24 @@ export async function expectNoHorizontalOverflow(page: Page): Promise<void> {
   expect(overflow).toBeLessThanOrEqual(0);
 }
 
+/**
+ * Parmakla yukarı doğru kaydırır (sayfa aşağı iner). Dokunma olayları tarayıcının giriş katmanına verilir; kaydırmayı
+ * gerçek telefondaki gibi tarayıcı kendisi yapar. Dokunmatik (mobil) projede kullanılır.
+ */
+export async function swipeUp(page: Page, x: number, y: number, distance: number): Promise<void> {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+  for (let step = 1; step <= 12; step++) {
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchMove",
+      touchPoints: [{ x, y: y - (distance * step) / 12 }],
+    });
+    await page.waitForTimeout(16);
+  }
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await cdp.detach();
+}
+
 /** Menüden bir bölüme gider (mobilde önce menü açılır). */
 export async function openFromMenu(page: Page, isMobile: boolean, label: string): Promise<void> {
   if (isMobile) await page.locator("summary.mobile-nav__toggle").click();
@@ -36,7 +54,13 @@ export async function waitForFormDelay(openedAt: number): Promise<void> {
   if (remaining > 0) await new Promise((resolve) => setTimeout(resolve, remaining));
 }
 
-/** Öğrenci gibi soru gönderir; takip bağlantısını döner. */
+/**
+ * Öğrenci gibi soru gönderir; takip bağlantısını döner.
+ *
+ * Bütün testler 127.0.0.1'den gelir. Varsayılan "aynı bağlantıdan günde 10 soru" sınırı testlerin toplamına yetmediği
+ * için test sunucusu bu sınırı 500'e çıkarır (scripts/e2e-server.mjs). Cihaz sınırı (günde 3) çereze bağlıdır; her
+ * test kendi tarayıcı bağlamıyla geldiği için ona takılmaz, ama bir bağlamdan 3'ten çok soru sorulamaz.
+ */
 export async function askQuestion(page: Page, text: string, options: { photo?: boolean } = {}): Promise<string> {
   await page.goto("/soru-sor");
   const openedAt = Date.now();

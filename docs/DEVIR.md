@@ -1,0 +1,277 @@
+# Devir notu
+
+Bu dosya, işi yarıda devralacak oturum içindir (13 Aralık 2026). Önce [CLAUDE.md](../CLAUDE.md) okunur: çalışma
+kuralları, denetimler, teslim (`main`), göç sırası ve canlıya alma oradadır. Her faz ayrı bir teslimdir; bir faz
+bitince aşağıdaki "Durum" satırı ve [KURULUM-KAYDI.md](KURULUM-KAYDI.md) güncellenir.
+
+## Bağlam
+
+- Depo sahibi 13 Aralık'ta ikinci bir güvenlik incelemesinin ara raporunu iletti (`05f5d29` üzerinde). Raporun beş
+  bulgusu `0d7280d` ile zaten düzeltilmişti: açık yönlendirme, TOTP deneme sınırı, soru fotoğrafının kenar önbelleği,
+  silinen gönderimin günlük sınırdan düşmesi, Content-Length'siz gövde.
+- Depo sahibi kalanların değerlendirilip fazlara ayrılmasını ve her fazın ayrı teslim edilmesini istedi. Deneme
+  sınavında sonucun zamanı için Claude'un önerisini onayladı ("Önerin mantıklı. Ekle.").
+- Depo herkese açık: güvenlik incelemelerinin ayrıntısı (bir zayıflığın nasıl kullanılacağı) depoya yazılmaz. Burada
+  yalnız yapılacak iş anlatılır.
+
+## Faz 1: Küçük sağlamlaştırmalar (göç yok)
+
+Durum: tamamlandı, 13 Aralık'ta canlıya alındı (`acd43d2`, kurulum kaydında "Faz 1").
+
+1. Tema önizlemesindeki "Önizlemeyi kapat" bağlantısı istek yolundan doğrudan değil `canonicalPath` ile kurulur
+   (`src/views/public/layout.tsx`); bağlantı her zaman sitenin kendi adresine gider.
+2. Sohbet takma adlarında harfler yalnız Latin alfabesinden olur (Türkçe ve vurgulu harfler dahil): ad sadeleştirilince
+   (`foldForSearch`) düz `a-z` kalmalı; başka alfabelerin benzer harfleriyle ayrılmış ad (hocanın adı, sitenin adı)
+   taklit edilemez (`src/shared/chat.ts`). Girdi zaten NFKC'den geçer. Soru ve yorum takma adları hocanın onayından
+   geçtiği için bu kurala bağlanmadı.
+3. Sohbetin onay kuyruğunda bir cihazın aynı anda bekleyen en çok 3 mesajı olur (`src/chat/room.ts`, `LIMITS.chat`).
+4. Hocaya giden "yeni soru" e-postası kuyrukta soruya bağlanır: soran kişi sorusunu silince henüz gönderilmemiş
+   e-posta da silinir (`src/lib/email.ts`, `src/services/questions.ts`; yorumdaki `comment_id` gibi).
+
+## Faz 2: Deneme sınavında sonucun zamanı (göç `0012`, onaylandı)
+
+Durum: tamamlandı, 13 Aralık'ta canlıya alındı (kurulum kaydında "Faz 2"). Kurallar [MIMARI.md](MIMARI.md) "Kendini
+Dene" bölümünde ("Sonucun zamanı"), hocanın anlatımı kılavuzda ("Sonucu belirlediğiniz zamanda açmak").
+
+Depo sahibinin sorunu: bir denemede biri sonuca gelip doğru cevapları öğrenmiş, başkası onlarla tam puan almış;
+"Doğru cevabı göster" açıkken boş bırakılan soruların cevabı da görünüyor. Depo sahibine söylenen ve onaylanan tasarım:
+
+- **Ayar** (yalnız deneme sınavı türündeki kategoriler; **Kendini Dene → Kategoriler**): "Sonuç ve cevaplar ne zaman
+  görünsün": "Sınav bitince" (bugünkü davranış, varsayılan) ya da "Belirlediğim zamanda" ve bir tarih-saat (Türkiye
+  saati). Hoca zamanı öne alabilir ya da "Sınav bitince"ye dönebilir.
+- **Zamandan önce:** gönderim kabul edilir ve istatistiğe sayılır. Yanıtta ve sayfada yalnız "Cevapların kaydedildi.
+  Sonuçlar <tarih saat>'te açılacak." yazar; puan, net, doğru/yanlış işaretleri, doğru cevaplar, açıklamalar ve
+  yüzdeler görünmez. Doğru cevap sunucudan hiç çıkmaz (bugünkü kural: sayfada doğru cevap yoktur).
+- **Sonucu görmek:** aynı tarayıcıda sınav sayfası yeniden açılınca (cevaplar zaten `localStorage`'da) zaman geçtiyse
+  cevaplar yeniden gönderilir ve sonuç gelir; bu ikinci gönderim istatistiğe sayılmaz. Başka cihaz için kişisel "sonuç
+  bağlantısı" verilir: sınav sayfasının adresi ve `#` sonrasında cevaplar (sunucuya, günlüklere ve önbelleğe girmez).
+- **Zamandan sonra** yapılan denemeler sonucu hemen görür ama istatistiğe sayılmaz (cevaplar artık biliniyor olabilir).
+- Sunucuda yeni kişisel veri tutulmaz; KVKK metni değişmez.
+- **Göç `0012`:** `quiz_categories.results_at` (tek sütun; boşsa bugünkü davranış). Panelde tek alan: **Sonuçların
+  açılacağı zaman** (boş = sınav bitince). Eski kod bu sütunu görmez. Göç canlıya koddan önce uygulanır. Ders notları
+  işinin göçü bir sonraki boş numaraya (`0013`) kayar.
+- **Testler:** saf işlevler (zaman denetimi), istekler (zamandan önce yanıtta puan ve doğru cevap yok, sonra var,
+  sonraki gönderim sayılmıyor), tarayıcı (masaüstü ve telefon: "kaydedildi" ekranı, aynı tarayıcıda sonradan sonuç,
+  sonuç bağlantısı). Görünüş değiştiği için numaralı ekran görüntüleri (`deviceScaleFactor: 2`).
+- **Belgeler:** kılavuzun Kendini Dene bölümü, MIMARI "Kendini Dene", kurulum kaydı; yazılar panelden düzenlenir
+  (**Sayfa metinleri → Kendini Dene**).
+
+## Faz 3: Kaynak tüketimi sınırları
+
+Durum: tamamlandı, 13 Aralık'ta canlıya alındı (göç `0013` koddan önce, 22.40; kurulum kaydında "Faz 3"). Ders
+notları işinin göçü bu yüzden `0014`'e kayar.
+
+1. **Oylar** (`src/services/votes.ts`). Bugün yalnız yeni oy sınırlı; değiştirmek ve geri almak sınırsız ve her biri
+   birkaç satır yazar.
+   - Göç `0013`: `vote_counts (scope, hash, day, actions)` (`scope` `device`, `ip` ya da `site`; site satırının özeti
+     boş metin; `day` UTC günü). Kendini Dene'deki `quiz_ip_counts` ve `quiz_day_counts` ile aynı düzen: denetim
+     birkaç satır okur, satırlar ertesi gün bakım göreviyle silinir.
+   - `castVote`: ilk sorgu soru, cihazın şimdiki oyu ve üç sayacı okur. Oy değişmiyorsa hiçbir şey yazılmaz ve
+     sayılmaz. Sayaçlardan biri sınırdaysa 429 (yazma yok). Yeni oyda bugünkü ağ sınırları (`question_votes`'tan
+     sayılan) olduğu gibi kalır. Oy değişince üç sayaç oyla aynı `batch` içinde bir artar.
+   - Sınırlar `LIMITS.votes`: cihaz başına günde 100, ağ başına günde 600, bütün sitede günde 3000 oy işlemi (bir oy
+     işlemi yaklaşık 10–15 satır yazar; 3000 işlem ücretsiz planın günlük 100.000 satırlık yazma hakkının yarısından
+     azdır).
+   - Oy değişince yalnız sorunun sayfası önbellekten silinir (betiksiz tarayıcı oydan sonra oraya döner); Soru-Cevap ve
+     ana sayfa artık silinmez. Gerekçe: önbellek veri merkezi başınadır, silmek zaten yalnız o merkezi tazeler; listedeki
+     sayılar en geç `PUBLIC_CACHE_SECONDS` (canlıda 2 dakika) sonra tazelenir; oy veren kendi oyunu ve güncel sayıları
+     tarayıcısındaki kayıttan görür (`src/client/site.ts`, oylar bölümü). Silmelerin sayısını oy sayaçları sınırlar.
+2. **Ziyaretçi fotoğrafları** (soru ve yorum). Hocanın video ve ses yüklemesi ziyaretçi fotoğrafları yüzünden
+   reddedilmemeli.
+   - Göç `0013`: `visitor_photo_bytes (period, bytes)`; `period` `all` (bütün ziyaretçi fotoğrafları) ya da UTC günü
+     (o gün yüklenenler). `question_images` (`kind = 'question'`) ve `comment_images` üzerindeki tetikleyiciler
+     (trigger) eklemede iki satırı artırır, silmede `all` satırını azaltır; bütün silme yolları (ziyaretçi, panel,
+     bakım, sorunun silinmesiyle zincirleme silme) kendiliğinden sayılır. Göç `all` satırını var olan fotoğraflardan
+     başlatır.
+   - Ayarlar → Soru alma: **Ziyaretçi fotoğraflarına ayrılan alan (MB)** (varsayılan 2000) ve **Bütün ziyaretçilerin
+     günde yükleyebileceği fotoğraf (MB)** (varsayılan 200); ikisi de soru ve yorum fotoğraflarını birlikte sayar
+     (`settings.questions.photoShareMb`, `photoDailyMb`). Aşılırsa gönderim fotoğraf alanında hatayla döner; ziyaretçi
+     fotoğrafı çıkarıp gönderebilir.
+   - Paneldeki depolama göstergesi (**Öğrenciler → Cevap dosyaları**) ziyaretçi fotoğraflarını (sınırın saydığı
+     toplam) ayrılan alanla birlikte gösterir ve alan dolarken uyarır; dökümün geri kalanı kovanın listesinden
+     (`storageUsage`, `src/lib/videos.ts`; `sorular/` ve `yorumlar/` önekleri).
+3. Testler: birim (sınır yardımcıları), entegrasyon (oy sayaçları ve 429, önbellek silinmemesi, fotoğraf payı ve
+   günlük sınır, tetikleyicilerin silmede azaltması, panel ayarları), tarayıcı (depo kutusunda her değer tek satır;
+   telefonda başlık ve değer alt alta). Belgeler: MIMARI (oylar, soru-cevap), kılavuz (Soru alma, Cevap dosyaları),
+   CLAUDE.md (Ders notları göçü `0014`), kurulum kaydı. Kişisel veri eklenmez (özetler en çok iki gün durur, KVKK
+   metnindeki 30 günün içinde).
+   Tarayıcı testlerinin ortak yardımcısı `openNewQuestion` artık dosya alanının betiğinin yüklenmesini bekler: ses
+   testi telefon projesinde ara sıra, betik yüklenmeden dosya seçtiği için kalıyordu.
+
+## Faz 4: İşletim (kod değil; çoğu depo sahibinin kararı)
+
+Durum: belgeler ve test tamamlandı, 13 Aralık'ta `main`'e gönderildi. 14 Aralık'ta depo sahibi dört kararı onayladı;
+hiçbiri uygulanmadı (aşağıda "Onaylanan kararlar"). Kalan kararlar gelmedikçe uygulanmaz.
+
+1. **Olay müdahalesi:** [OLAY-MUDAHALE.md](OLAY-MUDAHALE.md). Yönetici Google hesabı, GitHub hesabı, `HASH_SECRET`,
+   Cloudflare hesabı ele geçirilirse ve site kötüye kullanılırsa ne yapılır; KVKK'daki 72 saatlik ihlal bildirimi.
+   Kaynakla denetlenen bir düzeltme: `HASH_SECRET` değişse de öğrencilerin takip bağlantıları açılır (veritabanında
+   bağlantı anahtarının SHA-256 özeti durur); YAYINA-ALMA ve kurulum kaydındaki aksi yöndeki cümle düzeltildi.
+2. **Workers Logs:** canlıda açık (kurulum kaydında "Yayın: Workers Builds"). İstek günlüğü ziyaretçinin IP adresini,
+   tarayıcı bilgisini ve yaklaşık konumunu açık yazar; çerez, Access belirteci ve yöneticinin e-postası gizlenir.
+   Kayıtlar 9 Aralık'tan beri duruyordu. Karar aşağıda (6. madde).
+3. **Workers Builds'te npm 10.9.2:** `allowScripts` uygulanmıyor. Bugün etkisi yok (betikli paketler esbuild ve
+   workerd, ikisi de onaylı). Betikli yeni paket ya da sürüm gelirse `test/unit/supply-chain.test.ts` durur.
+
+Depo sahibinin kararları (Claude'un önerisiyle):
+
+1. **`HASH_SECRET`'in çevrimdışı kopyası** (bugün yok). Kopyasız kalmanın bedeli bilinir ve sınırlıdır
+   (OLAY-MUDAHALE bölüm 3); kopya tutulursa parola yöneticisinde tek bir yerde durmalı. Öneri: bugünkü gibi kopyasız.
+2. **Workers Builds'e test kapısı.** Derleme komutuna denetimler yazılırsa testten geçmeyen kod canlıya çıkmaz. npm 10
+   yüzünden `npm run check` çalışmaz; araçlar doğrudan çağrılır: `node scripts/build.mjs && ./node_modules/.bin/biome
+   check . && ./node_modules/.bin/tsc --noEmit && ./node_modules/.bin/tsc --noEmit -p src/client &&
+   ./node_modules/.bin/vitest run`. Her yayın 2–3 dakika uzar; ilk kez denenirken izlenmeli. Öneri: eklenmesi.
+3. **GitHub:** `main` için silme ve zorla gönderme kapalı kuralı (Settings → Rules → Rulesets; teslim yine doğrudan
+   `main`'e olur) ve hesapta iki adımlı doğrulama (tercihen geçiş anahtarı). Öneri: ikisi de.
+4. **Deponun gizliye alınması** (kapanış listesinde). Cloudflare'in GitHub uygulamasının erişimi sürmeli.
+5. **DMARC:** bugün `p=none` ve rapor adresi yok. Önce bir rapor adresiyle (`rua`) 2–4 hafta izlenir, sonra
+   `quarantine`. Rapor adresi depo sahibinin seçeceği bir posta kutusudur.
+6. **Workers Logs ve KVKK:** (a) günlükler açık kalır ve KVKK metnine "siteye yapılan isteklerin teknik kayıtları (IP
+   adresi, tarayıcı bilgisi, istenen sayfa) güvenlik ve hata takibi için Cloudflare'de birkaç gün tutulur" gibi bir
+   cümle eklenir (canlıda panelden: **Sayfa metinleri → KVKK aydınlatma metni**; hukukçuya da okutulur) ya da (b) istek
+   günlükleri kapatılır (`wrangler.jsonc` → `observability.logs.invocation_logs: false`), yalnız sitenin kendi hata
+   kayıtları kalır. Öneri: (a), olay müdahalesinde istek günlüğü gerekir.
+7. **Cloudflare'de hız sınırı kuralı** (ücretsiz planda bir kural): oy, takip durumu ve soru formu yolları için.
+   Sitenin kendi sınırları zaten var; kural kenarda, Worker'a gelmeden keser.
+8. **DNSSEC** DS kaydının Squarespace'e girilmesi (kurulum kaydında "DNSSEC") ve **CAA kaydı** (Cloudflare kendi
+   sertifika yetkililerini ekler).
+9. **Kapanış:** kurulum token'ının silinmesi (7 Ocak 2027'ye kadar geçerli), Cloudflare girişinin ve iki adımlı
+   doğrulamanın hocaya devri, kurtarma kodlarının kasada durması (kurulum kaydında "Kapanışta yapılacaklar").
+10. **KVKK metninin hukukçuya okutulması.**
+
+### Onaylanan kararlar (14 Aralık, uygulanmadı)
+
+Depo sahibinin cevapları: test kapısı "Evet, ekle"; günlükler "Açık kalsın, KVKK'ya ekle"; Cloudflare'de CAA kaydı ve
+DMARC izleme. Şartı: "Maliyet çıkmasın yeterli. Ve başka yerleri bozmasın." Hız sınırı kuralı (7. madde) seçilmedi,
+eklenmez. Claude'un sınırı dolduğu için dördü de uygulanmadı. Her birinden sonra kurulum kaydı güncellenir.
+
+1. **CAA kaydı** (8. madde; kod yok, ücretsiz). Yalnız sertifika verilmesini etkiler; posta ve MX kayıtlarına dokunmaz.
+   14 Aralık'ta `kadirbasar.com`'da CAA kaydı yok (dns.google). Cloudflare belgesi: Universal SSL açık bir alana
+   herhangi bir CAA kaydı eklenince Cloudflare kendi sertifika yetkililerinin kayıtlarını kendiliğinden ekler (panelde
+   görünmez, `dig` ile görünür). DNS API ile eklenecekler: `0 issue "letsencrypt.org"`, `0 issue "ssl.com"`,
+   `0 issue "sectigo.com"`, `0 issue "pki.goog; cansignhttpexchanges=yes"` ve aynılarının `issuewild` kayıtları.
+   Sonra Cloudflare'in eklediği kayıtlar dns.google ile görülür; SSL/TLS → Edge Certificates'ta sertifika "Active"
+   kalmalı. Geri alma: eklenen kayıtlar silinir.
+2. **DMARC izleme** (5. maddenin ilk adımı; ücretsiz). Bugün `_dmarc.kadirbasar.com`: `v=DMARC1; p=none`, rapor adresi
+   yok. Cloudflare'in DMARC Management'ı bütün planlarda ücretsiz (beta, yalnız ana alan adı); belgede yalnız panelden
+   açılıyor: Cloudflare → kadirbasar.com → Email → DMARC Management → Enable DMARC Management. Cloudflare var olan
+   kayda kendi rapor adresini (`rua`) ekler, MX kayıtlarına dokunmaz. Aynı menüdeki **Email Routing açılmaz** (posta
+   Google Workspace'te). Depo sahibi açar; sonra kaydın `p=none` kaldığı ve `rua` eklendiği dns.google ile denetlenir.
+   2–4 hafta raporlar izlenince `quarantine` kararı verilir.
+3. **Workers Builds'e test kapısı** (2. madde). Maliyet: ücretsiz planda ayda 3.000 derleme dakikası, derleme başına 20
+   dakika sınırı; aşım ücreti yalnız ücretli planlarda (Workers Paid'e geçilmez). Bugünkü derlemeler 1–2 dakika sürüyor.
+   Adımlar: (a) Temiz bir kopyada Workers Builds taklit edilir: Node 24.24.0 (nodejs.org), npm 10.9.2 ile
+   `npm clean-install`, `CI=true`. 2. maddedeki zincir `./node_modules/.bin/tsc --noEmit -p test/e2e` eklenerek
+   çalıştırılır, süresi ölçülür. Vitest'in bağları `vitest.config.ts`'te, `.dev.vars` gerekmez. Playwright kapıya
+   girmez; teslimden önce yerelde çalışmaya devam eder. (b) Tetikleyicinin ayarı API ile okunur (tetikleyici kurulum
+   kaydında), `build_command` zincire çevrilir. (c) Bir derleme başlatılıp günlüğü izlenir; ortamdan gelen bir sorun
+   çıkarsa `build_command` eski hâline (boş) döner. (d) Kurulum kaydı, YAYINA-ALMA bölüm 8 ve CLAUDE.md'deki "Build
+   command boş" cümlesi güncellenir.
+4. **Workers Logs KVKK'ya** (6. madde, a). Cloudflare belgesine göre günlükler en çok 7 gün tutulur. Cümle
+   `src/content/kvkk.ts`'teki varsayılan metne (Cloudflare paragrafı ya da saklama süreleri) yazılır: siteye yapılan
+   isteklerin teknik kayıtları (IP adresi, tarayıcı bilgisi, yaklaşık konum, istenen sayfa) güvenlik ve hata takibi
+   için Cloudflare'de en çok 7 gün tutulur; dayanak meşru menfaat. Canlı metin veritabanında durduğu için cümle canlıya
+   panelden kaydedilmiş gibi eklenir (kurulum kaydında "Yayından sonraki değişiklikler"deki yol). Kod değiştiği için
+   bütün denetimler (Playwright dahil) çalışır. Hukukçuya okutulacak metne de girer.
+
+## Test kampanyası (13 Aralık, ikinci hesap): değerlendirme ve Faz 5–8
+
+Kaynak: depo sahibinin ilettiği `BULGULAR.md`, `TEST-VAKALARI.md` ve `TEST-VAKALARI.csv` (748 vaka: 708 geçti, 36
+kaldı, 4 koşulmadı; 111'i canlıda). Dosyalar depoya konmadı (canlı veriden parçalar var, depo herkese açık); gerekince
+depo sahibinden istenir. Vakalar `b6436fe` üzerinde koşuldu; sonraki Faz 1–3 bu bulguları kapatmıyor (yalnız 12.
+bulgunun bir kısmını Faz 2 kapatır). Kalan 36 vakanın hepsi aşağıdaki bulgulara düşüyor (numaralar BULGULAR.md'deki).
+Claude 14 Aralık'ta kaynakta denetledi; hiçbiri uygulanmadı. Her faz ayrı teslim edilir; "karar" yazan maddeler depo
+sahibine sorulmadan uygulanmaz.
+
+Kesinlik:
+
+- **Kesin** (kaynakta doğrulandı; çoğu canlıda da görüldü): 1, 2, 3, 4, 6, 10, 11, 16, 17, 19.
+- **Büyük olasılıkla** (inceleyen yerelde ya da canlıda gördü; Claude kaynakta bakmadı): 5, 7, 8, 13, 14, 15, 18, 21.
+- **Ölçüm ve tahmin** (yerel ölçüm; Cloudflare'de farklı olabilir): 22–26.
+- **Bilinen ya da bilgi:** 9, 12, 20. 12: deneme sınavının süresi yalnız tarayıcıda denetlenir, çünkü sunucu sınavın
+  başladığı anı tutmuyor (Faz 2'de "sunucuda yeni veri tutulmaz"). Boş gönderimde doğru cevapların görünmesi, kategoriye
+  sonuç zamanı girilirse o zamana kadar önlenir (Faz 2).
+
+### Faz 5: Kesin hatalar (küçük, göç yok)
+
+1. **Uzun kelimeyle arama 500 veriyor (1).** D1'de LIKE deseni en çok 50 bayt; `likePattern` (`src/lib/db.ts`)
+   uzunluğu sınırlamıyor. Sitede (`src/data/public.ts` ~396), panel listelerinde (`src/admin/resources.ts` ~1154) ve
+   panelin yorum aramasında aynı. Kelime, kaçış karakterleriyle birlikte 50 baytı aşmayacak biçimde kısaltılır (Türkçe
+   harf 2 bayt). Test: 60 `a` ve 25 `ş` ile arama 200 döner.
+2. **Canlı yayında boş "Başlangıç" 500 veriyor (2).** `case "datetime"` (`src/admin/resources.ts` ~1439) zorunlu alanı
+   denetlemiyor, veritabanı NOT NULL'a takılıyor. Zorunlu alanda "Bu alan zorunlu." ile 422; formda `required`.
+3. **Ayarlar sayfasında yinelenen kimlikler (3).** `alan-${field.name}` (`src/views/admin/resource.tsx` ~286) birden çok
+   formda aynı (`open`, `notifyTeacher`, `perIpPerDay`…); bir etikete tıklamak başka formun kutusunu değiştiriyor.
+   Kimliğe formun adı eklenir (hata özetindeki bağlantılar da).
+4. **Videonun başlangıç zamanı (16).** `parseClock` (`src/lib/format.ts`) yalnız rakamdan oluşan her değeri saniye
+   sayıyor; çok büyük değer kaydediliyor, sonra form bir daha kaydedilemiyor. Üst sınır konur (ör. videonun süresi).
+5. **Kart özetindeki metin (17).** `markdownToText` (`src/lib/markdown.ts` ~68) iç içe parantezli bağlantıyı,
+   `5 * 3 * 2`'yi, `a_b_c`'yi ve boşluk doldurmadaki `___`'ü bozuyor. Kurallar daraltılır; testler bu örneklerle.
+6. **Panelde olmayan adres sitenin 404 sayfasını açıyor (19).** `app.notFound` (`src/app.tsx` ~162) tek; `/yonetim`
+   altında panel çerçeveli 404 gösterilir (silinmiş soru ve yorumun panel adresi dahil).
+7. **Yanlış yazılar (4, 6).** Yazarak cevaplanan soruda cevap yokken "Henüz cevap yok." (`src/views/admin/quiz.tsx`
+   ~48). Canlı yayın listesindeki "YouTube'dan kendiliğinden öğrenilir" cümlesi `YOUTUBE_API_KEY` yokken yanlış
+   (`src/admin/resources.ts` ~610).
+
+### Faz 6: Sınırların eşzamanlılığı
+
+Göç gerekirse sıradaki boş numara alınır (bugün `0014`); ders notları dalının göçü bir sonrakine kayar (CLAUDE.md).
+
+1. **Aynı anda gönderilen formlar günlük sınırı aşıyor (10).** Sayım (`src/lib/submission-log.ts`) ayrı bir sorgu,
+   gönderim sonra `batch` ile yazılıyor; arada başka istek girebiliyor (soru, yorum, iletişim). Denetim gönderimle aynı
+   `batch`'e SQL koşulu olarak taşınır, aşımda `batch`'in tamamı geri alınır (Faz 3'teki oy sayaçları örnek). Canlıda
+   her gönderim ayrı bir Turnstile çözümü istediği için risk sınırlı.
+2. **Cihaz çerezi gelmezse cihaz sınırı sayılmıyor (11).** Cihaz özeti yoksa sayı 0 dönüyor, yalnız bağlantı (IP)
+   sınırı kalıyor. Karar: çerezsiz gönderimde cihaz sınırı bağlantı özetine uygulanır ya da gönderim reddedilir.
+3. **Depo doluluğu (15).** Yükleme başında boş alan okunup kayıt sonra yazılıyor (`src/services/videos.ts` ~195); aynı
+   anda başlayan iki yükleme sınırı birlikte aşabilir. Yükleyen yalnız hoca, olasılık düşük; R2 aşımı ücretli olduğu
+   için aynı yolla düzeltilir.
+4. **Sohbette ağ başına 100 bağlantı (21).** 101. bağlantı 429 alıyor; tarayıcı sebebini söylemeden durmadan yeniden
+   deniyor, her deneme Worker ve Durable Object isteği harcıyor. Okul, yurt ve operatörün ortak IP'si arkasındaki
+   öğrenciler takılabilir. 429'da yeniden deneme seyrekleşir ve "bu ağdan çok kişi bağlı" denir; sınırın panelden
+   ayarlanması karar.
+
+### Faz 7: Ücretsiz planın kapasitesi (izleme ve karar)
+
+1. **Worker istekleri (22).** Önbellekten gelen sayfa da 1 Worker isteği. `/medya/*` kapakları, `/favicon.ico` ve
+   `/apple-touch-icon.png` (`src/routes/site.ts` ~148; simge panelden değiştiği için) Worker'dan geçiyor. Ücretsiz plan
+   günde 100 bin istek; aşılınca site 03.00'e kadar 1027 hatası verir. Kovayı herkese açmak (R2'ye özel alan adı) depo
+   sahibinin kuralına aykırı. Öneri: Workers → Metrics'te günlük istek sayısı izlenir, büyük bir duyurudan önce karar
+   verilir. "Günde 15–20 bin yeni ziyaretçi" tahmini ölçülmedi.
+2. **Arama (23).** Her farklı kelime önbelleği atlayıp yayındaki soruları tarıyor; bugün sorun değil. Faz 5'in 1.
+   maddesi kelimeyi kısaltır; soru sayısı yüzleri aşınca yeniden bakılır.
+3. **İşlemci (25).** Önbelleksiz sayfalar yerelde 9–11 ms (ortamın payı dahil; Worker'ın payı tahminen 4–8 ms),
+   ücretsiz planın 10 ms sınırına yakın. Workers → Metrics'te işlemci p99 izlenir.
+4. **Sayfa ağırlığı (26).** Kapaklar 720×990 JPEG (60–93 KB), `srcset` ve WebP yok; maskot 68 KB. Ayrı iş, karar.
+5. **Canlı sohbet (24).** Yerel yük testi: 1000 izleyicide kayıpsız, 2500'de gecikme 5–12 sn. YAYINA-ALMA'daki "düzenli
+   olarak 1000'den çok izleyicide Workers Paid" önerisiyle uyumlu; yeni iş yok.
+
+### Faz 8: Küçük arayüz ve erişilebilirlik (düşük)
+
+1. Kitabın satın alma bağlantılarındaki hataların hepsi birden gösterilir (5).
+2. Turnstile yüklenmezse "kutucuğu bekleyin" yerine doğrulamanın yüklenemediği söylenir (7).
+3. Erişilebilirlik (8): panel soru ekranında `cevap_fotograf` alanının etiketi; 17 liste sayfasında ve kılavuzda h1'den
+   h3'e atlama; tuzak alanın ekran okuyucudan gizlenmesi.
+4. Canlı yayın panelinde bağlantı hatasının yazısı; canlı soru cevaplarının kendiliğinden yenilenmesi (13).
+5. Bitmiş yayın panelden yeniden "Canlı" yapılamaz (14).
+6. Takip sayfası adresteki `#` değişince yenilenir (18).
+7. Bilgi (9, 20): sekme sayılarının aramaya uyması, İşlem kaydında `ara`, boş takip kutusunda "bağlantıyı yapıştırın",
+   küçük videoların da yeniden kodlanması, iki "Videolu anlatım" başlığı, "1:30 dakikasından" ifadesi.
+
+Koşulmayan 4 vaka: Playwright (inceleyenin ortamında tarayıcı inmedi) ve canlıda soru, yorum ve iletişim formlarının
+gönderimi (Turnstile otomatik tarayıcıda geçmiyor). Bu üç formu depo sahibi canlıda bir kez elle denemeli. İnceleyen
+canlıda TEST kayıtları açıp sildi (İşlem kaydında görünür); listeler test öncesi hâlinde.
+
+## Nerede kalındı
+
+- 13 Aralık: değerlendirme yapıldı, bu plan yazıldı. Faz 1, Faz 2 (`b7a8f15`, derleme `c62cedfb`) ve Faz 3
+  (`78b7c7a`, derleme `7a9a6b69`) canlıya alındı. Faz 4'ün belgeleri ve testi `main`'e gönderildi (`7e740a2`,
+  derleme `34d85467`); kalan, depo sahibinin kararları (yukarıdaki liste).
+- 14 Aralık: depo sahibi Faz 4'ün dört kararını onayladı (yukarıda "Onaylanan kararlar"). Claude'un sınırı dolduğu
+  için uygulanmadı; gönderilmemiş değişiklik yok, bütün teslimler canlıda. Sıradaki hesap oradan başlar (önerilen
+  sıra: CAA, DMARC, test kapısı, KVKK cümlesi).
+- 14 Aralık: ikinci hesabın test kampanyası (748 vaka) değerlendirildi, Faz 5–8 olarak yukarıya yazıldı. Önerilen
+  sıra: onaylanan dört karar, Faz 5, Faz 6, Faz 8; Faz 7 izleme ve karar. Depo sahibi "devam" deyince sırayla.
+- İnceleyen hesabın raporu bir ara rapordu: ikinci dalga (nesne düzeyinde yetki envanteri, kapsam eleştirmeni, ikinci
+  doğrulayıcı) sürüyordu. Son rapor gelince yeni bulgular aynı yolla değerlendirilir: kaynakta doğrula, fazla, tek tek
+  teslim et.

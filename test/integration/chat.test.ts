@@ -15,6 +15,7 @@ import { pollLiveStreams } from "../../src/services/live.ts";
 import {
   CHAT_CLOSE_ENDED,
   CHAT_CLOSE_POLICY,
+  CHAT_ERROR_MESSAGES,
   CHAT_JOIN_PATH,
   CHAT_PING,
   CHAT_PONG,
@@ -168,7 +169,10 @@ describe("takma adla katılım", () => {
       [DEFAULT_SETTINGS.site.name, "yöneticiye ayrılmış"],
       ["ali.com", "bağlantı"],
       ["A", "en az"],
-      ["Ali!", "yalnız harf"],
+      ["Ali!", "yalnız Latin harfleri"],
+      // Başka alfabelerin benzer harfleriyle (Kiril К, Yunan Η) ayrılmış ad taklit edilemez.
+      ["\u041Aadir Hoca", "yalnız Latin harfleri"],
+      ["Kadir \u0397oca", "yalnız Latin harfleri"],
       ["zırzopçu", "uygun olmayan"],
     ];
     for (const [nickname, expected] of cases) {
@@ -322,6 +326,32 @@ describe("mesajlar ve modlar", () => {
     // İkinci onay bir şey yapmaz, uyarı döner.
     const twice = await moderate(admin, id, "onayla", { mesaj: String(ack.id) }, { csrf });
     expect(await twice.json()).toMatchObject({ ok: true, kind: "warning" });
+  });
+
+  it("onaylı modda bir cihazın en çok üç mesajı onay bekler; biri onaylanınca yenisi yazılır", async () => {
+    const id = await insertStream({ chat_mode: "approval" });
+    const admin = await signedInAdmin();
+    const csrf = await csrfOf(admin, id);
+    const writer = await joined(new Browser("203.0.113.63"), id, "Elif");
+    const other = await joined(new Browser("203.0.113.64"), id, "Deniz");
+    const acks: number[] = [];
+    for (const text of ["Birinci", "İkinci", "Üçüncü"]) {
+      const c = say(writer.socket, text);
+      const ack = await writer.socket.next("ack", (frame) => frame.c === c);
+      expect(ack.pending).toBe(true);
+      acks.push(ack.id);
+    }
+    const c = say(writer.socket, "Dördüncü");
+    const refused = await writer.socket.next("error", (frame) => frame.c === c);
+    expect(refused.code).toBe("waiting");
+    expect(CHAT_ERROR_MESSAGES.waiting).toContain("3 mesajın var");
+    // Başka bir cihaz bu sınırdan etkilenmez.
+    const otherC = say(other.socket, "Benim sorum");
+    expect((await other.socket.next("ack", (frame) => frame.c === otherC)).pending).toBe(true);
+
+    expect((await moderate(admin, id, "onayla", { mesaj: String(acks[0]) }, { csrf })).status).toBe(200);
+    const again = say(writer.socket, "Dördüncü");
+    expect((await writer.socket.next("ack", (frame) => frame.c === again)).pending).toBe(true);
   });
 
   it("reddedilen mesaj silinir; yalnız yazanı “onaylanmadı” görür", async () => {

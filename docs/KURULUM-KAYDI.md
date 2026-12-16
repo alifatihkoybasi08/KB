@@ -16,6 +16,10 @@ anılır: **iletişim adresi** (alan adının Google Workspace'teki adresi) ve *
 | Kurulum token'ı                           | `kadirbasar-kurulum`, 7 Ocak 2027'de sona erer. Claude'un bulut ortamında ağ gizli değeri olarak durur; yeni token oluşturma yetkisi yoktur. Kurulum bitince silinir. |
 | GitHub deposu                             | `alifatihkoybasi08/KB`, şimdilik herkese açık. Cloudflare'in GitHub uygulaması (Cloudflare Workers and Pages) depoya erişir.                                          |
 
+Claude'un bulut ortamı 12 Aralık 2026'dan beri "KB" adlı kişisel ortamdır: ağ kısıtlı (paket kayıtları, MCP sunucuları,
+`kadirbasar.com`, `www.kadirbasar.com`, `dns.google`), kurulum betiği npm 11'i kurar ve depoda `npm ci` çalıştırır.
+Kurulum token'ı bu ortamda `api.cloudflare.com` için ağ gizli değeri olarak durur; ortam değişkeni olarak girilmedi.
+
 ## Yayın: Workers Builds
 
 9 Aralık 2026'da bağlandı. `main` dalına her gönderim `kadirbasar-production` Worker'ına yayınlanır.
@@ -39,6 +43,18 @@ anılır: **iletişim adresi** (alan adının Google Workspace'teki adresi) ve *
   başarılı. Access koruması ve Google girişi tarayıcıda denendi.
 - `main` dalına ilk gönderim (`823caac`, 9 Aralık) derlemeyi kendiliğinden başlattı ve bir dakikada yayına çıktı.
 - Alan adına geçiş derlemesi önce başarısız oldu, ikinci denemede yayına çıktı (aşağıda "Siteye geçiş").
+- **Derleme ortamı** (13 Aralık'taki derleme günlüğünden): Node 24.24.0, npm 10.9.2. Kurulum `npm clean-install`, sonra
+  `wrangler.jsonc`'deki derleme komutu (`node scripts/build.mjs`). npm 10, `package.json`'daki `allowScripts` listesine
+  bakmaz: kilit dosyasındaki bütün kurulum betikleri çalışır. Bugün betikli paketler yalnız esbuild ve workerd (ikisi de
+  listede; fsevents yalnız macOS'ta kurulur). Betikli yeni bir paket ya da sürüm gelirse
+  `test/unit/supply-chain.test.ts` durur. npm 10'da `npm run …` komutları `devEngines` yüzünden çalışmaz; derlemede
+  araçlar doğrudan çağrılır.
+- **Günlükler (Workers Logs):** açık. `wrangler.jsonc`'deki üst düzey `observability` ayarı canlıya da geçer; 13 Aralık'ta
+  API'den denetlendi: bütün istekler kaydediliyor (örnekleme 1), Logpush yok. İstek günlüğünde adres, yanıt ve istek
+  başlıkları durur: ziyaretçinin IP adresi, tarayıcı bilgisi ve yaklaşık konumu açık yazılır; çerezler, Access belirteci ve
+  yöneticinin e-postası gizlenir (`REDACTED`). 13 Aralık'ta 9 Aralık'tan (ilk yayın) beri bütün kayıtlar duruyordu.
+  Günlükleri yalnız Cloudflare hesabına girebilenler okur. KVKK metninde ayrıca anılmaz (depo sahibinin kararı bekleniyor,
+  [DEVIR.md](DEVIR.md) Faz 4).
 
 ## Gizli değerler
 
@@ -46,13 +62,13 @@ anılır: **iletişim adresi** (alan adının Google Workspace'teki adresi) ve *
 2026'da Claude, Cloudflare API'siyle girdi. Değerler ekrana, sohbete ya da dosyaya yazılmadı. Girişten sonra Worker
 kayıtlarında (Observability) ayar hatası kalmadı ve site bakım sayfasından çıktı.
 
-| Ad                     | Değerin kaynağı                                                                                                    | Değiştirmek gerekirse                                                                                                                                                 |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `HASH_SECRET`          | Claude'un ürettiği 64 karakterlik kriptografik rastgele değer. **Kopyası yok** (depo sahibinin kararı).            | Değiştirilmez. Kaybolur ya da değişirse yöneticilerin iki adımlı doğrulaması sıfırlanır, öğrencilerin takip bağlantıları açılmaz, kuyruktaki e-postalar gönderilemez. |
-| `ADMIN_EMAILS`         | Access "Yönetim paneli" uygulamasının "Yöneticiler" kuralındaki iki adres: iletişim adresi ve hocanın Gmail adresi | Access kuralıyla birlikte değiştirilir; iki listede birden olmayan adres panele giremez.                                                                              |
-| `NOTIFY_EMAIL`         | Email Routing'de doğrulanmış adres: iletişim adresi                                                                | Yeni adres önce **Email Routing → Destination addresses**'ta doğrulanır.                                                                                              |
-| `TURNSTILE_SECRET_KEY` | Turnstile'daki `kadirbasar.com` kaydının secret key'i                                                              | Turnstile'da yenilenirse burada da güncellenir.                                                                                                                       |
-| `YOUTUBE_API_KEY`      | Girilmedi (isteğe bağlı)                                                                                           | [YAYINA-ALMA.md](YAYINA-ALMA.md) bölüm 7.2                                                                                                                            |
+| Ad                     | Değerin kaynağı                                                                                                    | Değiştirmek gerekirse                                                                                                                                                                                                                |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `HASH_SECRET`          | Claude'un ürettiği 64 karakterlik kriptografik rastgele değer. **Kopyası yok** (depo sahibinin kararı).            | Değiştirilmez. Kaybolur ya da değişirse yöneticilerin iki adımlı doğrulaması sıfırlanır, kuyruktaki e-postalar gönderilemez (öğrencilerin takip bağlantıları açılır); ne yapılacağı [OLAY-MUDAHALE.md](OLAY-MUDAHALE.md) bölüm 3'te. |
+| `ADMIN_EMAILS`         | Access "Yönetim paneli" uygulamasının "Yöneticiler" kuralındaki iki adres: iletişim adresi ve hocanın Gmail adresi | Access kuralıyla birlikte değiştirilir; iki listede birden olmayan adres panele giremez.                                                                                                                                             |
+| `NOTIFY_EMAIL`         | Email Routing'de doğrulanmış adres: iletişim adresi                                                                | Yeni adres önce **Email Routing → Destination addresses**'ta doğrulanır.                                                                                                                                                             |
+| `TURNSTILE_SECRET_KEY` | Turnstile'daki `kadirbasar.com` kaydının secret key'i                                                              | Turnstile'da yenilenirse burada da güncellenir.                                                                                                                                                                                      |
+| `YOUTUBE_API_KEY`      | Girilmedi (isteğe bağlı)                                                                                           | [YAYINA-ALMA.md](YAYINA-ALMA.md) bölüm 7.2                                                                                                                                                                                           |
 
 ## Alan adı ve DNS
 
@@ -298,12 +314,222 @@ panelden girilmiş gibidir: her biri için **İşlem kaydı**'nda bir "Kayıt ek
     açılması (yerleştirme izni) buradan denetlenemedi. Depo sahibi aynı akşam deneme yayınına herkese açık bir YouTube
     canlı yayınının bağlantısını verdi; oynatıcı sitede 4–5 saat sorunsuz oynadı. Hocanın kendi kanalındaki
     yerleştirme izni ilk gerçek ya da liste dışı deneme yayınında görülür.
+- **Panel formları ve telefon menüsü (12 Aralık 2026 12.04, `3f253b6`, derleme `96914b42`):**
+  - Telefondaki açılır menüden sosyal medya simgeleri kaldırıldı (depo sahibinin kararı); simgeler alt bilgide duruyor.
+    Masaüstü üst menüde simge zaten yoktu.
+  - Depo sahibinin bildirdiği hata: set sorusu formunda A şıkkının açıklaması kutusunu aşağı itiyor, A ile B kutuları
+    kayıyordu; kaydın altındaki düğmeler iki sıkışık satıra iniyordu. Şıklar artık tek bir "Şıklar" kutusunda,
+    harfleriyle alt alta (Kendini Dene sorusunda da). Panelin bütün içerik ve ayar formlarında yan yana iki alanın
+    kutuları, açıklamaları farklı olsa da aynı çizgide. Set sorusunun altındaki bağlantılar setin adıyla ayrı bir
+    bölümde; silme bölümlerinin başlığı düğmeye yapışmıyor.
+  - Panelde görünmeyen üç onay kutusu açıklaması artık görünüyor: **Sayfa metinleri → Canlı soru**'daki iki kutu ve
+    Kendini Dene sorusundaki büyük/küçük harf kutusu. Uzun etiketli onay kutusu telefonda daralmıyor.
+  - Veritabanında değişiklik ve göç yok. KVKK metni değişmedi.
+  - **Gönderim:** canlıda süren yayın yoktu.
+  - **Denetim (12.06):** ana sayfa gerçek tarayıcıda telefon ve masaüstü boyutunda açıldı. Yeni derlemenin stil dosyası
+    yükleniyor; telefon menüsünde sosyal simge yok, alt bilgide üç simge duruyor, yatay taşma yok. Konsol hatası yalnız
+    Claude'un bulut ortamının engellediği istatistik adresi. Panel adresleri Access girişine yönleniyor; panel formları
+    bu oturumdan canlıda açılamadığı için yerelde, masaüstü ve telefon boyutunda denetlendi.
+- **Kendini Dene: deneme sınavı (12 Aralık 2026 13.02, `6dd1591`, derleme `e5f15026`):** kategorinin türü panelden
+  seçilir (**Kendini Dene → Kategoriler → Tür**): Alıştırma (cevap her sorudan sonra) ya da Deneme sınavı. Deneme
+  sınavında sorular her denemede karışık sırayla gelir, şıkların harfleri değişmez; süre (1–300 dakika, boşsa süresiz)
+  ve "4 yanlış 1 doğruyu götürür" kategori başına seçilir. Doğru, yanlış, boş, net ve cevaplar sınav bitince görünür.
+  Sınavın yazıları **Sayfa metinleri → Kendini Dene**'nin sonundadır. Alıştırmada boş gönderilen cevap artık
+  sayılmıyor, uyarı çıkıyor.
+  - **Göç (13.00):** `0007_deneme_sinavi.sql` canlı veritabanına koddan önce uygulandı. `quiz_categories`'e iki sütun
+    eklendi (`time_limit_minutes`, `wrong_penalty`) ve denetlendi. Canlıdaki iki kategori alıştırma olarak kaldı (süre
+    boş, 4 yanlış seçeneği kapalı); canlı içerik değiştirilmedi.
+  - **KVKK:** yeni kişisel veri toplanmıyor. Sınavın sırası, başlangıç zamanı ve cevaplar sınav bitene kadar
+    ziyaretçinin tarayıcısında durur; sunucuya giden cevaplar ve tutulan sayılar alıştırmadakiyle aynı. Metin
+    değişmedi.
+  - **Gönderim:** canlıda süren yayın yoktu.
+  - **Denetim (16.05):** Kendini Dene sayfası ve iki kategori gerçek tarayıcıda masaüstü ve telefon boyutunda açıldı.
+    Sayfalar yeni derlemenin stil ve betik dosyalarını yüklüyor; iki kategori de alıştırma olarak çalışıyor (cevap
+    gönderilmedi, canlıya yazı yazılmadı). Sınavın gönderim adresi alıştırma kategorisine kapalı (404, yazı yok).
+    Konsol hatası yalnız Claude'un bulut ortamının engellediği istatistik adresi ve bilerek denenen bu 404. Canlıda
+    deneme sınavı kategorisi olmadığı için sınavın kendisi canlıda denenmedi; yerelde masaüstü ve telefon boyutunda
+    denetlendi (tarayıcı testleri dahil).
+- **Video ile cevap, 5. aşama (12 Aralık 2026 21.54, `9dbf19e`, derleme `8536eddb`):** hoca Soru-Cevap'ta cevaba
+  panelden video yükler (**Öğrenciler → Sorular → soru → Cevap videosu**). Video tarayıcıda 720p'ye küçültülür, kapalı
+  `kadirbasar-uploads` kovasına parçalar hâlinde yüklenir ve Worker sunar. **Öğrenciler → Cevap videoları** sayfası
+  depodaki kullanılan ve boş alanı gösterir (R2'nin ücretsiz 10 GB'ı); alan dolunca yükleme durur, hoca eski videoları
+  silerek yer açar. Video en çok 10 dakika (depo sahibinin kararları, 12 Aralık).
+  - **Göç (21.53):** `0008_video_cevap.sql` canlı veritabanına koddan önce uygulandı; `answer_videos` tablosu ve üç
+    dizini denetlendi, tablo boş.
+  - **Ayarlar:** yeni bağ, gizli değer ya da ortam değişkeni yok; R2 kovaları herkese kapalı kaldı, Workers Paid'e
+    geçilmedi. İki kovada bugün toplam ~4,1 MB dosya var (Cloudflare API'si, 12 Aralık).
+  - **KVKK:** ziyaretçilerden yeni kişisel veri toplanmıyor. Video hocanın içeriğidir; telefonun eklediği konum gibi
+    üst bilgiler yüklemeden önce atılır, panelde videoyu tanımak için seçilen dosyanın adı tutulur. Metin değişmedi.
+  - **Gönderim:** canlıda süren yayın yoktu.
+  - **Denetim (21.55):** ana sayfa, Soru-Cevap ve bir soru sayfası gerçek tarayıcıda masaüstü ve telefon boyutunda
+    açıldı: yeni derlemenin stil dosyası yükleniyor, yatay taşma yok, konsol hatası yalnız Claude'un bulut ortamının
+    engellediği istatistik adresi. Canlıda henüz video yok: `/video/1` 404, bozuk imzalı adres 403. Panelin video
+    adresleri Access girişine yönleniyor. Yükleme canlıda denenmedi (panel bu oturumdan canlıda açılamıyor); yerelde
+    masaüstü ve telefon boyutunda denetlendi (tarayıcı testleri dahil). Gerçek telefonda denenmesi Sonraya
+    kalanlar'da.
+- **Logonun solundaki animasyon (12 Aralık 2026 23.31, `44b7c71`, derleme `05d9022b`):** depo sahibinin hazırladığı
+  taslak animasyon (tahtanın yanındaki çizgi karakter) logonun solunda, yerinde durur. Yüzü değiştirilmedi; arka planı
+  saydam yapıldı, 176 piksele küçültüldü (WebP, 68 KB). Sayfa açılınca iki tur (4 saniye) oynayıp başparmak karesinde
+  durur; üstüne gelince ya da dokununca yeniden oynar; hareketi azaltmayı seçenler ilk kareyi görür. Telefonda 44–56
+  piksel; 360 pikselden dar ekranlarda ve 961–1199 piksel (imza logosuyla 1249) arasında gizlenir. Panelde **Ayarlar →
+  Görünüm** (açma, kapama, dosya değiştirme, sitenin kendi animasyonuna dönüş).
+  - **Canlı veritabanı:** değişiklik gerekmedi. Canlıdaki Görünüm kaydında (Adaçayı teması, yazı logosu) animasyonun
+    alanları yok; eksik alanlar varsayılanla dolar, animasyon açık gelir.
+  - **KVKK:** yeni kişisel veri toplanmıyor. Metin değişmedi.
+  - **Gönderim:** canlıda süren yayın yoktu.
+  - **Denetim (23.34):** ana sayfa, Hakkımda ve Soru-Cevap gerçek tarayıcıda masaüstü (1440) ve telefon (412)
+    boyutunda açıldı: yeni derlemenin stil dosyası yükleniyor; animasyon logonun solunda, masaüstünde 88, telefonda 56
+    piksel; yatay taşma yok. İki turdan sonra başparmak karesinde duruyor; üstüne gelince ve dokununca yeniden oynuyor.
+    "Hareketi azalt" ayarında ilk kare görünüyor; 1100 piksel genişlikte gizli. İki dosya 200 dönüyor (`image/webp`,
+    67.798 ve 8.332 bayt, bir yıllık değişmez önbellek). Konsol hatası yalnız Claude'un bulut ortamının engellediği
+    istatistik adresi. Yalnız Chromium'da denendi; Safari ve Firefox Sonraya kalanlar'da.
+- **Ses ile cevap ve tarayıcıda kayıt (13 Aralık 2026 03.53, `f2e6f51`, derleme `fed9f915`):** hoca Soru-Cevap'ta bir
+  soruyu ses kaydıyla da cevaplar. Soru ekranındaki **Ses ya da video ekle** düğmesi seçenekleri açar: video ya da ses
+  kaydı için cihazdan dosya seçmek ya da kamerayla, mikrofonla orada kaydetmek; kayıt yüklenmeden önce dinlenir ya da
+  izlenir. Bir soruya bir cevap dosyası eklenir (video ya da ses kaydı); dosya varken düğme pasif görünür, basılınca
+  uyarı verir. Ses kaydı tarayıcıda AAC'li M4A'ya çevrilir, en çok 10 dakikadır, kapalı `kadirbasar-uploads` kovasına
+  yüklenir ve `/ses/<id>` adresinden sunulur. **Öğrenciler → Cevap videoları** sayfasının adı **Cevap dosyaları** oldu
+  (videolar ve ses kayıtları birlikte). Soru kartının altına ikinci satır geldi: site adı, cevabın yayınlandığı gün ve
+  cevabın türü (Cevaplandı, Sesli Cevaplandı, Videolu Cevaplandı); ilk satırdaki "Fotoğraflı" büyük harfle başlar.
+  Sorulduğu gün **Ayarlar → Soru alma**dan gizlenebilir; etiketler **Sayfa metinleri → Soru-Cevap**ta (depo sahibinin
+  kararları, 13 Aralık).
+  - **Göç (03.52):** `0009_ses_cevap.sql` canlı veritabanına koddan önce uygulandı; `answer_audios` tablosu ve üç
+    dizini denetlendi, tablo boş.
+  - **Canlı veritabanı:** başka değişiklik gerekmedi. Soru alma ve Soru-Cevap ayarlarının yeni alanları kayıtlı
+    değil; eksik alanlar varsayılanla dolar (sorulduğu gün görünür, etiketler yukarıdaki gibi).
+  - **Ayarlar:** yeni bağ, gizli değer ya da ortam değişkeni yok; R2 kovaları herkese kapalı kaldı, Workers Paid'e
+    geçilmedi. Kamera ve mikrofon izni yalnız panelin soru ekranında açılır (Access arkasında); sitenin diğer
+    sayfalarında kapalıdır.
+  - **KVKK:** ziyaretçilerden yeni kişisel veri toplanmıyor. Ses kaydı hocanın içeriğidir; kayıt hocanın tarayıcısında
+    yapılır, yalnız yüklenen dosya saklanır, dosyanın konum gibi üst bilgileri yüklemeden önce atılır. Metin
+    değişmedi.
+  - **Gönderim:** canlıda süren ya da planlı yayın yoktu.
+  - **Denetim (03.53):** ana sayfa, Soru-Cevap ve bir soru sayfası gerçek tarayıcıda masaüstü (1440) ve telefon (412)
+    boyutunda açıldı: yeni derlemenin stil dosyası yükleniyor, yatay taşma yok; yayındaki sorunun kartında iki satır
+    doğru (soran, sorduğu gün, Fotoğraflı; site adı, cevabın günü, Cevaplandı). Konsol hatası yalnız Claude'un bulut
+    ortamının engellediği istatistik adresi. Canlıda henüz ses kaydı yok: `/ses/999999` 404, bozuk imzalı adres 403.
+    Sitenin sayfalarında kamera ve mikrofon izni kapalı (`camera=()`, `microphone=()`), `media-src 'self'`. Panelin
+    Cevap dosyaları sayfası Access girişine yönleniyor. Yükleme ve tarayıcıda kayıt canlıda denenmedi (panel bu
+    oturumdan canlıda açılamıyor); yerelde masaüstü ve telefon boyutunda denetlendi (tarayıcı testleri dahil). Gerçek
+    telefonda denenmesi Sonraya kalanlar'da.
+- **Cevaplara yorum (13 Aralık 2026 16.52, `93e73f8`, derleme `9aa7cdbb`):** ziyaretçiler yayındaki bir sorunun cevabına
+  üye olmadan yorum, yorumlara da cevap yazar (iki düzey; cevaba cevap yazılmaz). Yorumda yazı (en çok 1000 karakter),
+  en çok bir fotoğraf ve takma ad olur. Her yorum ve cevap hocanın onayıyla yayınlanır; yazan kişi takip bağlantısıyla
+  izler ve kendisi silebilir. Hoca yorumlara yazıyla ve bir dosyayla (video ya da ses kaydı) cevap verir. Panelde
+  **Öğrenciler → Yorumlar**; ayarlar **Ayarlar → Yorumlar**'da (form açık, günde cihaz başına 5, bağlantı başına 30
+  yorum, yeni yorumda e-posta), yazılar **Sayfa metinleri → Soru-Cevap**'ta (depo sahibinin kararları, 13 Aralık).
+  - **Göç (16.51):** `0010_yorumlar.sql` canlı veritabanına koddan önce uygulandı; `question_comments` ve
+    `comment_images` tabloları, cevap dosyalarının ve giden postanın yeni `comment_id` sütunları ve dizinleri
+    denetlendi, yeni tablolar boş.
+  - **Canlı veritabanı:** Yorumlar ayarı ve Soru-Cevap metinlerinin yeni alanları kayıtlı değil; eksik alanlar
+    varsayılanla dolar (yorum formu açık, sınırlar 5 ve 30, e-posta açık, yazılar koddaki gibi).
+  - **Ayarlar:** yeni bağ, gizli değer ya da ortam değişkeni yok; R2 kovaları herkese kapalı kaldı, Workers Paid'e
+    geçilmedi. Yorum fotoğrafları kapalı `kadirbasar-uploads` kovasında durur; Worker yalnız yorum, sorusu ve (cevapsa)
+    bağlı olduğu yorum yayındayken herkese sunar.
+  - **KVKK (16.52):** canlıdaki metne yorum paragrafları eklendi: toplanan veri (yorum metni, takma ad, fotoğraf;
+    cihaz ve bağlantı özeti 30 gün), amaç ve hukuki sebep (inceleme ve cevap için meşru menfaat, yayın için açık rıza;
+    formda onay kutusu var), saklama (onay bekleyen ve yayınlanmayan yorumlar 90 gün), tarayıcıdaki takip kaydı ve
+    başvuru. Son güncelleme tarihi 13 Aralık 2026. Başvuru adresi canlıdaki gibi kaldı, metnin geri kalanı koddaki
+    varsayılanla aynı. Panelden kaydedilmiş gibi yazıldı: sürüm koşullu ve **İşlem kaydı**'nda "kurulum" adıyla.
+  - **Gönderim:** canlıda süren ya da planlı yayın yoktu.
+  - **Denetim (16.53):** ana sayfa, Soru-Cevap, bir soru sayfası, yorum formu, yorum takibi ve KVKK sayfası gerçek
+    tarayıcıda masaüstü (1440) ve telefon (412) boyutunda açıldı: hepsi 200, yeni derlemenin stil dosyası yükleniyor,
+    yatay taşma yok. Soru sayfasında Yorumlar bölümü, **Yorum yaz** düğmesi ve "Henüz yorum yok." görünüyor. Yorum formu
+    ve takip sayfası arama motorlarına kapalı ve önbelleğe alınmıyor (`noindex`, `no-store`); KVKK sayfası yeni metni ve
+    tarihi gösteriyor. Konsol hatası yalnız Claude'un bulut ortamının engellediği istatistik ve Turnstile adresleri.
+    Canlıda henüz yorum yok: `/yorum-gorseli/999999` 404, bozuk imzalı adres 403. Panelin yorum adresleri Access
+    girişine yönleniyor. Yorum gönderme ve onay canlıda denenmedi (Turnstile bu ortamdan çözülemiyor, panel bu oturumdan
+    canlıda açılamıyor); yerelde masaüstü ve telefon boyutunda denetlendi (tarayıcı testleri dahil). Gerçek telefonda
+    denenmesi Sonraya kalanlar'da.
+- **Ortalı üst bölüm ve panelde kaydırma (13 Aralık 2026 17.41, `d014d15`, derleme `ab9ec84e`):** depo sahibinin
+  bildirimi ve isteği (13 Aralık, ekran görüntüsüyle).
+  - **Panel:** telefonda menü açıkken parmak menünün üstündeyse sayfa kaymıyordu. Bilgisayarda da menü ekrana
+    sığdığında, fare menünün üstündeyken tekerlek sayfayı kaydırmıyordu. Nedeni yan menüdeki
+    `overscroll-behavior: contain` idi; kural kaldırıldı, telefonda menünün kendi kaydırması yok.
+  - **Üst bölüm:** 960 piksel ve altında solda animasyon, ortada logo, sağda menü düğmesi; logo animasyon kapalıyken
+    de ortada. Animasyon artık 360 pikselden dar telefonlarda da görünür; yaklaşık 345 pikselden dar ekranlarda logo
+    aynı oranla küçülür. Masaüstü değişmedi.
+  - **Canlı veritabanı ve ayarlar:** değişiklik gerekmedi, göç yok.
+  - **Gönderim:** canlıda süren ya da planlı yayın yoktu.
+  - **Denetim (17.41–17.44):** ana sayfa, Soru-Cevap, bir soru sayfası, yorum formu, Hakkımda ve Yayınlar gerçek
+    tarayıcıda masaüstü (1440) ve telefon (412) boyutunda açıldı: hepsi 200, yeni stil dosyası yükleniyor, yatay
+    taşma yok. Konsol hatası yalnız Claude'un bulut ortamının engellediği istatistik ve Turnstile adresleri. Üst bölüm
+    320–960 piksel arasında 10 genişlikte ölçüldü: logo tam ortada, animasyon ve menü düğmesi kenarlarda, taşma yok.
+    Masaüstünde 1024 pikselde animasyon gizli, 1280 ve 1440'ta görünüyor. Panelin yeni stil dosyası yayında: yan
+    menüde kaydırmayı tutan kural yok. Panel Access girişine yönleniyor; panelde kaydırma canlıda denenmedi (panel bu
+    oturumdan açılamıyor), yerelde tarayıcı testleriyle telefonda ve masaüstünde denetlendi.
+- **Güvenlik denetiminin bulguları (13 Aralık 2026 18.56, `0d7280d`, derleme `857195e0`):** depo sahibinin bağımsız
+  bir hesaba yaptırdığı güvenlik denetiminin (`c67fd97` üzerinde) doğrulanan altı bulgusu düzeltildi (depo sahibinin
+  isteği, 13 Aralık).
+  - **Açık yönlendirme:** `kadirbasar.com//ornek.com/` gibi bir adres `//ornek.com`'a, yani başka bir siteye
+    yönlendiriyordu (canlıda görüldü). Yönlendirme artık aynı sitede kalır (`/ornek.com`).
+  - **Bozuk adres:** `/medya/%FF` gibi bozuk yüzde kodlamalı adresler 500 veriyordu (canlıda görüldü); artık 404.
+  - **İki adımlı doğrulama:** aynı anda gönderilen çok sayıda yanlış kod beş deneme sınırını aşabiliyordu (yerelde 20
+    eşzamanlı kodun hepsi denendi). Deneme hakkı artık kod denetlenmeden önce ayrılır; ilk kurulumdaki kod da aynı
+    kurala bağlı. Canlıda başarısız deneme ya da kilitli hesap yoktu.
+  - **Soru fotoğrafları:** yayından kalkan ya da silinen soru fotoğrafı kenar önbelleğinde günlerce açık kalabiliyordu
+    (`/medya` görselleri bir yıllık önbellekteydi; canlıda bir video kapağının kopyası yaklaşık 4 günlüktü). Artık soru
+    ve çözüm fotoğrafları kenar önbelleğine yazılmaz, tarayıcıda en çok bir saat kalır.
+  - **Günlük sınırlar:** soru ve yorum sınırları satırların kendisinden sayıldığı için takip bağlantısıyla silinen
+    gönderim sınırdan düşüyordu. Sınırlar artık gönderim kaydından sayılır (göç `0011`); soru ve yorum satırlarına cihaz
+    ve bağlantı özeti yazılmaz.
+  - **Gövde boyutu:** Content-Length bildirmeyen (parçalı) gönderimlerde form ve JSON gövdeleri sınırsız okunuyordu;
+    artık okunurken sayılır, sınır aşılınca 413 döner.
+  - **Göç (18.54):** `0011_gonderim_kaydi.sql` canlı veritabanına koddan önce uygulandı; `submission_log` tablosu ve
+    üç dizini denetlendi. Son 24 saatte gelen bir yorumun özetleri kayda taşındı; o süre içinde özetli soru yoktu.
+  - **KVKK:** metin değişmedi. Özetlerin amacı (kötüye kullanımı önleme, günlük sınır) ve en çok 30 günlük süresi aynı;
+    yeni kişisel veri yok, soru ve yorum satırlarında artık özet tutulmuyor (eski satırlardakiler 30 günde boşalır).
+  - **Ayarlar:** yeni bağ, gizli değer ya da ortam değişkeni yok; R2 kovaları herkese kapalı kaldı.
+  - **Gönderim (18.55):** canlıda süren ya da planlı yayın yoktu.
+  - **Denetim (18.56–18.57):** `//example.com/`, `///example.com//` ve `//example.com/yol/?a=1` aynı sitede kalıyor
+    (301, `/example.com`, `/example.com/yol?a=1`); `/yayinlar/` → `/yayinlar`. `/medya/%FF` ve `/medya/a%C3` 404
+    (sonu yarım kalan `%A` gibi kodlamaları Cloudflare Worker'a ulaşmadan 400 ile reddediyor). Yayındaki soru
+    fotoğrafı `public, max-age=3600` ile ve kenar önbelleğinden değil, depodan geliyor (iki istekte de önbellek başlığı
+    yok). Content-Length'siz 8,8 KB'lık gövde `/api/sorular/durum`'da 413, küçük istek 200. Ana sayfa, Soru-Cevap,
+    Kendini Dene, KVKK, Hakkımda, Soru sor ve Sorularım 200; yeni derlemenin betik dosyası yükleniyor. Soru takibi ve
+    yorum takibi bozuk bağlantıyla (`#%FF`) gerçek tarayıcıda masaüstü (1440) ve telefon (412) boyutunda açıldı: betik
+    hatası yok, takip alanı boş geliyor, yatay taşma yok. Konsol hatası yalnız Claude'un bulut ortamının engellediği
+    istatistik adresi. İki adımlı doğrulama ve günlük sınırlar canlıda denenmedi (panel bu oturumdan açılamıyor,
+    Turnstile çözülemiyor); yerelde testlerle denetlendi.
+- **Faz 1, küçük sağlamlaştırmalar (13 Aralık 2026):** ikinci güvenlik incelemesinin değerlendirmesinden çıkan ilk
+  faz ([DEVIR.md](DEVIR.md)).
+  - **Tema önizlemesi:** "Önizlemeyi kapat" bağlantısı bulunamayan sayfada da sitede kalır.
+  - **Sohbet takma adları:** harfler yalnız Latin alfabesinden (Türkçe harfler dahil); başka alfabelerin benzer
+    harfleriyle hocanın ya da sitenin adı taklit edilemez.
+  - **Onay kuyruğu:** bir cihazın en çok 3 mesajı onay bekler; tek kişi kuyruğu dolduramaz.
+  - **Yeni soru e-postası:** kuyrukta soruya bağlı; soran kişi sorusunu silince gönderilmemiş e-posta da silinir.
+  - **Canlı veritabanı ve ayarlar:** değişiklik ve göç yok.
+  - **Yayın:** `acd43d2`, derleme `846e33fc` başarılı (22.10). Canlıda denendi: bulunamayan sayfada (`//example.com`
+    ve tema önizlemesi) kapatma bağlantısı `/example.com`, yani sitenin kendi adresi.
+- **Faz 2, deneme sınavında sonucun zamanı (13 Aralık 2026):** depo sahibinin onayladığı öneri ([DEVIR.md](DEVIR.md)).
+  Kategoride **Sonuçların açılacağı zaman** (Kendini Dene → Kategoriler); boşsa sonuç sınav bitince görünür.
+  - **Göç `0012`** (`quiz_categories.results_at`, boş değerli tek sütun) canlı veritabanına koddan önce uygulandı
+    (22.19); iki kategoride de değer boş, yani davranış değişmedi.
+  - **Canlı içerik:** değiştirilmedi. Kendini Dene yazılarının canlıda kayıtlı bir kopyası yok (varsayılanlar
+    kullanılıyor): sınavın giriş yazısındaki "Cevapların ve sonucun sınavı bitirince görünür." cümlesi ayrı bir
+    yazıya taşındı (**Sayfa metinleri → Kendini Dene**), görünüş aynı kaldı.
+  - **Yayın:** `b7a8f15`, derleme `c62cedfb` başarılı (22.26). Canlıda denendi: ana sayfa, Kendini Dene ve kategori
+    sayfası açılıyor, sayfa yeni betiği yüklüyor; iki kategoride `results_at` boş.
+- **Faz 3, kaynak tüketimi sınırları (13 Aralık 2026):** ikinci güvenlik incelemesinin iki bulgusu ([DEVIR.md](DEVIR.md)).
+  - **Oylar:** oy vermek, değiştirmek ve geri almak günde sınırlı (tarayıcı başına 100, bağlantı başına 600, bütün
+    sitede 3000); oy değişince yalnız sorunun sayfası önbellekten silinir, listeler en geç 2 dakikada tazelenir.
+  - **Ziyaretçi fotoğrafları:** soru ve yorum fotoğraflarına ayrılan alan (2000 MB) ve bütün ziyaretçilerin günlük
+    sınırı (200 MB), **Ayarlar → Soru alma**; panelde **Cevap dosyaları**nın depo kutusu ziyaretçi fotoğraflarını
+    ayrılan alanla birlikte gösterir. Canlıda bu ayarlar varsayılan değerleriyle gelir (panelden kaydedilmedi).
+  - **Göç `0013`** (`vote_counts`, `visitor_photo_bytes` ve dört tetikleyici) canlı veritabanına koddan önce
+    uygulandı (22.40). Ziyaretçi fotoğraflarının toplamı var olan fotoğraflardan başlatıldı: 438.253 bayt, fotoğrafların
+    gerçek toplamıyla aynı (bugünün satırı 148.709 bayt).
+  - **Yayın:** `78b7c7a`, derleme `7a9a6b69` başarılı (23.00). Canlıda denendi: menüdeki bütün sayfalar ve bir soru
+    sayfası açılıyor; yayından sonra ziyaretçi fotoğraflarının toplamı gerçek toplamla aynı (438.253 bayt).
+  - **Canlı içerik:** değiştirilmedi.
 - **Önizleme güncellenmedi:** aşağıda Kapanışta yapılacaklar.
 
 ## Diğer kayıtlar (gizli değil)
 
 - **D1:** `kadirbasar` (`d1b4ebf9-c6a8-4a3b-b015-812781c5f735`). Göçler: 0001–0003 8 Aralık 2026'da, 0004 10 Aralık
-  02.30'da, 0005 10 Aralık 15.42'de, 0006 10 Aralık 19.42'de uygulandı.
+  02.30'da, 0005 10 Aralık 15.42'de, 0006 10 Aralık 19.42'de, 0007 12 Aralık 13.00'te, 0008 12 Aralık
+  21.53'te, 0009 13 Aralık 03.52'de, 0010 13 Aralık 16.51'de, 0011 13 Aralık 18.54'te, 0012 13 Aralık 22.19'da,
+  0013 13 Aralık 22.40'ta uygulandı.
 - **Durable Object:** `kadirbasar-production_ChatRoom` (sınıf `ChatRoom`, SQLite depolamalı, göç etiketi `v1`). Canlı
   sohbetin odaları; 9 Aralık 2026 20.46'daki yayınla kuruldu.
 - **R2:** `kadirbasar-uploads`, `kadirbasar-media`. Herkese kapalı; r2.dev adresi ve özel alan adı yok.
@@ -340,12 +566,41 @@ panelden girilmiş gibidir: her biri için **İşlem kaydı**'nda bir "Kayıt ek
 Depo sahibinin kararıyla (9 Aralık 2026):
 
 - **Google Search Console** ilerleyen günlerde eklenir. Site doğrulanır (DNS'e bir TXT kaydı), site haritası
-  `https://kadirbasar.com/sitemap.xml` gönderilir.
+  `https://kadirbasar.com/sitemap.xml` gönderilir. 12 Aralık'ta istendi: depo sahibi Search Console'da alan adı
+  (Domain) mülkü açıp TXT değerini getirir, Claude kaydı Cloudflare DNS'e ekler (posta kayıtlarına dokunmadan).
 - **Depo sahibinin bakacakları:**
   - Kitapların satın alma bağlantıları: **Kitaplar → kitap → Satın alma bağlantıları**.
   - KVKK metninin bir hukukçuya okutulması: **Sayfa metinleri → KVKK aydınlatma metni**.
-  - Hocanın fotoğrafı: **Sayfa metinleri → Ana sayfa → Fotoğrafınız** ve **Sayfa metinleri → Hakkımda → Fotoğraf**.
-    Fotoğraf yoksa ana sayfada kitap kapakları görünür.
+  - Hocanın fotoğrafı: ana sayfada var (9 Aralık 2026'da panelden yüklendi). Hakkımda sayfasında fotoğraf yok:
+    **Sayfa metinleri → Hakkımda → Fotoğraf**.
   - Kendini Dene'deki örnek sorular ve kategoriler (10 Aralık 2026'da eklendi): kendi sorular eklendikten sonra
     **Kendini Dene → Sorular** ve **Kendini Dene → Kategoriler**'den silinir. Sorusu olan kategori silinemez; önce
     sorular silinir.
+  - Deneme sınavı (12 Aralık 2026'da canlıya alındı): canlıdaki "Yazım kuralları denemesi" alıştırma olarak duruyor.
+    Deneme sınavı yapılmak istenirse **Kendini Dene → Kategoriler → kategori → Tür**'den çevrilir; süre ve "4 yanlış 1
+    doğruyu götürür" aynı formdadır. Kategorinin açıklaması da düzeltilir: şimdiki açıklama "cevaptan sonra yalnız
+    doğru mu yanlış mı olduğu görünür" diyor, deneme sınavında sonuç sınavın sonunda görünür.
+  - Cevap dosyası (video 12 Aralık, ses kaydı ve tarayıcıda kayıt 13 Aralık 2026'da canlıya alındı): gerçek telefonda
+    (iPhone'da Safari, Android'de Chrome) ve bilgisayarda Chrome ile bir kez denenmeli: **Öğrenciler → Sorular → soru →
+    Cevap dosyası → Ses ya da video ekle**. Dosya seçerek video ve ses kaydı yüklemek, kamerayla ve mikrofonla orada
+    kaydedip önizleyerek yüklemek ayrı ayrı denenir. Claude'un ortamında yalnız Linux'ta Chromium var; bu tarayıcı
+    kaydı sitenin biçiminde (AAC) yapamadığı için tarayıcıda kayıt ancak taklit edilerek denenebildi. Bir soruya bir
+    dosya eklenebildiği için her deneme ayrı bir soruda yapılır ya da deneme dosyası silinip sıradakine geçilir.
+    Deneme dosyaları sonra **Öğrenciler → Cevap dosyaları**'ndan silinebilir. Sorun çıkarsa ekrandaki uyarı ile
+    cihazın ve tarayıcının sürümü yeterli. Depo sahibi 12 Aralık gecesi panelden iki video yükleyip sildi (İşlem
+    kaydı; hangi cihazdan olduğu belirtilmedi). Ses kaydı ve tarayıcıda kayıt canlıda henüz denenmedi.
+  - Logonun solundaki animasyon (12 Aralık 2026'da canlıya alındı): iPhone'da Safari'de ve bilgisayarda Firefox'ta bir
+    kez bakılmalı: sayfa açılınca iki tur oynayıp başparmak karesinde duruyor mu, üstüne gelince ya da dokununca
+    yeniden oynuyor mu. iPhone'da aynı bakışta üst bölümün ortalı hâli de görülür (13 Aralık 2026'dan beri telefonda
+    solda animasyon, ortada logo, sağda menü düğmesi). Claude'un ortamında yalnız Chromium olduğu için denenemedi.
+    Taslaktaki iki kusur dosyada olduğu gibi duruyor (2. ve son karede tahtanın sol çerçevesi kıvılcımların yanında
+    kesik; tur başa dönerken tik kaybolur); düzeltilmiş dosya **Ayarlar → Görünüm → Logonun solundaki animasyon**'dan
+    yüklenebilir.
+  - Cevaplara yorum (13 Aralık 2026'da canlıya alındı): gerçek telefonda (iPhone'da Safari, Android'de Chrome) bir kez
+    denenmeli. Yayındaki bir sorunun sayfasında **Yorum yaz** ile fotoğraflı bir yorum gönderilir ve verilen takip
+    bağlantısı açılır. Panelde **Öğrenciler → Yorumlar**'da yorum açılır; fotoğrafı görünmeli. Yoruma yazıyla ve bir
+    dosyayla (**Ses ya da video ekle**) cevap verilip **Yayınla**'ya basılır. Soru sayfasında yorum, fotoğrafı ve cevap
+    görünmeli, dosya oynamalı; yorumun altındaki **Cevap yaz** ile bir cevap da yazılır. Bildirim adresine "yeni yorum"
+    e-postası gelmeli (**Giden posta**'da "Size: yeni yorum"). Deneme bitince yorum panelden **Kalıcı olarak sil** ile
+    silinir; cevapları ve dosyası da silinir. Claude'un ortamında yalnız Linux'ta Chromium var: telefon fotoğrafının
+    küçültülmesi ve telefondan dosya yükleme orada denenemedi.

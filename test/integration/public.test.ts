@@ -1,7 +1,9 @@
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
+import { PHOTO_DAY_FULL, PHOTO_SHARE_FULL } from "../../src/lib/visitor-photos.ts";
+import { runRetention } from "../../src/services/maintenance.ts";
 import { fromBase64, JPEG_24x16, PNG_24x16 } from "../fixtures/images.ts";
-import { Browser, freshDatabase, insertExam, publicForm } from "./helpers.ts";
+import { Browser, chunkedBody, freshDatabase, insertExam, publicForm, signedInAdmin } from "./helpers.ts";
 
 const QUESTION = "Hocam, paragrafta ana düşünce ile yardımcı düşünceyi nasıl ayırt edebilirim?";
 
@@ -52,6 +54,28 @@ describe("herkese açık sayfalar", () => {
       expect(response.status, path).toBe(404);
       expect(await response.text(), path).toContain("Sayfa bulunamadı");
     }
+    // Bozuk yüzde kodlamalı görsel adresi hata (500) değil, bulunamayan adrestir.
+    for (const path of ["/medya/%FF", "/medya/a%C3", "/medya/kapaklar/%E0%A4%A"]) {
+      expect((await browser.get(path)).status, path).toBe(404);
+    }
+  });
+
+  it("sonu eğik çizgili adres aynı sitede kalır: başka siteye yönlendirmez", async () => {
+    const browser = new Browser();
+    const cases: [string, string][] = [
+      ["/yayinlar/", "/yayinlar"],
+      ["/sorular/?sayfa=2", "/sorular?sayfa=2"],
+      ["//example.com/", "/example.com"],
+      ["///example.com//", "/example.com"],
+      ["//example.com/yol/?a=1", "/example.com/yol?a=1"],
+    ];
+    for (const [path, location] of cases) {
+      const response = await browser.get(path);
+      expect(response.status, path).toBe(301);
+      expect(response.headers.get("Location"), path).toBe(location);
+    }
+    const head = await browser.fetch("//example.com/", { method: "HEAD" });
+    expect(head.headers.get("Location")).toBe("/example.com");
   });
 
   it("canlı olmayan kopya dizine eklenmez; site haritası yayınlanır", async () => {
@@ -61,6 +85,34 @@ describe("herkese açık sayfalar", () => {
     const sitemap = await browser.get("/sitemap.xml");
     expect(sitemap.status).toBe(200);
     expect(await sitemap.text()).toContain("<loc>http://localhost:8787/</loc>");
+  });
+});
+
+describe("gövde boyutu", () => {
+  it("Content-Length gelmese de (parçalı gönderim) sınır aşılamaz; sınırın altındaki gövde okunur", async () => {
+    const browser = new Browser();
+    const remove = (body: string) =>
+      browser.fetch("/yorum-takip/sil", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: chunkedBody(body),
+      });
+    // Takip formlarının sınırı 8 KB: 9 KB'lık parçalı gövde okunmadan reddedilir.
+    expect((await remove(`takip=${"a".repeat(9 * 1024)}&silme_onayi=1`)).status).toBe(413);
+    const small = await remove("takip=gecersiz&silme_onayi=1");
+    expect(small.status).toBe(400);
+    expect(await small.text()).toContain("Takip bağlantısı geçersiz.");
+
+    // Durum ucu (JSON) da aynı kurala bağlıdır.
+    const status = (body: string) =>
+      browser.fetch("/api/sorular/durum", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: chunkedBody(body),
+      });
+    expect((await status(JSON.stringify({ tokens: ["a".repeat(9 * 1024)] }))).status).toBe(413);
+    const ok = await status(JSON.stringify({ tokens: [] }));
+    expect(ok.status).toBe(200);
   });
 });
 
@@ -92,8 +144,18 @@ describe("soru sorma", () => {
     expect(question?.nickname).toBe("Elif");
     expect(String(question?.notify_enc)).toMatch(/^v1\./);
     expect(String(question?.notify_enc)).not.toContain("ornek");
-    expect(question?.device_hash).toMatch(/^[0-9a-f]{64}$/);
-    expect(question?.ip_hash).toMatch(/^[0-9a-f]{64}$/);
+    // Cihaz ve bağlantı özeti soruda tutulmaz; yalnız günlük sınırın kaydında (iki gün) durur.
+    expect(question?.device_hash).toBeNull();
+    expect(question?.ip_hash).toBeNull();
+    const log = await env.DB.prepare("SELECT kind, device_hash, ip_hash FROM submission_log").all<{
+      kind: string;
+      device_hash: string | null;
+      ip_hash: string | null;
+    }>();
+    expect(log.results).toHaveLength(1);
+    expect(log.results[0]?.kind).toBe("question");
+    expect(log.results[0]?.device_hash).toMatch(/^[0-9a-f]{64}$/);
+    expect(log.results[0]?.ip_hash).toMatch(/^[0-9a-f]{64}$/);
 
     const images = await env.DB.prepare(
       "SELECT upload_key, media_key, is_public, content_type FROM question_images ORDER BY sort_order",
@@ -161,6 +223,50 @@ describe("soru sorma", () => {
     const limited = await browser.post("/soru-sor", await askForm({ soru: `${QUESTION} (4)` }));
     expect(limited.status).toBe(429);
     expect(await limited.text()).toContain("Günlük soru sınırına ulaştın");
+  });
+
+  it("silinen soru da günlük sınıra sayılır; sınırın kaydı iki gün sonra silinir", async () => {
+    const browser = new Browser();
+    await browser.get("/soru-sor");
+    const tokens: string[] = [];
+    for (let i = 0; i < 3; i++) {
+      const response = await browser.post("/soru-sor", await askForm({ soru: `${QUESTION} (${i + 1})` }));
+      expect(response.status).toBe(201);
+      tokens.push(trackingToken(await response.text()));
+    }
+    const newQuestionMails = async () =>
+      (
+        await env.DB.prepare(
+          "SELECT COUNT(*) AS n FROM email_outbox WHERE kind = 'new_question' AND question_id IS NOT NULL",
+        ).first<{ n: number }>()
+      )?.n;
+    // Hocaya giden "yeni soru" e-postaları sorulara bağlıdır.
+    expect(await newQuestionMails()).toBe(3);
+    // Soran kişi sorularını takip bağlantısıyla siler: sınır silinenleri de saydığı için yeniden gönderemez.
+    for (const token of tokens) {
+      const remove = new FormData();
+      remove.set("takip", token);
+      remove.set("silme_onayi", "1");
+      expect((await browser.post("/soru-takip/sil", remove)).status).toBe(200);
+    }
+    const count = await env.DB.prepare("SELECT COUNT(*) AS n FROM questions").first<{ n: number }>();
+    expect(count?.n).toBe(0);
+    // Silinen soruların gönderilmemiş e-postaları da silinir; reddedilen gönderim yeni e-posta doğurmaz.
+    const allMails = await env.DB.prepare("SELECT COUNT(*) AS n FROM email_outbox WHERE kind = 'new_question'").first<{
+      n: number;
+    }>();
+    expect(allMails?.n).toBe(0);
+    const again = await browser.post("/soru-sor", await askForm({ soru: `${QUESTION} (yeniden)` }));
+    expect(again.status).toBe(429);
+    expect(await newQuestionMails()).toBe(0);
+
+    // Kayıt yalnız son 24 saat için sayılır; iki günden eskisi bakım göreviyle silinir.
+    const day = 24 * 60 * 60 * 1000;
+    await env.DB.prepare("UPDATE submission_log SET created_at = ?")
+      .bind(new Date(Date.now() - 3 * day).toISOString())
+      .run();
+    expect((await runRetention(env)).submissionLog).toBe(3);
+    expect((await browser.post("/soru-sor", await askForm({ soru: `${QUESTION} (ertesi gün)` }))).status).toBe(201);
   });
 
   it("eksik ya da hatalı alanlar Türkçe hata mesajıyla geri döner", async () => {
@@ -243,5 +349,120 @@ describe("iletişim formu", () => {
     expect(message).toEqual({ name: "Deniz Yılmaz", email: "deniz@ornek.com", status: "new" });
     const outbox = await env.DB.prepare("SELECT kind FROM email_outbox").all<{ kind: string }>();
     expect(outbox.results.map((row) => row.kind)).toContain("contact_message");
+  });
+});
+
+describe("ziyaretçi fotoğraflarının payı ve günlük sınırı", () => {
+  beforeEach(async () => {
+    await freshDatabase();
+    await insertExam();
+  });
+
+  const today = () => new Date().toISOString().slice(0, 10);
+
+  async function photoBytes(): Promise<Record<string, number>> {
+    const rows = await env.DB.prepare("SELECT period, bytes FROM visitor_photo_bytes").all<{
+      period: string;
+      bytes: number;
+    }>();
+    return Object.fromEntries(rows.results.map((row) => [row.period, row.bytes]));
+  }
+
+  async function askWithPhoto(browser: Browser, text = QUESTION): Promise<Response> {
+    const form = await askForm({ soru: text });
+    form.append("fotograf", new File([fromBase64(JPEG_24x16)], "soru.jpg", { type: "image/jpeg" }));
+    form.append("fotograf", new File([fromBase64(PNG_24x16)], "soru.png", { type: "image/png" }));
+    return browser.post("/soru-sor", form);
+  }
+
+  it("fotoğraflar paya ve günlük sayıya eklenir; soru silinince pay boşalır, günlük sayı kalır", async () => {
+    const browser = new Browser();
+    const created = await askWithPhoto(browser);
+    const html = await created.text();
+    expect(created.status, html.slice(0, 300)).toBe(201);
+    const stored = await env.DB.prepare("SELECT SUM(byte_size) AS n FROM question_images").first<{ n: number }>();
+    const size = stored?.n ?? 0;
+    expect(size).toBeGreaterThan(0);
+    expect(await photoBytes()).toEqual({ all: size, [today()]: size });
+
+    // Panelde depo dökümünde ziyaretçi fotoğrafları ayrılan alanla birlikte görünür.
+    const admin = await signedInAdmin();
+    const media = await (await admin.get("/yonetim/videolar")).text();
+    expect(media).toMatch(
+      /<dt>Ziyaretçi fotoğrafları<\/dt>\s*<dd data-visitor-photos="true">[^<]*\(ayrılan alan: 2 GB\)<\/dd>/,
+    );
+    expect(media).not.toContain("data-photo-share-note");
+
+    const remove = new FormData();
+    remove.set("takip", trackingToken(html));
+    remove.set("silme_onayi", "1");
+    expect((await browser.post("/soru-takip/sil", remove)).status).toBe(200);
+    expect(await photoBytes()).toEqual({ all: 0, [today()]: size });
+
+    // Günlük satır ertesi gün bakım göreviyle silinir; toplam satırı kalır.
+    await env.DB.prepare("UPDATE visitor_photo_bytes SET period = '2000-01-01' WHERE period <> 'all'").run();
+    const summary = await runRetention(env);
+    expect(summary.photoDayBytes).toBe(1);
+    expect(await photoBytes()).toEqual({ all: 0 });
+  });
+
+  it("ayrılan alan doluysa fotoğraflı soru kaydedilmez; fotoğrafsız soru gönderilir", async () => {
+    await env.DB.prepare("UPDATE visitor_photo_bytes SET bytes = ? WHERE period = 'all'")
+      .bind(2000 * 1000 * 1000)
+      .run();
+    const browser = new Browser();
+    const refused = await askWithPhoto(browser);
+    expect(refused.status).toBe(422);
+    expect(await refused.text()).toContain(PHOTO_SHARE_FULL);
+    const questions = await env.DB.prepare("SELECT COUNT(*) AS n FROM questions").first<{ n: number }>();
+    expect(questions?.n).toBe(0);
+    expect((await env.UPLOADS.list({ prefix: "sorular/" })).objects).toHaveLength(0);
+
+    const plain = await browser.post("/soru-sor", await askForm());
+    expect(plain.status).toBe(201);
+
+    // Panel uyarır: ziyaretçiler fotoğraf ekleyemiyor.
+    const admin = await signedInAdmin();
+    const media = await (await admin.get("/yonetim/videolar")).text();
+    expect(media).toContain("Ziyaretçi fotoğraflarına ayrılan alan dolu");
+  });
+
+  it("alan ve günlük sınır panelden ayarlanır (Ayarlar → Soru alma); 0 MB fotoğraf almaz", async () => {
+    const admin = await signedInAdmin();
+    const page = await (await admin.get("/yonetim/ayarlar")).text();
+    const formHtml = page.slice(page.indexOf('id="form-sorular"'));
+    expect(formHtml).toMatch(/name="photoShareMb"[^>]*value="2000"|value="2000"[^>]*name="photoShareMb"/);
+    expect(formHtml).toMatch(/name="photoDailyMb"[^>]*value="200"|value="200"[^>]*name="photoDailyMb"/);
+    expect(formHtml).toContain("Ziyaretçi fotoğraflarına ayrılan alan (MB)");
+    const save = async (share: string, daily: string) => {
+      const form = new FormData();
+      form.set("_csrf", /name="_csrf" value="([^"]*)"/.exec(page)?.[1] ?? "");
+      form.set("surum", /name="surum" value="([^"]*)"/.exec(formHtml)?.[1] ?? "");
+      form.set("open", "1");
+      form.set("closedMessage", "Kısa bir ara.");
+      form.set("perDevicePerDay", "3");
+      form.set("perIpPerDay", "10");
+      form.set("photoShareMb", share);
+      form.set("photoDailyMb", daily);
+      form.set("notifyTeacher", "1");
+      form.set("showAskedDate", "1");
+      return admin.post("/yonetim/ayarlar/sorular", form);
+    };
+    // Sınırların dışındaki değer kaydedilmez.
+    expect((await save("8001", "200")).status).toBe(422);
+    expect((await save("0", "200")).status).toBe(303);
+    const refused = await askWithPhoto(new Browser());
+    expect(refused.status).toBe(422);
+    expect(await refused.text()).toContain(PHOTO_SHARE_FULL);
+  });
+
+  it("bugün yüklenen fotoğraflar günlük sınırdaysa fotoğraflı soru kaydedilmez", async () => {
+    await env.DB.prepare("INSERT INTO visitor_photo_bytes (period, bytes) VALUES (?, ?)")
+      .bind(today(), 200 * 1000 * 1000 - 100)
+      .run();
+    const refused = await askWithPhoto(new Browser());
+    expect(refused.status).toBe(422);
+    expect(await refused.text()).toContain(PHOTO_DAY_FULL);
+    expect((await photoBytes())[today()]).toBe(200 * 1000 * 1000 - 100);
   });
 });

@@ -33,7 +33,7 @@ describe("ana ekran bilgisi (web app manifest)", () => {
     const gul = themeOrDefault("gul");
     const manifest = webManifest({
       site: { ...DEFAULT_SETTINGS.site, name: "Hocanın Sitesi", description: "" },
-      appearance: { theme: "gul", signatureLogo: true },
+      appearance: { ...DEFAULT_SETTINGS.appearance, theme: "gul" },
     });
     expect(manifest.name).toBe("Hocanın Sitesi");
     expect(manifest.short_name).toBe("Hocanın Sitesi");

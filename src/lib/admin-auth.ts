@@ -194,18 +194,27 @@ export async function pendingEnrollment(
 
 export type SecondFactorResult = "ok" | "invalid" | "locked";
 
-async function registerFailure(db: D1Database, adminId: number): Promise<void> {
-  const lockUntil = new Date(Date.now() + LOCK_MS).toISOString();
-  await db
+/**
+ * Bir deneme hakkı ayırır: sayaç, kod denetlenmeden önce tek bir koşullu sorguyla artar; beşinci deneme hesabı kilitler.
+ * Hesap kilitliyse satır değişmez ve false döner (kod hiç denenmez). Aynı anda gelen istekler de sınırı aşamaz: her biri
+ * sayacı sırayla artırır, kilitten sonra gelenler satırı değiştiremez. Doğru kod sayacı sıfırlar (registerSuccess).
+ */
+async function reserveAttempt(db: D1Database, adminId: number): Promise<boolean> {
+  const nowMs = Date.now();
+  const now = new Date(nowMs).toISOString();
+  const lockUntil = new Date(nowMs + LOCK_MS).toISOString();
+  const row = await db
     .prepare(
       `UPDATE admins
           SET failed_attempts = failed_attempts + 1,
               locked_until = CASE WHEN failed_attempts + 1 >= ? THEN ? ELSE locked_until END,
               updated_at = ?
-        WHERE id = ?`,
+        WHERE id = ? AND (locked_until IS NULL OR locked_until <= ?)
+       RETURNING failed_attempts`,
     )
-    .bind(MAX_FAILED_ATTEMPTS, lockUntil, nowIso(), adminId)
-    .run();
+    .bind(MAX_FAILED_ATTEMPTS, lockUntil, now, adminId, now)
+    .first<{ failed_attempts: number }>();
+  return row !== null;
 }
 
 async function registerSuccess(db: D1Database, adminId: number): Promise<void> {
@@ -227,13 +236,11 @@ export async function completeEnrollment(
 ): Promise<{ result: SecondFactorResult; recoveryCodes?: string[] }> {
   if (isLocked(admin)) return { result: "locked" };
   if (!admin.totp_pending_enc || admin.totp_secret_enc) return { result: "invalid" };
+  if (!(await reserveAttempt(db, admin.id))) return { result: "locked" };
   const payload = await decryptJson<TotpSecretPayload>(config.hashSecret, admin.totp_pending_enc, secretAad(admin.id));
   const secret = payload ? base32Decode(payload.secret) : null;
   const step = secret ? await verifyTotp(secret, code, 0) : null;
-  if (step === null) {
-    await registerFailure(db, admin.id);
-    return { result: "invalid" };
-  }
+  if (step === null) return { result: "invalid" };
   const now = nowIso();
   const update = await db
     .prepare(
@@ -257,6 +264,8 @@ export async function verifySecondFactor(
 ): Promise<SecondFactorResult> {
   if (isLocked(admin)) return "locked";
   if (!admin.totp_secret_enc) return "invalid";
+  // Deneme hakkı kod denetlenmeden ayrılır: aynı anda gönderilen kodlar da beş deneme sınırını aşamaz.
+  if (!(await reserveAttempt(db, admin.id))) return "locked";
   const value = input.trim();
 
   if (/^\d{3}\s?\d{3}$/.test(value)) {
@@ -288,7 +297,6 @@ export async function verifySecondFactor(
       }
     }
   }
-  await registerFailure(db, admin.id);
   return "invalid";
 }
 

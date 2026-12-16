@@ -15,21 +15,76 @@ type Ctx = Context<AppEnv>;
 export const DEVICE_COOKIE = "kb_cihaz";
 const DEVICE_RE = /^[A-Za-z0-9_-]{43}$/;
 
-/** Gövdeyi okur: yalnız form türleri kabul edilir ve beyan edilen boyut sınırı aşılamaz. */
+/**
+ * İsteğin gövdesini en çok maxBytes bayt olarak okur ve read ile çözer (form ya da JSON). Content-Length bildirildiyse
+ * ona bakılır: gövde bildirilen uzunlukta gelir. Bildirilmediyse (parçalı gönderim) baytlar okunurken sayılır; sınır
+ * aşılınca okuma durur ve 413 döner. Sınırı aşan gövde hiçbir zaman bütünüyle belleğe alınmaz.
+ */
+export async function readBounded<T>(
+  request: Request,
+  maxBytes: number,
+  tooLarge: string | undefined,
+  read: (body: Request | Response) => Promise<T>,
+): Promise<T> {
+  const declared = Number(request.headers.get("Content-Length") ?? "NaN");
+  if (Number.isSafeInteger(declared) && declared >= 0) {
+    if (declared > maxBytes) throw new HttpError(413, tooLarge);
+    return read(request);
+  }
+  if (!request.body) return read(request);
+  let total = 0;
+  let exceeded = false;
+  const counted = request.body.pipeThrough(
+    new TransformStream<Uint8Array, Uint8Array>({
+      transform(chunk, controller) {
+        total += chunk.byteLength;
+        if (total > maxBytes) {
+          exceeded = true;
+          controller.error(new HttpError(413, tooLarge));
+        } else {
+          controller.enqueue(chunk);
+        }
+      },
+    }),
+  );
+  try {
+    return await read(
+      new Response(counted, { headers: { "Content-Type": request.headers.get("Content-Type") ?? "" } }),
+    );
+  } catch (error) {
+    if (exceeded) throw new HttpError(413, tooLarge);
+    throw error;
+  }
+}
+
+const parsedForms = new WeakMap<Request, Promise<FormData>>();
+
+/**
+ * Form gövdesi (multipart ya da urlencoded), en çok maxBytes bayt. Aynı istekte ikinci çağrı ilk sonucu döner (gövde bir
+ * kez okunabilir; panelde güvenlik belirteci ara katmanda, alanlar rotada okunur).
+ */
+export function readFormBody(request: Request, maxBytes: number, tooLarge: string): Promise<FormData> {
+  let parsed = parsedForms.get(request);
+  if (!parsed) {
+    parsed = readBounded(request, maxBytes, tooLarge, async (body) => {
+      try {
+        return await body.formData();
+      } catch {
+        throw new HttpError(400, "Form verisi okunamadı.");
+      }
+    });
+    parsedForms.set(request, parsed);
+  }
+  return parsed;
+}
+
+/** Gövdeyi okur: yalnız form türleri kabul edilir ve boyut sınırı aşılamaz (Content-Length olsa da olmasa da). */
 export async function readForm(c: Ctx, maxBytes: number): Promise<FormData> {
   const type = (c.req.header("Content-Type") ?? "").toLowerCase();
   if (!type.startsWith("multipart/form-data") && !type.startsWith("application/x-www-form-urlencoded")) {
     throw new HttpError(415, "Form verisi bekleniyordu.");
   }
-  const length = Number(c.req.header("Content-Length") ?? "NaN");
-  if (Number.isFinite(length) && length > maxBytes) {
-    throw new HttpError(413, "Gönderilen dosyalar çok büyük. Fotoğrafları küçültüp tekrar deneyin.");
-  }
-  try {
-    return await c.req.raw.formData();
-  } catch {
-    throw new HttpError(400, "Form verisi okunamadı.");
-  }
+  return readFormBody(c.req.raw, maxBytes, "Gönderilen dosyalar çok büyük. Fotoğrafları küçültüp tekrar deneyin.");
 }
 
 /** Metin alanı: yoksa ya da dosyaysa boş metin döner; görünmez karakterler temizlenir. */

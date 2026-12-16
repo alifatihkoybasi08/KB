@@ -77,17 +77,25 @@ export function SetItemsSection(props: { setId: number; items: SetItem[] }) {
   );
 }
 
-/** Set sorusunun kaydının altındaki bağlantılar: aynı sete yeni soru, setin bütün soruları. */
-export function SetItemLinks(props: { setId: number }) {
+/**
+ * Set sorusunun kaydının altındaki bölüm: aynı sete yeni soru, setin bütün soruları. Formun kaydet düğmelerinden
+ * ayrı durur (formdan sonraki diğer bölümler gibi).
+ */
+export function SetItemLinks(props: { setId: number; setName?: string | undefined }) {
   return (
-    <p class="set-links">
-      <a class="button button--small" href={`${ITEMS_PATH}/yeni?set=${props.setId}`}>
-        Aynı sete yeni soru ekle
-      </a>
-      <a class="button button--outline button--small" href={`${SETS_PATH}/${props.setId}#set-sorulari`}>
-        Setin bütün soruları
-      </a>
-    </p>
+    <section class="form-section set-links" aria-labelledby="set-baglantilari-baslik">
+      <h2 class="form-section__title" id="set-baglantilari-baslik">
+        {props.setName ? `Set: ${props.setName}` : "Set"}
+      </h2>
+      <div class="button-row">
+        <a class="button button--small" href={`${ITEMS_PATH}/yeni?set=${props.setId}`}>
+          Aynı sete yeni soru ekle
+        </a>
+        <a class="button button--outline button--small" href={`${SETS_PATH}/${props.setId}#set-sorulari`}>
+          Setin bütün soruları
+        </a>
+      </div>
+    </section>
   );
 }
 

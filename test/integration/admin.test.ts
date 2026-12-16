@@ -2,7 +2,17 @@ import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
 import { createFormStamp } from "../../src/lib/csrf.ts";
 import { DEFAULT_SETTINGS } from "../../src/lib/settings.ts";
-import { Browser, freshDatabase, hiddenValue, insertExam, publicForm, signedInAdmin } from "./helpers.ts";
+import { ADMIN_BODY_LIMIT } from "../../src/routes/admin/support.tsx";
+import {
+  Browser,
+  chunkedBody,
+  freshDatabase,
+  hiddenValue,
+  insertExam,
+  publicForm,
+  signedInAdmin,
+  zeroBody,
+} from "./helpers.ts";
 
 beforeEach(freshDatabase);
 
@@ -82,6 +92,88 @@ describe("yönetim paneline giriş", () => {
     const admin = await env.DB.prepare("SELECT locked_until FROM admins").first<{ locked_until: string | null }>();
     expect(Date.parse(admin?.locked_until ?? "")).toBeGreaterThan(Date.now());
     expect((await browser.get("/yonetim")).status).toBe(303);
+  });
+
+  it("aynı anda gönderilen yanlış kodlar da beş deneme sınırını aşamaz (giriş ve ilk kurulum)", async () => {
+    await signedInAdmin();
+    const browser = new Browser("198.51.100.31");
+    const loginPage = await (await browser.get("/yonetim/giris")).text();
+    const login = new FormData();
+    login.set("eposta", "hoca@demo.test");
+    login.set("_damga", hiddenValue(loginPage, "_damga"));
+    await browser.post("/yonetim/giris", login);
+    const csrf = hiddenValue(await (await browser.get("/yonetim/dogrulama")).text(), "_csrf");
+    const burst = async (client: Browser, path: string, csrfToken: string): Promise<number[]> => {
+      const responses = await Promise.all(
+        Array.from({ length: 20 }, () => {
+          const form = new FormData();
+          form.set("_csrf", csrfToken);
+          form.set("sonra", "/yonetim");
+          form.set("kod", "000000");
+          return client.post(path, form);
+        }),
+      );
+      return responses.map((response) => response.status);
+    };
+    const attempts = async (email: string): Promise<number | undefined> =>
+      (
+        await env.DB.prepare("SELECT failed_attempts FROM admins WHERE email = ?")
+          .bind(email)
+          .first<{ failed_attempts: number }>()
+      )?.failed_attempts;
+
+    // Yirmi koddan yalnız beşi denenir (sayaç beşte durur); diğerleri kilide takılır.
+    const statuses = await burst(browser, "/yonetim/dogrulama", csrf);
+    expect(await attempts("hoca@demo.test")).toBe(5);
+    expect(statuses.every((status) => status === 400 || status === 429)).toBe(true);
+    expect(statuses.filter((status) => status === 429).length).toBeGreaterThanOrEqual(15);
+
+    // İlk kurulumdaki kod denetimi de aynı sınıra bağlıdır.
+    const second = new Browser("198.51.100.32");
+    const secondLogin = new FormData();
+    secondLogin.set("eposta", "yonetici@demo.test");
+    secondLogin.set("_damga", hiddenValue(await (await second.get("/yonetim/giris")).text(), "_damga"));
+    await second.post("/yonetim/giris", secondLogin);
+    const enrollCsrf = hiddenValue(await (await second.get("/yonetim/dogrulama")).text(), "_csrf");
+    const enrollStatuses = await burst(second, "/yonetim/dogrulama/kurulum", enrollCsrf);
+    expect(await attempts("yonetici@demo.test")).toBe(5);
+    expect(enrollStatuses.every((status) => status === 400 || status === 429)).toBe(true);
+    expect(enrollStatuses.filter((status) => status === 429).length).toBeGreaterThanOrEqual(15);
+  });
+
+  it("panel formu Content-Length gelmese de okunur; sınırı aşan gövde reddedilir", async () => {
+    const admin = await signedInAdmin();
+    const page = await (await admin.get("/yonetim/ayarlar")).text();
+    const formHtml = page.slice(page.indexOf('id="form-yorumlar"'));
+    const fields = new URLSearchParams({
+      _csrf: hiddenValue(page, "_csrf"),
+      surum: /name="surum" value="([^"]*)"/.exec(formHtml)?.[1] ?? "",
+      open: "1",
+      closedMessage: "Parçalı gönderimle kaydedildi.",
+      perDevicePerDay: "6",
+      perIpPerDay: "25",
+      notifyTeacher: "1",
+    });
+    // Güvenlik belirteci ara katmanda, alanlar rotada okunur: parçalı gövde ikisine de aynı formu verir.
+    const saved = await admin.fetch("/yonetim/ayarlar/yorumlar", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: chunkedBody(fields.toString()),
+    });
+    expect(saved.status).toBe(303);
+    const stored = await env.DB.prepare("SELECT value FROM settings WHERE key = 'comments'").first<{ value: string }>();
+    expect(JSON.parse(stored?.value ?? "{}")).toMatchObject({
+      closedMessage: "Parçalı gönderimle kaydedildi.",
+      perDevicePerDay: 6,
+      perIpPerDay: 25,
+    });
+
+    const tooBig = await admin.fetch("/yonetim/ayarlar/yorumlar", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: zeroBody(ADMIN_BODY_LIMIT + 1),
+    });
+    expect(tooBig.status).toBe(413);
   });
 
   it("güvenlik belirteci olmadan ya da başka siteden işlem yapılamaz", async () => {

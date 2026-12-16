@@ -1,7 +1,8 @@
 // İstemci tarafı derlemesi. "wrangler dev" ve "wrangler deploy" bu betiği kendiliğinden çalıştırır.
 //   1. src/client/*.ts  -> public/assets/js/<ad>-<özet>.js   (esbuild, küçültülmüş)
 //   2. src/styles/*.css -> public/assets/css/<ad>-<özet>.css (yazı tipleri public/assets/fonts altına)
-//   3. src/assets/icons.svg -> public/assets/img/icons-<özet>.svg
+//   3. src/assets/icons.svg -> public/assets/img/icons-<özet>.svg; imza logosu (imza.svg) ve logonun solundaki
+//      animasyon (maskot.webp, ilk karesiyle) da aynı yere
 //   4. src/generated/assets.ts: dosya adlarının listesi (sunucu sayfalara doğru adresleri yazar)
 //   5. src/generated/guide.ts: docs/KULLANIM-KILAVUZU.md (yönetim panelinde gösterilir)
 //   6. public/_headers: statik dosyaların önbellek ve güvenlik başlıkları
@@ -14,6 +15,7 @@ import { relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import * as esbuild from "esbuild";
 import sharp from "sharp";
+import { prepareAnimation } from "../src/lib/animation.ts";
 import { faviconMarkSymbol, squareFavicon, THEMES, themedFavicon, themesCss } from "../src/shared/themes.ts";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -37,21 +39,49 @@ await writeIfChanged("src/generated/themes.css", themesCss());
 
 const common = { bundle: true, minify: true, metafile: true, logLevel: "warning", legalComments: "none" };
 
-const js = await esbuild.build({
+const jsOptions = {
   ...common,
+  outdir: `${outdir}/js`,
+  entryNames: "[name]-[hash]",
+  format: "esm",
+  target: ["es2022", "chrome109", "safari15.4", "firefox115"],
+  sourcemap: "linked",
+};
+
+const js = await esbuild.build({
+  ...jsOptions,
   entryPoints: {
     site: "src/client/site.ts",
     admin: "src/client/admin.ts",
     chat: "src/client/chat.ts",
     quiz: "src/client/quiz.ts",
     notebook: "src/client/notebook.ts",
-    "note-editor": "src/client/note-editor.ts",
   },
-  outdir: `${outdir}/js`,
-  entryNames: "[name]-[hash]",
-  format: "esm",
-  target: ["es2022", "chrome109", "safari15.4", "firefox115"],
-  sourcemap: "linked",
+});
+
+// Soru ekranındaki video yükleyici: çevirici (Mediabunny) büyük, yalnız o sayfada yüklenir. Mediabunny MPL-2.0
+// lisanslıdır; dosyanın başındaki not lisansı ve kaynak kodunun nereden alınacağını söyler (MPL-2.0, madde 3.2).
+const mediabunny = JSON.parse(await readFile("node_modules/mediabunny/package.json", "utf8"));
+const videoJs = await esbuild.build({
+  ...jsOptions,
+  entryPoints: { video: "src/client/video-upload.ts" },
+  banner: {
+    js: `/*! Mediabunny ${mediabunny.version} (MPL-2.0, https://mozilla.org/MPL/2.0/). Kaynak kodu: https://github.com/Vanilagy/mediabunny ve https://www.npmjs.com/package/mediabunny/v/${mediabunny.version} */`,
+  },
+});
+
+// Paneldeki ders notu düzenleyicisi: ProseMirror büyük, yalnız not formunda yüklenir. ProseMirror ve yardımcı
+// paketleri (orderedmap, rope-sequence, w3c-keyname) MIT lisanslıdır; lisans, telif ve izin notunun bütün kopyalarda
+// bulunmasını ister: metin dosyanın başına konur, telif satırındaki e-posta adresi çıkarılır.
+const prosemirrorLicense = (await readFile("node_modules/prosemirror-model/LICENSE", "utf8"))
+  .replace(/\s*<[^>]*@[^>]*>/g, "")
+  .trim();
+const noteEditorJs = await esbuild.build({
+  ...jsOptions,
+  entryPoints: { "note-editor": "src/client/note-editor.ts" },
+  banner: {
+    js: `/*! ProseMirror (https://prosemirror.net), orderedmap, rope-sequence ve w3c-keyname. MIT lisansı:\n${prosemirrorLicense} */`,
+  },
 });
 
 const css = await esbuild.build({
@@ -82,6 +112,10 @@ await writeFile(`${outdir}/img/${iconsName}`, icons);
 const signature = await readFile("src/assets/imza.svg");
 const signatureName = `imza-${hash(signature)}.svg`;
 await writeFile(`${outdir}/img/${signatureName}`, signature);
+
+// Logonun solundaki animasyon (panelden değiştirilebilir: Ayarlar → Görünüm). Tur sayısı ve "hareketi azalt" için ilk
+// kare, panelden yüklenen dosyalardaki kuralla hazırlanır (src/lib/animation.ts).
+const mascot = prepareAnimation(new Uint8Array(await readFile("src/assets/maskot.webp")));
 
 // Sitenin simgesi (public/favicon.svg) her tema için: sekme simgesi (SVG), eski tarayıcılar için 32 piksellik
 // PNG, iPhone ana ekranı (180, kare zemin), Android ana ekranı (192 ve 512; maskelenen 512, kare zemin ve
@@ -117,6 +151,12 @@ for (const theme of THEMES) {
   };
 }
 const mark = await writeImage("kalem-ucu", faviconMarkSymbol(faviconSvg, "kalem-ucu"), "svg");
+if (!mascot.still) throw new Error("src/assets/maskot.webp hareketli olmalı.");
+const mascotAssets = {
+  src: await writeImage("maskot", mascot.bytes, "webp"),
+  still: await writeImage("maskot-ilk-kare", mascot.still, "webp"),
+  playMs: mascot.playMs,
+};
 
 const manifest = {
   siteJs: outputFor(js, "src/client/site.ts"),
@@ -124,11 +164,13 @@ const manifest = {
   chatJs: outputFor(js, "src/client/chat.ts"),
   quizJs: outputFor(js, "src/client/quiz.ts"),
   notebookJs: outputFor(js, "src/client/notebook.ts"),
-  noteEditorJs: outputFor(js, "src/client/note-editor.ts"),
+  noteEditorJs: outputFor(noteEditorJs, "src/client/note-editor.ts"),
+  videoJs: outputFor(videoJs, "src/client/video-upload.ts"),
   siteCss: outputFor(css, "src/styles/site.css"),
   adminCss: outputFor(css, "src/styles/admin.css"),
   icons: `/assets/img/${iconsName}`,
   signature: `/assets/img/${signatureName}`,
+  mascot: mascotAssets,
   mark,
   favicons,
   appIcons,

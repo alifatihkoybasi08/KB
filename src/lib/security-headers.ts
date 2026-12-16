@@ -18,6 +18,7 @@ export function contentSecurityPolicy(config: AppConfig, needs: CspNeeds): strin
   const frames: string[] = [];
   const connect = ["'self'"];
   const images = ["'self'", "data:", "blob:"];
+  const media = ["'self'"];
 
   if (needs.turnstile && config.turnstile.mode !== "off") {
     scripts.push(TURNSTILE_ORIGIN);
@@ -26,6 +27,8 @@ export function contentSecurityPolicy(config: AppConfig, needs: CspNeeds): strin
   if (needs.youtube) frames.push(YOUTUBE_EMBED_ORIGIN);
   // 'self' WebSocket adreslerini her tarayıcıda kapsamaz: sitenin kendi wss:// (yerelde ws://) adresi açıkça yazılır.
   if (needs.chat) connect.push(socketOrigin(config.siteUrl));
+  // Tarayıcıda yapılan kayıt, yüklenmeden önce blob: adresinden önizlenir.
+  if (needs.recorder) media.push("blob:");
   if (config.analyticsToken) {
     scripts.push(ANALYTICS_SCRIPT_ORIGIN);
     connect.push(ANALYTICS_CONNECT_ORIGIN);
@@ -37,6 +40,7 @@ export function contentSecurityPolicy(config: AppConfig, needs: CspNeeds): strin
     `script-src ${scripts.join(" ")}`,
     "style-src 'self'",
     `img-src ${images.join(" ")}`,
+    `media-src ${media.join(" ")}`,
     "font-src 'self'",
     `connect-src ${connect.join(" ")}`,
     `frame-src ${frames.length > 0 ? frames.join(" ") : "'none'"}`,
@@ -51,6 +55,12 @@ export function contentSecurityPolicy(config: AppConfig, needs: CspNeeds): strin
   return directives.join("; ");
 }
 
+/** Kamera ve mikrofon yalnız kayıt yapılan sayfada (kendi kökenine) açılır; başka hiçbir sayfa isteyemez. */
+export function permissionsPolicy(needs: CspNeeds): string {
+  const device = needs.recorder ? "(self)" : "()";
+  return `accelerometer=(), camera=${device}, geolocation=(), gyroscope=(), magnetometer=(), microphone=${device}, payment=(), usb=(), browsing-topics=()`;
+}
+
 export function applySecurityHeaders(
   headers: Headers,
   config: AppConfig,
@@ -62,10 +72,7 @@ export function applySecurityHeaders(
     headers.set("Content-Security-Policy", contentSecurityPolicy(config, needs));
   headers.set("X-Content-Type-Options", "nosniff");
   if (!headers.has("Referrer-Policy")) headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
-  headers.set(
-    "Permissions-Policy",
-    "accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=(), browsing-topics=()",
-  );
+  headers.set("Permissions-Policy", permissionsPolicy(needs));
   headers.set("Cross-Origin-Opener-Policy", "same-origin");
   if (!headers.has("Cross-Origin-Resource-Policy")) headers.set("Cross-Origin-Resource-Policy", "same-origin");
   headers.set("X-Frame-Options", "DENY");

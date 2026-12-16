@@ -3,6 +3,7 @@
 // söyler. Okunan değer her zaman şemayla bir kez daha doğrulanır.
 import type { Bindings } from "../bindings.ts";
 import { isEmail } from "../config.ts";
+import { type PreparedAnimation, prepareAnimation } from "../lib/animation.ts";
 import { randomBytes, toHex } from "../lib/crypto.ts";
 import { nowIso } from "../lib/db.ts";
 import { ImageError, type SanitizedImage, sanitizeImage } from "../lib/images.ts";
@@ -24,6 +25,7 @@ export type SettingFieldKind =
   | "email"
   | "lines"
   | "image"
+  | "animation"
   | "theme"
   | "select";
 
@@ -41,6 +43,12 @@ export interface SettingField {
   optionsSql?: string;
   /** "select": 0 değerli ilk seçeneğin yazısı (seçim yapılmadığında). */
   emptyOption?: string;
+  /**
+   * "animation": yüklenen dosyanın ilk karesinin ("hareketi azalt") ve oynama süresinin (ms) yazıldığı alanlar. Formda
+   * görünmezler; dosya yüklenince ya da kaldırılınca sunucu doldurur (src/lib/animation.ts).
+   */
+  stillField?: string;
+  playMsField?: string;
 }
 
 export interface SettingOption {
@@ -176,6 +184,94 @@ export const PAGE_FORMS: SettingsForm[] = [
     fields: [
       { name: "introMd", label: "Formun üstündeki açıklama", kind: "markdown", max: 4000, full: true, rows: 6 },
       { name: "afterSubmitMd", label: "Gönderimden sonraki mesaj", kind: "markdown", max: 2000, full: true, rows: 4 },
+    ],
+  },
+  {
+    key: "qa",
+    slug: "soru-cevap",
+    title: "Soru-Cevap",
+    lead: "Soru kartlarındaki ve soru sayfasındaki etiketler, soru sayfasındaki yorumlar bölümünün ve yorum formunun yazıları. Kartın ilk satırında soranın adı ve sorduğu gün (gün, Ayarlar → Soru alma bölümünden gizlenebilir), ikinci satırında site adı, cevabın yayınlandığı gün ve cevabın türü görünür.",
+    publicPath: "/sorular",
+    purge: ["/", "/sorular"],
+    fields: [
+      {
+        name: "answeredLabel",
+        label: "Yazılı cevabın etiketi",
+        kind: "text",
+        max: 40,
+        required: true,
+        hint: "Cevapta ses kaydı ya da video yoksa görünür.",
+      },
+      {
+        name: "audioAnsweredLabel",
+        label: "Sesli cevabın etiketi",
+        kind: "text",
+        max: 40,
+        required: true,
+        hint: "Cevaba ses kaydı eklendiyse görünür.",
+      },
+      {
+        name: "videoAnsweredLabel",
+        label: "Videolu cevabın etiketi",
+        kind: "text",
+        max: 40,
+        required: true,
+        hint: "Cevaba video yüklendiyse ya da YouTube videosu seçildiyse görünür.",
+      },
+      {
+        name: "photoLabel",
+        label: "Fotoğraflı sorunun etiketi",
+        kind: "text",
+        max: 30,
+        required: true,
+        hint: "Öğrencinin gönderdiği fotoğraf yayında gösteriliyorsa kartın ilk satırında görünür.",
+      },
+      { name: "audioLabel", label: "Soru sayfasında ses kaydının başlığı", kind: "text", max: 40, required: true },
+      { name: "videoLabel", label: "Soru sayfasında videonun başlığı", kind: "text", max: 40, required: true },
+      {
+        name: "commentsTitle",
+        label: "Yorumlar bölümünün başlığı",
+        kind: "text",
+        max: 60,
+        required: true,
+        hint: "Soru sayfasında cevabın altında; yanında yayındaki yorumların sayısı görünür.",
+      },
+      {
+        name: "commentsIntro",
+        label: "Yorumlar bölümünün açıklaması",
+        kind: "textarea",
+        max: 300,
+        full: true,
+        rows: 2,
+      },
+      { name: "commentsEmpty", label: "Henüz yorum yokken görünen yazı", kind: "text", max: 200, required: true },
+      { name: "commentButton", label: "Yorum yazma düğmesi", kind: "text", max: 30, required: true },
+      {
+        name: "replyButton",
+        label: "Bir yoruma cevap yazma bağlantısı",
+        kind: "text",
+        max: 30,
+        required: true,
+        hint: "Her yorumun altında görünür.",
+      },
+      {
+        name: "commentFormMd",
+        label: "Yorum formunun üstündeki açıklama",
+        kind: "markdown",
+        max: 2000,
+        full: true,
+        rows: 4,
+        hint: "Yorum yazma ve bir yoruma cevap yazma formunda ortaktır; ikisine de uyan bir dil kullanın.",
+      },
+      {
+        name: "commentAfterSubmitMd",
+        label: "Yorum gönderildikten sonraki mesaj",
+        kind: "markdown",
+        max: 2000,
+        full: true,
+        rows: 4,
+        hint: "Yorumda ve cevapta ortaktır; sayfanın başlığı “Yorumun bana ulaştı” ya da “Cevabın bana ulaştı” olur. Altında takip bağlantısı görünür.",
+      },
     ],
   },
   {
@@ -508,7 +604,7 @@ export const PAGE_FORMS: SettingsForm[] = [
     key: "quiz",
     slug: "kendini-dene",
     title: "Kendini Dene",
-    lead: "Kendini Dene sayfalarındaki yazılar. Soruları ve kategorileri Kendini Dene → Sorular ve Kategoriler bölümünde eklersiniz; doğru cevabın ve istatistiğin gösterilip gösterilmeyeceği kategori başına ayarlanır.",
+    lead: "Kendini Dene sayfalarındaki yazılar. Soruları ve kategorileri Kendini Dene → Sorular ve Kategoriler bölümünde eklersiniz; kategorinin türü (alıştırma ya da deneme sınavı), doğru cevabın ve istatistiğin gösterilip gösterilmeyeceği kategori başına ayarlanır. Yalnız deneme sınavında görünen yazılar formun sonundadır.",
     publicPath: QUIZ_PATH,
     purge: [QUIZ_PATH],
     purgeSql: `SELECT '${QUIZ_PATH}/' || slug AS path FROM quiz_categories`,
@@ -655,10 +751,182 @@ export const PAGE_FORMS: SettingsForm[] = [
         kind: "text",
         max: 40,
         required: true,
-        hint: "Sonuçtaki soru numaralarında ekran okuyucuya söylenir; görmeyen ziyaretçiler için.",
+        hint: "Sonuçtaki soru numaralarında ekran okuyucuya söylenir (görmeyen ziyaretçiler için). Deneme sınavında boş bırakılan sorunun sonucunda da görünür.",
       },
       { name: "restartLabel", label: "Baştan çöz düğmesi", kind: "text", max: 30, required: true },
       { name: "allLabel", label: "Kategorilere dönüş bağlantısı", kind: "text", max: 40, required: true },
+      // Deneme sınavı
+      {
+        name: "examStartLabel",
+        label: "Deneme sınavında Sınava başla düğmesi",
+        kind: "text",
+        max: 30,
+        required: true,
+      },
+      {
+        name: "minutesLabel",
+        label: "Deneme sınavında sürenin birimi",
+        kind: "text",
+        max: 20,
+        required: true,
+        hint: "Sayıdan sonra gelir; örnek: “15 dakika”.",
+      },
+      {
+        name: "examIntroText",
+        label: "Deneme sınavının giriş yazısı",
+        kind: "textarea",
+        max: 300,
+        full: true,
+        rows: 2,
+        hint: "Sınava başlamadan önce soru sayısının ve sürenin altında görünür. Boş bırakılabilir.",
+      },
+      {
+        name: "resultsOnFinishText",
+        label: "Deneme sınavında sonucun sınav bitince görüneceğini anlatan yazı",
+        kind: "text",
+        max: 120,
+        full: true,
+        hint: "Giriş yazısının sonuna eklenir. Kategoride “Sonuçların açılacağı zaman” girilmişse bunun yerine o zaman yazar. Boş bırakılabilir.",
+      },
+      {
+        name: "penaltyText",
+        label: "Deneme sınavında yanlış cevap kuralının yazısı",
+        kind: "text",
+        max: 120,
+        required: true,
+        full: true,
+        hint: "Kategoride “4 yanlış 1 doğruyu götürür” işaretliyse sınava başlamadan önce görünür.",
+      },
+      {
+        name: "timerLabel",
+        label: "Kalan sürenin yazısı",
+        kind: "text",
+        max: 30,
+        required: true,
+        hint: "Süreli deneme sınavında sorunun üstünde, sürenin yanında görünür.",
+      },
+      { name: "finishExamLabel", label: "Sınavı bitir düğmesi", kind: "text", max: 30, required: true },
+      {
+        name: "clearLabel",
+        label: "Cevabı sil düğmesi",
+        kind: "text",
+        max: 30,
+        required: true,
+        hint: "Deneme sınavında cevaplanan sorunun altında görünür: ziyaretçi seçtiği şıkkı kaldırıp soruyu boş bırakabilir.",
+      },
+      {
+        name: "backLabel",
+        label: "Sınava dön düğmesi",
+        kind: "text",
+        max: 30,
+        required: true,
+        hint: "Sınavı bitirirken açılan pencerede, sınava geri dönmek için.",
+      },
+      {
+        name: "confirmTitle",
+        label: "Sınavı bitirirken sorulan soru",
+        kind: "text",
+        max: 80,
+        required: true,
+        full: true,
+        hint: "Sınavı bitir düğmesine basınca açılan pencerenin başlığı.",
+      },
+      { name: "confirmText", label: "Sınavı bitirirken gösterilen uyarı", kind: "text", max: 200, full: true },
+      {
+        name: "blankWarningLabel",
+        label: "Boş bırakılan soru sayısının yazısı",
+        kind: "text",
+        max: 60,
+        required: true,
+        hint: "Boş soru varsa pencerede sayıdan önce gelir; örnek: “Boş bıraktığın soru: 3”.",
+      },
+      { name: "timeUpText", label: "Süre dolunca gösterilen yazı", kind: "text", max: 120, required: true, full: true },
+      {
+        name: "answeredStateText",
+        label: "Cevaplanan sorunun numarasındaki yazı",
+        kind: "text",
+        max: 30,
+        required: true,
+        hint: "Sınav sırasında soru numaralarında ekran okuyucuya söylenir; görmeyen ziyaretçiler için.",
+      },
+      {
+        name: "reviewTitle",
+        label: "Sonuçta soruların bölümünün başlığı",
+        kind: "text",
+        max: 60,
+        required: true,
+        hint: "Sınav bitince sorular sonuçlarıyla birlikte bu başlığın altında listelenir.",
+      },
+      { name: "correctCountLabel", label: "Sonuçta doğru sayısının etiketi", kind: "text", max: 20, required: true },
+      { name: "wrongCountLabel", label: "Sonuçta yanlış sayısının etiketi", kind: "text", max: 20, required: true },
+      { name: "blankCountLabel", label: "Sonuçta boş sayısının etiketi", kind: "text", max: 20, required: true },
+      {
+        name: "netLabel",
+        label: "Sonuçta netin etiketi",
+        kind: "text",
+        max: 20,
+        required: true,
+        hint: "Yalnız “4 yanlış 1 doğruyu götürür” işaretli kategoride görünür.",
+      },
+      {
+        name: "ungradedCountLabel",
+        label: "Sonuçta değerlendirilmeyen soruların etiketi",
+        kind: "text",
+        max: 30,
+        required: true,
+        hint: "Sınavda kabul edilen cevabı girilmemiş açık uçlu soru varsa görünür: bu sorularda ziyaretçi cevabını açıklamayla kendisi karşılaştırır.",
+      },
+      // Deneme sınavında sonucun zamanı (Kendini Dene → Kategoriler → Sonuçların açılacağı zaman)
+      {
+        name: "resultsAtLabel",
+        label: "Sonuçların açılacağı zamanın etiketi",
+        kind: "text",
+        max: 60,
+        required: true,
+        full: true,
+        hint: "Kategoride “Sonuçların açılacağı zaman” girilmişse sınavın girişinde ve sınav bitince zamanın önünde görünür; örnek: “Sonuçların açıklanacağı zaman: 14 Aralık 2026 Pazartesi, 20:00”.",
+      },
+      {
+        name: "pendingTitle",
+        label: "Sonuç açılmadan sınavı bitirene gösterilen başlık",
+        kind: "text",
+        max: 60,
+        required: true,
+        full: true,
+      },
+      {
+        name: "pendingText",
+        label: "Sonuç açılmadan sınavı bitirene gösterilen yazı",
+        kind: "text",
+        max: 300,
+        full: true,
+        hint: "Başlığın altında, sonucun açılacağı zamandan önce görünür.",
+      },
+      {
+        name: "reopenText",
+        label: "Sayfayı yeniden açınca sonucun görüneceğini anlatan yazı",
+        kind: "text",
+        max: 200,
+        full: true,
+        hint: "Sonucun açılacağı zamanın altında görünür.",
+      },
+      { name: "resultLinkLabel", label: "Sonuç bağlantısının başlığı", kind: "text", max: 40, required: true },
+      {
+        name: "resultLinkNote",
+        label: "Sonuç bağlantısının altındaki not",
+        kind: "text",
+        max: 300,
+        full: true,
+        hint: "Bağlantı sınav sayfasının adresidir; ziyaretçinin cevapları adresin # işaretinden sonraki bölümündedir.",
+      },
+      {
+        name: "showResultLabel",
+        label: "Sonucu göster düğmesi",
+        kind: "text",
+        max: 30,
+        required: true,
+        hint: "Yalnız tarayıcısında betik çalışmayan ziyaretçiye, sonuç açılmadan sınavı bitirince görünür.",
+      },
     ],
   },
   {
@@ -770,7 +1038,7 @@ export const SETTING_FORMS: SettingsForm[] = [
     key: "appearance",
     slug: "gorunum",
     title: "Görünüm",
-    lead: "Sitenin renk teması ve üst bölümdeki logo. Kaydettiğinizde bütün sayfalara uygulanır; yönetim paneli kendi renklerini korur.",
+    lead: "Sitenin renk teması, üst bölümdeki logo ve logonun solundaki animasyon. Kaydettiğinizde bütün sayfalara uygulanır; yönetim paneli kendi renklerini korur.",
     purge: ALL_PAGES,
     fields: [
       {
@@ -785,14 +1053,24 @@ export const SETTING_FORMS: SettingsForm[] = [
         label: "Logo olarak imzamı göster (işaret kaldırılırsa site adı yazıyla görünür)",
         kind: "bool",
       },
+      { name: "mascot", label: "Logonun solunda animasyonu göster", kind: "bool" },
+      {
+        name: "mascotKey",
+        label: "Logonun solundaki animasyon",
+        kind: "animation",
+        full: true,
+        stillField: "mascotStillKey",
+        playMsField: "mascotPlayMs",
+        hint: "Saydam arka planlı, hareketli WebP ya da PNG (APNG); kare biçimli olması en iyisi. En çok 400 KB, bir turu en çok 5 saniye. Sayfa açılınca iki tur oynayıp son karede durur (bir turu 2,5 saniyeden uzunsa bir tur); üstüne gelince ya da dokununca yeniden oynar.",
+      },
     ],
   },
   {
     key: "questions",
     slug: "sorular",
     title: "Soru alma",
-    lead: "Soru formunun açık olup olmadığı ve kötüye kullanıma karşı günlük sınırlar.",
-    purge: ["/", "/soru-sor"],
+    lead: "Soru formunun açık olup olmadığı, kötüye kullanıma karşı günlük sınırlar, ziyaretçi fotoğraflarının alanı ve soruların sorulduğu günün sitede görünüp görünmeyeceği.",
+    purge: ["/", "/soru-sor", "/sorular"],
     fields: [
       { name: "open", label: "Soru formu açık", kind: "bool" },
       {
@@ -819,7 +1097,69 @@ export const SETTING_FORMS: SettingsForm[] = [
         max: 500,
         hint: "Okul ve yurtlarda birçok öğrenci aynı bağlantıyı kullanır; bu sınırı yüksek tutun.",
       },
+      {
+        name: "photoShareMb",
+        label: "Ziyaretçi fotoğraflarına ayrılan alan (MB)",
+        kind: "int",
+        min: 0,
+        max: 8000,
+        hint: "Soru ve yorum fotoğrafları birlikte sayılır. Alan dolunca ziyaretçi sorusunu ya da yorumunu fotoğrafsız gönderebilir; deponun geri kalanı videolarınıza ve ses kayıtlarınıza kalır. Doluluğu Öğrenciler → Cevap dosyaları sayfasında görürsünüz. 0 yazarsanız fotoğraf alınmaz.",
+      },
+      {
+        name: "photoDailyMb",
+        label: "Bütün ziyaretçilerin günde yükleyebileceği fotoğraf (MB)",
+        kind: "int",
+        min: 0,
+        max: 2000,
+        hint: "Bir günde yüklenen soru ve yorum fotoğraflarının toplamı; her gece 03.00'te (Türkiye saati) sıfırlanır. Kötüye kullanımda alanın bir günde dolmasını önler.",
+      },
       { name: "notifyTeacher", label: "Yeni soru gelince bana e-posta gönder", kind: "bool" },
+      {
+        name: "showAskedDate",
+        label: "Soruların sorulduğu günü sitede göster",
+        kind: "bool",
+        hint: "İşaret kaldırılırsa soru kartlarında ve soru sayfasında yalnız cevabın yayınlandığı gün görünür.",
+      },
+    ],
+  },
+  {
+    key: "comments",
+    slug: "yorumlar",
+    title: "Yorumlar",
+    lead: "Soru-Cevap'ta cevapların altındaki yorum formunun açık olup olmadığı, kötüye kullanıma karşı günlük sınırlar ve yeni yorum gelince e-posta. Yorumlar ve yorumlara yazılan cevaplar onayınızdan sonra sitede görünür (Öğrenciler → Yorumlar).",
+    purge: [],
+    fields: [
+      {
+        name: "open",
+        label: "Yorum formu açık",
+        kind: "bool",
+        hint: "Kapalıyken yayındaki yorumlar sitede görünmeye devam eder; yeni yorum ve cevap yazılamaz.",
+      },
+      {
+        name: "closedMessage",
+        label: "Form kapalıyken gösterilecek mesaj",
+        kind: "textarea",
+        max: 300,
+        full: true,
+        rows: 2,
+      },
+      {
+        name: "perDevicePerDay",
+        label: "Bir kişi günde en çok kaç yorum yazabilir",
+        kind: "int",
+        min: 1,
+        max: 50,
+        hint: "Aynı cihazdan son 24 saatte yazılan yorum ve cevap sayısı.",
+      },
+      {
+        name: "perIpPerDay",
+        label: "Aynı internet bağlantısından günde en çok",
+        kind: "int",
+        min: 1,
+        max: 500,
+        hint: "Okul ve yurtlarda birçok öğrenci aynı bağlantıyı kullanır; bu sınırı yüksek tutun.",
+      },
+      { name: "notifyTeacher", label: "Yeni yorum gelince bana e-posta gönder", kind: "bool" },
     ],
   },
   {
@@ -999,7 +1339,8 @@ export function parseSettingsForm(
         value[field.name] = /^\d{1,9}$/.test(choice) ? Number(choice) : 0;
         break;
       }
-      case "image": {
+      case "image":
+      case "animation": {
         const upload = data.get(field.name);
         images.push({
           field: field.name,
@@ -1059,24 +1400,41 @@ export async function saveSettingsForm(
   const value = { ...input.value };
   const written: string[] = [];
   const replaced: string[] = [];
+  const keyOf = (name: string | undefined) => (name && typeof value[name] === "string" ? (value[name] as string) : "");
   for (const change of input.images) {
-    const oldKey = typeof value[change.field] === "string" ? (value[change.field] as string) : "";
+    // Animasyon alanı ilk karesini ve oynama süresini de taşır (ayrı alanlarda; dosyayla birlikte değişir).
+    const field = form.fields.find((item) => item.name === change.field);
+    const animation = field?.kind === "animation" ? field : null;
+    const oldKeys = [keyOf(change.field), keyOf(animation?.stillField)].filter(Boolean);
     if (change.file) {
       let image: SanitizedImage;
+      let prepared: PreparedAnimation | null = null;
       try {
         image = sanitizeImage(new Uint8Array(await change.file.arrayBuffer()));
+        if (animation) prepared = prepareAnimation(image.bytes);
       } catch (error) {
         for (const key of written) await env.MEDIA.delete(key).catch(() => undefined);
         if (error instanceof ImageError) return { ok: false, errors: { [change.field]: error.message } };
         throw error;
       }
-      const key = await putPublicImage(env.MEDIA, `sayfalar/${toHex(randomBytes(6))}`, image);
+      const prefix = `sayfalar/${toHex(randomBytes(6))}`;
+      const key = await putPublicImage(env.MEDIA, prefix, prepared ? { ...image, bytes: prepared.bytes } : image);
       written.push(key);
       value[change.field] = key;
-      if (oldKey) replaced.push(oldKey);
+      if (animation) {
+        const still = prepared?.still
+          ? await putPublicImage(env.MEDIA, prefix, { ...image, bytes: prepared.still })
+          : "";
+        if (still) written.push(still);
+        if (animation.stillField) value[animation.stillField] = still;
+        if (animation.playMsField) value[animation.playMsField] = prepared?.playMs ?? 0;
+      }
+      replaced.push(...oldKeys);
     } else if (change.remove) {
       value[change.field] = "";
-      if (oldKey) replaced.push(oldKey);
+      if (animation?.stillField) value[animation.stillField] = "";
+      if (animation?.playMsField) value[animation.playMsField] = 0;
+      replaced.push(...oldKeys);
     }
   }
 

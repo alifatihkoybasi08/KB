@@ -1,6 +1,7 @@
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
 import { ASSETS } from "../../src/generated/assets.ts";
+import { DEFAULT_SETTINGS } from "../../src/lib/settings.ts";
 import { themeOrDefault } from "../../src/shared/themes.ts";
 import { Browser, freshDatabase, hiddenValue, signedInAdmin } from "./helpers.ts";
 
@@ -26,8 +27,14 @@ async function saveTheme(admin: Browser, theme: string | null, signatureLogo = t
   form.set("surum", appearanceVersion(page));
   if (theme !== null) form.set("theme", theme);
   if (signatureLogo) form.set("signatureLogo", "1");
+  // Logonun solundaki animasyonun kutusu varsayılan olarak işaretlidir (test/integration/mascot.test.ts).
+  form.set("mascot", "1");
   return admin.post("/yonetim/ayarlar/gorunum", form);
 }
+
+/** Görünüm ayarının kayıtlı hâli: verilen alanlar dışında varsayılan değerler. */
+const appearance = (changes: Partial<typeof DEFAULT_SETTINGS.appearance>) =>
+  JSON.stringify({ ...DEFAULT_SETTINGS.appearance, ...changes });
 
 describe("renk teması", () => {
   it("varsayılan temayla çizilir: renkler, tarayıcı rengi ve sekme simgesi", async () => {
@@ -83,7 +90,7 @@ describe("renk teması", () => {
       updated_by: string;
     }>();
     expect(row).toEqual({
-      value: JSON.stringify({ theme: "lavanta", signatureLogo: true }),
+      value: appearance({ theme: "lavanta" }),
       updated_by: "hoca@demo.test",
     });
     const audit = await env.DB.prepare(
@@ -132,6 +139,14 @@ describe("renk teması", () => {
       expect(plain).not.toContain("theme-preview-bar");
       expect(plain).not.toContain('<meta name="robots"');
     }
+  });
+
+  it("bulunamayan sayfada da önizlemeyi kapatma bağlantısı sitede kalır", async () => {
+    const response = await new Browser().get("//example.com?tema=nane");
+    expect(response.status).toBe(404);
+    const html = await response.text();
+    expect(html).toContain('href="/example.com" data-theme-preview-exit');
+    expect(html).not.toContain('href="//example.com"');
   });
 
   it("önizleme önbelleğe karışmaz; tema değişince sayfaların önbellekteki kopyası silinir", async () => {
@@ -197,7 +212,7 @@ describe("üst bölümdeki logo", () => {
     const admin = await signedInAdmin();
     expect((await saveTheme(admin, "lacivert", false)).status).toBe(303);
     const row = await env.DB.prepare("SELECT value FROM settings WHERE key = 'appearance'").first<{ value: string }>();
-    expect(row?.value).toBe(JSON.stringify({ theme: "lacivert", signatureLogo: false }));
+    expect(row?.value).toBe(appearance({ theme: "lacivert", signatureLogo: false }));
     const text = await (await new Browser().get("/")).text();
     expect(text).not.toContain("logo--signature");
     expect(text).not.toContain(ASSETS.signature);

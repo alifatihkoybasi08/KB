@@ -4,9 +4,11 @@
 
 import { shrinkImage } from "./images.ts";
 import { initLive } from "./live.ts";
+import { initMascot } from "./mascot.ts";
 
 const YOUTUBE_EMBED = "https://www.youtube-nocookie.com/embed/";
 const STORE_KEY = "kb-sorularim";
+const COMMENT_STORE_KEY = "kb-yorumlarim";
 const ANNOUNCEMENT_KEY = "kb-kapali-duyuru";
 const TOKEN_RE = /^[A-Za-z0-9_-]{43}$/;
 const MAX_STORED = 50;
@@ -255,66 +257,77 @@ function initAskForm(): void {
 }
 
 // ---------------------------------------------------------------------------------------------------
-// Sorularım: takip bağlantıları yalnız bu tarayıcıda (localStorage) tutulur.
+// Sorularım: soruların ve yorumların takip bağlantıları yalnız bu tarayıcıda (localStorage) tutulur.
 
-interface StoredQuestion {
+interface StoredItem {
   token: string;
   excerpt: string;
   createdAt: string;
   status?: string;
 }
 
-function readQuestions(store: Storage): StoredQuestion[] {
+/** Listenin türü: kayıt anahtarı ve sayfadaki işaretlerin (data-save-…, data-remember-…, data-forget-…) adı. */
+interface StoreKind {
+  key: string;
+  name: "question" | "comment";
+}
+
+const QUESTIONS: StoreKind = { key: STORE_KEY, name: "question" };
+const COMMENTS: StoreKind = { key: COMMENT_STORE_KEY, name: "comment" };
+
+function readItems(store: Storage, kind: StoreKind): StoredItem[] {
   try {
-    const parsed: unknown = JSON.parse(store.getItem(STORE_KEY) ?? "[]");
+    const parsed: unknown = JSON.parse(store.getItem(kind.key) ?? "[]");
     if (!Array.isArray(parsed)) return [];
     return parsed.filter(
-      (item): item is StoredQuestion =>
-        typeof item === "object" && item !== null && TOKEN_RE.test(String((item as StoredQuestion).token)),
+      (item): item is StoredItem =>
+        typeof item === "object" && item !== null && TOKEN_RE.test(String((item as StoredItem).token)),
     );
   } catch {
     return [];
   }
 }
 
-function writeQuestions(store: Storage, items: StoredQuestion[]): void {
+function writeItems(store: Storage, kind: StoreKind, items: StoredItem[]): void {
   try {
-    store.setItem(STORE_KEY, JSON.stringify(items.slice(0, MAX_STORED)));
+    store.setItem(kind.key, JSON.stringify(items.slice(0, MAX_STORED)));
   } catch {
     // Depolama dolu ya da kapalı: liste yalnız bu sefer güncellenmez.
   }
 }
 
-function initQuestionStore(): void {
+/** Gönderildi sayfası bağlantıyı kaydeder, takip sayfası durumunu günceller, silindi sayfası listeden çıkarır. */
+function initStore(kind: StoreKind): void {
   const store = storage();
   if (!store) return;
-  const save = document.querySelector<HTMLElement>("[data-save-question]");
+  const save = document.querySelector<HTMLElement>(`[data-save-${kind.name}]`);
   if (save && TOKEN_RE.test(save.dataset.token ?? "")) {
     const token = save.dataset.token as string;
-    const items = readQuestions(store).filter((item) => item.token !== token);
+    const items = readItems(store, kind).filter((item) => item.token !== token);
     items.unshift({
       token,
       excerpt: save.dataset.excerpt ?? "",
       createdAt: save.dataset.created ?? new Date().toISOString(),
       status: "pending",
     });
-    writeQuestions(store, items);
+    writeItems(store, kind, items);
   }
-  const remember = document.querySelector<HTMLElement>("[data-remember-question]");
+  const remember = document.querySelector<HTMLElement>(`[data-remember-${kind.name}]`);
   if (remember && TOKEN_RE.test(remember.dataset.token ?? "")) {
     const token = remember.dataset.token as string;
-    const items = readQuestions(store);
+    const items = readItems(store, kind);
     const existing = items.find((item) => item.token === token);
     if (existing) existing.status = remember.dataset.status ?? existing.status;
     else
       items.unshift({ token, excerpt: "", createdAt: new Date().toISOString(), status: remember.dataset.status ?? "" });
-    writeQuestions(store, items);
+    writeItems(store, kind, items);
   }
-  const forget = document.querySelector<HTMLElement>("[data-forget-question]");
+  const forget = document.querySelector<HTMLElement>(`[data-forget-${kind.name}]`);
   if (forget) {
-    writeQuestions(
+    writeItems(
       store,
-      readQuestions(store).filter((item) => item.token !== forget.dataset.token),
+      kind,
+      readItems(store, kind).filter((item) => item.token !== forget.dataset.token),
     );
   }
 }
@@ -326,34 +339,58 @@ const dateFormat = new Intl.DateTimeFormat("tr-TR", {
   timeZone: "Europe/Istanbul",
 });
 
-async function initMyQuestions(): Promise<void> {
-  const list = document.querySelector<HTMLUListElement>("[data-my-questions]");
-  const empty = document.querySelector<HTMLElement>("[data-my-questions-empty]");
-  if (!list || !empty) return;
-  const store = storage();
-  const items = store ? readQuestions(store) : [];
-  if (items.length === 0) {
-    empty.hidden = false;
-    return;
-  }
-  let statuses: ({ status: string; label: string } | null)[] = [];
+/** Durum sorgusunun bir öğesi: soruda cevap günü, yorumda hocanın cevap verip vermediği. */
+interface ItemStatus {
+  status: string;
+  label: string;
+  replied?: boolean;
+}
+
+/** Listedeki bağlantıların durumu (en çok 30); ağ yoksa boş dizi (liste durum bilgisi olmadan gösterilir). */
+async function fetchStatuses(api: string, items: StoredItem[]): Promise<(ItemStatus | null)[]> {
   try {
-    const response = await fetch("/api/sorular/durum", {
+    const response = await fetch(api, {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
       body: JSON.stringify({ tokens: items.slice(0, 30).map((item) => item.token) }),
       credentials: "same-origin",
     });
-    if (response.ok) statuses = ((await response.json()) as { items: typeof statuses }).items;
+    if (response.ok) return ((await response.json()) as { items: (ItemStatus | null)[] }).items;
   } catch {
-    // Ağ yoksa liste durum bilgisi olmadan gösterilir.
+    // Ağ yok.
   }
+  return [];
+}
+
+interface ListOptions {
+  kind: StoreKind;
+  list: HTMLUListElement;
+  api: string;
+  trackPath: string;
+  /** Alıntı kaydedilmemişse görünen yazı. */
+  fallback: string;
+  openLabel: (status: ItemStatus | undefined) => string;
+  removeQuestion: string;
+  /** Liste boşaldığında ya da doldurulduğunda (boş durum kutusu, bölüm başlığı). */
+  onChange: (hasItems: boolean) => void;
+}
+
+/** Sorularım sayfasındaki bir liste: alıntı, gün ve durum; takip sayfasını açma ve listeden çıkarma. */
+async function initList(options: ListOptions): Promise<void> {
+  const { kind, list } = options;
+  const store = storage();
+  const items = store ? readItems(store, kind) : [];
+  if (items.length === 0) {
+    options.onChange(false);
+    return;
+  }
+  const statuses = await fetchStatuses(options.api, items);
 
   const render = () => {
-    const current = store ? readQuestions(store) : items;
+    const current = store ? readItems(store, kind) : items;
     if (current.length === 0) {
       list.hidden = true;
-      empty.hidden = false;
+      options.onChange(false);
       return;
     }
     list.replaceChildren(
@@ -364,13 +401,15 @@ async function initMyQuestions(): Promise<void> {
         const body = document.createElement("div");
         const text = document.createElement("p");
         text.className = "my-questions__text";
-        text.textContent = item.excerpt || "Sorun";
+        text.textContent = item.excerpt || options.fallback;
         const meta = document.createElement("p");
         meta.className = "my-questions__meta";
         const created = new Date(item.createdAt);
         const parts = [Number.isNaN(created.getTime()) ? "" : dateFormat.format(created)];
-        if (status) parts.push(status.label);
-        else if (status === null) parts.push("Bulunamadı (silinmiş olabilir)");
+        if (status) {
+          parts.push(status.label);
+          if (status.replied) parts.push("Hocanın cevabı var");
+        } else if (status === null) parts.push("Bulunamadı (silinmiş olabilir)");
         meta.textContent = parts.filter(Boolean).join(" · ");
         body.append(text, meta);
         const actions = document.createElement("div");
@@ -378,8 +417,8 @@ async function initMyQuestions(): Promise<void> {
         if (status !== null) {
           const open = document.createElement("a");
           open.className = "button button--small";
-          open.href = `/soru-takip#${item.token}`;
-          open.textContent = status?.status === "pending" ? "Durumu gör" : "Cevabı gör";
+          open.href = `${options.trackPath}#${item.token}`;
+          open.textContent = options.openLabel(status);
           actions.append(open);
         }
         const remove = document.createElement("button");
@@ -388,15 +427,11 @@ async function initMyQuestions(): Promise<void> {
         remove.textContent = "Listeden çıkar";
         remove.addEventListener("click", () => {
           if (!store) return;
-          if (
-            !window.confirm(
-              "Bu soru listeden çıkarılsın mı? Takip bağlantın başka bir yerde kayıtlı değilse soruya bir daha ulaşamazsın.",
-            )
-          )
-            return;
-          writeQuestions(
+          if (!window.confirm(options.removeQuestion)) return;
+          writeItems(
             store,
-            readQuestions(store).filter((entry) => entry.token !== item.token),
+            kind,
+            readItems(store, kind).filter((entry) => entry.token !== item.token),
           );
           render();
         });
@@ -406,9 +441,47 @@ async function initMyQuestions(): Promise<void> {
       }),
     );
     list.hidden = false;
-    empty.hidden = true;
+    options.onChange(true);
   };
   render();
+}
+
+function initMyQuestions(): void {
+  const list = document.querySelector<HTMLUListElement>("[data-my-questions]");
+  const empty = document.querySelector<HTMLElement>("[data-my-questions-empty]");
+  if (list && empty) {
+    void initList({
+      kind: QUESTIONS,
+      list,
+      api: "/api/sorular/durum",
+      trackPath: "/soru-takip",
+      fallback: "Sorun",
+      openLabel: (status) => (status?.status === "pending" ? "Durumu gör" : "Cevabı gör"),
+      removeQuestion:
+        "Bu soru listeden çıkarılsın mı? Takip bağlantın başka bir yerde kayıtlı değilse soruya bir daha ulaşamazsın.",
+      onChange: (hasItems) => {
+        empty.hidden = hasItems;
+      },
+    });
+  }
+  const comments = document.querySelector<HTMLUListElement>("[data-my-comments]");
+  const section = document.querySelector<HTMLElement>("[data-my-comments-section]");
+  if (comments && section) {
+    // Yorum yoksa bölüm hiç görünmez.
+    void initList({
+      kind: COMMENTS,
+      list: comments,
+      api: "/api/yorumlar/durum",
+      trackPath: "/yorum-takip",
+      fallback: "Yorumun",
+      openLabel: (status) => (status?.replied ? "Cevabı gör" : "Durumu gör"),
+      removeQuestion:
+        "Bu yorum listeden çıkarılsın mı? Takip bağlantın başka bir yerde kayıtlı değilse yorumuna bir daha ulaşamazsın.",
+      onChange: (hasItems) => {
+        section.hidden = !hasItems;
+      },
+    });
+  }
 }
 
 // ---------------------------------------------------------------------------------------------------
@@ -417,7 +490,12 @@ async function initMyQuestions(): Promise<void> {
 function initTrackForm(): void {
   const form = document.querySelector<HTMLFormElement>("[data-track-form]");
   if (!form) return;
-  const token = decodeURIComponent(window.location.hash.slice(1));
+  let token = "";
+  try {
+    token = decodeURIComponent(window.location.hash.slice(1));
+  } catch {
+    return; // Bozuk bağlantı (ör. "#%FF"): form boş kalır, ziyaretçi bağlantıyı kendisi yapıştırır.
+  }
   if (!TOKEN_RE.test(token)) return;
   const input = form.querySelector<HTMLInputElement>('input[name="takip"]');
   if (!input) return;
@@ -704,6 +782,7 @@ function initInstallPrompt(): void {
 
 initInstallPrompt();
 initThemePreview();
+initMascot();
 initAnnouncement();
 initPlayers();
 initCopy();
@@ -711,9 +790,10 @@ initPrint();
 initCounters();
 initSubmitLabels();
 initAskForm();
-initQuestionStore();
+initStore(QUESTIONS);
+initStore(COMMENTS);
 initTrackForm();
 initBuyDialogs();
 initVotes();
 initLive(storage());
-void initMyQuestions();
+initMyQuestions();

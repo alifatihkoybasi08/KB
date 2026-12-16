@@ -135,8 +135,8 @@ ister. Gönderen adres bu yüzden `site@bildirim.kadirbasar.com`'dur (`EMAIL_FRO
 2. Açmadan önce ve sonra DNS kayıtlarını karşılaştırın: ana alan adındaki MX, SPF ve DKIM kayıtları aynı kalmalı. Biri
    değiştiyse Email Routing'i kapatın, kayıtları geri getirin; site bildirimsiz de çalışır, hoca panele bakar.
 3. **Routing rules** (isteğe bağlı): `site@bildirim.kadirbasar.com` → hocanın Workspace adresi. İletişim formu
-   bildirimlerinde yanıt adresi ziyaretçinin adresidir; bu kural yalnız yeni soru bildirimlerine verilen yanıtların
-   kaybolmaması içindir.
+   bildirimlerinde yanıt adresi ziyaretçinin adresidir; bu kural yalnız yeni soru ve yeni yorum bildirimlerine verilen
+   yanıtların kaybolmaması içindir.
 
 > Alt alan adı açılınca panel Email Routing'i ana alan adı için **misconfigured** gösterir: ana alan adının postası
 > Google'da olduğu için beklenen durumdur. Panelin önerdiği kayıt ekleme ya da düzeltme düğmelerine basılmaz; basılırsa
@@ -144,8 +144,8 @@ ister. Gönderen adres bu yüzden `site@bildirim.kadirbasar.com`'dur (`EMAIL_FRO
 
 ### 4.2 Hocaya bildirimler (ücretsiz)
 
-Site, yeni soru ve iletişim mesajı geldiğinde hocaya e-posta gönderir. Cloudflare'in ücretsiz planında bir Worker
-yalnız hesapta doğrulanmış adreslere e-posta gönderebilir: **Email Routing → Destination addresses** →
+Site, yeni soru, yeni yorum ve iletişim mesajı geldiğinde hocaya e-posta gönderir. Cloudflare'in ücretsiz planında
+bir Worker yalnız hesapta doğrulanmış adreslere e-posta gönderebilir: **Email Routing → Destination addresses** →
 hocanın Workspace adresi eklenir ve gelen doğrulama e-postasındaki **Verify email address** bağlantısına tıklanır.
 Aynı adres `NOTIFY_EMAIL` gizli değerine yazılır (bölüm 7.2).
 
@@ -279,9 +279,10 @@ node -e "console.log(require('node:crypto').randomBytes(48).toString('base64url'
 ```
 
 > **`HASH_SECRET`'i bir kez üretin, hoca ve yöneticinin parola yöneticisine kaydedin ve hiç değiştirmeyin.**
-> Şifreli veriler ve bağlantılar bu değerden türetilir. Değişirse iki adımlı doğrulama anahtarları ve kurtarma
-> kodları geçersiz olur (sıfırlama gerekir: "Sorun giderme" bölümü), öğrencilerin takip bağlantıları
-> açılmaz ve kuyruktaki e-postalar gönderilemez.
+> Şifreli veriler ve imzalar bu değerden türetilir. Değişirse iki adımlı doğrulama anahtarları ve kurtarma
+> kodları geçersiz olur (sıfırlama gerekir: "Sorun giderme" bölümü) ve kuyruktaki e-postalar gönderilemez;
+> öğrencilerin takip bağlantıları açılmaya devam eder. Sızarsa ya da silinirse yapılacaklar
+> [OLAY-MUDAHALE.md](OLAY-MUDAHALE.md) bölüm 3'te.
 
 **YouTube anahtarı** (isteğe bağlı; yoksa videolar panelden elle eklenir, canlı yayın panelden bitirilir):
 
@@ -462,6 +463,9 @@ içerik (`seed/`) canlıya kendiliğinden aktarılmaz.
 - [ ] Fotoğraflı bir deneme sorusu gönderildi; takip bağlantısı açılıyor; panelde cevaplanıp yayınlandı, sitede
       görünüyor; sonra silindi.
 - [ ] Hocaya "yeni soru" e-postası geldi (panelde **Giden posta**'da "Gönderildi").
+- [ ] Yayındaki bir soruya fotoğraflı bir deneme yorumu ve ona bir cevap yazıldı; takip bağlantıları açılıyor;
+      panelde **Öğrenciler → Yorumlar**'da yayınlandı ve yoruma cevap verildi, sitede görünüyor; hocaya "yeni yorum"
+      e-postası geldi; sonra yorum silindi (cevabıyla birlikte).
 - [ ] İletişim formundan gelen mesaj panelde görünüyor ve hocaya e-postası geldi.
 - [ ] Ana alan adının MX, SPF ve DKIM kayıtları Google Workspace'inkilerle aynı; hocanın Workspace adresi
       dışarıdan e-posta alıyor. KVKK metnindeki başvuru adresine gönderilen e-posta da ulaşıyor.
@@ -520,22 +524,24 @@ npx wrangler tail --env production
 
 Ücretsiz plan sınırları ve aşıldığında ne olduğu:
 
-| Kaynak            | Ücretsiz sınır                                                            | Aşılırsa                                            |
-| ----------------- | ------------------------------------------------------------------------- | --------------------------------------------------- |
-| Worker istekleri  | Günde 100.000 (stil, betik, yazı tipi gibi statik dosyalar sayılmaz)      | O gün (UTC gece yarısına kadar) hata sayfası (1027) |
-| Worker işlemci    | İstek başına 10 ms (veritabanını ve ağı beklemek sayılmaz)                | O istek hata verir (1102)                           |
-| D1                | Günde 5 milyon satır okuma, 100.000 satır yazma; veritabanı başına 500 MB | Sorgular UTC gece yarısına kadar hata verir         |
-| R2                | 10 GB; ayda 1 milyon yazma ve 10 milyon okuma işlemi                      | Aşan kısım ücretlendirilir (çok düşük)              |
-| Zamanlanmış görev | Hesap başına 5 tetikleyici; bu site 3 tanesini kullanır                   | Yayın komutu hata verir                             |
+| Kaynak            | Ücretsiz sınır                                                            | Aşılırsa                                                                                          |
+| ----------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| Worker istekleri  | Günde 100.000 (stil, betik, yazı tipi gibi statik dosyalar sayılmaz)      | O gün (UTC gece yarısına kadar) hata sayfası (1027)                                               |
+| Worker işlemci    | İstek başına 10 ms (veritabanını ve ağı beklemek sayılmaz)                | O istek hata verir (1102)                                                                         |
+| D1                | Günde 5 milyon satır okuma, 100.000 satır yazma; veritabanı başına 500 MB | Sorgular UTC gece yarısına kadar hata verir                                                       |
+| R2                | 10 GB; ayda 1 milyon yazma ve 10 milyon okuma işlemi                      | Aşan kısım ücretlendirilir (çok düşük). Depo 10 GB'a ulaşınca site yeni cevap dosyası kabul etmez |
+| Zamanlanmış görev | Hesap başına 5 tetikleyici; bu site 3 tanesini kullanır                   | Yayın komutu hata verir                                                                           |
 
-Bu sitenin beklenen trafiği bu sınırların çok altındadır. Herkese açık sayfalar önbellekten sunulduğu için
-veritabanı okuması ziyaretçi sayısıyla doğru orantılı artmaz. Planlı bir canlı yayın varken ana sayfayı ya da
-yayın sayfasını açan her ziyaretçi, saati öğrenmek için önbelleğe alınmayan küçük bir istek yapar (açılışta bir,
-sayfa açık ve görünür kaldıkça planlı yayında 15, canlı yayında 5 dakikada bir); 1.000 kişinin bir saat açık
-tuttuğu bir yayın sayfası yaklaşık 13.000 istek eder; sohbet bağlantısı açıkken bu sorgu yapılmaz (saat ve durum
-bağlantıdan gelir). Dakikalık canlı yayın görevi günde 1.440 istek sayılır. Zamanlanmış görevler de parça parça
-çalışarak tek çağrıdaki sorgu ve dış istek sınırlarının (50) altında kalır. Grafiklerde 1102 hataları ya da
-günlük sınıra yaklaşma görülürse Workers Paid planına geçmek (aylık 5 ABD doları) bu sınırları büyütür.
+Bu sitenin beklenen trafiği bu sınırların çok altındadır. Herkese açık sayfalar önbellekten sunulduğu için veritabanı
+okuması ziyaretçi sayısıyla doğru orantılı artmaz. Planlı bir canlı yayın varken ana sayfayı ya da yayın sayfasını açan
+her ziyaretçi, saati öğrenmek için önbelleğe alınmayan küçük bir istek yapar (açılışta bir, sayfa açık ve görünür
+kaldıkça planlı yayında 15, canlı yayında 5 dakikada bir); 1.000 kişinin bir saat açık tuttuğu bir yayın sayfası
+yaklaşık 13.000 istek eder; sohbet bağlantısı açıkken bu sorgu yapılmaz (saat ve durum bağlantıdan gelir). Dakikalık
+canlı yayın görevi günde 1.440 istek sayılır. Cevap videosu ya da ses kaydı oynarken tarayıcı dosyayı parça parça
+ister: bir izleme birkaç istektir, ileri sarmak yeni bir istek açar; dosya R2'den okunduğu gibi Worker'dan akar ve
+neredeyse hiç işlemci süresi harcamaz. Zamanlanmış görevler de parça parça çalışarak tek çağrıdaki sorgu ve dış
+istek sınırlarının (50) altında kalır. Grafiklerde 1102 hataları ya da günlük sınıra yaklaşma görülürse Workers Paid
+planına geçmek (aylık 5 ABD doları) bu sınırları büyütür.
 
 ### Canlı sohbet ve ücretsiz plan
 

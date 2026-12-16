@@ -32,12 +32,14 @@ import type { AppEnv } from "../types.ts";
 import { AccessDeniedPage, DevLoginPage, EnrollPage, RecoveryCodesPage, VerifyPage } from "../views/admin/auth.tsx";
 import { sendHtml } from "../views/render.tsx";
 import { chatAdminRoutes } from "./admin/chat.tsx";
+import { commentRoutes } from "./admin/comments.tsx";
 import { contentRoutes } from "./admin/content.tsx";
 import { liveQuestionRoutes } from "./admin/live-questions.tsx";
 import { questionRunRoutes } from "./admin/question-runs.tsx";
 import { questionRoutes } from "./admin/questions.tsx";
 import { ADMIN_BODY_LIMIT, type AdminCtx, adminForm, safeNext, text } from "./admin/support.tsx";
 import { systemRoutes } from "./admin/system.tsx";
+import { audioRoutes, videoRoutes } from "./admin/videos.tsx";
 
 export const adminRoutes = new Hono<AppEnv>();
 
@@ -73,7 +75,13 @@ adminRoutes.use("*", async (c, next) => {
     return c.redirect(`/yonetim/dogrulama?sonra=${encodeURIComponent(target)}`, 303);
   }
   c.set("admin", session);
-  if (c.req.method !== "GET" && c.req.method !== "HEAD") {
+  if (c.req.method === "PUT") {
+    // Video ve ses parçası gibi ham gövdeli yüklemeler (src/routes/admin/videos.tsx): gövde form değildir, okunmaz;
+    // belirteç başlıkta gelir.
+    if (!(await verifyCsrfToken(c.var.config.hashSecret, session.sessionId, c.req.header("X-CSRF-Token")))) {
+      throw new HttpError(403, "Güvenlik belirteci geçersiz. Sayfayı yenileyip tekrar deneyin.");
+    }
+  } else if (c.req.method !== "GET" && c.req.method !== "HEAD") {
     const form = await adminForm(c);
     if (!(await verifyCsrfToken(c.var.config.hashSecret, session.sessionId, form.get("_csrf")))) {
       throw new HttpError(403, "Güvenlik belirteci geçersiz. Sayfayı yenileyip tekrar deneyin.");
@@ -266,8 +274,11 @@ adminRoutes.post("/cikis", async (c) => {
 });
 
 adminRoutes.route("/sorular", questionRoutes);
+adminRoutes.route("/yorumlar", commentRoutes);
 adminRoutes.route("/icerik", liveQuestionRoutes);
 adminRoutes.route("/icerik", questionRunRoutes);
 adminRoutes.route("/icerik", contentRoutes);
 adminRoutes.route("/canli-sohbet", chatAdminRoutes);
+adminRoutes.route("/videolar", videoRoutes);
+adminRoutes.route("/sesler", audioRoutes);
 adminRoutes.route("/", systemRoutes);

@@ -51,7 +51,9 @@ describe("kriptografik yardımcılar", () => {
     expect(await decryptJson(SECRET, payload, "notify:1")).toEqual({ email: "ogrenci@ornek.com" });
     expect(await decryptJson(SECRET, payload, "notify:2")).toBeNull();
     expect(await decryptJson(`${SECRET}-baska`, payload, "notify:1")).toBeNull();
-    const tampered = payload.slice(0, -2) + (payload.endsWith("A") ? "B" : "A") + payload.slice(-1);
+    // Sondan ikinci karakter değiştirilir (her zaman veri taşır); yerine ondan farklı bir harf yazılır.
+    const at = payload.length - 2;
+    const tampered = payload.slice(0, at) + (payload[at] === "A" ? "B" : "A") + payload.slice(at + 1);
     expect(await decryptJson(SECRET, tampered, "notify:1")).toBeNull();
     expect(await decryptJson(SECRET, "v0.abc", "notify:1")).toBeNull();
   });

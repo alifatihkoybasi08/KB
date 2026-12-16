@@ -46,6 +46,8 @@ import {
   QUIZ_KINDS,
   QUIZ_LETTERS,
   QUIZ_LIMITS,
+  QUIZ_MODE_LABELS,
+  QUIZ_MODES,
   QUIZ_PATH,
   QUIZ_REVEAL_LABELS,
   QUIZ_REVEALS,
@@ -111,6 +113,11 @@ export interface FieldDef {
   nullIfEmpty?: boolean;
   /** Yeni kayıtta önerilen değer; boş bırakılan sayı alanında da bu kullanılır. */
   initial?: string;
+  /**
+   * Şık alanının harfi (A–E). Art arda gelen şık alanları formda tek bir "Şıklar" kutusunda, her satırın başında
+   * harfiyle çizilir (canlı soru formundaki gibi); kutunun açıklaması ilk şıkkın açıklamasıdır (hint).
+   */
+  choice?: string;
 }
 
 export interface UsageCheck {
@@ -584,7 +591,7 @@ export const RESOURCES: ResourceDef[] = [
     table: "social_links",
     title: "Sosyal medya",
     singular: "Bağlantı",
-    lead: "Sitenin alt bölümünde ve telefondaki menüde görünen hesaplarınız. Simge, seçtiğiniz platforma göre kendiliğinden gelir.",
+    lead: "Sitenin alt bölümünde (alt bilgide) görünen hesaplarınız. Simge, seçtiğiniz platforma göre kendiliğinden gelir.",
     orderBy: "sort_order, id",
     perPage: 50,
     listFields: ["label", "platform", "url", "is_active", "sort_order"],
@@ -817,6 +824,7 @@ export const RESOURCES: ResourceDef[] = [
         label: `${OPTION_LETTERS[index]} şıkkı`,
         kind: "text" as const,
         max: QUESTION_LIMITS.optionMax,
+        choice: OPTION_LETTERS[index],
         ...(index === 0
           ? {
               hint: "Şıklı soruda en az iki şık; A'dan başlayarak sırayla yazın, kullanmadığınız şıkları boş bırakın. Şıklar ekranda görünüyorsa yalnız harflerini (A, B, C…) yazabilirsiniz. Açık uçlu soruda şıklar kaydedilmez.",
@@ -939,7 +947,7 @@ export const RESOURCES: ResourceDef[] = [
         label: `${QUIZ_LETTERS[index]} şıkkı`,
         kind: "text" as const,
         max: QUIZ_LIMITS.optionMax,
-        full: true,
+        choice: QUIZ_LETTERS[index],
         ...(index === 0
           ? {
               hint: "Şıklı soruda en az A ve B dolu olmalı; şıkları sırayla doldurun. Yazarak cevaplanan soruda şıkları boş bırakın.",
@@ -973,7 +981,7 @@ export const RESOURCES: ResourceDef[] = [
         kind: "markdown",
         max: QUIZ_LIMITS.explanationMax,
         full: true,
-        hint: "Cevaptan sonra gösterilir (kategoride “Doğru cevabı ve açıklamayı göster” seçiliyse). Örnek: “Herkes” sözcüğü s ile yazılır; yönelme eki alınca “herkese” olur.",
+        hint: "Alıştırmada cevaptan sonra, deneme sınavında sınav bitince gösterilir (kategoride “Doğru cevabı ve açıklamayı göster” seçiliyse). Örnek: “Herkes” sözcüğü s ile yazılır; yönelme eki alınca “herkese” olur.",
       },
       {
         name: "status",
@@ -990,7 +998,7 @@ export const RESOURCES: ResourceDef[] = [
         min: -1000,
         max: 1000,
         initial: "0",
-        hint: "Kategorideki sırası: küçük sayı önce gelir.",
+        hint: "Kategorideki sırası: küçük sayı önce gelir. Deneme sınavında sorular her denemede karışık sırayla gelir.",
       },
     ],
   },
@@ -999,11 +1007,11 @@ export const RESOURCES: ResourceDef[] = [
     table: "quiz_categories",
     title: "Kendini Dene kategorileri",
     singular: "Kategori",
-    lead: "Soruların gruplandığı kategoriler (ör. Yazım yanlışları, KPSS deneme sınavı). Kategori, “Sitede göster” işaretliyse ve yayında en az bir sorusu varsa sitede görünür; Kendini Dene sayfasında sıra numarasına göre dizilir. Doğru cevabın ve istatistiğin gösterilmesi kategori başına ayarlanır.",
+    lead: "Soruların gruplandığı kategoriler (ör. Yazım yanlışları, KPSS deneme sınavı). Kategori bir alıştırma ya da süreli veya süresiz bir deneme sınavı olabilir. Kategori, “Sitede göster” işaretliyse ve yayında en az bir sorusu varsa sitede görünür; Kendini Dene sayfasında sıra numarasına göre dizilir. Doğru cevabın ve istatistiğin gösterilmesi kategori başına ayarlanır.",
     uniqueColumn: "slug",
     orderBy: "sort_order, id",
     perPage: 50,
-    listFields: ["name", "reveal", "show_stats", "is_active", "sort_order"],
+    listFields: ["name", "mode", "reveal", "show_stats", "is_active", "sort_order"],
     listSelect: "(SELECT COUNT(*) FROM quiz_questions q WHERE q.category_id = quiz_categories.id) AS question_count",
     listColumns: [{ label: "Soru", value: (row) => String(Number(row.question_count ?? 0)) }],
     usage: [
@@ -1052,13 +1060,37 @@ export const RESOURCES: ResourceDef[] = [
         hint: "Soru metni boş bırakılan sorularda görünür. Örnek: Görseldeki ifadenin doğru yazımı hangisidir? Buradan değiştirince bu sorulardaki metin de değişir.",
       },
       {
+        name: "mode",
+        label: "Tür",
+        kind: "select",
+        required: true,
+        initial: "practice",
+        options: QUIZ_MODES.map((mode) => ({ value: mode, label: QUIZ_MODE_LABELS[mode] })),
+        hint: "Alıştırma: ziyaretçi her sorunun sonucunu cevaplar cevaplamaz görür. Deneme sınavı: sorular her denemede karışık sırayla gelir; ziyaretçi soruları cevaplayıp sınavı bitirir, sonucunu ve cevapları sınavın sonunda görür.",
+      },
+      {
+        name: "time_limit_minutes",
+        label: "Sınavın süresi (dakika)",
+        listLabel: "Süre",
+        kind: "int",
+        min: QUIZ_LIMITS.examMinutesMin,
+        max: QUIZ_LIMITS.examMinutesMax,
+        hint: "Yalnız deneme sınavında. Boş bırakırsanız süre sınırı olmaz. Süre dolunca cevaplar kendiliğinden gönderilir.",
+      },
+      {
+        name: "wrong_penalty",
+        label: "4 yanlış 1 doğruyu götürür",
+        kind: "bool",
+        hint: "Yalnız deneme sınavında: sonuçta net de gösterilir (doğru sayısından yanlış sayısının dörtte biri düşülür).",
+      },
+      {
         name: "reveal",
         label: "Cevaptan sonra",
         kind: "select",
         required: true,
         initial: "answer",
         options: QUIZ_REVEALS.map((reveal) => ({ value: reveal, label: QUIZ_REVEAL_LABELS[reveal] })),
-        hint: "Alıştırmada doğru cevap ve açıklama gösterilir. Deneme sınavı gibi kategorilerde yalnız doğru mu yanlış mı olduğunu ya da hiçbirini göstermeyebilirsiniz.",
+        hint: "Alıştırmada her cevaptan hemen sonra, deneme sınavında sınav bitince gösterilir. Deneme sınavında “Hiçbirini gösterme” seçilirse puan da gösterilmez; ziyaretçi yalnız kaç soruyu cevapladığını görür.",
       },
       {
         name: "show_stats",
@@ -1066,6 +1098,14 @@ export const RESOURCES: ResourceDef[] = [
         listLabel: "İstatistik",
         kind: "bool",
         initial: "1",
+        hint: "Deneme sınavında sınav bitince, her sorunun sonucunda gösterilir.",
+      },
+      {
+        name: "results_at",
+        label: "Sonuçların açılacağı zaman (Türkiye saati)",
+        listLabel: "Sonuç zamanı",
+        kind: "datetime",
+        hint: "Yalnız deneme sınavında. Boş bırakırsanız sonuç ve doğru cevaplar sınav bitince görünür. Bir zaman girerseniz bu zamandan önce sınavı bitiren ziyaretçi yalnız “Cevapların kaydedildi” yazısını ve sonucun açılacağı zamanı görür; sonucunu zaman gelince aynı tarayıcıda ya da kendisine verilen sonuç bağlantısıyla görür. Zamandan önceki cevaplar istatistiğe sayılır, sonrakiler sayılmaz (doğru cevaplar artık biliniyor olabilir). Zamanı istediğiniz an öne alabilir ya da silebilirsiniz.",
       },
       { name: "sort_order", label: "Sıra", kind: "int", min: -1000, max: 1000, initial: "0" },
       { name: "is_active", label: "Sitede göster", kind: "bool", initial: "1" },

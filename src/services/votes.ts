@@ -5,6 +5,10 @@
 // Sayılar (like_count, dislike_count) sorunun satırında tutulur ve her oyda, oy kaydıyla aynı toplu işlemde
 // (transaction) güncellenir: eski oyun payı düşülür, yeni oyun payı eklenir. Böylece aynı anda gelen iki
 // istek sayıları bozamaz. Oy kayıtları 30 gün sonra silinir (KVKK); sayılar korunur.
+//
+// Her oy işlemi (vermek, değiştirmek, geri almak) birkaç satır yazar. Günlük sayaçlar (vote_counts, göç 0013) bunu
+// cihaz, ağ ve site başına sınırlar: denetim üç satır okur, sınırdaki istek hiçbir şey yazmaz. Oyu değişmeyen istek
+// sayılmaz. Yeni oyda ayrıca ağ başına oy sınırları (oy kayıtlarından sayılır) vardır.
 import { addDays, nowIso } from "../lib/db.ts";
 import { HttpError } from "../lib/http.ts";
 import { LIMITS } from "../shared/limits.ts";
@@ -34,9 +38,23 @@ export function parseVote(value: unknown): VoteValue | null {
 const SHARE = (value: 1 | -1) =>
   `(SELECT COUNT(*) FROM question_votes WHERE question_id = ?1 AND voter_hash = ?2 AND value = ${value})`;
 
+/** Oy sayaçlarının günü (UTC); bakım görevi önceki günlerin satırlarını siler. */
+export function voteDay(nowMs: number): string {
+  return nowIso(nowMs).slice(0, 10);
+}
+
+/** Bir oy işlemini cihazın, ağın ve sitenin günlük sayacına ekleyen sorgular (oyla aynı toplu işlemde). */
+function countVoteStatements(db: D1Database, voterHash: string, ipHash: string | null, day: string) {
+  const upsert = `INSERT INTO vote_counts (scope, hash, day, actions) VALUES (?1, ?2, ?3, 1)
+                  ON CONFLICT (scope, hash, day) DO UPDATE SET actions = actions + 1`;
+  const statements = [db.prepare(upsert).bind("device", voterHash, day), db.prepare(upsert).bind("site", "", day)];
+  if (ipHash) statements.push(db.prepare(upsert).bind("ip", ipHash, day));
+  return statements;
+}
+
 /**
- * Oyu kaydeder ve sorunun güncel sayılarını döner. Soru yayında değilse null döner. Aynı ağdan kısa sürede
- * çok sayıda yeni oy gelirse 429 hatası verir (oyu değiştirmek ve geri almak her zaman serbesttir).
+ * Oyu kaydeder ve sorunun güncel sayılarını döner. Soru yayında değilse null döner. Bugünkü oy işlemleri cihazın,
+ * ağın ya da sitenin sınırındaysa ya da aynı ağdan kısa sürede çok sayıda yeni oy geldiyse 429 hatası verir.
  */
 export async function castVote(
   db: D1Database,
@@ -44,24 +62,26 @@ export async function castVote(
 ): Promise<VoteResult | null> {
   const { questionId, voterHash, ipHash, value } = input;
   const nowMs = input.nowMs ?? Date.now();
-  const since = addDays(nowMs, -1);
+  const day = voteDay(nowMs);
   const state = await db
     .prepare(
       `SELECT q.id, q.slug, q.like_count AS likes, q.dislike_count AS dislikes,
               (SELECT value FROM question_votes WHERE question_id = q.id AND voter_hash = ?2) AS current,
-              (SELECT COUNT(*) FROM question_votes WHERE ip_hash = ?3 AND created_at >= ?4) AS ip_day,
-              (SELECT COUNT(*) FROM question_votes WHERE ip_hash = ?3 AND question_id = q.id AND created_at >= ?4) AS ip_question
+              COALESCE((SELECT actions FROM vote_counts WHERE scope = 'device' AND hash = ?2 AND day = ?4), 0) AS device_actions,
+              COALESCE((SELECT actions FROM vote_counts WHERE scope = 'ip' AND hash = ?3 AND day = ?4), 0) AS ip_actions,
+              COALESCE((SELECT actions FROM vote_counts WHERE scope = 'site' AND hash = '' AND day = ?4), 0) AS site_actions
          FROM questions q WHERE q.id = ?1 AND q.status = 'published'`,
     )
-    .bind(questionId, voterHash, ipHash, since)
+    .bind(questionId, voterHash, ipHash ?? "", day)
     .first<{
       id: number;
       slug: string;
       likes: number;
       dislikes: number;
       current: 1 | -1 | null;
-      ip_day: number;
-      ip_question: number;
+      device_actions: number;
+      ip_actions: number;
+      site_actions: number;
     }>();
   if (!state) return null;
   const path = state.slug ? `/sorular/${state.id}-${state.slug}` : `/sorular/${state.id}`;
@@ -69,9 +89,28 @@ export async function castVote(
   if (current === value) {
     return { path, mine: current, likes: state.likes, dislikes: state.dislikes, changed: false };
   }
-  // Sınır yalnız yeni oyda uygulanır: oyunu değiştiren ya da geri alan ziyaretçi hiçbir zaman engellenmez.
+  if (state.site_actions >= LIMITS.votes.actionsPerDay) {
+    throw new HttpError(429, "Bugün çok sayıda oy verildi. Oylar yarın yeniden açılacak.");
+  }
+  if (state.device_actions >= LIMITS.votes.actionsPerDevicePerDay) {
+    throw new HttpError(429, "Bugün çok fazla oy verdin ya da oyunu çok kez değiştirdin. Yarın tekrar dene.");
+  }
+  if (ipHash && state.ip_actions >= LIMITS.votes.actionsPerIpPerDay) {
+    throw new HttpError(429, "Bu ağdan bugün çok fazla oy verildi. Lütfen daha sonra tekrar dene.");
+  }
+  // Yeni oyda ağ başına oy sınırları da uygulanır (son 24 saatteki oy kayıtlarından sayılır).
   if (current === 0 && ipHash) {
-    if (state.ip_question >= LIMITS.votes.perIpPerQuestionPerDay || state.ip_day >= LIMITS.votes.perIpPerDay) {
+    const recent = await db
+      .prepare(
+        `SELECT (SELECT COUNT(*) FROM question_votes WHERE ip_hash = ?1 AND created_at >= ?2) AS ip_day,
+                (SELECT COUNT(*) FROM question_votes WHERE ip_hash = ?1 AND question_id = ?3 AND created_at >= ?2) AS ip_question`,
+      )
+      .bind(ipHash, addDays(nowMs, -1), questionId)
+      .first<{ ip_day: number; ip_question: number }>();
+    if (
+      (recent?.ip_question ?? 0) >= LIMITS.votes.perIpPerQuestionPerDay ||
+      (recent?.ip_day ?? 0) >= LIMITS.votes.perIpPerDay
+    ) {
       throw new HttpError(429, "Bu ağdan kısa sürede çok fazla oy verildi. Lütfen daha sonra tekrar dene.");
     }
   }
@@ -105,6 +144,7 @@ export async function castVote(
         .bind(questionId, voterHash),
     );
   }
+  statements.push(...countVoteStatements(db, voterHash, ipHash, day));
   statements.push(
     db
       .prepare(

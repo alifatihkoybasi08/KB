@@ -65,6 +65,23 @@ describe("takma ad", () => {
     }
   });
 
+  it("takma ad Türkçe ve vurgulu Latin harfleriyle yazılır; başka alfabelerin benzer harfleri kabul edilmez", () => {
+    for (const name of ["Şükrü Çağlar", "Ömer Işık", "İpek_Ğ", "José", "Zoë.99"]) {
+      expect(nicknameProblem(name, filter, RESERVED), name).toBeNull();
+    }
+    // Kiril К ve а, Yunan Η, kra (ĸ), küçük büyük harf ʜ, Arap-Hint rakamı: hepsi Latin harfine benzer ama değildir.
+    for (const name of [
+      "\u041Aadir Hoca",
+      "K\u0430dir",
+      "Kadir \u0397oca",
+      "\u0138adir",
+      "Kadir \u029Coca",
+      "Ali\u0661",
+    ]) {
+      expect(nicknameProblem(name, filter, RESERVED), name).toBe("chars");
+    }
+  });
+
   it("yöneticiye ayrılmış adlar ve benzerleri alınamaz", () => {
     for (const name of [
       "Kadir Hoca",
