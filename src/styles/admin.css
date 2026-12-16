@@ -2076,7 +2076,10 @@ p {
 
 /* ---------- Ders notu düzenleyicisi (src/client/note-editor.ts) ---------- */
 
+/* Alan (.field) bir ızgaradır: min-width: 0 olmazsa telefonda tek satır kalan araç çubuğu alanı, alan da sayfayı
+   genişletir; çubuk kendi içinde yana kaydırılmaz olur. */
 .note-editor {
+  min-width: 0;
   border: 2px solid rgba(0, 63, 114, 0.25);
   border-radius: 12px;
   background: #fff;
@@ -2576,13 +2579,27 @@ img.ProseMirror-separator {
   }
 }
 
+/* Telefonda araç çubuğu tek satırdır ve yana kaydırılır: yazının üstünde kalan baş kısım ekranı kapatmasın. Yol
+   gösteren yazı alanın açıklamasında zaten vardır; bağlam satırında yalnız sayılar kalır. */
 @media (max-width: 600px) {
   .note-editor__toolbar {
+    flex-wrap: nowrap;
     padding: 4px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
   }
 
   .note-editor__group {
+    flex: none;
     padding-right: 3px;
+  }
+
+  .note-editor__hint {
+    display: none;
+  }
+
+  .note-editor__context {
+    min-height: 36px;
   }
 
   .note-editor__content {

@@ -1180,9 +1180,10 @@ export const RESOURCES: ResourceDef[] = [
         name: "body_html",
         label: "Notun metni",
         kind: "richtext",
+        required: true,
         max: NOTE_LIMITS.bodyMax,
         full: true,
-        hint: "Word'deki notu seçip kopyalayın (Ctrl+C), buraya tıklayıp yapıştırın (Ctrl+V). Başlıklar, kalın, eğik ve altı çizili yazılar, renkli yazılar, fosforlu kalem, listeler ve tablolar korunur; yazı tipi ve boyutu sitedeki defterin el yazısına uyar. Resimleri “Resim ekle” düğmesiyle eklersiniz.",
+        hint: "Word'deki notu seçip kopyalayın (Ctrl+C), buraya tıklayıp yapıştırın (Ctrl+V). Başlıklar, kalın, eğik ve altı çizili yazılar, renkli yazılar, fosforlu kalem, listeler, tablolar ve resimler alınır; yazı tipi ve boyutu sitedeki defterin el yazısına uyar. Resmi “Resim ekle” düğmesiyle ya da sürükleyip bırakarak da ekleyebilirsiniz.",
       },
       {
         name: "status",

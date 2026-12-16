@@ -13,10 +13,13 @@
 import type { Bindings } from "../bindings.ts";
 import { randomBytes, toHex } from "../lib/crypto.ts";
 import { nowIso, type SqlGuard } from "../lib/db.ts";
+import { HttpError } from "../lib/http.ts";
 import { sanitizeImage } from "../lib/images.ts";
 import { putPublicObject } from "../lib/media.ts";
 import { discardUnusedNoteImagesStatements, forgetStatements, reserve, type StoredObject } from "../lib/storage.ts";
+import { storageUsage } from "../lib/videos.ts";
 import { NOTE_IMAGE_PREFIX, noteImageKeys } from "../shared/notes.ts";
+import { formatBytes, STORAGE_LIMIT_BYTES, storageFree } from "../shared/video.ts";
 
 /** Yüklenen resmin, notu kaydetmeden önce bekleyebileceği en uzun süre. */
 export const NOTE_IMAGE_GRACE_MS = 24 * 60 * 60 * 1000;
@@ -31,11 +34,20 @@ export interface StoredNoteImage {
 }
 
 /**
- * Resmi doğrular, üst verisini siler ve depoya yazar. Geçersiz dosyada ImageError fırlatır. Anahtar rastgeledir:
- * aynı dosya iki kez yüklenirse iki ayrı resim olur (biri silinince öteki bozulmaz).
+ * Resmi doğrular, üst verisini siler ve depoya yazar. Geçersiz dosyada ImageError, depo doluysa 422 fırlatır (ücretsiz
+ * alan aşılmaz; video ve ses yüklemesindeki kural). Anahtar rastgeledir: aynı dosya iki kez yüklenirse iki ayrı resim
+ * olur (biri silinince öteki bozulmaz).
  */
 export async function storeNoteImage(env: Bindings, bytes: Uint8Array, nowMs = Date.now()): Promise<StoredNoteImage> {
   const image = sanitizeImage(bytes);
+  const usage = await storageUsage(env);
+  if (usage.usedBytes + image.bytes.byteLength > STORAGE_LIMIT_BYTES) {
+    throw new HttpError(
+      422,
+      `Depoda yer yok: resim ${formatBytes(image.bytes.byteLength)}, boş alan ${formatBytes(storageFree(usage))}. ` +
+        "Öğrenciler → Cevap dosyaları sayfasından eski videoları ve ses kayıtlarını silerek yer açabilirsiniz.",
+    );
+  }
   const key = `${NOTE_IMAGE_PREFIX}/${toHex(randomBytes(10))}.${image.extension}`;
   await reserve(env.DB, [{ bucket: "media", key }], nowMs, NOTE_IMAGE_GRACE_MS);
   await putPublicObject(env.MEDIA, key, image);

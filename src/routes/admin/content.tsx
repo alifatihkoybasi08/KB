@@ -155,6 +155,7 @@ contentRoutes.post("/ders-notlari/gorsel", async (c) => {
     });
   } catch (error) {
     if (error instanceof ImageError) return c.json({ error: error.message }, 422);
+    if (error instanceof HttpError && error.status === 422) return c.json({ error: error.message }, 422);
     throw error;
   }
 });
