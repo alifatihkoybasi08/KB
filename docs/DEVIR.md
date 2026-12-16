@@ -276,7 +276,8 @@ canlıda TEST kayıtları açıp sildi (İşlem kaydında görünür); listeler 
   dört site ayarı en sonda. Her bulgu düzeltilmeden önce kodda yeniden doğrulanır; düzeltilmeyenler gerekçesiyle
   raporlanır. Ders notları canlıya alındı (göç `0014` 16.42'de, `ff52a03`, derleme `101dafea`); depo sahibinin
   isteğiyle canlıya örnek notlar eklendi (20.34, kurulum kaydında). Faz 5'in yedi bulgusunun yedisi de bugünkü kodda
-  doğrulandı; düzeltmeye geçildi.
+  doğrulandı ve düzeltildi; canlıda (`4c88df6`, derleme `ea2a09db`, 21.07, göç yok). Sırada Faz 6 (iki karar depo
+  sahibinde: 2. ve 4. maddeler).
 - İnceleyen hesabın raporu bir ara rapordu: ikinci dalga (nesne düzeyinde yetki envanteri, kapsam eleştirmeni, ikinci
   doğrulayıcı) sürüyordu. Son rapor gelince yeni bulgular aynı yolla değerlendirilir: kaynakta doğrula, fazla, tek tek
   teslim et.

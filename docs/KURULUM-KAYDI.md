@@ -546,6 +546,23 @@ panelden girilmiş gibidir: her biri için **İşlem kaydı**'nda bir "Kayıt ek
     sahibi ya da hoca kendi notlarını ekleyince örnekleri panelden silecek (aşağıda "Sonraya kalanlar").
   - **Denenmeyen:** Word'den yapıştırma yalnız Chromium'da, Word'ün panoya yazdığı örnek bir içerikle denendi. Hoca
     gerçek bir notu Word'den (Windows ya da Mac) bir kez yapıştırıp sitede görmeli (aşağıda Sonraya kalanlar).
+- **Faz 5, kesin hatalar (16 Aralık 2026 21.07, `4c88df6`, derleme `ea2a09db`):** ikinci hesabın test kampanyasından
+  ([DEVIR.md](DEVIR.md)); yedi bulgunun yedisi de koddan doğrulandıktan sonra düzeltildi.
+  - **Arama:** uzun sözcükle arama 500 vermez (sitede ve paneldeki bütün listelerde).
+  - **Canlı yayın:** boş "Başlangıç" kaydedilmez, "Bu alan zorunlu." uyarısı çıkar. Listenin açıklaması YouTube anahtarı
+    yokken yayının **Yayını bitir** ile bitirildiğini söyler.
+  - **Ayarlar:** bir formun etiketi başka formun kutusunu değiştirmez.
+  - **Soru cevabı:** videonun başlangıç zamanı en çok 99:59:59, süresi girilmiş videonun içinde olmalı.
+  - **Özet metni:** kartlardaki özet, sayfa açıklaması ve arama metni sayfadaki yazıyla aynı. Yayındaki eski soruların
+    arama metni, soru panelde yeniden kaydedilince yenilenir (canlı veriye dokunulmadı).
+  - **Panel:** olmayan adres ve silinmiş kaydın adresi panelin içinde, menüsüyle açılır. Kendini Dene istatistiğinde
+    yazılı soru için doğru yazı.
+  - **Göç ve canlı içerik:** göç yok; canlı içerik ve ayarlar değişmedi. Öncesinde açık yayın yoktu; canlıda başlangıcı
+    sınırı aşan ya da videonun süresini geçen kayıt yoktu.
+  - **Yayından sonra denendi:** 60 `a`, 25 `ş` ve 60 işaretle arama 200 (canlıda yayında bir soru var; eskiden 500
+    dönüyordu); ana sayfa, Soru-Cevap, Ders Notları, Kendini Dene, Yayınlar, Videolar, Canlı yayın ve site haritası
+    açılıyor. Panel bu oturumdan açılamadığı için panel değişiklikleri canlıda denenmedi; yerelde testlerle ve masaüstü
+    ile telefon boyutunda gerçek tarayıcıda denetlendi.
 - **Önizleme güncellenmedi:** aşağıda Kapanışta yapılacaklar.
 
 ## Diğer kayıtlar (gizli değil)
