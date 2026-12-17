@@ -2,6 +2,7 @@
 // Kurallar src/services/comments.ts'te.
 import type { AppConfig } from "../../config.ts";
 import { formatDate, formatDateTime } from "../../lib/format.ts";
+import type { HeadingTop } from "../../lib/markdown.ts";
 import type { CommentView, TrackedComment } from "../../services/comments.ts";
 import { LIMITS } from "../../shared/limits.ts";
 import { COMMENT_STATUS_LABELS, type CommentStatus } from "../../shared/status.ts";
@@ -34,7 +35,12 @@ export function commentFormPath(questionId: number, parentId?: number): string {
 }
 
 /** Hocanın bir yoruma cevabı: yazı ve (varsa) video ya da ses kaydı. */
-function TeacherReply(props: { reply: NonNullable<CommentView["reply"]>; teacherName: string; labels: MediaLabels }) {
+function TeacherReply(props: {
+  reply: NonNullable<CommentView["reply"]>;
+  teacherName: string;
+  labels: MediaLabels;
+  headingTop: HeadingTop;
+}) {
   const { reply } = props;
   return (
     <div class="comment-reply">
@@ -47,7 +53,7 @@ function TeacherReply(props: { reply: NonNullable<CommentView["reply"]>; teacher
           {reply.date ? <span>{formatDate(reply.date)}</span> : null}
         </div>
       </div>
-      {reply.markdown ? <Markdown source={reply.markdown} class="comment__text" /> : null}
+      {reply.markdown ? <Markdown source={reply.markdown} top={props.headingTop} class="comment__text" /> : null}
       {reply.upload ? (
         <div class="qa-video comment-reply__media">
           <p class="qa-video__label">{props.labels.video}</p>
@@ -94,6 +100,11 @@ export function CommentItem(props: {
   reply?: { href: string; label: string } | null;
   /** Takip sayfasında kişinin kendi yorumu. */
   own?: boolean;
+  /**
+   * Hocanın cevabındaki başlıkların düzeyi (src/lib/markdown.ts): soru sayfasında yorumlar bir bölüm başlığının (h2)
+   * altındadır (3), takip sayfasında doğrudan sayfa başlığının altında (2).
+   */
+  headingTop: HeadingTop;
 }) {
   const { comment } = props;
   return (
@@ -123,7 +134,12 @@ export function CommentItem(props: {
           </a>
         ) : null}
         {comment.reply ? (
-          <TeacherReply reply={comment.reply} teacherName={props.teacherName} labels={props.labels} />
+          <TeacherReply
+            reply={comment.reply}
+            teacherName={props.teacherName}
+            labels={props.labels}
+            headingTop={props.headingTop}
+          />
         ) : null}
         {props.reply ? (
           <p class="comment__actions">
@@ -137,7 +153,12 @@ export function CommentItem(props: {
       {comment.replies.length > 0 ? (
         <ol class="comment__replies">
           {comment.replies.map((reply) => (
-            <CommentItem comment={reply} teacherName={props.teacherName} labels={props.labels} />
+            <CommentItem
+              comment={reply}
+              teacherName={props.teacherName}
+              labels={props.labels}
+              headingTop={props.headingTop}
+            />
           ))}
         </ol>
       ) : null}
@@ -191,6 +212,7 @@ export function CommentsSection(props: { teacherName: string; data: CommentsData
               reply={
                 data.open ? { href: commentFormPath(data.questionId, thread.id), label: data.texts.replyButton } : null
               }
+              headingTop={3}
             />
           ))}
         </ol>
@@ -283,7 +305,7 @@ export function CommentFormPage(props: {
       <section class="section section--tight">
         <div class="container container--narrow">
           <CommentTarget question={props.question} parent={parent} />
-          {props.formMd ? <Markdown source={props.formMd} class="ask-intro" /> : null}
+          {props.formMd ? <Markdown source={props.formMd} top={2} class="ask-intro" /> : null}
           {props.open ? (
             <form
               class="form"
@@ -453,7 +475,7 @@ export function CommentDonePage(props: {
               <p>Aynı formu ikinci kez gönderdin; {noun.toLocaleLowerCase("tr")} yalnız bir kez kaydedildi.</p>
             </Notice>
           ) : null}
-          {props.afterSubmitMd ? <Markdown source={props.afterSubmitMd} /> : null}
+          {props.afterSubmitMd ? <Markdown source={props.afterSubmitMd} top={2} /> : null}
           <div
             class="token-box"
             data-save-comment
@@ -592,14 +614,25 @@ export function CommentTrackResultPage(props: {
             <div class="track-thread">
               <p class="comment-target__label">Cevap yazdığın yorum</p>
               <ol class="comments__list">
-                <CommentItem comment={tracked.parent} teacherName={props.teacherName} labels={props.labels} />
+                <CommentItem
+                  comment={tracked.parent}
+                  teacherName={props.teacherName}
+                  labels={props.labels}
+                  headingTop={2}
+                />
               </ol>
             </div>
           ) : null}
           <div class="track-thread">
             <p class="comment-target__label">{isReply ? "Cevabın" : "Yorumun"}</p>
             <ol class="comments__list">
-              <CommentItem comment={tracked.comment} teacherName={props.teacherName} labels={props.labels} own />
+              <CommentItem
+                comment={tracked.comment}
+                teacherName={props.teacherName}
+                labels={props.labels}
+                own
+                headingTop={2}
+              />
             </ol>
           </div>
           <details class="track-delete">

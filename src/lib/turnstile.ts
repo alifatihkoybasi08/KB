@@ -6,7 +6,8 @@ const SITEVERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverif
 
 export interface TurnstileOutcome {
   ok: boolean;
-  reason?: "missing" | "rejected" | "unavailable" | "mismatch";
+  /** absent: formda doğrulama alanı hiç yok (kutu yüklenmedi); missing: alan var ama boş ya da bozuk. */
+  reason?: "absent" | "missing" | "rejected" | "unavailable" | "mismatch";
 }
 
 interface SiteverifyResponse {
@@ -23,6 +24,7 @@ export async function verifyTurnstile(
   fetcher: typeof fetch = fetch,
 ): Promise<TurnstileOutcome> {
   if (config.turnstile.mode === "off") return { ok: true };
+  if (token === null || token === undefined) return { ok: false, reason: "absent" };
   if (typeof token !== "string" || token.length === 0 || token.length > 2048) return { ok: false, reason: "missing" };
   const body = new FormData();
   body.set("secret", config.turnstile.secretKey);

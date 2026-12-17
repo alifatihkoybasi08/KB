@@ -1,6 +1,6 @@
 import type { AppConfig } from "../../config.ts";
 import type { Exam, QuestionDetail, QuestionSummary, Topic } from "../../data/public.ts";
-import { formatClock, formatDate, formatNumber } from "../../lib/format.ts";
+import { formatClockFrom, formatDate, formatNumber } from "../../lib/format.ts";
 import { excerpt } from "../../shared/text.ts";
 import { Icon } from "../icon.tsx";
 import { type CommentsData, CommentsSection } from "./comments.tsx";
@@ -107,7 +107,7 @@ export function QaThread(props: { config: AppConfig; teacherName: string; thread
               {answer.answeredAt ? <span>{formatDate(answer.answeredAt)}</span> : null}
             </div>
           </div>
-          {answer.markdown ? <Markdown source={answer.markdown} class="qa-bubble__text" /> : null}
+          {answer.markdown ? <Markdown source={answer.markdown} top={2} class="qa-bubble__text" /> : null}
           <ImageGrid images={answer.images} label="Çözüm fotoğrafı" />
           {answer.upload ? (
             <div class="qa-video">
@@ -144,8 +144,9 @@ export function QaThread(props: { config: AppConfig; teacherName: string; thread
           {answer.video ? (
             <div class="qa-video">
               <p class="qa-video__label">
-                {thread.labels.video}
-                {answer.video.start ? ` (${formatClock(answer.video.start)} dakikasından itibaren)` : ""}
+                {/* Cevaba ayrıca video yüklendiyse iki aynı başlık olmasın: YouTube videosu kendi adıyla anılır. */}
+                {answer.upload ? answer.video.title : thread.labels.video}
+                {answer.video.start ? ` (${formatClockFrom(answer.video.start)} itibaren)` : ""}
               </p>
               <Player
                 config={props.config}
@@ -256,11 +257,15 @@ export function QuestionsPage(props: {
             </p>
           ) : null}
           {props.questions.length > 0 ? (
-            <div class="qa-grid">
-              {props.questions.map((question) => (
-                <QuestionCard question={question} meta={props.cardMeta} />
-              ))}
-            </div>
+            <>
+              {/* Kartların başlıkları h3: ekran okuyucunun başlık sırası atlamasın diye listenin görünmeyen başlığı. */}
+              <h2 class="visually-hidden">Sorular</h2>
+              <div class="qa-grid">
+                {props.questions.map((question) => (
+                  <QuestionCard question={question} meta={props.cardMeta} />
+                ))}
+              </div>
+            </>
           ) : (
             <EmptyState>
               <p>{filtered ? "Bu aramaya uyan bir soru bulamadım." : "Henüz yayınlanmış soru yok."}</p>

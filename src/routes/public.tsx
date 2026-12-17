@@ -106,6 +106,8 @@ const ASK_BODY_LIMIT = LIMITS.question.imagesMax * LIMITS.question.imageMaxBytes
 const COMMENT_BODY_LIMIT = LIMITS.comment.imagesMax * LIMITS.question.imageMaxBytes + 64 * 1024;
 const CONTACT_BODY_LIMIT = 64 * 1024;
 const TRACK_BODY_LIMIT = 8 * 1024;
+/** Takip kutusu boş (ya da yalnız boşluk) gönderilince: aranacak bir şey yok, "bulamadım" denmez. */
+const TRACK_EMPTY = "Takip bağlantını ya da kodunu yapıştır.";
 const VOTE_BODY_LIMIT = 1024;
 
 export const publicRoutes = new Hono<AppEnv>();
@@ -805,12 +807,14 @@ publicRoutes.post("/yorum-takip", async (c) => {
       <CommentTrackFormPage
         value={raw.slice(0, 300)}
         error={
-          raw.includes("/soru-takip")
-            ? "Bu bir soru takip bağlantısı. Sorunu soru takibi sayfasından açabilirsin."
-            : "Bu bağlantıyla eşleşen bir yorum bulamadım. Bağlantıyı eksiksiz kopyaladığından emin ol; yorum silinmiş de olabilir."
+          raw === ""
+            ? TRACK_EMPTY
+            : raw.includes("/soru-takip")
+              ? "Bu bir soru takip bağlantısı. Sorunu soru takibi sayfasından açabilirsin."
+              : "Bu bağlantıyla eşleşen bir yorum bulamadım. Bağlantıyı eksiksiz kopyaladığından emin ol; yorum silinmiş de olabilir."
         }
       />,
-      { status: 404, headers: TRACK_HEADERS },
+      { status: raw === "" ? 400 : 404, headers: TRACK_HEADERS },
     );
   }
   return renderPublic(
@@ -1049,12 +1053,14 @@ publicRoutes.post("/soru-takip", async (c) => {
       <TrackFormPage
         value={raw.slice(0, 300)}
         error={
-          raw.includes("/yorum-takip")
-            ? "Bu bir yorum takip bağlantısı. Yorumunu yorum takibi sayfasından açabilirsin."
-            : "Bu bağlantıyla eşleşen bir soru bulamadım. Bağlantıyı eksiksiz kopyaladığından emin ol; soru silinmiş de olabilir."
+          raw === ""
+            ? TRACK_EMPTY
+            : raw.includes("/yorum-takip")
+              ? "Bu bir yorum takip bağlantısı. Yorumunu yorum takibi sayfasından açabilirsin."
+              : "Bu bağlantıyla eşleşen bir soru bulamadım. Bağlantıyı eksiksiz kopyaladığından emin ol; soru silinmiş de olabilir."
         }
       />,
-      { status: 404, headers: TRACK_HEADERS },
+      { status: raw === "" ? 400 : 404, headers: TRACK_HEADERS },
     );
   }
   if (question.video_youtube_id) c.set("csp", { youtube: true });

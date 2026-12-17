@@ -11,6 +11,16 @@ export const VIDEO_1080P = path.join(VIDEO_FIXTURES, "cevap-1080p.mp4");
 /** 10 dakika 2 saniyelik küçük video. */
 export const VIDEO_LONG = path.join(VIDEO_FIXTURES, "uzun.mp4");
 /**
+ * 2 saniyelik, zaten sitenin biçiminde küçük video: 640×360, H.264 Main, 30 kare/sn, AAC, toplam ~345 kbit/sn; oynatma
+ * bilgisi (moov) dosyanın sonunda, başlık ve konum üst bilgisi var. Çevrilmeden yüklenmeli (üst bilgileri atılarak).
+ * Üretimi:
+ * ffmpeg -f lavfi -i "testsrc2=size=640x360:rate=30:duration=2"
+ *   -f lavfi -i "sine=frequency=440:sample_rate=48000:duration=2"
+ *   -c:v libx264 -profile:v main -pix_fmt yuv420p -b:v 300k -c:a aac -b:a 64k -ac 1
+ *   -metadata title="Deneme videosu" -metadata location="+41.0082+028.9784/" kucuk-360p.mp4
+ */
+export const VIDEO_SMALL = path.join(VIDEO_FIXTURES, "kucuk-360p.mp4");
+/**
  * 2 saniyelik ses kaydı: AAC, tek kanal, 48 kHz, 64 kbit/sn; oynatma bilgisi (moov) dosyanın sonunda, başlık ve konum
  * üst bilgisi var (yüklenirken atılmalı). Üretimi:
  * ffmpeg -f lavfi -i "sine=frequency=440:sample_rate=48000:duration=2" -c:a aac -b:a 64k -ac 1
@@ -150,13 +160,17 @@ export interface FetchedFile {
   type: string | null;
   /** Oynatıcının okuduğu süre (saniye). */
   duration: number;
-  /** Dosyadaki üst bilgiler: başlık ("Deneme ...") ve konum. */
+  /** Dosyadaki üst bilgiler: başlık ("Deneme ...") ve konum (MP4'te "loci" ya da "©xyz" kutusu). */
   hasTitle: boolean;
   hasLocation: boolean;
   /** Oynatma bilgisi (moov) verinin (mdat) önünde: dosya baştan oynamaya başlar. */
   moovFirst: boolean;
   width: number;
   height: number;
+  /** Dosyanın bayt sayısı. */
+  size: number;
+  /** Görüntü, deneme videosunu üreten ffmpeg'in (libx264) kodladığı akış: tarayıcıda yeniden kodlanmamış. */
+  x264: boolean;
 }
 
 /** Oynatıcıya dosyayı yükletir, süresini okur ve dosyanın kendisini indirip üst bilgilere bakar. */
@@ -180,10 +194,12 @@ export function inspectMedia(locator: Locator): Promise<FetchedFile> {
       type: response.headers.get("Content-Type"),
       duration: media.duration,
       hasTitle: text.includes("Deneme"),
-      hasLocation: text.includes("+41.0082"),
+      hasLocation: text.includes("+41.0082") || text.includes("loci") || text.includes("\u00a9xyz"),
       moovFirst: text.indexOf("moov") >= 0 && text.indexOf("moov") < text.indexOf("mdat"),
       width: video?.videoWidth ?? 0,
       height: video?.videoHeight ?? 0,
+      size: bytes.length,
+      x264: text.includes("x264 - core"),
     };
   });
 }

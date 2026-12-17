@@ -76,7 +76,13 @@ export function QuestionListView(props: {
       </form>
       {props.items.length === 0 ? (
         <EmptyRow>
-          <p>{props.tab === "pending" ? "Bekleyen soru yok. Elinize sağlık!" : "Bu bölümde soru yok."}</p>
+          <p>
+            {props.search
+              ? "Bu bölümde aramaya uyan soru yok."
+              : props.tab === "pending"
+                ? "Bekleyen soru yok. Elinize sağlık!"
+                : "Bu bölümde soru yok."}
+          </p>
         </EmptyRow>
       ) : (
         <div class="table-wrap">
@@ -378,7 +384,9 @@ export function QuestionEditView(props: {
           </div>
 
           <div class="field">
-            <span class="field__label">Çözüm fotoğrafları (en çok {LIMITS.answer.imagesMax})</span>
+            <label class="field__label" for="cevap-fotograf">
+              Çözüm fotoğrafları (en çok {LIMITS.answer.imagesMax})
+            </label>
             {answerImages.length > 0 ? (
               <div class="photo-grid">
                 {answerImages.map((image, index) => (
@@ -399,6 +407,7 @@ export function QuestionEditView(props: {
             ) : null}
             <input
               type="file"
+              id="cevap-fotograf"
               name="cevap_fotograf"
               accept="image/jpeg,image/png,image/webp"
               multiple

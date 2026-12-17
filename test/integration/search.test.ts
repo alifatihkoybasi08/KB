@@ -79,3 +79,45 @@ describe("uzun sözcükle arama", () => {
     expect((await admin.get(`/yonetim/icerik/ders-notlari?ara=${LONG_A}`)).status).toBe(200);
   });
 });
+
+/** Panel listesinin sekmelerindeki sayılar: sekmenin adı → sayısı (sayısı olmayan sekme yazılmaz). */
+function tabCounts(html: string): Record<string, number> {
+  const counts: Record<string, number> = {};
+  for (const match of html.matchAll(/>([^<>]+)<span class="badge">(\d+)<\/span><\/a>/g)) {
+    counts[(match[1] ?? "").trim()] = Number(match[2]);
+  }
+  return counts;
+}
+
+describe("panel listelerinde sekme sayıları", () => {
+  it("arama yapılınca sekmelerin sayıları da aramaya uyan kayıtları sayar", async () => {
+    await seed();
+    await env.DB.prepare(
+      `INSERT INTO questions (status, body, tracking_hash, idempotency_key, consent_version)
+       VALUES ('pending', 'Fiilimsiler hangi durumlarda yüklem olur?', ?, 'sekme-sorusu', '2026-12-08')`,
+    )
+      .bind("c".repeat(64))
+      .run();
+    const admin = await signedInAdmin();
+
+    const all = await (await admin.get("/yonetim/sorular?durum=hepsi")).text();
+    expect(tabCounts(all)).toEqual({ Bekleyen: 1, Yayında: 1, Hepsi: 2 });
+    const found = await (await admin.get("/yonetim/sorular?durum=hepsi&ara=fiilimsi")).text();
+    expect(tabCounts(found)).toEqual({ Bekleyen: 1, Hepsi: 1 });
+    const none = await (await admin.get("/yonetim/sorular?durum=hepsi&ara=zzz")).text();
+    expect(tabCounts(none)).toEqual({ Hepsi: 0 });
+    expect(none).toContain("Bu bölümde aramaya uyan soru yok.");
+    // Sekme bağlantıları aramayı taşır.
+    expect(found).toContain('href="/yonetim/sorular?durum=pending&amp;ara=fiilimsi"');
+
+    // Yorumlar da aynı kuralla.
+    expect(tabCounts(await (await admin.get("/yonetim/yorumlar?durum=hepsi&ara=zzz")).text())).toEqual({ Hepsi: 0 });
+    expect(tabCounts(await (await admin.get("/yonetim/yorumlar?durum=hepsi&ara=uzun")).text())).toEqual({
+      Bekleyen: 1,
+      Hepsi: 1,
+    });
+    expect(await (await admin.get("/yonetim/yorumlar?durum=hepsi&ara=zzz")).text()).toContain(
+      "Bu bölümde aramaya uyan yorum yok.",
+    );
+  });
+});

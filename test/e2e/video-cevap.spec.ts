@@ -2,6 +2,7 @@
 // çevrilir, kapağı çıkarılır, parça parça yüklenir ve cevaba bağlanır. Sitede tarayıcının oynatıcısıyla oynar. Video
 // olmayan ve 10 dakikadan uzun dosyalar yüklenmez; videoyu çeviremeyen tarayıcı uygun videoyu küçültmeden yükler. Bir
 // soruya bir dosya: dosya varken ekle düğmesi pasiftir.
+import { statSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import {
   addButton,
@@ -15,6 +16,7 @@ import {
   textLines,
   VIDEO_1080P,
   VIDEO_LONG,
+  VIDEO_SMALL,
 } from "./media-support.ts";
 import { expectNoHorizontalOverflow, PHOTO, signInAdmin, watchErrors } from "./support.ts";
 
@@ -208,6 +210,34 @@ test("video olmayan dosya ve 10 dakikadan uzun video yüklenmez; yarıda kalan y
   expect((await post(`/yonetim/videolar/${started.data.id}/iptal`, {})).status).toBe(200);
   await page.reload();
   await expect(row).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test("zaten küçük olan video çevrilmez: olduğu gibi yüklenir, üst bilgileri yine atılır", async ({
+  page,
+  browser,
+}, testInfo) => {
+  test.setTimeout(120_000);
+  const project = testInfo.project.name;
+  const question = `Hocam, ek fiil hangi durumlarda yazılmaz? (${project} küçük video)`;
+  const errors = watchErrors(page);
+  await signInAdmin(page, testInfo);
+  await openNewQuestion(page, browser, question, project);
+  const field = mediaField(page);
+
+  await chooseFile(page, "Video", VIDEO_SMALL);
+  await expect(field.locator("[data-media-done]")).toHaveText("Video yüklendi.", { timeout: 60_000 });
+  const preview = field.locator("video.video-preview__file");
+  await expect(preview).toHaveAttribute("width", "640");
+  await expect(preview).toHaveAttribute("height", "360");
+  await expect(preview).toHaveAttribute("poster", /^\/video\/\d+\/kapak\?e=\d+&s=/);
+  const kept = await inspectMedia(preview);
+  expect(kept).toMatchObject({ width: 640, height: 360, hasTitle: false, hasLocation: false, moovFirst: true });
+  // Yeniden kodlanmadı: görüntü kaynaktaki akışın kendisi. Boyutu kaynağınkine oynatma bilgisi için başta ayrılan yer
+  // kadar eklenir (çevrilseydi hedef bit hızıyla birkaç kat büyürdü).
+  expect(kept.x264).toBe(true);
+  expect(kept.size).toBeLessThan(statSync(VIDEO_SMALL).size * 1.5);
+  expect(kept.duration).toBeCloseTo(2, 0);
   expect(errors).toEqual([]);
 });
 

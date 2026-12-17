@@ -74,7 +74,7 @@ export function NotesIndexPage(props: { texts: NotesTexts; contents: NoteContent
   return (
     <>
       <PageHead title={texts.title} breadcrumb={[{ href: "/", label: "Ana sayfa" }, { label: texts.title }]}>
-        {texts.introMd ? <Markdown source={texts.introMd} class="notes-intro" /> : null}
+        {texts.introMd ? <Markdown source={texts.introMd} top={2} class="notes-intro" /> : null}
       </PageHead>
       <section class="section section--notebook">
         <div class="container">

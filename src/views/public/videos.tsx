@@ -68,17 +68,21 @@ export function VideosPage(props: {
               </p>
             </EmptyState>
           ) : activeTopic ? (
-            <div class="video-grid">
-              {videos.map((video) => (
-                <VideoCard
-                  config={config}
-                  video={video}
-                  meta={[series.find((s) => s.id === video.series_id)?.name, formatDuration(video.duration_seconds)]
-                    .filter(Boolean)
-                    .join(" · ")}
-                />
-              ))}
-            </div>
+            <>
+              {/* Kartların başlıkları h3: ekran okuyucunun başlık sırası atlamasın diye listenin görünmeyen başlığı. */}
+              <h2 class="visually-hidden">Videolar</h2>
+              <div class="video-grid">
+                {videos.map((video) => (
+                  <VideoCard
+                    config={config}
+                    video={video}
+                    meta={[series.find((s) => s.id === video.series_id)?.name, formatDuration(video.duration_seconds)]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  />
+                ))}
+              </div>
+            </>
           ) : (
             <>
               {grouped.map((group) => (
@@ -91,7 +95,7 @@ export function VideosPage(props: {
                       </p>
                     </div>
                   </div>
-                  {group.series.description_md ? <Markdown source={group.series.description_md} /> : null}
+                  {group.series.description_md ? <Markdown source={group.series.description_md} top={3} /> : null}
                   <div class="video-grid">
                     {group.videos.map((video) => (
                       <VideoCard config={config} video={video} meta={lessonMeta(video)} />
@@ -195,7 +199,7 @@ export function VideoPage(props: {
                 </li>
               ))}
             </ul>
-            {video.description_md ? <Markdown source={video.description_md} /> : null}
+            {video.description_md ? <Markdown source={video.description_md} top={2} /> : null}
             {previous || next ? (
               <nav class="pager" aria-label="Serideki diğer dersler">
                 {previous ? (

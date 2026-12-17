@@ -3,7 +3,7 @@ import { escapeHtml, markdownToText, renderMarkdown, renderPlainText } from "../
 
 describe("Markdown (yalnız yönetici metinleri)", () => {
   it("ham HTML'yi çalıştırmaz", () => {
-    const html = renderMarkdown('<script>alert(1)</script>\n\n<img src=x onerror="alert(1)">');
+    const html = renderMarkdown('<script>alert(1)</script>\n\n<img src=x onerror="alert(1)">', 3);
     expect(html).not.toContain("<script");
     expect(html).not.toContain("<img");
     expect(html).toContain("&lt;script&gt;");
@@ -11,21 +11,45 @@ describe("Markdown (yalnız yönetici metinleri)", () => {
 
   it("tehlikeli bağlantı şemalarını reddeder", () => {
     for (const href of ["javascript:alert(1)", "JaVaScRiPt:alert(1)", "vbscript:x", "data:text/html,<b>x</b>"]) {
-      expect(renderMarkdown(`[tıkla](${href})`)).not.toContain("href=");
+      expect(renderMarkdown(`[tıkla](${href})`, 3)).not.toContain("href=");
     }
   });
 
   it("dış bağlantıları yeni sekmede ve güvenli açar, iç bağlantılara dokunmaz", () => {
-    expect(renderMarkdown("[YouTube](https://www.youtube.com)")).toContain(
+    expect(renderMarkdown("[YouTube](https://www.youtube.com)", 3)).toContain(
       'href="https://www.youtube.com" target="_blank" rel="noopener noreferrer"',
     );
-    expect(renderMarkdown("[Kitaplar](/yayinlar)")).toBe('<p><a href="/yayinlar">Kitaplar</a></p>\n');
+    expect(renderMarkdown("[Kitaplar](/yayinlar)", 3)).toBe('<p><a href="/yayinlar">Kitaplar</a></p>\n');
   });
 
-  it("resim sözdizimini işlemez ve başlıkları sayfanın tek h1'ini bozmayacak şekilde kaydırır", () => {
-    expect(renderMarkdown("![x](https://ornek.com/a.png)")).not.toContain("<img");
-    expect(renderMarkdown("# Başlık")).toBe("<h3>Başlık</h3>\n");
-    expect(renderMarkdown("##### Başlık")).toBe("<h6>Başlık</h6>\n");
+  it("resim sözdizimini işlemez", () => {
+    expect(renderMarkdown("![x](https://ornek.com/a.png)", 3)).not.toContain("<img");
+  });
+
+  it("metnin en büyük başlığı, hangi işaretle yazılmış olursa olsun, sayfadaki yerinin bir altına yerleşir", () => {
+    // Sayfa başlığının (h1) hemen altındaki metin: "#" de "##" de h2 olur, alt başlıklar ona göre iner.
+    expect(renderMarkdown("# Başlık", 2)).toBe("<h2>Başlık</h2>\n");
+    expect(renderMarkdown("## Başlık\n\nmetin\n\n### Alt", 2)).toBe("<h2>Başlık</h2>\n<p>metin</p>\n<h3>Alt</h3>\n");
+    // Bir bölüm başlığının (h2) altındaki metin.
+    expect(renderMarkdown("## Başlık\n\n### Alt", 3)).toBe("<h3>Başlık</h3>\n<h4>Alt</h4>\n");
+    expect(renderMarkdown("Başlık\n===\n\nAlt\n---", 4)).toBe("<h4>Başlık</h4>\n<h5>Alt</h5>\n");
+    // En çok h6.
+    expect(renderMarkdown("# a\n\n## b\n\n### c\n\n#### d\n\n##### e\n\n###### f", 3)).toBe(
+      "<h3>a</h3>\n<h4>b</h4>\n<h5>c</h5>\n<h6>d</h6>\n<h6>e</h6>\n<h6>f</h6>\n",
+    );
+    // Başlıksız metin değişmez.
+    expect(renderMarkdown("Yalnız **metin**.", 2)).toBe("<p>Yalnız <strong>metin</strong>.</p>\n");
+  });
+
+  it("metnin kendi içinde atladığı düzey de kapanır: bir başlık öncekinden en çok bir düzey aşağıda olur", () => {
+    const html = renderMarkdown("## Bölüm\n\n#### Ayrıntı\n\n## İkinci\n\n> ###### Alıntıdaki başlık", 2);
+    expect(html).toBe(
+      "<h2>Bölüm</h2>\n<h3>Ayrıntı</h3>\n<h2>İkinci</h2>\n<blockquote>\n<h3>Alıntıdaki başlık</h3>\n</blockquote>\n",
+    );
+    // Sonradan gelen daha büyük başlık da metnin en üst düzeyine yerleşir.
+    expect(renderMarkdown("### Önce küçük\n\n# Sonra büyük\n\n## Orta", 2)).toBe(
+      "<h2>Önce küçük</h2>\n<h2>Sonra büyük</h2>\n<h3>Orta</h3>\n",
+    );
   });
 
   it("öğrenci metnini hiçbir biçimlendirme yorumlamadan gösterir", () => {
@@ -61,8 +85,8 @@ describe("Markdown (yalnız yönetici metinleri)", () => {
 
   it("bağlantıya çevrilmeyen güvensiz yazı özette de sayfadaki gibi görünür", () => {
     const source = "[güvensiz](javascript:alert(1))";
-    expect(renderMarkdown(source)).not.toContain("href=");
-    expect(renderMarkdown(source)).toContain("[güvensiz](javascript:alert(1))");
+    expect(renderMarkdown(source, 3)).not.toContain("href=");
+    expect(renderMarkdown(source, 3)).toContain("[güvensiz](javascript:alert(1))");
     expect(markdownToText(source)).toBe("[güvensiz](javascript:alert(1))");
   });
 });

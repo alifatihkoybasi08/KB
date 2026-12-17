@@ -668,6 +668,8 @@ class NoteEditor {
     this.fileInput.accept = ACCEPTED_FILES;
     this.fileInput.multiple = true;
     this.fileInput.hidden = true;
+    // Gizli dosya kutusu araç çubuğundaki "Resim ekle" düğmesiyle açılır; adı yine de ekran okuyucuya söylenir.
+    this.fileInput.setAttribute("aria-label", "Nota eklenecek resimler");
     this.fileInput.addEventListener("change", () => {
       const files = imageFiles(this.fileInput.files);
       this.fileInput.value = "";
@@ -704,6 +706,8 @@ class NoteEditor {
     // Etiket ve hata özetindeki bağlantı düzenleyiciyi göstersin.
     const id = textarea.id;
     textarea.id = `${id}-kaynak`;
+    // Gizlenen metin alanı da etiketini korur (etiketin "for" bağı artık düzenleyiciyi gösterir).
+    textarea.setAttribute("aria-labelledby", `${id}-etiket`);
     this.view.dom.id = id;
     document.getElementById(`${id}-etiket`)?.addEventListener("click", (event) => {
       event.preventDefault();

@@ -6,7 +6,7 @@ import type { Child } from "hono/jsx";
 import type { AppConfig } from "../../config.ts";
 import type { AnswerKind, BookLink, BookSummary, QuestionSummary, VideoSummary } from "../../data/public.ts";
 import { formatClock, formatDate, formatNumber } from "../../lib/format.ts";
-import { markdownToText, renderMarkdown, renderPlainText } from "../../lib/markdown.ts";
+import { type HeadingTop, markdownToText, renderMarkdown, renderPlainText } from "../../lib/markdown.ts";
 import { mediaUrl } from "../../lib/media.ts";
 import type { Settings } from "../../lib/settings.ts";
 import { watchUrl } from "../../lib/youtube.ts";
@@ -22,9 +22,12 @@ export function Prose(props: { html: string; class?: string }) {
   return <div class={props.class ? `prose ${props.class}` : "prose"}>{raw(props.html)}</div>;
 }
 
-/** Yöneticinin yazdığı Markdown metni. */
-export function Markdown(props: { source: string; class?: string }) {
-  return <Prose html={renderMarkdown(props.source)} class={props.class} />;
+/**
+ * Yöneticinin yazdığı Markdown metni. `top`, metnin en üst başlıklarının düzeyidir: sayfa başlığının (h1) hemen
+ * altındaki metin 2, bir bölüm başlığının (h2) altındaki 3 (src/lib/markdown.ts).
+ */
+export function Markdown(props: { source: string; top: HeadingTop; class?: string }) {
+  return <Prose html={renderMarkdown(props.source, props.top)} class={props.class} />;
 }
 
 /** Öğrencinin yazdığı metin: hiçbir biçimlendirme yorumlanmaz. */

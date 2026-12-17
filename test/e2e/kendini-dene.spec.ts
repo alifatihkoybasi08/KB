@@ -8,7 +8,7 @@
 // gösterilmez). İki proje aynı veritabanını kullanır: sayılar kesin değil, önceki ve sonraki değer karşılaştırılarak
 // denetlenir.
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { expectNoHorizontalOverflow, signInAdmin, watchErrors } from "./support.ts";
+import { expectNoHorizontalOverflow, istanbulInput, signInAdmin, watchErrors } from "./support.ts";
 
 const PRACTICE = "/kendini-dene/yazim-yanlislari";
 const EXAM = "/kendini-dene/yazim-kurallari-denemesi";
@@ -475,11 +475,6 @@ test("deneme sınavında süre dolunca cevaplar kilitlenir ve kendiliğinden gö
   await expect(summary.locator("[data-exam-timeup]")).toBeVisible();
   expect(errors).toEqual([]);
 });
-
-/** <input type="datetime-local"> değeri, Türkiye saatiyle (UTC+3): şimdiden offsetMs sonra (eksiyse önce). */
-function istanbulInput(offsetMs: number): string {
-  return new Date(Date.now() + offsetMs + 3 * 60 * 60 * 1000).toISOString().slice(0, 16);
-}
 
 test("deneme sınavında sonuç belirlenen zamanda açılır; sonuç bağlantısı başka tarayıcıda da açılır", async ({
   page,

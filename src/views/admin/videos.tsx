@@ -356,8 +356,8 @@ export function MediaField(props: {
       </span>
       <p class="field__hint" id="cevap-dosyasi-ipucu">
         {forComment ? "Bir yoruma bir dosya eklenir" : "Bir soruya bir dosya eklenir"}, en çok 10 dakika. Dosyayı
-        cihazınızdan seçebilir ya da burada kaydedebilirsiniz. Dosya tarayıcınızda küçültülüp yüklenir; bitene kadar
-        sayfayı kapatmayın.{" "}
+        cihazınızdan seçebilir ya da burada kaydedebilirsiniz. Dosya tarayıcınızda küçültülüp (zaten küçükse olduğu
+        gibi) yüklenir; bitene kadar sayfayı kapatmayın.{" "}
         {forComment
           ? "Yorum yayındaysa dosya da sitede yorumun altında görünür; yayınlanmasa da yorumu yazan kişi takip bağlantısında görür."
           : "Soru yayınlanırsa dosya da sitede görünür."}
@@ -428,8 +428,23 @@ export function MediaField(props: {
             </div>
           </div>
         </div>
-        <input type="file" id="cevap-videosu" accept="video/*" hidden data-media-input="video" />
-        <input type="file" id="cevap-sesi" accept="audio/*" hidden data-media-input="audio" />
+        {/* Gizli dosya kutuları "Dosya seç" düğmeleriyle açılır; adları yine de ekran okuyucuya söylenir. */}
+        <input
+          type="file"
+          id="cevap-videosu"
+          accept="video/*"
+          hidden
+          aria-label="Cevap videosunun dosyası"
+          data-media-input="video"
+        />
+        <input
+          type="file"
+          id="cevap-sesi"
+          accept="audio/*"
+          hidden
+          aria-label="Cevap ses kaydının dosyası"
+          data-media-input="audio"
+        />
       </div>
       <p class="media-field__notice" role="alert" data-media-notice hidden />
       <div class="recorder" data-recorder hidden>
@@ -480,7 +495,8 @@ export function MediaField(props: {
       <p class="field__error" role="alert" data-media-error hidden />
       <p class="video-field__done" role="status" data-media-done hidden />
       <p class="field__hint" id="cevap-dosyasi-alan">
-        <span data-media-space />
+        {/* Depodaki alan sayfa açıldıktan sonra sorulur (depo listelenir; sayfayı bekletmesin). O zamana kadar yer tutar. */}
+        <span data-media-space>Depo: hesaplanıyor… </span>
         <a href={MEDIA_PAGE}>Cevap dosyaları</a> sayfasında depodaki boş alanı görür, eski dosyaları silebilirsiniz.
       </p>
       <noscript>

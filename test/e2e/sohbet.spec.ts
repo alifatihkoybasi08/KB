@@ -1,16 +1,18 @@
 // Canlı sohbet, gerçek tarayıcıda (masaüstü ve mobil): izleyicinin takma adla katılması, onaylı ve herkese açık
 // modlar, panelden moderasyon (onay, yönetici mesajı, mod değişikliği, silme, engelleme, temizleme), bağlantı
-// kopunca kaçırılan mesajların gelmesi, bağlıyken durum sorgusunun durması, yayının bitmesi ve betik kapalıyken
-// görünen not.
+// kopunca kaçırılan mesajların gelmesi, bağlıyken durum sorgusunun durması, panelin bağlanamayınca nedenini yazması,
+// yayının bitmesi ve betik kapalıyken görünen not.
 //
 // Testler örnek verideki yayının sohbetini kullanır (seed/canli-yayin.json: "Yönetici Onaylı Paylaşım", 10 saniye
-// yavaş mod). Her test değiştirdiğini geri alır: mod ve yavaş mod eski hâline döner, sohbet temizlenir, bitirilen
-// yayın yeniden planlanır. Böylece mobil proje (ve sonraki testler) aynı yayınla temiz başlar. Takma adlar proje
-// başına ayrıdır: bir takma ad aynı sohbette 24 saat başkasına verilmez. Testler YouTube'a bağlanmaz.
+// yavaş mod). Her test değiştirdiğini geri alır: mod ve yavaş mod eski hâline döner, sohbet temizlenir. Biten yayın
+// yeniden açılamadığı için yayının bitmesi testi kendi yayınını ekler, bitirir ve siler. Böylece mobil proje (ve
+// sonraki testler) aynı yayınla temiz başlar. Takma adlar proje başına ayrıdır: bir takma ad aynı sohbette 24 saat
+// başkasına verilmez. Testler YouTube'a bağlanmaz.
 import { expect, type Page, test, type WebSocketRoute } from "@playwright/test";
 import {
   chatMessage,
   expectNoHorizontalOverflow,
+  istanbulInput,
   join,
   newViewer,
   nick,
@@ -24,6 +26,7 @@ import {
 } from "./support.ts";
 
 const SOCKET = /\/api\/canli-yayin\/sohbet\?/;
+const ADMIN_SOCKET = /\/yonetim\/canli-sohbet\/\d+\/baglan$/;
 const STATUS_API = /\/api\/canli-yayin\/durum\?/;
 
 async function write(viewer: Viewer, text: string): Promise<void> {
@@ -280,26 +283,100 @@ test("ağdan ya da tarayıcıdan çok bağlantı varsa nedenini yazar, birkaç d
   await viewer.context.close();
 });
 
+test("panelin canlı bağlantısı kurulamazsa nedeni yazılır: internet yok, bağlantı engelli ya da oturum bitti", async ({
+  page,
+}, testInfo) => {
+  const crashes: string[] = [];
+  page.on("pageerror", (error) => crashes.push(error.message));
+  await signInAdmin(page, testInfo);
+  // Yönetim ekranının bağlantısının arasına girilir: engelliyken bağlantı açılır açılmaz kapanır (bir ağın ya da
+  // eklentinin WebSocket'i engellemesi gibi). Nedeni soran sıradan istek engellenmez, sunucuya gider.
+  const state = { blocked: true, opened: 0, current: null as WebSocketRoute | null };
+  await page.routeWebSocket(ADMIN_SOCKET, (ws) => {
+    state.opened += 1;
+    if (state.blocked) {
+      void ws.close({ code: 1006 });
+      return;
+    }
+    ws.connectToServer();
+    state.current = ws;
+  });
+  const clock = page.clock;
+  await clock.install();
+  await page.goto("/yonetim/canli-sohbet");
+  await expect(page).toHaveURL(/\/yonetim\/canli-sohbet\/\d+$/);
+  const status = page.locator("[data-mod-status]");
+  /** Sayfanın saatini adım adım ilerletir (bağlantı yeniden denenir) ve durum satırı bu yazıya gelince durur. */
+  async function advanceUntil(expected: string | RegExp): Promise<void> {
+    const line = expect.poll(
+      async () => {
+        await clock.fastForward(1000);
+        return (await status.textContent()) ?? "";
+      },
+      { intervals: [100], timeout: 30_000 },
+    );
+    if (typeof expected === "string") await line.toBe(expected);
+    else await line.toMatch(expected);
+  }
+
+  // İlk denemeler sessizce yinelenir; dördüncüden sonra neden sorulur. İnternet yoksa istek de gitmez.
+  await expect.poll(() => state.opened).toBe(1);
+  await expect(status).toHaveText("Canlı bağlantı kuruluyor…");
+  await page.context().setOffline(true);
+  await advanceUntil(
+    "Sunucuya ulaşılamıyor; ekran güncellenmiyor. İnternet bağlantınızı denetleyin; bağlantı gelince ekran kendiliğinden eşitlenir.",
+  );
+  expect(state.opened).toBeGreaterThanOrEqual(5);
+
+  // İnternet gelir ama bağlantı hâlâ engelli: sunucu oturumun açık olduğunu söyler (426), neden ona göre değişir.
+  await page.context().setOffline(false);
+  await advanceUntil(
+    "Canlı bağlantı kurulamıyor; ekran kendiliğinden güncellenmiyor. Oturumunuz açık: bağlantıyı bu ağ ya da tarayıcıdaki bir eklenti engelliyor olabilir. Başka bir ağdan deneyin; o zamana kadar güncel hâli görmek için sayfayı yenileyin.",
+  );
+
+  // Engel kalkınca bir sonraki denemede bağlanır.
+  state.blocked = false;
+  await advanceUntil(/^Bağlı izleyici: \d+$/);
+
+  // Bağlıyken oturum biter, bağlantı kopar: yeniden bağlanılamaz, yeniden giriş yapılması söylenir.
+  await page.context().clearCookies();
+  state.blocked = true;
+  await state.current?.close({ code: 1012, reason: "Sunucu yeniden başlıyor" });
+  await expect(status).toHaveText("Bağlantı koptu; yeniden bağlanılıyor. Bu sırada ekran güncellenmez.");
+  await advanceUntil("Oturumunuzun süresi dolmuş; ekran güncellenmiyor. Sayfayı yenileyip yeniden giriş yapın.");
+  expect(crashes).toEqual([]);
+});
+
 test("yayın bitirilince izleyiciye hemen bildirilir: sayaç ve sohbet kapanır, yeniden bağlanılmaz", async ({
   page,
   browser,
 }, testInfo) => {
   await signInAdmin(page, testInfo);
-  const viewer = await newViewer(browser);
-  let sockets = 0;
-  viewer.page.on("websocket", () => {
-    sockets += 1;
-  });
-  await openChat(viewer);
-  const id = await viewer.page.locator("[data-live-page]").getAttribute("data-live");
-  expect(Number(id)).toBeGreaterThan(0);
-  const record = `/yonetim/icerik/canli-yayinlar/${id}`;
+  // Biten yayın yeniden açılamaz; örnek verideki yayın sonraki testler için planlı kalmalı. Test kendi yayınını ekler
+  // (örnek yayından önce başladığı için yayın sayfasında o görünür), onu bitirir ve sonunda siler.
+  await page.goto("/yonetim/icerik/canli-yayinlar/yeni");
+  await page.locator('input[name="title"]').fill(`Bitecek yayın ${testInfo.project.name}`);
+  await page.locator('input[name="source_id"]').fill("https://www.youtube.com/live/jfKfPfyJRdk");
+  await page.locator('input[name="starts_at"]').fill(istanbulInput(60 * 60 * 1000));
+  await page.getByRole("button", { name: "Canlı yayın ekle" }).click();
+  await expect(page.locator(".flash")).toContainText("Canlı yayın eklendi.");
+  const record = new URL(page.url()).pathname;
+  expect(record).toMatch(/^\/yonetim\/icerik\/canli-yayinlar\/\d+$/);
+  const id = record.slice(record.lastIndexOf("/") + 1);
 
-  await page.goto(record);
-  page.once("dialog", (dialog) => void dialog.accept());
-  await page.getByRole("button", { name: "Yayını bitir" }).click();
-  await expect(page.locator(".flash")).toContainText("Yayın bitirildi.");
+  const viewer = await newViewer(browser);
   try {
+    let sockets = 0;
+    viewer.page.on("websocket", () => {
+      sockets += 1;
+    });
+    await openChat(viewer);
+    await expect(viewer.page.locator("[data-live-page]")).toHaveAttribute("data-live", id);
+
+    await page.goto(record);
+    page.once("dialog", (dialog) => void dialog.accept());
+    await page.getByRole("button", { name: "Yayını bitir" }).click();
+    await expect(page.locator(".flash")).toContainText("Yayın bitirildi.");
     await expect(viewer.page.locator('[data-chat-note="ended"]')).toHaveText("Yayın sona erdi; sohbet kapandı.");
     await expect(viewer.page.locator(".live-status")).toContainText("Yayın sona erdi.");
     await expect(viewer.page.locator(".live-status .countdown")).toBeHidden();
@@ -309,19 +386,24 @@ test("yayın bitirilince izleyiciye hemen bildirilir: sayaç ve sohbet kapanır,
     // Bitmiş yayının sohbetine yeniden bağlanılmaz.
     await viewer.page.waitForTimeout(2500);
     expect(sockets).toBe(1);
-  } finally {
-    // Sonraki testler için yayın yeniden planlanır.
-    await page.goto(record);
-    await page.locator('select[name="status"]').selectOption("planned");
-    await page.getByRole("button", { name: "Değişiklikleri kaydet" }).click();
-    await expect(page.locator(".flash")).toContainText("Değişiklikler kaydedildi.");
-  }
 
-  await viewer.page.reload();
-  await expect(viewer.page.locator("[data-chat-join]")).toBeVisible();
-  await expect(viewer.page.locator(".live-status [data-live-state]")).toHaveAttribute("data-live-state", "planned");
-  expect(viewer.errors).toEqual([]);
-  await viewer.context.close();
+    // Biten yayın sitede görünmez: sayfa yenilenince sıradaki planlı yayın (örnek verideki) ve onun sohbeti gelir.
+    await viewer.page.reload();
+    await expect(viewer.page.locator("[data-live-page]")).not.toHaveAttribute("data-live", id);
+    await expect(viewer.page.locator("[data-chat-join]")).toBeVisible();
+    await expect(viewer.page.locator(".live-status [data-live-state]")).toHaveAttribute("data-live-state", "planned");
+    expect(viewer.errors).toEqual([]);
+
+    // Panelde biten yayının durumu geri çevrilemez: formda yalnız "Bitti" seçilebilir.
+    await page.goto(record);
+    await expect(page.locator('select[name="status"] option')).toHaveText(["Bitti"]);
+  } finally {
+    await viewer.context.close();
+    await page.goto(record);
+    page.once("dialog", (dialog) => void dialog.accept());
+    await page.getByRole("button", { name: "Kalıcı olarak sil" }).click();
+    await expect(page.locator(".flash")).toContainText("silindi.");
+  }
 });
 
 test.describe("betik kapalıyken", () => {

@@ -4,6 +4,7 @@ import type { Context } from "hono";
 import { getCookie, setCookie } from "hono/cookie";
 import { LIMITS } from "../shared/limits.ts";
 import { cleanInput } from "../shared/text.ts";
+import { TURNSTILE_UNLOADED_TEXT } from "../shared/turnstile.ts";
 import type { AppEnv } from "../types.ts";
 import { hmacHex, randomToken } from "./crypto.ts";
 import { createFormStamp, verifyFormStamp } from "./csrf.ts";
@@ -195,6 +196,11 @@ export async function guardPublicForm(c: Ctx, form: FormData, purpose: string): 
     hostname: config.siteUrl.hostname,
   });
   if (!turnstile.ok) {
+    // Kutu yüklendiğinde formda doğrulama alanı (cf-turnstile-response) oluşur, onaylanınca dolar. Alan hiç yoksa kutu
+    // yüklenmemiştir: "onaylanmasını bekleyin" demek yanıltır.
+    if (turnstile.reason === "absent") {
+      return { kind: "field", status: 400, field: "dogrulama", message: TURNSTILE_UNLOADED_TEXT };
+    }
     if (turnstile.reason === "unavailable") {
       return {
         kind: "problem",

@@ -102,6 +102,33 @@ describe("video yükleme", () => {
     expect(audit.results).toEqual([{ action: "video.upload", entity: "answer_videos", entity_id: String(id) }]);
   });
 
+  it("cevapta YouTube videosu ve yüklenen video birlikteyse başlıkları ayrılır; başlangıç okunuşuna göre yazılır", async () => {
+    const { id: questionId } = await ask();
+    const admin = await signedInAdmin();
+    expect((await answer(admin, questionId, "yayinla")).status).toBe(303);
+    const youtube = await env.DB.prepare(
+      "INSERT INTO videos (youtube_id, slug, title, duration_seconds) VALUES ('abcdefghijk', 'ana-dusunce', 'Ana düşünce', 2051) RETURNING id",
+    ).first<{ id: number }>();
+    await env.DB.prepare("UPDATE questions SET answer_video_id = ?, answer_video_start = 750 WHERE id = ?")
+      .bind(youtube?.id ?? 0, questionId)
+      .run();
+    const labels = async () =>
+      [
+        ...(await (await new Browser().get(await questionPath(questionId))).text()).matchAll(
+          /<p class="qa-video__label">([^<]*)<\/p>/g,
+        ),
+      ].map((match) => match[1]);
+
+    // Yalnız YouTube videosu: ayarlardaki başlık ("Videolu anlatım") ve başlangıç ("12:30'dan itibaren").
+    expect(await labels()).toEqual(["Videolu anlatım (12:30&#39;dan itibaren)"]);
+
+    // Cevaba ayrıca video yüklenince iki aynı başlık olmaz: YouTube videosu kendi adıyla anılır.
+    const csrf = hiddenValue(await editPage(admin, questionId), "_csrf");
+    const { complete } = await uploadVideo(admin, csrf, questionId, mp4());
+    expect(complete.status).toBe(200);
+    expect(await labels()).toEqual(["Videolu anlatım", "Ana düşünce (12:30&#39;dan itibaren)"]);
+  });
+
   it("video parça parça (Range) sunulur; önbellekteki kopya yeniden indirilmez", async () => {
     const { id: questionId } = await ask();
     const admin = await signedInAdmin();

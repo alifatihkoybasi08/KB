@@ -120,6 +120,10 @@ odasında (Durable Object'in kendi SQLite deposunda) en çok 24 saat durur (aşa
   fotoğraflar hemen silinir. Fotoğraflar, e-posta ve gönderim kaydı sorunun bu işlemde yazılmasına bağlıdır (soru
   yoksa yazılmaz). Aynı anahtarlı soru zaten varsa (çift tıklama) koşul ne olursa olsun yazma denenir; tekrar gönderim
   kısıtı bütün işlemi geri alır ve kişi aynı takip bağlantısını görür. Yorum ve iletişim formu aynı yolu izler.
+- **Doğrulama kutusu yüklenmezse** (ör. reklam engelleyici Turnstile'ı engeller): sayfa bunu kutunun yerine yazar
+  (`initTurnstileNotice`, `src/client/site.ts`), "kutucuğun onaylanmasını bekleyin" denmez. Sunucu da ayırır: gönderimde
+  Turnstile alanı hiç yoksa kutu yüklenmemiştir (`TURNSTILE_UNLOADED_TEXT`, `src/shared/turnstile.ts`); alan boşsa kutu
+  yüklenmiş ama onaylanmamıştır.
 - **Fotoğraflar:** Tarayıcı fotoğrafı yüklemeden önce küçültür. Sunucu dosyanın türünü ilk baytlarından
   belirler, görüntüyü yeniden kurarak EXIF/GPS dahil bütün üst verileri ve dosyaya eklenmiş fazlalıkları atar
   (`src/lib/images.ts`). Ham kopya kapalı depoya yazılır; hoca yayınlamayı seçerse açık depoya bir kopyası çıkar,
@@ -140,14 +144,18 @@ odasında (Durable Object'in kendi SQLite deposunda) en çok 24 saat durur (aşa
   silinir.
 - **Takip bağlantısı:** Formdaki tekrar gönderim anahtarından HMAC ile türetilir; aynı form iki kez
   gönderilirse soru ikinci kez kaydedilmez, öğrenci aynı bağlantıyı görür. Veritabanında yalnız bağlantının
-  özeti durur. Bağlantı adres çubuğunda `#` sonrasında taşınır (sunucu günlüklerine ve önbelleklere girmez).
+  özeti durur. Bağlantı adres çubuğunda `#` sonrasında taşınır (sunucu günlüklerine ve önbelleklere girmez). Takip
+  sayfası açıkken adresteki `#` değişirse (başka bir takip bağlantısı açılır) sayfa o soruyu açar (`hashchange`,
+  `src/client/site.ts`). Boş gönderilen takip kutusu "bulamadım" demez, bağlantının yapıştırılmasını ister (400).
 - **Cevaplama:** Hoca öğrenci metnini (yazım, kişisel bilgi) düzeltebilir, cevabı, çözüm fotoğraflarını, sitedeki
   bir videonun bağlantısını ve kendi yüklediği video ya da ses kaydını (aşağıda: "Cevap dosyaları") ekler; soruyu
   sitede yayınlar ya da yalnız soran kişiye özel bırakır, reddeder veya spam sayar.
 - **Soru kartı:** Kartın altında iki satır vardır: soru (soran, sorduğu gün, yayında gösterilen fotoğrafı varsa
   "Fotoğraflı") ve cevap (site adı, cevabın yayınlandığı gün, cevabın türü: "Cevaplandı", "Sesli Cevaplandı", "Videolu
   Cevaplandı"). Tür sorguda hesaplanır (`answer_kind`, `src/data/public.ts`): YouTube videosu seçilmiş ya da hazır bir
-  cevap videosu varsa video, hazır bir ses kaydı varsa ses, yoksa yazı. Sorulduğu gün `questions.showAskedDate` ayarıyla
+  cevap videosu varsa video, hazır bir ses kaydı varsa ses, yoksa yazı. Soru sayfasında cevaba hem video yüklendiyse hem
+  YouTube videosu seçildiyse YouTube videosu ayarlardaki başlıkla ("Videolu anlatım") değil kendi adıyla anılır; iki
+  aynı başlık olmaz. Başlangıç zamanı okunuşa uygun ekle yazılır ("12:30'dan itibaren", `formatClockFrom`). Sorulduğu gün `questions.showAskedDate` ayarıyla
   (**Ayarlar → Soru alma**) gizlenir: hoca cevaplama süresinin uzadığı dönemlerde bunu ziyaretçilere göstermemeyi
   seçebilir. Etiketler **Sayfa metinleri → Soru-Cevap** (`qa`) bölümündedir.
 - **Bildirim:** Öğrenci e-posta bıraktıysa ilk cevapta (ya da reddedilince) bir e-posta kuyruğa girer ve adres
@@ -199,7 +207,10 @@ ses kayıtları `answer_audios` tablosundadır (göç `0009`: yalnız yeni tablo
 - **Tarayıcıda hazırlama:** Dosya tarayıcıda Mediabunny ile (tarayıcının kendi kodekleri, WebCodecs) hazırlanır.
   - **Video** en çok 1280×720'ye (dikey videoda 720×1280) çevrilir: H.264 görüntü (2 Mbit/sn, en çok 30 kare/sn) ve
     AAC ses (128 kbit/sn). 10 dakikalık video yaklaşık 160 MB olur. Döndürme bilgisi karelere işlenir. Videonun bir
-    karesinden kapak görseli (JPEG) çıkarılır.
+    karesinden kapak görseli (JPEG) çıkarılır. Zaten sitenin biçiminde ve küçük olan video çevrilmeden yeniden
+    paketlenir (`isSmallVideo`): H.264 Baseline, Main ya da High; en çok 720p ve 30 kare/sn; döndürme bilgisi yok; ses
+    yoksa ya da en çok iki kanallı AAC; toplam bit hızı 2,128 Mbit/sn'yi aşmıyor. Çevirmek böyle bir videoyu büyütür
+    (hedef bit hızı kaynağınkinden yüksek) ve görüntüsünü bir kez daha bozar.
   - **Ses kaydı** AAC'ye (M4A; tek kanal, 48 kHz, 96 kbit/sn) çevrilir; 10 dakika yaklaşık 7 MB olur. Zaten AAC olan
     ve 160 kbit/sn'yi aşmayan kayıt (telefonların ses kaydedicisi) çevrilmeden yeniden paketlenir. Okunan biçimler:
     M4A/MP4, MOV, MP3, WAV, OGG, WebM, MKV, AAC, FLAC. Ses dosyasındaki kapak görüntüsü atılır. En çok 40 MB.
@@ -336,6 +347,9 @@ Hoca yayını YouTube'da "Liste dışı" olarak açar; ziyaretçi yayını sited
   saklanır), "ana sayfada göster", sohbet kipi, yavaş mod ve durum (`planned`, `live`, `ended`). Yayının
   gerçek başlangıç ve bitiş anı (`live_at`, `ended_at`) YouTube bildirince ya da durum panelden değişince yazılır.
   Kaydetme diğer içerikler gibi sürüm koşuluna bağlıdır (409) ve ana sayfa ile yayın sayfasını önbellekten siler.
+  Biten yayın (`ended`) yeniden açılamaz: bitişte sohbeti kapanmış, canlı sorusu ve soru seti bitmiştir. Formda durum
+  yalnız "Bitti" olur, sunucu da başka bir durumu reddeder (`LIVE_ENDED_LOCKED`, `src/admin/resources.ts`); yeniden
+  yayın için yeni kayıt eklenir.
 - **Sitede görünen yayın** (`src/data/live.ts`): canlı olan, yoksa en yakın planlı yayın. Başlangıcından 12 saat
   geçen yayın, durumu güncellenmemiş olsa da gösterilmez. Ana sayfadaki pencere yalnız "ana sayfada göster"
   işaretli yayını gösterir; yayın sayfası her yayını gösterir.
@@ -440,6 +454,11 @@ seçildi: bin izleyicinin birkaç saniyede bir sorması ücretsiz planın günl�
   yeniden açılır. Gelen son mesajlarla ekran birleştirilir: arada gelenler eklenir, arada silinenler kalkar.
   Bağlantı açıkken yayın sayfası durum sorgusunu (yukarıda, geri sayım) yapmaz; saati ve durumu bağlantıdan
   alır. Bağlantı koparsa sorgu kaldığı yerden sürer.
+- **Yönetim ekranı bağlanamazsa** (`src/client/moderation.ts`): tarayıcı WebSocket'in neden açılmadığını söylemez.
+  Dört denemede bağlanılamazsa ekran nedeni bağlantı adresine sıradan bir istekle sorar ve yazar: 426 dönerse oturum
+  açıktır, bağlantıyı ağ ya da bir eklenti engelliyordur; giriş sayfasına yönlendirme ya da 401/403 dönerse oturum
+  bitmiştir; istek hiç gitmezse internet yoktur. Neden her başarısız denemede yeniden sorulur (ağ ya da oturum bu arada
+  değişebilir); internet gelince eski neden silinir. Denemeler sürer: bağlantı gelince ekran kendiliğinden eşitlenir.
 - **Saklama (KVKK):** sohbetle ilgili hiçbir kişisel veri 24 saatten uzun tutulmaz. Mesajlar, onay kuyruğu, takma adlar,
   cihaz özetleri ve engeller yazıldıkları andan 23 saat 45 dakika sonra odanın zamanlayıcısıyla (alarm) silinir;
   zamanlayıcı her zaman en eski kaydın silinme anına kurulur (süreli soru seti sürerken setin sıradaki adımı daha
@@ -880,13 +899,16 @@ stillerde sabit renk yoktur.
   bir kaydın şifreli alanı başka bir kayda kopyalanırsa çözülmez.
 - **Girdi:** Her form alanı sunucuda doğrulanır (uzunluk, biçim, izinli değerler). Markdown ham HTML'e izin
   vermeden işlenir; tehlikeli bağlantı türleri (`javascript:`, `data:` vb.) reddedilir, dış bağlantılar yeni
-  sekmede `noopener noreferrer` ile açılır. Özet, sayfa açıklaması ve arama metni (`markdownToText`) aynı ayrıştırıcıdan
+  sekmede `noopener noreferrer` ile açılır. Metindeki başlıklar sayfadaki yerine göre düzeylenir (`renderMarkdown(source,
+  top)`): metnin en büyük başlığı bulunduğu bölümün bir altına (`h2`, `h3` ya da `h4`) iner ve düzey atlanmaz; ekran
+  okuyucu başlıkların sırasını doğru okur. Özet, sayfa açıklaması ve arama metni (`markdownToText`) aynı ayrıştırıcıdan
   çıkarılır: sayfada görünen yazının aynısıdır (işaret sayılmayan `*` ve `_`, boşluk doldurmadaki `___` korunur).
   Videonun başlangıç zamanı ve süresi en çok 99:59:59'dur (`parseClock`); başlangıç, süresi girilmiş videonun içinde
   olmalıdır.
 - **Arama:** Sitede ve paneldeki aramalar `LIKE` ile yapılır. D1'de bir `LIKE` deseni en çok 50 bayttır;
   `likePattern` (`src/lib/db.ts`) aranan sözcüğü kaçış karakterleriyle birlikte bu sınıra sığacak biçimde kısaltır
-  (Türkçe harf 2 bayt). Kısalan desen uzun sözcüğü içeren kaydı yine bulur.
+  (Türkçe harf 2 bayt). Kısalan desen uzun sözcüğü içeren kaydı yine bulur. Panelin soru ve yorum listelerinde arama
+  sekmelerdeki sayıları da daraltır: sekmede yazan sayı, o sekmede aramaya uyan kayıt sayısıdır.
 - **Gövde boyutu:** Formlar ve JSON istekleri sınırlı okunur (`readBounded`, `src/lib/forms.ts`). Content-Length
   bildirildiyse ona bakılır; bildirilmediyse (parçalı gönderim) baytlar okunurken sayılır, sınır aşılınca okuma durur
   ve 413 döner. Sınırı aşan gövde hiçbir zaman bütünüyle belleğe alınmaz. Panelin sınırı 32 MB'tır (`ADMIN_BODY_LIMIT`);
@@ -991,5 +1013,9 @@ kalır. YouTube eşitlemesi 50 videoluk her sayfa için iki sorgu yapar ve bir t
   ölçülmesi, masaüstünde yedi bağlantılı menü, İçindekiler'den açılan notun deftere bölünmesi, düğmeyle, klavyeyle ve
   adresle çevrilmesi, kopyalama, sağ tık, sürükleme, kaydetme ve yazdırmanın kapalı olması, "Düz yazı" tercihi;
   panelde Word'den yapıştırılan notun biçimleri ve resmiyle kaydedilip defterde görünmesi, araç çubuğu, başlık, kalın
-  yazı, resim ve tablo, boş notun kaydedilmemesi, telefonda araç çubuğunun yana kaymasıyla sayfanın taşmaması).
+  yazı, resim ve tablo, boş notun kaydedilmemesi, telefonda araç çubuğunun yana kaymasıyla sayfanın taşmaması),
+  erişilebilirlik (sitenin ve panelin bütün sayfaları gezilerek: tek `h1`, başlık düzeyinin atlanmaması, her form
+  alanının adı, tuzak alanın ekran okuyucuya görünmemesi), panelin canlı bağlantısı kurulamayınca yazdığı neden
+  (internet yok, bağlantı engelli, oturum bitti), Turnstile yüklenmeyince formdaki not, takip sayfasında adresteki
+  `#` değişince sorunun açılması, zaten küçük olan videonun çevrilmeden yüklenmesi.
 - `scripts/sohbet-yuk-testi.mjs`: canlı sohbetin ve canlı sorunun yük testi; elle çalıştırılır (yukarıda).

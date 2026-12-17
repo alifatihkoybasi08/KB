@@ -74,7 +74,7 @@ Sorunun üzerine tıklayın. Ekranın solunda (telefonda üstte) öğrencinin **
 4. **Cevap:** Çözümünüzü yazın. Kalın, italik, madde işareti kullanabilirsiniz (bkz. 18. bölüm, “Yazı biçimlendirme”).
 5. **Çözüm fotoğrafları:** Kâğıda yazdığınız çözümün fotoğrafını ekleyebilirsiniz (en çok 3).
 6. **Cevap dosyası (video ya da ses kaydı):** Soruyu video ya da ses kaydıyla da cevaplayabilirsiniz. **Ses ya da video ekle** düğmesine basın; açılan seçeneklerden cihazınızdaki bir dosyayı seçin ya da kamerayla, mikrofonla orada kaydedin. Bir soruya bir dosya eklenir; dosya en çok 10 dakika olabilir. Yükleme bitince “Video yüklendi.” ya da “Ses kaydı yüklendi.” yazar ve dosya formda oynar. Ayrıntılar aşağıda, “Cevap dosyası eklemek” bölümünde.
-7. **Videolu anlatım:** Bu soruyu YouTube kanalınızdaki bir videoda çözdüyseniz videoyu listeden seçin ve isterseniz başlangıç dakikasını yazın (örnek: 12:30, bir saatten uzun videoda 1:02:03). Video öğrenciye o dakikadan başlar. Videonun kaydında süresi yazılıysa başlangıç bu süreden önce olmalıdır.
+7. **Videolu anlatım:** Bu soruyu YouTube kanalınızdaki bir videoda çözdüyseniz videoyu listeden seçin ve isterseniz başlangıç dakikasını yazın (örnek: 12:30, bir saatten uzun videoda 1:02:03). Video öğrenciye o dakikadan başlar; sitede başlığın yanında “(12:30'dan itibaren)” yazar. Videonun kaydında süresi yazılıysa başlangıç bu süreden önce olmalıdır.
 8. **Öğrenci fotoğrafları:** Öğrencinin sorusunun yanındaki her fotoğrafın altında **Yayında göster** kutusu vardır. Sorunun anlaşılması için gerekli fotoğrafları işaretleyin. İşaretlemediğiniz fotoğraflar sitede görünmez; yalnız siz ve soran öğrenci görür.
 
 Sonra aşağıdaki düğmelerden birine basın:
@@ -104,7 +104,7 @@ Cevap formundaki **Cevap dosyası** alanından soruya kendi çektiğiniz bir vid
 **Dosya seçmek:**
 
 1. Dosya en çok **10 dakika** olabilir; daha uzunu yüklenmez, ekranda dosyanın süresi yazar.
-2. Site dosyayı tarayıcınızda küçültür (video 720p) ve parça parça yükler. Ekranda sırayla “Video küçültülüyor…” (ses kaydında “Ses kaydı küçültülüyor…” ya da “Ses kaydı hazırlanıyor…”) ve “… yükleniyor…” yazar; çubuk ilerlemeyi gösterir. 10 dakikalık bir video, cihaza ve bağlantıya göre birkaç dakika sürer; ses kaydı çok daha çabuk biter.
+2. Site dosyayı tarayıcınızda küçültür (video 720p) ve parça parça yükler. Zaten küçük olan video ya da ses kaydı küçültülmez, olduğu gibi yüklenir (küçültmek onu büyütürdü). Ekranda sırayla “Video küçültülüyor…” (küçültülmeyen videoda “Video hazırlanıyor…”; ses kaydında “Ses kaydı küçültülüyor…” ya da “Ses kaydı hazırlanıyor…”) ve “… yükleniyor…” yazar; çubuk ilerlemeyi gösterir. 10 dakikalık bir video, cihaza ve bağlantıya göre birkaç dakika sürer; ses kaydı çok daha çabuk biter.
 3. Yükleme bitince “Video yüklendi.” ya da “Ses kaydı yüklendi.” yazar ve dosya formun içinde oynar. **Cevap formunu ayrıca kaydetmeniz gerekmez:** dosya soruya kaydedilmiştir.
 
 **Orada kaydetmek:**
@@ -115,7 +115,7 @@ Cevap formundaki **Cevap dosyası** alanından soruya kendi çektiğiniz bir vid
 4. Beğendiyseniz **Yükle**ye basın: kayıt, seçilen bir dosya gibi küçültülüp yüklenir. Beğenmediyseniz **Yeniden kaydet**e basın. **Vazgeç** kaydı atar.
 
 - **Bir soruya bir dosya:** Soruda video ya da ses kaydı varken **Ses ya da video ekle** düğmesi soluk görünür; basınca “Bu sorunun zaten bir cevap videosu var. Yenisini eklemek için önce şimdikini silin.” (ses kaydında “… bir ses kaydı var …”) uyarısı çıkar. Başka bir dosya eklemek için önce şimdikini silin. Aynı anda birden çok dosya seçilirse hiçbiri yüklenmez.
-- **Dosya sitede ne zaman görünür?** Soruyu **Cevapla ve sitede yayınla** ile cevapladığınızda sitede herkes görür; **Yalnız soran kişiye cevapla** ile cevapladığınızda yalnız soran öğrenci takip bağlantısından görür. Soru zaten yayındaysa dosya yüklenir yüklenmez sitede de görünür. Sitede ses kaydı cevabın altında “Sesli anlatım”, video “Videolu anlatım” başlığıyla, tarayıcının oynatıcısında oynar.
+- **Dosya sitede ne zaman görünür?** Soruyu **Cevapla ve sitede yayınla** ile cevapladığınızda sitede herkes görür; **Yalnız soran kişiye cevapla** ile cevapladığınızda yalnız soran öğrenci takip bağlantısından görür. Soru zaten yayındaysa dosya yüklenir yüklenmez sitede de görünür. Sitede ses kaydı cevabın altında “Sesli anlatım”, video “Videolu anlatım” başlığıyla, tarayıcının oynatıcısında oynar. Cevaba hem video yükleyip hem YouTube'dan **Videolu anlatım** seçtiyseniz YouTube videosu kendi adıyla görünür (iki aynı başlık olmasın diye).
 - **Yalnız dosyayla cevap:** Cevap alanını boş bırakıp yalnız video ya da ses kaydıyla cevap verebilirsiniz.
 - **Dosyayı silmek:** Dosyanın yanındaki **Videoyu sil** ya da **Ses kaydını sil** düğmesine basın. Dosya sitedeki cevaptan da kalkar; cevabın metni ve fotoğrafları yerinde kalır. Cevap yalnız bu dosyadan oluşuyorsa dosya silinmez (cevap boş kalırdı): önce cevaba metin ya da çözüm fotoğrafı ekleyip kaydedin.
 - **Yükleme ya da kayıt sürerken** sayfayı kapatmayın. Bu sırada cevap formu kaydedilmez; ekranda nedeni yazar (örnek: “Dosya yükleniyor. Yükleme bitince ya da Vazgeç'e basınca kaydedebilirsiniz.”). Yüklemeden vazgeçmek için **Vazgeç**e basın.
@@ -273,6 +273,12 @@ Mod ve yavaş mod, yayının kaydında (**Canlı yayınlar** → yayın → **So
 
 Sol menüde **Canlı yayın → Canlı sohbet**. Ekran, sitede görünen yayının (şu an canlı olan, yoksa en yakın planlı yayın) sohbetini açar. Başka bir yayının sohbeti için yayını açıp **Canlı sohbeti yönet** düğmesine basın. Yayın sırasında bu ekranı açık tutun: mesajlar sayfa yenilenmeden gelir, üstte bağlı izleyici sayısı görünür.
 
+Bağlantı koparsa ekran kendiliğinden yeniden bağlanır; bu sırada üstte “Bağlantı koptu; yeniden bağlanılıyor” yazar. Birkaç denemede bağlanamazsa nedenini yazar:
+
+- **“Sunucuya ulaşılamıyor”:** İnternet bağlantınız kopmuş. Bağlantı gelince ekran kendiliğinden eşitlenir.
+- **“Oturumunuz açık: bağlantıyı bu ağ ya da tarayıcıdaki bir eklenti engelliyor olabilir”:** Bazı okul ve kurum ağları ya da reklam engelleyiciler canlı bağlantıyı engeller. Başka bir ağdan (ör. telefonunuzun internetinden) deneyin; o zamana kadar güncel hâli görmek için sayfayı yenileyin.
+- **“Oturumunuzun süresi dolmuş”:** Sayfayı yenileyip yeniden giriş yapın.
+
 - **Mesajlar:** Sohbette görünen mesajlar. **Sil** mesajı herkesin ekranından kaldırır. **Engelle**, mesajı yazan öğrencinin bu sohbetteki bütün mesajlarını siler; öğrenci bu yayının sohbetine artık yazamaz ve yeniden katılamaz. Engel yalnız bu yayının sohbetinde geçerlidir ve en çok 24 saat sürer.
 - **Yönetici olarak yazmak:** Mesajlar listesinin altındaki kutuya yazıp **Gönder**e basın. Mesajınız “Kadir Hoca” adıyla ve “Yönetici” rozetiyle görünür (ikisi de **Sayfa metinleri → Canlı sohbet**ten değişir). **Yorum kapalı** modunda siz de yazamazsınız.
 - **Onay kuyruğu:** **Yönetici Onaylı Paylaşım** modunda gelen mesajlar. **Onayla**: mesaj herkese görünür. **Reddet**: mesaj silinir; yalnız yazan öğrenci mesajının yanında “Onaylanmadı” görür. Kuyrukta en çok 300 mesaj bekleyebilir; kuyruk doluyken yeni mesaj alınmaz.
@@ -358,6 +364,8 @@ Verilen set soruları yayının kaydında (**Canlı sorular**) sonuçlarıyla ka
 Yayın bitince ana sayfadaki pencere ve yayın sayfasındaki sayaç kalkar; sohbet “Yayın sona erdi” notuyla kapanır ve öğrenciler artık yazamaz. Yayındaki soru kapanır, sonucu herkese görünür; süren soru seti de biter. Canlı sohbet ekranı açık kalır. Sitenin YouTube anahtarı tanımlı değilse site yayının bittiğini öğrenemez: yayını açın ve **Yayının durumu** bölümündeki **Yayını bitir** düğmesine basın. Basmazsanız yayın, başlangıcından 12 saat sonra kendiliğinden biter.
 
 Başlangıcının üzerinden 12 saatten fazla geçmiş bir yayın **Planlandı** ya da **Canlı** olarak kaydedilemez, çünkü sitede görünmezdi. Saati düzeltin ya da durumu **Bitti** yapın.
+
+Biten yayın yeniden açılamaz: bitişte sohbeti kapanmış, canlı sorusu ve soru seti bitmiştir. Biten yayının kaydında **Durum** yalnız **Bitti** olur; başlığını, açıklamasını ve diğer alanlarını değiştirebilirsiniz. Aynı konuda yeniden yayın yapacaksanız yeni bir yayın ekleyin.
 
 ### Geçmiş yayınların kayıtları
 

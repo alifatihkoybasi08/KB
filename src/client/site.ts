@@ -2,6 +2,7 @@
 // videoyu sayfada oynatmak, fotoğrafları göndermeden önce küçültmek, takip bağlantısını açmak gibi.
 // Satır içi betik ya da stil kullanılmaz (sıkı İçerik Güvenliği Politikası).
 
+import { TURNSTILE_UNLOADED_TEXT } from "../shared/turnstile.ts";
 import { shrinkImage } from "./images.ts";
 import { initLive } from "./live.ts";
 import { initMascot } from "./mascot.ts";
@@ -485,11 +486,11 @@ function initMyQuestions(): void {
 }
 
 // ---------------------------------------------------------------------------------------------------
-// Soru takibi: bağlantının # kısmındaki kod sunucuya hiç gitmez; formla (POST) gönderilir.
+// Soru ve yorum takibi: bağlantının # kısmındaki kod sunucuya hiç gitmez; formla (POST) gönderilir.
 
-function initTrackForm(): void {
-  const form = document.querySelector<HTMLFormElement>("[data-track-form]");
-  if (!form) return;
+const TRACK_PATHS = new Set(["/soru-takip", "/yorum-takip"]);
+
+function openTrackingFromHash(): void {
   let token = "";
   try {
     token = decodeURIComponent(window.location.hash.slice(1));
@@ -497,13 +498,33 @@ function initTrackForm(): void {
     return; // Bozuk bağlantı (ör. "#%FF"): form boş kalır, ziyaretçi bağlantıyı kendisi yapıştırır.
   }
   if (!TOKEN_RE.test(token)) return;
-  const input = form.querySelector<HTMLInputElement>('input[name="takip"]');
-  if (!input) return;
+  let form = document.querySelector<HTMLFormElement>("[data-track-form]");
+  let input = form?.querySelector<HTMLInputElement>('input[name="takip"]') ?? null;
+  if (!form || !input) {
+    // Sonuç sayfasında form yoktur: kod, aynı adrese gizli bir formla gönderilir.
+    form = document.createElement("form");
+    form.method = "post";
+    form.action = window.location.pathname;
+    form.hidden = true;
+    input = document.createElement("input");
+    input.type = "hidden";
+    input.name = "takip";
+    form.append(input);
+    document.body.append(form);
+  }
   input.value = token;
   // Kod adres çubuğunda ve tarayıcı geçmişinde kalmasın.
   history.replaceState(null, "", window.location.pathname + window.location.search);
   if (typeof form.requestSubmit === "function") form.requestSubmit();
   else form.submit();
+}
+
+function initTrackForm(): void {
+  if (!TRACK_PATHS.has(window.location.pathname)) return;
+  openTrackingFromHash();
+  // Takip sayfasındayken başka bir takip bağlantısı açılırsa (adres çubuğuna yapıştırma) tarayıcı sayfayı yeniden
+  // yüklemez, yalnız adresin # kısmı değişir: kod yine gönderilir.
+  window.addEventListener("hashchange", openTrackingFromHash);
 }
 
 // ---------------------------------------------------------------------------------------------------
@@ -771,6 +792,34 @@ function initThemePreview(): void {
 }
 
 // ---------------------------------------------------------------------------------------------------
+// Bot doğrulaması (Turnstile): Cloudflare'in betiği yüklenemezse (ör. bir eklenti engelledi) kutunun yerinde boşluk
+// kalır. Sayfa yüklendiğinde betik çalışmamışsa nedeni kutunun yerine yazılır; sunucu da aynı yazıyla cevap verir
+// (src/lib/forms.ts).
+
+function initTurnstileNotice(): void {
+  const boxes = $all<HTMLElement>(".cf-turnstile");
+  if (boxes.length === 0) return;
+  const check = () => {
+    if ((window as { turnstile?: unknown }).turnstile) return;
+    for (const box of boxes) {
+      const field = box.parentElement;
+      if (!field) continue;
+      // Sunucunun yazdığı uyarı varsa yerine yazılır (ör. "onaylanmasını bekleyin"; kutu bu kez hiç gelmedi).
+      let note = field.querySelector<HTMLElement>(".field__error");
+      if (!note) {
+        note = document.createElement("p");
+        note.className = "field__error";
+        field.append(note);
+      }
+      note.setAttribute("role", "alert");
+      note.textContent = TURNSTILE_UNLOADED_TEXT;
+    }
+  };
+  if (document.readyState === "complete") check();
+  else window.addEventListener("load", check, { once: true });
+}
+
+// ---------------------------------------------------------------------------------------------------
 // Ana ekrana ekleme (src/lib/web-manifest.ts): Android'de Chrome'un kendiliğinden açtığı "Uygulamayı yükle"
 // çubuğu gösterilmez. Siteyi ana ekrana eklemek isteyen, tarayıcının menüsünü kullanır.
 
@@ -789,6 +838,7 @@ initCopy();
 initPrint();
 initCounters();
 initSubmitLabels();
+initTurnstileNotice();
 initAskForm();
 initStore(QUESTIONS);
 initStore(COMMENTS);

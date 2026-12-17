@@ -2,7 +2,7 @@
 // "Yayını bitir" ve dakikalık YouTube denetimi. YouTube'a hiç bağlanılmaz: dış istekler taklit edilir.
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
-import { findResource, resourceLead } from "../../src/admin/resources.ts";
+import { findResource, LIVE_ENDED_LOCKED, resourceLead } from "../../src/admin/resources.ts";
 import { type AppConfig, loadConfig } from "../../src/config.ts";
 import { formatLongDateTime, fromIstanbulInput, toIstanbulDate } from "../../src/lib/format.ts";
 import { cacheKey } from "../../src/lib/page-cache.ts";
@@ -388,6 +388,39 @@ describe("panelde canlı yayınlar", () => {
     const ended = await streamRow(id);
     expect(ended).toMatchObject({ status: "ended", live_at: live?.live_at });
     expect(ended?.ended_at).toEqual(expect.any(String));
+  });
+
+  it("biten yayın formdan yeniden açılamaz: durum yalnız “Bitti” olur; diğer alanlar kaydedilir", async () => {
+    const admin = await signedInAdmin();
+    const id = await insertStream({ status: "live" });
+    const path = `/yonetim/icerik/canli-yayinlar/${id}`;
+    expect(await endLiveStream(env.DB, id, "hoca@demo.test")).toBe("ended");
+    const starts = toIstanbulDate(new Date(Date.now() + DAY).toISOString());
+
+    // Formda durum için yalnız "Bitti" seçilebilir.
+    const page = await (await admin.get(path)).text();
+    const select = /<select[^>]*name="status"[^>]*>([\s\S]*?)<\/select>/.exec(page)?.[1] ?? "";
+    expect(select).toContain('value="ended"');
+    expect(select).not.toContain('value="live"');
+    expect(select).not.toContain('value="planned"');
+
+    // Formu atlayan gönderim de reddedilir; yayın bitmiş kalır.
+    for (const status of ["live", "planned"]) {
+      const { response } = await submit(admin, path, { ...FIELDS, status, starts_at: `${starts}T20:00` });
+      expect(response.status, status).toBe(422);
+      expect(await response.text()).toContain(LIVE_ENDED_LOCKED);
+      expect((await streamRow(id))?.status).toBe("ended");
+    }
+
+    // Biten yayının başlığı ve açıklaması düzeltilebilir.
+    const renamed = await submit(admin, path, {
+      ...FIELDS,
+      title: "Cümlede Anlam (kayıt)",
+      status: "ended",
+      starts_at: `${starts}T20:00`,
+    });
+    expect(renamed.response.status).toBe(303);
+    expect(await streamRow(id)).toMatchObject({ title: "Cümlede Anlam (kayıt)", status: "ended" });
   });
 
   it("“Yayını bitir” yayını bitirir, sayfaları önbellekten siler; ikinci kez basınca uyarır", async () => {

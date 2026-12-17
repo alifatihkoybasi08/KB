@@ -21,24 +21,38 @@ md.renderer.rules.link_open = (tokens, idx, options, _env, self) => {
   return self.renderToken(tokens, idx, options);
 };
 
-// Sayfada tek <h1> bulunur: metindeki başlıklar iki kademe aşağı kaydırılır (# -> h3, en çok h6).
-const shiftHeading: NonNullable<typeof md.renderer.rules.heading_open> = (tokens, idx, options, _env, self) => {
-  const token = tokens[idx];
-  if (token) {
-    const level = Math.min(6, Number(token.tag.slice(1)) + 2);
-    token.tag = `h${level}`;
-  }
-  return self.renderToken(tokens, idx, options);
-};
-md.renderer.rules.heading_open = shiftHeading;
-md.renderer.rules.heading_close = (tokens, idx, options, _env, self) => {
-  const token = tokens[idx];
-  if (token) token.tag = `h${Math.min(6, Number(token.tag.slice(1)) + 2)}`;
-  return self.renderToken(tokens, idx, options);
-};
+/**
+ * Metnin en üst başlıklarının sayfadaki düzeyi: metin sayfanın neresinde duruyorsa ondan bir alt düzey. Sayfanın
+ * başlığının (h1) hemen altındaki metin 2, bir bölüm başlığının (h2) altındaki 3, onun da altındaki 4.
+ */
+export type HeadingTop = 2 | 3 | 4;
 
-export function renderMarkdown(source: string): string {
-  return md.render(source);
+/**
+ * Yöneticinin Markdown metnini HTML'e çevirir. Sayfada tek <h1> bulunur ve başlık düzeyleri atlanmaz (ekran
+ * okuyucular sayfayı başlıklardan gezer): metnin en büyük başlığı, hangi işaretle yazılmış olursa olsun ("#" ya da
+ * "##") `top` düzeyine yerleşir, diğerleri ona göre aşağı iner (en çok h6). Metnin kendisinde atlanan düzey de
+ * kapanır: bir başlık, kendinden önceki başlıktan en çok bir düzey aşağıda olur ("##" ardından "####" gelirse ikincisi
+ * bir alt düzeye yerleşir).
+ */
+export function renderMarkdown(source: string, top: HeadingTop): string {
+  const env = {};
+  const tokens = md.parse(source, env);
+  let highest = 7;
+  for (const token of tokens) {
+    if (token.type === "heading_open") highest = Math.min(highest, Number(token.tag.slice(1)));
+  }
+  const shift = top - highest;
+  // Başlıklar iç içe olmaz: her kapanış, son açılan başlığın düzeyini alır.
+  let previous = top - 1;
+  for (const token of tokens) {
+    if (token.type === "heading_open") {
+      previous = Math.min(6, Number(token.tag.slice(1)) + shift, previous + 1);
+      token.tag = `h${previous}`;
+    } else if (token.type === "heading_close") {
+      token.tag = `h${previous}`;
+    }
+  }
+  return md.renderer.render(tokens, md.options, env);
 }
 
 /** Satır içi Markdown (paragraf sarmalı olmadan): kısa açıklamalar için. */

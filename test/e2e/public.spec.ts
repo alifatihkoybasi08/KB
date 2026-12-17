@@ -1,5 +1,6 @@
 // Herkese açık site: menü, kitaplar, videolar ve soru-cevap, masaüstü ve mobilde.
 import { expect, test } from "@playwright/test";
+import { TURNSTILE_UNLOADED_TEXT } from "../../src/shared/turnstile.ts";
 import { expectNoHorizontalOverflow, openFromMenu, watchErrors } from "./support.ts";
 
 test.beforeEach(async ({ page }) => {
@@ -166,6 +167,41 @@ test("Hakkımda başlığı sayfanın ortasında durur", async ({ page }) => {
     return { left: box.left, right: box.right, viewport: document.documentElement.clientWidth };
   });
   expect(Math.abs(left - (viewport - right))).toBeLessThanOrEqual(2);
+});
+
+test("doğrulama kutusu yüklenmezse yerine nedeni yazılır; yüklenirse bir şey yazılmaz", async ({ page }) => {
+  // Testlerin sunucusunda bot doğrulaması kapalıdır: kutu, canlı sitedeki biçimiyle iletişim formuna eklenir.
+  // Cloudflare'in betiği sayfada yok; yani kutu "yüklenmemiş" durumdadır (ör. bir eklenti betiği engellemiş).
+  let serverError = "";
+  await page.route(/\/iletisim$/, async (route) => {
+    const response = await route.fetch();
+    const box = `<div class="field field--full"><div class="cf-turnstile" data-action="iletisim"></div>${serverError}</div>`;
+    const html = (await response.text()).replace('<div class="form-actions">', `${box}<div class="form-actions">`);
+    await route.fulfill({ response, body: html });
+  });
+  const errors = watchErrors(page);
+  const field = page.locator(".field:has(> .cf-turnstile)");
+
+  await page.goto("/iletisim");
+  await expect(field.locator(".field__error")).toHaveText(TURNSTILE_UNLOADED_TEXT);
+  await expect(field.locator(".field__error")).toHaveAttribute("role", "alert");
+
+  // Sunucu "onaylanmasını bekleyin" dediyse ve kutu bu kez hiç gelmediyse uyarının yerine nedeni yazılır.
+  serverError =
+    '<p class="field__error">Doğrulama tamamlanamadı. Kutucuğun onaylanmasını bekleyip tekrar gönderin.</p>';
+  await page.goto("/iletisim");
+  await expect(field.locator(".field__error")).toHaveText(TURNSTILE_UNLOADED_TEXT);
+  await expect(field.locator(".field__error")).toHaveCount(1);
+
+  // Betik yüklendiyse (window.turnstile var) kutuya dokunulmaz.
+  serverError = "";
+  await page.addInitScript(() => {
+    (window as { turnstile?: unknown }).turnstile = {};
+  });
+  await page.goto("/iletisim");
+  await page.waitForFunction(() => document.readyState === "complete");
+  await expect(field.locator(".field__error")).toHaveCount(0);
+  expect(errors).toEqual([]);
 });
 
 test("kitap sayfasındaki satın alma bağlantıları yeni sekmede ve güvenli açılır", async ({ page }) => {

@@ -8,6 +8,7 @@ import {
   type LinkValue,
   type ListResult,
   type LoadedOptions,
+  linkRowProblem,
   MAX_LINKS,
   NOTE_IMAGE_UPLOAD_PATH,
   type ResourceDef,
@@ -341,41 +342,54 @@ function ImageInput(props: {
 function LinksInput(props: { field: FieldDef; links: LinkValue[]; error?: string | undefined }) {
   const { field } = props;
   const rows = Array.from({ length: MAX_LINKS }, (_, index) => props.links[index] ?? { label: "", url: "" });
+  const errorId = `alan-${field.name}-hata`;
   return (
     <fieldset class="field field--full field-group" id={`alan-${field.name}`}>
       <legend>{field.label}</legend>
       {field.hint ? <p class="field__hint">{field.hint}</p> : null}
       <div class="links-editor">
-        {rows.map((link, index) => (
-          <div class="links-editor__row">
-            <label class="visually-hidden" for={`alan-${field.name}-yazi-${index}`}>
-              {index + 1}. bağlantının yazısı
-            </label>
-            <input
-              class="input"
-              id={`alan-${field.name}-yazi-${index}`}
-              name={`${field.name}_yazi_${index}`}
-              value={link.label}
-              maxlength={60}
-              placeholder={index === 0 ? "Örnek: Kitapyurdu" : "Mağaza adı"}
-            />
-            <label class="visually-hidden" for={`alan-${field.name}-adres-${index}`}>
-              {index + 1}. bağlantının adresi
-            </label>
-            <input
-              class="input"
-              id={`alan-${field.name}-adres-${index}`}
-              name={`${field.name}_adres_${index}`}
-              type="url"
-              value={link.url}
-              maxlength={1000}
-              placeholder="https://"
-              spellcheck={false}
-            />
-          </div>
-        ))}
+        {rows.map((link, index) => {
+          // Hata varsa hatalı satırların hatalı kutuları işaretlenir (hata yazısı bütün satırları sayar).
+          const problem = props.error ? linkRowProblem(link) : null;
+          return (
+            <div class="links-editor__row">
+              <label class="visually-hidden" for={`alan-${field.name}-yazi-${index}`}>
+                {index + 1}. bağlantının yazısı
+              </label>
+              <input
+                class="input"
+                id={`alan-${field.name}-yazi-${index}`}
+                name={`${field.name}_yazi_${index}`}
+                value={link.label}
+                maxlength={60}
+                placeholder={index === 0 ? "Örnek: Kitapyurdu" : "Mağaza adı"}
+                aria-invalid={problem === "label" ? "true" : undefined}
+                aria-describedby={problem === "label" ? errorId : undefined}
+              />
+              <label class="visually-hidden" for={`alan-${field.name}-adres-${index}`}>
+                {index + 1}. bağlantının adresi
+              </label>
+              <input
+                class="input"
+                id={`alan-${field.name}-adres-${index}`}
+                name={`${field.name}_adres_${index}`}
+                type="url"
+                value={link.url}
+                maxlength={1000}
+                placeholder="https://"
+                spellcheck={false}
+                aria-invalid={problem === "url" ? "true" : undefined}
+                aria-describedby={problem === "url" ? errorId : undefined}
+              />
+            </div>
+          );
+        })}
       </div>
-      {props.error ? <p class="field__error">{props.error}</p> : null}
+      {props.error ? (
+        <p class="field__error" id={errorId}>
+          {props.error}
+        </p>
+      ) : null}
     </fieldset>
   );
 }
@@ -618,7 +632,7 @@ function FieldInput(props: {
       return (
         <SelectField
           {...common}
-          options={props.options[field.name] ?? []}
+          options={(props.row && field.optionsFor?.(props.row)) || (props.options[field.name] ?? [])}
           value={value}
           required={field.required}
           placeholder={field.required ? undefined : "— Seçilmedi —"}

@@ -108,7 +108,7 @@ export function AskPage(props: {
       <section class="section section--tight">
         <div class="container ask-layout">
           <div>
-            {props.introMd ? <Markdown source={props.introMd} class="ask-intro" /> : null}
+            {props.introMd ? <Markdown source={props.introMd} top={2} class="ask-intro" /> : null}
             {props.open ? (
               <form
                 class="form"
@@ -289,7 +289,7 @@ export function AskDonePage(props: {
               <p>Aynı formu ikinci kez gönderdin; sorun yalnız bir kez kaydedildi.</p>
             </Notice>
           ) : null}
-          {props.afterSubmitMd ? <Markdown source={props.afterSubmitMd} /> : null}
+          {props.afterSubmitMd ? <Markdown source={props.afterSubmitMd} top={2} /> : null}
           <div
             class="token-box"
             data-save-question

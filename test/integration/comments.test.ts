@@ -269,6 +269,12 @@ describe("yorum gönderme ve takip", () => {
     expect(await wrong.text()).not.toContain(COMMENT);
     const questionLink = await track(visitor, `http://localhost:8787/soru-takip#${"Q".repeat(43)}`);
     expect(await questionLink.text()).toContain("Bu bir soru takip bağlantısı");
+    // Boş kutu "bulamadım" demez; bağlantının yapıştırılmasını ister.
+    const empty = await track(visitor, " \t ");
+    expect(empty.status).toBe(400);
+    const emptyText = await empty.text();
+    expect(emptyText).toContain("Takip bağlantını ya da kodunu yapıştır.");
+    expect(emptyText).not.toContain("eşleşen");
   });
 
   it("panelde yayınlanan yorum soru sayfasında hocanın cevabı ve fotoğrafıyla görünür", async () => {

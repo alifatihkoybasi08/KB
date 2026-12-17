@@ -161,7 +161,7 @@ function resultFor(
     correct: state.reveal === "none" ? null : answer.correct,
     answer: showAnswer && state.kind === "choice" ? state.correct : null,
     answerText: showAnswer && state.kind === "text" ? (accepted[0] ?? null) : null,
-    explanation: showAnswer && explanation ? renderMarkdown(explanation) : null,
+    explanation: showAnswer && explanation ? renderMarkdown(explanation, 4) : null,
     stats: state.show_stats === 1 ? statsFrom(state.kind, options.length, counts, accepted.length > 0) : null,
     counted: flags.counted,
     repeat: flags.repeat,

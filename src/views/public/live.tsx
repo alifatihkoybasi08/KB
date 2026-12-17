@@ -192,7 +192,7 @@ export function LivePage(props: {
         <section class="section">
           <div class="container container--narrow">
             <EmptyState>
-              <Markdown source={texts.emptyMd} />
+              <Markdown source={texts.emptyMd} top={2} />
               <p>
                 <PastLink href={props.pastHref} label={texts.pastLabel} />
               </p>
@@ -252,8 +252,8 @@ export function LivePage(props: {
             />
           </aside>
           <div class="live-layout__info">
-            {stream.description_md ? <Markdown source={stream.description_md} /> : null}
-            {texts.introMd ? <Markdown source={texts.introMd} /> : null}
+            {stream.description_md ? <Markdown source={stream.description_md} top={2} /> : null}
+            {texts.introMd ? <Markdown source={texts.introMd} top={2} /> : null}
             <p class="live-layout__past">
               <PastLink href={props.pastHref} label={texts.pastLabel} />
             </p>

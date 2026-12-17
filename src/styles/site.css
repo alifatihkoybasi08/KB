@@ -2610,6 +2610,8 @@ p {
   line-height: 1.65;
 }
 
+/* Metnin başlıkları sayfadaki yerine göre h2'den başlar (src/lib/markdown.ts); hepsi aynı görünür. */
+.prose h2,
 .prose h3,
 .prose h4 {
   margin: 1.8em 0 0.6em;

@@ -35,8 +35,25 @@ const MAX_FEED = 200;
 const STICK_PX = 48;
 /** Başarı bildirimi bu kadar sonra kalkar; hata bildirimi bir sonraki işleme kadar durur. */
 const NOTICE_MS = 6000;
-/** Bu kadar denemede bağlanılamazsa sayfanın yenilenmesi önerilir (denemeler sürer). */
+/**
+ * Bu kadar denemede bağlanılamazsa nedeni sunucuya sorulur ve ekrana yazılır. Denemeler sürer; neden her başarısız
+ * denemede yeniden sorulur (bu arada ağ ya da oturum değişmiş olabilir).
+ */
 const SUGGEST_RELOAD_AFTER = 4;
+
+/**
+ * Bağlanılamamanın nedenleri. Tarayıcı WebSocket'in neden açılmadığını söylemez; neden, bağlantı adresine sıradan bir
+ * istekle sorulur (diagnose): oturum açıksa sunucu 426 ("yalnız WebSocket") döner, oturum bittiyse giriş sayfasına
+ * yönlendirir ya da reddeder, sunucuya hiç ulaşılamıyorsa istek düşer.
+ */
+const CONNECTION_TEXTS = {
+  blocked:
+    "Canlı bağlantı kurulamıyor; ekran kendiliğinden güncellenmiyor. Oturumunuz açık: bağlantıyı bu ağ ya da tarayıcıdaki bir eklenti engelliyor olabilir. Başka bir ağdan deneyin; o zamana kadar güncel hâli görmek için sayfayı yenileyin.",
+  session: "Oturumunuzun süresi dolmuş; ekran güncellenmiyor. Sayfayı yenileyip yeniden giriş yapın.",
+  offline:
+    "Sunucuya ulaşılamıyor; ekran güncellenmiyor. İnternet bağlantınızı denetleyin; bağlantı gelince ekran kendiliğinden eşitlenir.",
+  unknown: "Canlı bağlantı kurulamıyor; ekran güncellenmiyor. Sayfayı yenileyin.",
+} as const;
 
 type NoticeKind = "success" | "warning" | "error";
 
@@ -104,6 +121,9 @@ function initModerationScreen(root: HTMLElement): void {
   let connected = false;
   let attempt = 0;
   let everConnected = false;
+  /** Bağlanılamamanın sunucuya sorulmuş nedeni (bağlantı kurulunca silinir). */
+  let diagnosis: string | null = null;
+  let diagnosing = false;
   let reconnectTimer: number | undefined;
   let pingTimer: number | undefined;
   let pongTimer: number | undefined;
@@ -428,11 +448,33 @@ function initModerationScreen(root: HTMLElement): void {
     scheduleReconnect();
   }
 
+  /** Bağlanılamamanın nedenini sunucuya sorar (tek istek; önceki cevap beklenirken yenisi sorulmaz) ve ekrana yazar. */
+  async function diagnose(): Promise<void> {
+    if (diagnosing) return;
+    diagnosing = true;
+    let text: string = CONNECTION_TEXTS.unknown;
+    try {
+      const response = await fetch(socketPath, { cache: "no-store", credentials: "same-origin", redirect: "manual" });
+      if (response.status === 426) text = CONNECTION_TEXTS.blocked;
+      else if (response.type === "opaqueredirect" || response.status === 401 || response.status === 403) {
+        text = CONNECTION_TEXTS.session;
+      }
+    } catch {
+      text = CONNECTION_TEXTS.offline;
+    }
+    diagnosing = false;
+    if (connected || ended) return;
+    diagnosis = text;
+    setStatus(text);
+  }
+
   function scheduleReconnect(): void {
     window.clearTimeout(reconnectTimer);
     if (ended) return;
     if (attempt >= SUGGEST_RELOAD_AFTER) {
-      setStatus("Canlı bağlantı kurulamıyor; ekran güncellenmiyor. Oturumunuz sona ermiş olabilir: sayfayı yenileyin.");
+      // Bilinen neden, yenisi sorulurken ekranda kalır.
+      setStatus(diagnosis ?? "Canlı bağlantı kurulamıyor; ekran güncellenmiyor. Nedeni denetleniyor…");
+      void diagnose();
     } else {
       setStatus(
         everConnected
@@ -491,6 +533,7 @@ function initModerationScreen(root: HTMLElement): void {
         connected = true;
         everConnected = true;
         attempt = 0;
+        diagnosis = null;
         if (socket) startPing(socket);
         applyServerMode(frame.mode, frame.slow, frame.version);
         setStreamStatus(frame.status);
@@ -697,6 +740,8 @@ function initModerationScreen(root: HTMLElement): void {
   });
 
   window.addEventListener("online", () => {
+    // İnternet geldi: eski neden (ör. "sunucuya ulaşılamıyor") artık geçerli değil.
+    diagnosis = null;
     if (!socket && !ended) {
       attempt = 0;
       connect();

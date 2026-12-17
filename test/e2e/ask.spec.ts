@@ -21,6 +21,34 @@ test("öğrenci fotoğraflı soru gönderir, takip sayfasında ve Sorularım'da 
   expect(errors).toEqual([]);
 });
 
+test("takip sayfasındayken başka bir takip bağlantısı açılınca o soru gelir", async ({ page }, testInfo) => {
+  const errors = watchErrors(page);
+  const first = `Hocam, takip sayfası denemesi için ilk sorum bu. (${testInfo.project.name})`;
+  const second = `Hocam, takip sayfası denemesi için ikinci sorum bu. (${testInfo.project.name})`;
+  const firstUrl = await askQuestion(page, first);
+  const secondUrl = await askQuestion(page, second);
+  const hashOf = (url: string) => url.split("#")[1] ?? "";
+
+  // Sonuç sayfası: adres çubuğuna ikinci bağlantı yapıştırılır; yalnız # kısmı değişir, sayfa yeniden yüklenmez.
+  await page.goto(firstUrl);
+  await expect(page.locator("main")).toContainText(first);
+  await page.evaluate((hash) => {
+    window.location.hash = hash;
+  }, hashOf(secondUrl));
+  await expect(page.locator("main")).toContainText(second);
+  await expect(page.locator("main")).not.toContainText(first);
+  await expect(page).toHaveURL(/\/soru-takip$/);
+
+  // Boş takip formunda da aynı.
+  await page.goto("/soru-takip");
+  await page.evaluate((hash) => {
+    window.location.hash = hash;
+  }, hashOf(firstUrl));
+  await expect(page.locator("main")).toContainText(first);
+  await expect(page).toHaveURL(/\/soru-takip$/);
+  expect(errors).toEqual([]);
+});
+
 test("eksik bilgiyle gönderilen form, yazılanları kaybetmeden hatayı gösterir", async ({ page }) => {
   await page.goto("/soru-sor");
   await page.getByLabel("Sorun").fill("Kısa");

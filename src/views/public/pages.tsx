@@ -29,7 +29,7 @@ export function AboutPage(props: { config: AppConfig; settings: Settings }) {
             </div>
           ) : null}
           <div>
-            <Markdown source={about.bodyMd} />
+            <Markdown source={about.bodyMd} top={2} />
             <div class="button-row about-actions">
               <a class="button" href="/yayinlar">
                 Kitaplarım
@@ -81,7 +81,7 @@ export function ContactPage(props: { config: AppConfig; settings: Settings; sent
       <PageHead title="İletişim" narrow />
       <section class="section section--tight">
         <div class="container container--narrow">
-          {contact.introMd ? <Markdown source={contact.introMd} class="ask-intro" /> : null}
+          {contact.introMd ? <Markdown source={contact.introMd} top={2} class="ask-intro" /> : null}
           {props.sent ? (
             <Notice kind="success" title="Mesajın bana ulaştı" role="status">
               <p>Teşekkür ederim. En kısa sürede e-posta adresine dönüş yapacağım.</p>
@@ -189,7 +189,7 @@ export function KvkkPage(props: { settings: Settings }) {
       />
       <section class="section section--tight">
         <div class="container container--narrow">
-          <Markdown source={kvkk.bodyMd} />
+          <Markdown source={kvkk.bodyMd} top={2} />
         </div>
       </section>
     </>

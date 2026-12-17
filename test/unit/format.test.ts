@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   CLOCK_MAX_SECONDS,
   formatClock,
+  formatClockFrom,
   formatDuration,
   fromIstanbulDate,
   fromIstanbulInput,
@@ -23,6 +24,32 @@ describe("biçimlendirme", () => {
     expect(formatClock(65)).toBe("1:05");
     expect(isoDuration(2051)).toBe("PT34M11S");
     expect(isoDuration(3600)).toBe("PT1H");
+  });
+
+  it("videodaki anı ayrılma hâliyle yazar; ek okunuştaki son sözcüğe uyar", () => {
+    expect(formatClockFrom(90)).toBe("1:30'dan"); // bir otuzdan
+    expect(formatClockFrom(750)).toBe("12:30'dan");
+    expect(formatClockFrom(63)).toBe("1:03'ten"); // üçten
+    expect(formatClockFrom(64)).toBe("1:04'ten"); // dörtten
+    expect(formatClockFrom(65)).toBe("1:05'ten"); // beşten
+    expect(formatClockFrom(66)).toBe("1:06'dan"); // altıdan
+    expect(formatClockFrom(61)).toBe("1:01'den"); // birden
+    expect(formatClockFrom(62)).toBe("1:02'den"); // ikiden
+    expect(formatClockFrom(67)).toBe("1:07'den"); // yediden
+    expect(formatClockFrom(68)).toBe("1:08'den"); // sekizden
+    expect(formatClockFrom(69)).toBe("1:09'dan"); // dokuzdan
+    expect(formatClockFrom(70)).toBe("1:10'dan"); // ondan
+    expect(formatClockFrom(80)).toBe("1:20'den"); // yirmiden
+    expect(formatClockFrom(100)).toBe("1:40'tan"); // kırktan
+    expect(formatClockFrom(110)).toBe("1:50'den"); // elliden
+    expect(formatClockFrom(3723)).toBe("1:02:03'ten");
+    // Sondaki ":00" okunmaz (saat yazımındaki gibi): on dakika → ondan, bir saat → birden, iki dakika → ikiden.
+    expect(formatClockFrom(600)).toBe("10:00'dan");
+    expect(formatClockFrom(3600)).toBe("1:00:00'den");
+    expect(formatClockFrom(120)).toBe("2:00'den");
+    expect(formatClockFrom(2400)).toBe("40:00'tan");
+    expect(formatClockFrom(0)).toBe("");
+    expect(formatClockFrom(null)).toBe("");
   });
 
   it("video başlangıç zamanını ayrıştırır", () => {

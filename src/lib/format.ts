@@ -88,6 +88,27 @@ export function formatClock(seconds: number | null | undefined): string {
   return `${h > 0 ? `${h}:` : ""}${mm}:${String(s).padStart(2, "0")}`;
 }
 
+/**
+ * Sayının okunuşundaki son sözcüğe göre ayrılma hâli eki (-den): birler (bir, iki, üç … dokuz) ve onlar (on, yirmi, otuz
+ * … doksan; 0: yüz, bin). Örnek: üç → üçten, otuz → otuzdan, kırk → kırktan.
+ */
+const ONES_FROM = ["", "den", "den", "ten", "ten", "ten", "dan", "den", "den", "dan"];
+const TENS_FROM = ["den", "dan", "den", "dan", "tan", "den", "tan", "ten", "den", "dan"];
+
+/**
+ * Videodaki bir anın ayrılma hâli: 90 -> "1:30'dan", 63 -> "1:03'ten", 3723 -> "1:02:03'ten". Ek okunuşa uyar ("bir
+ * otuz" → otuzdan, "bir sıfır üç" → üçten). Saat yazımındaki gibi sondaki ":00" okunmaz: 600 -> "10:00'dan" (ondan),
+ * 3600 -> "1:00:00'den" (birden).
+ */
+export function formatClockFrom(seconds: number | null | undefined): string {
+  const clock = formatClock(seconds);
+  if (!clock) return "";
+  const groups = clock.split(":").map(Number);
+  const spoken = [...groups].reverse().find((group) => group > 0) ?? 0;
+  const suffix = spoken % 10 > 0 ? ONES_FROM[spoken % 10] : TENS_FROM[Math.floor(spoken / 10) % 10];
+  return `${clock}'${suffix ?? "den"}`;
+}
+
 /** ISO 8601 süre (schema.org VideoObject için): 2051 -> "PT34M11S". */
 export function isoDuration(seconds: number | null | undefined): string | undefined {
   if (!seconds || seconds <= 0) return undefined;

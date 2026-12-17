@@ -44,7 +44,7 @@ export function QuizIndexPage(props: { texts: QuizTexts; categories: QuizCategor
   return (
     <>
       <PageHead title={texts.title} breadcrumb={quizCrumbs(texts)}>
-        {texts.introMd ? <Markdown source={texts.introMd} class="quiz-intro" /> : null}
+        {texts.introMd ? <Markdown source={texts.introMd} top={2} class="quiz-intro" /> : null}
       </PageHead>
       <section class="section">
         <div class="container">
@@ -95,7 +95,8 @@ export function QuizIndexPage(props: { texts: QuizTexts; categories: QuizCategor
 // Soru kartı
 
 export function QuizPrompt(props: { question: QuizQuestion; category: QuizCategory }) {
-  if (props.question.prompt.trim()) return <Markdown source={props.question.prompt} class="quiz-card__prompt" />;
+  if (props.question.prompt.trim())
+    return <Markdown source={props.question.prompt} top={3} class="quiz-card__prompt" />;
   const fallback = props.category.default_prompt.trim();
   return fallback ? <p class="quiz-card__prompt">{fallback}</p> : null;
 }

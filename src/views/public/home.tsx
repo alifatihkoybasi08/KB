@@ -96,7 +96,7 @@ export function HomePage(props: {
             <h1 class="hero__title" id="giris-baslik">
               {home.heroTitle}
             </h1>
-            <Markdown source={home.heroBodyMd} class="hero__body" />
+            <Markdown source={home.heroBodyMd} top={2} class="hero__body" />
           </div>
           {heroImage ? (
             <div class="hero__media">

@@ -91,7 +91,13 @@ export function CommentListView(props: {
       </form>
       {props.items.length === 0 ? (
         <EmptyRow>
-          <p>{props.tab === "pending" ? "Onay bekleyen yorum yok." : "Bu bölümde yorum yok."}</p>
+          <p>
+            {props.search
+              ? "Bu bölümde aramaya uyan yorum yok."
+              : props.tab === "pending"
+                ? "Onay bekleyen yorum yok."
+                : "Bu bölümde yorum yok."}
+          </p>
         </EmptyRow>
       ) : (
         <div class="table-wrap">

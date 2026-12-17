@@ -96,6 +96,11 @@ export interface FieldDef {
   listLabel?: string;
   full?: boolean;
   options?: Option[];
+  /**
+   * Kaydın şimdiki hâline göre formda gösterilen şıklar (ör. biten yayın yeniden açılamaz); boş dönerse bütün şıklar.
+   * Formu atlayan gönderimi kaynağın `check` denetimi reddeder.
+   */
+  optionsFor?: (row: Record<string, unknown>) => Option[] | undefined;
   /** Seçenekleri veritabanından getiren sabit sorgu: "SELECT id AS value, name AS label ...". */
   optionsSql?: string;
   slugSource?: string;
@@ -209,6 +214,9 @@ const NOTE_CATEGORY_OPTIONS_SQL = "SELECT id AS value, name AS label FROM note_c
  * ve sıradaki notun adı yazar. Son değişenler önce gelir (bir istekte en çok 30 sayfa silinir, lib/page-cache.ts).
  */
 const NOTES_PURGE_SQL = `SELECT '${NOTES_PATH}/' || slug AS path FROM notes WHERE status = 'published' ORDER BY updated_at DESC`;
+
+export const LIVE_ENDED_LOCKED =
+  "Biten yayın yeniden açılamaz: bitişte sohbeti kapandı, canlı sorusu ve soru seti bitti. Yeniden yayın yapacaksanız yeni bir yayın ekleyin.";
 
 /** Kendini Dene sorusunun panelde görünen adı: kendi metni, görselin açıklaması ya da şıkları. */
 function quizQuestionLabel(row: Record<string, unknown>): string {
@@ -640,6 +648,13 @@ export const RESOURCES: ResourceDef[] = [
       "Silinen yayın siteden hemen kalkar. Biten bir yayını silmeniz gerekmez: bitmiş yayınlar sitede görünmez, burada kayıt olarak kalır.",
     publicPath: (row) => (row.status === "ended" ? null : LIVE_PATH),
     purgePaths: () => ["/", LIVE_PATH],
+    // Biten yayın yeniden açılamaz: bitişte sohbeti kapanır, canlı sorusu ve soru seti biter (src/chat/room.ts).
+    // Form açıkken yayın biterse kayıt sürüm koşuluna takılır; yayın form açılmadan bittiyse bu denetim reddeder.
+    check: async (db, parsed, id): Promise<Record<string, string>> => {
+      if (id === null || parsed.columns.status === "ended") return {};
+      const row = await db.prepare("SELECT status FROM live_streams WHERE id = ?").bind(id).first<{ status: string }>();
+      return row?.status === "ended" ? { status: LIVE_ENDED_LOCKED } : {};
+    },
     fields: [
       {
         name: "title",
@@ -677,7 +692,8 @@ export const RESOURCES: ResourceDef[] = [
           { value: "live", label: "Canlı" },
           { value: "ended", label: "Bitti" },
         ],
-        hint: "Kendiliğinden değişir: YouTube yayının başladığını ya da bittiğini bildirince güncellenir. YouTube anahtarı tanımlı değilse yayını aşağıdaki “Yayını bitir” düğmesiyle bitirin; bitirilmezse başlangıçtan 12 saat sonra biter.",
+        optionsFor: (row) => (row.status === "ended" ? [{ value: "ended", label: "Bitti" }] : undefined),
+        hint: "Kendiliğinden değişir: YouTube yayının başladığını ya da bittiğini bildirince güncellenir. YouTube anahtarı tanımlı değilse yayını aşağıdaki “Yayını bitir” düğmesiyle bitirin; bitirilmezse başlangıçtan 12 saat sonra biter. Biten yayın yeniden açılamaz.",
       },
       { name: "description_md", label: "Açıklama", kind: "markdown", max: 2000, full: true },
       {
@@ -1468,6 +1484,17 @@ export function initialValues(resource: ResourceDef): FormValues {
 
 export const MAX_LINKS = 6;
 
+/**
+ * Satın alma bağlantıları satırının sorunu: yazı mı, adres mi? Boş satır sorun değildir. Panel formu hatalı alanları
+ * bununla işaretler (src/views/admin/resource.tsx).
+ */
+export function linkRowProblem(link: LinkValue): "label" | "url" | null {
+  if (!link.label && !link.url) return null;
+  if (!link.label || link.label.length > 60 || link.label.includes("\n")) return "label";
+  if (link.url.length > 1000 || !isHttpsUrl(link.url)) return "url";
+  return null;
+}
+
 export interface ParsedImage {
   field: FieldDef;
   file: File | null;
@@ -1655,16 +1682,22 @@ export function parseForm(
         break;
       }
       case "links": {
+        // Satırların hepsi denetlenir ve hataların hepsi birlikte söylenir: hoca üç hatalı satırı tek kayıtta düzeltir.
         const rows: LinkValue[] = [];
+        const problems: string[] = [];
         for (let i = 0; i < MAX_LINKS; i++) {
-          const label = formString(form, `${field.name}_yazi_${i}`);
-          const url = formString(form, `${field.name}_adres_${i}`);
-          if (!label && !url) continue;
-          rows.push({ label, url });
-          if (!label || label.length > 60 || label.includes("\n"))
-            fail(`${i + 1}. satırdaki bağlantı yazısı 1-60 karakter olmalı.`);
-          else if (url.length > 1000 || !isHttpsUrl(url)) fail(`${i + 1}. satırdaki adres https:// ile başlamalı.`);
+          const link = {
+            label: formString(form, `${field.name}_yazi_${i}`),
+            url: formString(form, `${field.name}_adres_${i}`),
+          };
+          if (!link.label && !link.url) continue;
+          rows.push(link);
+          // Satır numarası, form yeniden çizildiğinde görünen sıradır (boş satırlar atlanır).
+          const problem = linkRowProblem(link);
+          if (problem === "label") problems.push(`${rows.length}. satırdaki bağlantı yazısı 1-60 karakter olmalı.`);
+          else if (problem === "url") problems.push(`${rows.length}. satırdaki adres https:// ile başlamalı.`);
         }
+        if (problems.length > 0) fail(problems.join(" "));
         values[field.name] = rows;
         parsed.links = rows;
         break;

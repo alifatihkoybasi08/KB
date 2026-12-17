@@ -2058,15 +2058,28 @@ p {
   max-width: 900px;
 }
 
-.guide .prose h1 {
-  font-size: 1.8rem;
+/* Kılavuzun başlıkları sayfa başlığının (h1) altında h2'den başlar (src/lib/markdown.ts): kılavuzun adı h2, bölümler
+   h3, alt bölümler h4. */
+.guide .prose h2 {
+  margin: 1.6em 0 0.5em;
+  font-size: 1.3rem;
 }
 
-.guide .prose h2 {
-  margin: 1.8em 0 0.5em;
-  padding-top: 0.6em;
-  border-top: 1px solid var(--line);
-  font-size: 1.35rem;
+.guide .prose h3 {
+  margin: 1.3em 0 0.4em;
+  font-size: 1.1rem;
+  font-weight: 700;
+  line-height: inherit;
+}
+
+.guide .prose h4 {
+  margin: 1.67em 0;
+  font-size: 0.83em;
+}
+
+.guide .prose h5 {
+  margin: 2.33em 0;
+  font-size: 0.67em;
 }
 
 .guide .prose img {

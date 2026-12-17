@@ -2,6 +2,7 @@ import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
 import { PHOTO_DAY_FULL, PHOTO_SHARE_FULL } from "../../src/lib/visitor-photos.ts";
 import { runRetention } from "../../src/services/maintenance.ts";
+import { TURNSTILE_UNLOADED_TEXT } from "../../src/shared/turnstile.ts";
 import { fromBase64, JPEG_24x16, PNG_24x16 } from "../fixtures/images.ts";
 import { Browser, chunkedBody, freshDatabase, insertExam, publicForm, signedInAdmin } from "./helpers.ts";
 
@@ -210,7 +211,19 @@ describe("soru sorma", () => {
     const wrong = new FormData();
     wrong.set("takip", `${token.slice(0, -1)}${token.endsWith("A") ? "B" : "A"}`);
     const notFound = await browser.post("/soru-takip", wrong);
-    expect(await notFound.text()).not.toContain("paragrafta ana düşünce");
+    expect(notFound.status).toBe(404);
+    const notFoundText = await notFound.text();
+    expect(notFoundText).not.toContain("paragrafta ana düşünce");
+    expect(notFoundText).toContain("Bu bağlantıyla eşleşen bir soru bulamadım.");
+
+    // Boş (ya da yalnız boşluk) gönderilen kutu "bulamadım" demez; bağlantının yapıştırılmasını ister.
+    const blank = new FormData();
+    blank.set("takip", "   ");
+    const empty = await browser.post("/soru-takip", blank);
+    expect(empty.status).toBe(400);
+    const emptyText = await empty.text();
+    expect(emptyText).toContain("Takip bağlantını ya da kodunu yapıştır.");
+    expect(emptyText).not.toContain("eşleşen");
   });
 
   it("aynı cihazdan günlük sınır aşılamaz", async () => {
@@ -438,6 +451,37 @@ describe("iletişim formu", () => {
     expect(again.sort()).toEqual([303, 303, 303, 303, 303, 429, 429, 429]);
     expect(await count("SELECT COUNT(*) AS n FROM contact_messages")).toBe(5);
     expect(await count("SELECT COUNT(*) AS n FROM email_outbox WHERE kind = 'contact_message'")).toBe(5);
+  });
+
+  it("doğrulama kutusu hiç yüklenmediyse bunu söyler; kutu yüklenip onaylanmadıysa beklemesini ister", async () => {
+    const browser = new Browser();
+    browser.envOverride = { TURNSTILE_MODE: "test" };
+    const page = await (await browser.get("/iletisim")).text();
+    expect(page).toContain('class="cf-turnstile"');
+    const fields = {
+      ad: "Deniz Yılmaz",
+      eposta: "deniz@ornek.com",
+      telefon: "",
+      mesaj: "Merhaba hocam, okulumuzda bir söyleşi düzenlemek istiyoruz.",
+      onay: "1",
+    };
+    // Kutu yüklenince formda cf-turnstile-response alanı oluşur; alan hiç yoksa kutu yüklenmemiştir.
+    const absent = await browser.post("/iletisim", await publicForm("iletisim", fields));
+    expect(absent.status).toBe(400);
+    const absentHtml = await absent.text();
+    expect(absentHtml).toContain(`<p class="field__error">${TURNSTILE_UNLOADED_TEXT}</p>`);
+    expect(absentHtml).not.toContain("Kutucuğun onaylanmasını bekleyip");
+
+    const unconfirmed = await publicForm("iletisim", fields);
+    unconfirmed.set("cf-turnstile-response", "");
+    const missing = await browser.post("/iletisim", unconfirmed);
+    expect(missing.status).toBe(400);
+    const missingHtml = await missing.text();
+    expect(missingHtml).toContain("Doğrulama tamamlanamadı. Kutucuğun onaylanmasını bekleyip tekrar gönderin.");
+    expect(missingHtml).not.toContain(TURNSTILE_UNLOADED_TEXT);
+
+    const count = await env.DB.prepare("SELECT COUNT(*) AS n FROM contact_messages").first<{ n: number }>();
+    expect(count?.n).toBe(0);
   });
 });
 

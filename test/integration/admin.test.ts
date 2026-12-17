@@ -382,6 +382,41 @@ describe("içerik düzenleme", () => {
     expect(await publicPage.text()).toContain("2. baskı");
   });
 
+  it("satın alma bağlantılarındaki hataların hepsi birlikte söylenir; hatalı kutular işaretlenir", async () => {
+    const admin = await signedInAdmin();
+    const newPage = await (await admin.get("/yonetim/icerik/kitaplar/yeni")).text();
+    const form = new FormData();
+    form.set("_csrf", hiddenValue(newPage, "_csrf"));
+    form.set("surum", "");
+    form.set("title", "Bağlantıları hatalı kitap");
+    form.set("slug", "baglantilari-hatali-kitap");
+    form.set("status", "draft");
+    form.set("sort_order", "0");
+    // 1. satır doğru, 2. satır boş (atlanır), sonraki üç satır hatalı.
+    form.set("links_yazi_0", "Kitapyurdu");
+    form.set("links_adres_0", "https://ornek.com/kitap");
+    form.set("links_yazi_2", "D&R");
+    form.set("links_adres_2", "http://ornek.com/kitap");
+    form.set("links_yazi_3", "");
+    form.set("links_adres_3", "https://ornek.com/baska");
+    form.set("links_yazi_4", "Trendyol");
+    form.set("links_adres_4", "ornek.com");
+    const response = await admin.post("/yonetim/icerik/kitaplar/yeni", form);
+    expect(response.status).toBe(422);
+    const html = await response.text();
+    const message =
+      "2. satırdaki adres https:// ile başlamalı. 3. satırdaki bağlantı yazısı 1-60 karakter olmalı. 4. satırdaki adres https:// ile başlamalı.";
+    expect(html).toContain(`<p class="field__error" id="alan-links-hata">${message}</p>`);
+    expect(html).toContain(`<a href="#alan-links">Satın alma bağlantıları: ${message}</a>`);
+    // Form, boş satır atlanmış hâliyle yeniden çizilir; yalnız hatalı kutular işaretlidir.
+    const invalid = [...html.matchAll(/id="(alan-links-(?:yazi|adres)-\d)"[^>]*aria-invalid="true"/g)].map(
+      (match) => match[1],
+    );
+    expect(invalid).toEqual(["alan-links-adres-1", "alan-links-yazi-2", "alan-links-adres-3"]);
+    const books = await env.DB.prepare("SELECT COUNT(*) AS n FROM books").first<{ n: number }>();
+    expect(books?.n).toBe(0);
+  });
+
   it("aynı kısa adla ikinci kitap eklenemez", async () => {
     const admin = await signedInAdmin();
     const newPage = await (await admin.get("/yonetim/icerik/kitaplar/yeni")).text();

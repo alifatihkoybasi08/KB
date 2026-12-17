@@ -212,7 +212,7 @@ export function ChatPanel(props: {
             </div>
             <div class="chat-join__check" data-chat-turnstile hidden />
             <p class="field__error" id="sohbet-takma-ad-hata" role="alert" data-chat-join-error hidden />
-            {texts.joinNoteMd ? <Markdown source={texts.joinNoteMd} class="chat-join__note" /> : null}
+            {texts.joinNoteMd ? <Markdown source={texts.joinNoteMd} top={3} class="chat-join__note" /> : null}
           </form>
           <form class="chat-compose" method="post" novalidate data-chat-compose hidden>
             <p class="chat-compose__me">
@@ -248,7 +248,7 @@ export function ChatPanel(props: {
         {texts.rulesMd ? (
           <details class="chat__rules">
             <summary>{texts.rulesTitle}</summary>
-            <Markdown source={texts.rulesMd} class="chat__rules-body" />
+            <Markdown source={texts.rulesMd} top={3} class="chat__rules-body" />
           </details>
         ) : null}
       </div>

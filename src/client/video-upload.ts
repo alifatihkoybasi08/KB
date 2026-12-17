@@ -5,10 +5,10 @@
 // src/shared/video.ts.
 //
 // Video tarayıcıda en çok 720p H.264'e çevrilir (Mediabunny ile, tarayıcının kendi kodekleri: WebCodecs), bir karesinden
-// kapak görseli çıkarılır. Ses kaydı AAC'ye (M4A) çevrilir; zaten küçük bir AAC kayıt olduğu gibi kalır. Dosya 8 MB'lık
-// parçalar hâlinde yüklenir. Tarayıcı çeviremiyorsa ve dosya zaten sitenin biçimindeyse (H.264 ve AAC) küçültülmeden
-// yeniden paketlenir. Her iki yolda da telefonların eklediği konum gibi üst bilgiler atılır ve oynatma bilgisi dosyanın
-// başına yazılır (dosya baştan oynamaya başlar).
+// kapak görseli çıkarılır; zaten bu biçimde olan küçük bir video olduğu gibi kalır. Ses kaydı AAC'ye (M4A) çevrilir;
+// zaten küçük bir AAC kayıt olduğu gibi kalır. Dosya 8 MB'lık parçalar hâlinde yüklenir. Tarayıcı çeviremiyorsa ve dosya
+// zaten sitenin biçimindeyse (H.264 ve AAC) küçültülmeden yeniden paketlenir. Her yolda telefonların eklediği konum gibi
+// üst bilgiler atılır ve oynatma bilgisi dosyanın başına yazılır (dosya baştan oynamaya başlar).
 import {
   ADTS,
   BlobSource,
@@ -74,6 +74,13 @@ const VIDEO_FORMATS = [MP4, QTFF, WEBM, MATROSKA, MPEG_TS];
 const AUDIO_FORMATS = [MP4, QTFF, MP3, WAVE, OGG, WEBM, MATROSKA, ADTS, FLAC];
 /** Bu bit hızına kadar olan AAC kayıt yeniden çevrilmez: zaten küçüktür, sesi bozulmaz. */
 const AUDIO_COPY_MAX_BITRATE = 160_000;
+/**
+ * Bu bit hızına kadar olan (görüntü ve ses birlikte), zaten sitenin biçimindeki video yeniden çevrilmez (isSmallVideo):
+ * çevirmek onu büyütür (hedef bit hızı kaynağınkinden yüksek) ve görüntüsünü bir kez daha bozar.
+ */
+const VIDEO_COPY_MAX_BITRATE = VIDEO_TARGET.videoBitrate + VIDEO_TARGET.audioBitrate;
+/** Olduğu gibi bırakılan videonun H.264 profili: Baseline (66), Main (77) ya da High (100); her tarayıcı oynatır. */
+const VIDEO_COPY_PROFILES = new Set([66, 77, 100]);
 /** Kapak görselinin JPEG kalitesi. */
 const POSTER_QUALITY = 0.82;
 /** Tarayıcıda yapılan video kaydının bit hızı (çevrilmeden önce; 10 dakika yaklaşık 150 MB). */
@@ -471,6 +478,33 @@ function initMediaField(): void {
     return { output, parts };
   }
 
+  /**
+   * Video zaten sitenin biçiminde ve küçük mü: H.264 (Baseline, Main ya da High), en çok 720p ve 30 kare/sn, döndürme
+   * bilgisi yok, ses yoksa ya da en çok iki kanallı AAC ise ve bit hızı VIDEO_COPY_MAX_BITRATE'i aşmıyorsa. Öyleyse
+   * çevrilmez, olduğu gibi paketlenir (üst bilgileri yine atılır).
+   */
+  async function isSmallVideo(
+    file: File,
+    video: InputVideoTrack,
+    audio: InputAudioTrack | null,
+    duration: number,
+    size: { width: number; height: number },
+    frameRate: number,
+  ): Promise<boolean> {
+    if (video.codec !== "avc" || (audio && (audio.codec !== "aac" || audio.numberOfChannels > 2))) return false;
+    if (duration > VIDEO_MAX_SECONDS || (file.size * 8) / duration > VIDEO_COPY_MAX_BITRATE) return false;
+    if (video.rotation !== 0 || video.codedWidth !== size.width || video.codedHeight !== size.height) return false;
+    if (video.displayWidth !== size.width || video.displayHeight !== size.height) return false;
+    if (!(Number.isFinite(frameRate) && frameRate <= VIDEO_TARGET.frameRate + 1)) return false;
+    try {
+      const codec = (await video.getCodecParameterString()) ?? "";
+      const profile = /^avc[13]\.([0-9a-f]{2})/i.exec(codec)?.[1];
+      return profile !== undefined && VIDEO_COPY_PROFILES.has(Number.parseInt(profile, 16));
+    } catch {
+      return false;
+    }
+  }
+
   async function canTranscodeVideo(
     video: InputVideoTrack,
     audio: InputAudioTrack | null,
@@ -609,7 +643,12 @@ function initMediaField(): void {
       const seconds = Math.min(duration, VIDEO_MAX_SECONDS);
       const display = { width: video.displayWidth, height: video.displayHeight };
       const size = videoTargetSize(display.width, display.height);
-      const transcode = await canTranscodeVideo(video, audio, size);
+      // Kaynağın kare hızı (ilk 120 kare). 60 kare/sn'lik telefon videosu çevrilirken 30'a indirilir; daha düşük olan
+      // olduğu gibi kalır.
+      const frameRate = (await video.computePacketStats(120)).averagePacketRate;
+      // Zaten küçük olan video olduğu gibi kalır; büyükse ya da başka biçimdeyse çevrilir.
+      const small = await isSmallVideo(file, video, audio, duration, size, frameRate);
+      const transcode = !small && (await canTranscodeVideo(video, audio, size));
       if (!transcode) {
         const copyable = video.codec === "avc" && (!audio || audio.codec === "aac");
         if (!copyable) throw new UserError(`Bu tarayıcı videoyu çeviremiyor. Videoyu ${CHROME_HINT}`);
@@ -628,9 +667,6 @@ function initMediaField(): void {
       // ayrılır ("reserve"); video bellekte toplanmadan parçalara yazılır. ("in-memory" bütün videoyu sonuna kadar
       // bellekte tutar: 10 dakikalık videoda tarayıcının belleği ~170 MB daha çok dolar.)
       const { output, parts } = mp4Output("reserve");
-      // Kaynağın kare hızı (ilk 120 kare). 60 kare/sn'lik telefon videosu çevrilirken 30'a indirilir; daha düşük olan
-      // olduğu gibi kalır.
-      const frameRate = (await video.computePacketStats(120)).averagePacketRate;
       // Baştaki yer en çok bu kadar kareye yeter: kare hızı videonun ortasında artabilir (değişken kare hızı), bu
       // yüzden payı geniş tutulur. Kullanılmayan yer dosyada boş kalır (10 dakikalık videoda ~3 MB, dosyanın ~%2'si).
       const maximumPacketCount = Math.ceil(seconds * Math.max(60, Number.isFinite(frameRate) ? 2 * frameRate : 0)) + 64;

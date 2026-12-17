@@ -1219,7 +1219,7 @@ export function GuideView(props: { markdown: string }) {
           Yazdır
         </button>
       </p>
-      <Markdown source={props.markdown} />
+      <Markdown source={props.markdown} top={2} />
     </article>
   );
 }

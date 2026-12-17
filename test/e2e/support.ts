@@ -109,6 +109,11 @@ export async function rememberTotp(testInfo: TestInfo, email: string, state: Tot
   await writeFile(file, JSON.stringify(state));
 }
 
+/** <input type="datetime-local"> değeri, Türkiye saatiyle (UTC+3): şimdiden offsetMs sonra (eksiyse önce). */
+export function istanbulInput(offsetMs: number): string {
+  return new Date(Date.now() + offsetMs + 3 * 60 * 60 * 1000).toISOString().slice(0, 16);
+}
+
 /**
  * Projenin yönetici hesabıyla panele girer. Doğrulama kurulmamışsa kurar (uygulamanın yerine kodu test
  * üretir); kurulmuşsa saklanan anahtarla kodu girer.

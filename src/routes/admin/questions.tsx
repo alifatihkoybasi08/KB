@@ -40,17 +40,21 @@ questionRoutes.get("/", async (c) => {
   const search = (c.req.query("ara") ?? "").trim().slice(0, 100);
   const { page, limit, offset } = pagination(c.req.query("sayfa"), PER_PAGE);
   const db = c.env.DB;
-  const where: string[] = [];
-  const params: unknown[] = [];
+  // Arama sekmelerin sayılarını da daraltır: sekmede yazan sayı, o sekmede aramaya uyan soru sayısıdır.
+  const scope: string[] = [];
+  const scopeParams: unknown[] = [];
+  if (search) {
+    scope.push("(q.body LIKE ? ESCAPE '\\' OR q.public_body LIKE ? ESCAPE '\\')");
+    scopeParams.push(likePattern(search), likePattern(search));
+  }
+  const where = [...scope];
+  const params = [...scopeParams];
   if (tab !== "hepsi") {
     where.push("q.status = ?");
     params.push(tab);
   }
-  if (search) {
-    where.push("(q.body LIKE ? ESCAPE '\\' OR q.public_body LIKE ? ESCAPE '\\')");
-    params.push(likePattern(search), likePattern(search));
-  }
   const whereSql = where.length > 0 ? `WHERE ${where.join(" AND ")}` : "";
+  const scopeSql = scope.length > 0 ? `WHERE ${scope.join(" AND ")}` : "";
   const [items, total, counts] = await db.batch<unknown>([
     db
       .prepare(
@@ -62,7 +66,9 @@ questionRoutes.get("/", async (c) => {
       )
       .bind(...params, limit, offset),
     db.prepare(`SELECT COUNT(*) AS total FROM questions q ${whereSql}`).bind(...params),
-    db.prepare("SELECT status, COUNT(*) AS total FROM questions GROUP BY status"),
+    db
+      .prepare(`SELECT q.status, COUNT(*) AS total FROM questions q ${scopeSql} GROUP BY q.status`)
+      .bind(...scopeParams),
   ]);
   const countMap: Record<string, number> = {};
   let all = 0;

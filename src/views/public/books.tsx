@@ -44,11 +44,15 @@ export function BooksPage(props: {
             />
           ) : null}
           {books.length > 0 ? (
-            <div class="book-grid">
-              {books.map((book) => (
-                <BookCard config={config} book={book} />
-              ))}
-            </div>
+            <>
+              {/* Kartların başlıkları h3: ekran okuyucunun başlık sırası atlamasın diye listenin görünmeyen başlığı. */}
+              <h2 class="visually-hidden">Kitaplar</h2>
+              <div class="book-grid">
+                {books.map((book) => (
+                  <BookCard config={config} book={book} />
+                ))}
+              </div>
+            </>
           ) : (
             <EmptyState>
               <p>Bu seçimde henüz yayın yok.</p>
@@ -108,7 +112,7 @@ export function BookPage(props: {
               </div>
             ) : null}
 
-            {book.description_md ? <Markdown source={book.description_md} /> : null}
+            {book.description_md ? <Markdown source={book.description_md} top={2} /> : null}
 
             <h2 class="visually-hidden">Kitap bilgileri</h2>
             <dl class="facts">
