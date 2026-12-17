@@ -205,7 +205,8 @@ Bu durumda ya `npm install -g npm@11` ile npm'i güncelleyin ya da araçları do
   Aralık'taki sırası: Faz 5, Faz 6, Faz 8, Faz 7, en sonda onaylanan site ayarları. Faz 5 16 Aralık'ta canlıya alındı
   (göç yok; kurulum kaydında "Faz 5"). Faz 6'nın 1. ve 3. maddeleri ile 4. maddenin ilk yarısı aynı gün canlıya alındı
   (göç yok; oy sayaçları da; kurulum kaydında "Faz 6"). Çerezsiz gönderimde cihaz sınırı ve sohbet sınırının panelden
-  ayarlanması depo sahibinin kararında.
+  ayarlanması depo sahibinin kararında. Faz 8 17 Aralık'ta canlıya alındı (göç yok; kurulum kaydında "Faz 8"). Sırada
+  Faz 7 (öneriler; karar depo sahibinin), sonra onaylanan site ayarları.
 - **Kendini Dene.** 4. aşama 10 Aralık'ta, deneme sınavı türü 12 Aralık'ta canlıya alındı (kurulum kaydında "Yayından
   sonraki değişiklikler"). Canlıdaki örnek soruları depo sahibi kendi soruları gelince silecek; onaysız silinmez.
   Deneme sınavı süreli olabilir; doğru cevaplar ve puan sınav bitince görünür. Kurallar [docs/MIMARI.md](docs/MIMARI.md)

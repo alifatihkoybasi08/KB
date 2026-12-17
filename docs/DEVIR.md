@@ -281,6 +281,10 @@ canlıda TEST kayıtları açıp sildi (İşlem kaydında görünür); listeler 
   doğrulandı: 1. ve 3. maddeler ile 4. maddenin ilk yarısı (sohbetin nedeni söylemesi ve seyrek deneme) canlıda
   (`dfb2b3f`, derleme `55834291`, 21.46, göç yok); aynı açık oy sayaçlarında da vardı, o da kapatıldı. Açık kararlar:
   2. madde (çerezsiz gönderimde cihaz sınırı) ve sohbet sınırının panelden ayarlanması. Sırada Faz 8.
+- 17 Aralık: Faz 8'in yedi maddesi de bugünkü kodda doğrulandı; 1–6. maddeler ve 7. maddenin (bilgi) gerçek olanları
+  (sekme sayıları, boş takip kutusu, küçük videolar, iki video başlığı, "1:30'dan itibaren", boş depo satırı) canlıda
+  (`b7d8deb`, derleme `dba2fc45`, 09.44, göç yok). Düzeltilmeyenler gerekçesiyle kurulum kaydında ("Faz 8"). Sırada
+  Faz 7 (öneriler ve depo sahibinin kararı), sonra onaylanan dört site ayarı.
 - İnceleyen hesabın raporu bir ara rapordu: ikinci dalga (nesne düzeyinde yetki envanteri, kapsam eleştirmeni, ikinci
   doğrulayıcı) sürüyordu. Son rapor gelince yeni bulgular aynı yolla değerlendirilir: kaynakta doğrula, fazla, tek tek
   teslim et.

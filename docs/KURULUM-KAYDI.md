@@ -580,6 +580,28 @@ panelden girilmiş gibidir: her biri için **İşlem kaydı**'nda bir "Kayıt ek
     Yayınlar, Videolar ve site haritası açılıyor; canlıdaki sohbet betiği yeni sürüm (yeni uyarı yazısını içeriyor).
     Canlı formlara gönderim yapılmadı (gerçek kayıt ve e-posta oluşturur); eşzamanlılık yerelde testlerle denetlendi
     (aynı testler eski kodda sınırın aşıldığını gösteriyor).
+- **Faz 8, küçük arayüz ve erişilebilirlik (17 Aralık 2026 09.44, `b7d8deb`, derleme `dba2fc45`):** ikinci hesabın
+  test kampanyasından ([DEVIR.md](DEVIR.md)); yedi maddenin hepsi önce bugünkü kodda doğrulandı.
+  - **Formlar:** bot doğrulama kutusu yüklenmezse (ör. bir reklam engelleyici yüzünden) form bunu söyler. Takip
+    sayfası adresteki `#` değişince yeni kodu açar; kutu boş gönderilince "yapıştır" denir.
+  - **Erişilebilirlik:** sayfalarda başlık sırası atlanmaz (yazılardaki ara başlıklar bulunduğu yerin düzeyinden
+    başlar; liste sayfalarında görünmez bir ara başlık var); panelde adı olmayan alanlara ad verildi. Görünüş değişmedi.
+  - **Panel:** kitabın satın alma bağlantılarındaki hataların hepsi birden yazılır; Canlı sohbet ekranı bağlanamayınca
+    nedenini yazar (internet yok, bağlantı engelli ya da oturum bitti); biten yayının durumu geri çevrilemez; soru
+    listesinin sekme sayıları aramaya uyar.
+  - **Cevap dosyaları:** zaten küçük olan video yeniden kodlanmadan yüklenir (üst bilgileri yine atılır); cevapta
+    YouTube videosu ve yüklenen video birlikteyse başlıklar ayrılır; başlangıç "1:30'dan itibaren" diye yazılır.
+  - **Düzeltilmeyenler (gerekçeli):** İşlem kaydında arama kutusu yok (bulgu değil); set silinince soruları için ayrı
+    kayıt düşülmez (tek kayıt, tasarım böyle); form damgası süresi içinde yeniden kullanılabilir (canlıda Turnstile
+    cevabı tek kullanımlık, sınırlar gönderim kaydından sayılır); cevaplanan sorunun e-posta adresi silinir (KVKK);
+    soru fotoğrafı tarayıcıda en çok 1 saat önbellekte kalır; Linux'taki Chromium WAV'ı AAC'ye çeviremez (tarayıcının
+    sınırı).
+  - **Göç ve canlı içerik:** göç yok; canlı içerik ve ayarlar değişmedi. Öncesinde açık yayın yoktu.
+  - **Yayından sonra denendi:** ana sayfa, Soru-Cevap, Soru sor, Soru takibi, Yorum takibi, İletişim, Canlı yayın, Ders
+    Notları, Kendini Dene, Yayınlar, Videolar, KVKK ve site haritası açılıyor; canlıdaki site betiği yerel derlemeyle
+    aynı; denetlenen sayfalarda başlık sırası atlanmıyor. Canlıda YouTube başlangıçlı bir cevap olmadığı için
+    "…'dan itibaren" yazısı yerelde denetlendi. Panel bu oturumdan açılamadığı için panel değişiklikleri canlıda
+    denenmedi; yerelde testlerle ve masaüstü ile telefon boyutunda gerçek tarayıcıda denetlendi.
 - **Önizleme güncellenmedi:** aşağıda Kapanışta yapılacaklar.
 
 ## Diğer kayıtlar (gizli değil)
