@@ -101,7 +101,8 @@ notları işinin göçü bu yüzden `0014`'e kayar.
 ## Faz 4: İşletim (kod değil; çoğu depo sahibinin kararı)
 
 Durum: belgeler ve test tamamlandı, 13 Aralık'ta `main`'e gönderildi. 14 Aralık'ta depo sahibi dört kararı onayladı;
-hiçbiri uygulanmadı (aşağıda "Onaylanan kararlar"). Kalan kararlar gelmedikçe uygulanmaz.
+17 Aralık'ta üçü uygulandı, DMARC izlemeyi depo sahibi panelden açar (aşağıda "Onaylanan kararlar"). Kalan kararlar
+gelmedikçe uygulanmaz.
 
 1. **Olay müdahalesi:** [OLAY-MUDAHALE.md](OLAY-MUDAHALE.md). Yönetici Google hesabı, GitHub hesabı, `HASH_SECRET`,
    Cloudflare hesabı ele geçirilirse ve site kötüye kullanılırsa ne yapılır; KVKK'daki 72 saatlik ihlal bildirimi.
@@ -110,15 +111,16 @@ hiçbiri uygulanmadı (aşağıda "Onaylanan kararlar"). Kalan kararlar gelmedik
 2. **Workers Logs:** canlıda açık (kurulum kaydında "Yayın: Workers Builds"). İstek günlüğü ziyaretçinin IP adresini,
    tarayıcı bilgisini ve yaklaşık konumunu açık yazar; çerez, Access belirteci ve yöneticinin e-postası gizlenir.
    Kayıtlar 9 Aralık'tan beri duruyordu. Karar aşağıda (6. madde).
-3. **Workers Builds'te npm 10.9.2:** `allowScripts` uygulanmıyor. Bugün etkisi yok (betikli paketler esbuild ve
-   workerd, ikisi de onaylı). Betikli yeni paket ya da sürüm gelirse `test/unit/supply-chain.test.ts` durur.
+3. **Workers Builds'te npm:** 13 Aralık'ta günlükteki "npm@10.9.2" yüzünden `allowScripts`'in uygulanmadığı sanıldı.
+   17 Aralık'ta test kapısındaki `npm -v` 11.21.3 yazdı: kurulumu Node 24'le gelen npm 11 yapıyor, liste tanınıyor.
+   Betikli yeni paket ya da sürüm gelirse `test/unit/supply-chain.test.ts` yine durur.
 
 Depo sahibinin kararları (Claude'un önerisiyle):
 
 1. **`HASH_SECRET`'in çevrimdışı kopyası** (bugün yok). Kopyasız kalmanın bedeli bilinir ve sınırlıdır
    (OLAY-MUDAHALE bölüm 3); kopya tutulursa parola yöneticisinde tek bir yerde durmalı. Öneri: bugünkü gibi kopyasız.
-2. **Workers Builds'e test kapısı.** Derleme komutuna denetimler yazılırsa testten geçmeyen kod canlıya çıkmaz. npm 10
-   yüzünden `npm run check` çalışmaz; araçlar doğrudan çağrılır: `node scripts/build.mjs && ./node_modules/.bin/biome
+2. **Workers Builds'e test kapısı.** Derleme komutuna denetimler yazılırsa testten geçmeyen kod canlıya çıkmaz. Araçlar
+   doğrudan çağrılır (zincir npm'in sürümüne bağlı kalmaz): `node scripts/build.mjs && ./node_modules/.bin/biome
    check . && ./node_modules/.bin/tsc --noEmit && ./node_modules/.bin/tsc --noEmit -p src/client &&
    ./node_modules/.bin/vitest run`. Her yayın 2–3 dakika uzar; ilk kez denenirken izlenmeli. Öneri: eklenmesi.
 3. **GitHub:** `main` için silme ve zorla gönderme kapalı kuralı (Settings → Rules → Rulesets; teslim yine doğrudan
@@ -139,11 +141,12 @@ Depo sahibinin kararları (Claude'un önerisiyle):
    doğrulamanın hocaya devri, kurtarma kodlarının kasada durması (kurulum kaydında "Kapanışta yapılacaklar").
 10. **KVKK metninin hukukçuya okutulması.**
 
-### Onaylanan kararlar (14 Aralık, uygulanmadı)
+### Onaylanan kararlar (14 Aralık; üçü 17 Aralık'ta uygulandı)
 
 Depo sahibinin cevapları: test kapısı "Evet, ekle"; günlükler "Açık kalsın, KVKK'ya ekle"; Cloudflare'de CAA kaydı ve
 DMARC izleme. Şartı: "Maliyet çıkmasın yeterli. Ve başka yerleri bozmasın." Hız sınırı kuralı (7. madde) seçilmedi,
-eklenmez. Claude'un sınırı dolduğu için dördü de uygulanmadı. Her birinden sonra kurulum kaydı güncellenir.
+eklenmez. 14 Aralık'ta Claude'un sınırı dolduğu için uygulanamadı; 17 Aralık'ta CAA, test kapısı ve KVKK cümlesi
+uygulandı, kurulum kaydında "Site ayarları". DMARC izleme depo sahibini bekliyor (aşağıda 2. madde).
 
 1. **CAA kaydı** (8. madde; kod yok, ücretsiz). Yalnız sertifika verilmesini etkiler; posta ve MX kayıtlarına dokunmaz.
    14 Aralık'ta `kadirbasar.com`'da CAA kaydı yok (dns.google). Cloudflare belgesi: Universal SSL açık bir alana
@@ -152,12 +155,17 @@ eklenmez. Claude'un sınırı dolduğu için dördü de uygulanmadı. Her birind
    `0 issue "sectigo.com"`, `0 issue "pki.goog; cansignhttpexchanges=yes"` ve aynılarının `issuewild` kayıtları.
    Sonra Cloudflare'in eklediği kayıtlar dns.google ile görülür; SSL/TLS → Edge Certificates'ta sertifika "Active"
    kalmalı. Geri alma: eklenen kayıtlar silinir.
+   **Yapıldı (17 Aralık 09.52):** sekiz kayıt API ile eklendi; Cloudflare kendi yetkililerinin (DigiCert, Comodo)
+   kayıtlarını ekledi, dns.google'da 12 CAA kaydı. Sertifika (Google Trust Services) değişmedi; MX ve posta kayıtları
+   aynı. Eklenen kayıtların kimlikleri Claude'un çalışma klasöründe; geri almak için silinir.
 2. **DMARC izleme** (5. maddenin ilk adımı; ücretsiz). Bugün `_dmarc.kadirbasar.com`: `v=DMARC1; p=none`, rapor adresi
    yok. Cloudflare'in DMARC Management'ı bütün planlarda ücretsiz (beta, yalnız ana alan adı); belgede yalnız panelden
    açılıyor: Cloudflare → kadirbasar.com → Email → DMARC Management → Enable DMARC Management. Cloudflare var olan
    kayda kendi rapor adresini (`rua`) ekler, MX kayıtlarına dokunmaz. Aynı menüdeki **Email Routing açılmaz** (posta
    Google Workspace'te). Depo sahibi açar; sonra kaydın `p=none` kaldığı ve `rua` eklendiği dns.google ile denetlenir.
    2–4 hafta raporlar izlenince `quarantine` kararı verilir.
+   **Bekliyor:** API'de DMARC Management'ın yolu yok (17 Aralık'ta denendi); depo sahibi panelden açar, sonra Claude
+   kaydı denetler.
 3. **Workers Builds'e test kapısı** (2. madde). Maliyet: ücretsiz planda ayda 3.000 derleme dakikası, derleme başına 20
    dakika sınırı; aşım ücreti yalnız ücretli planlarda (Workers Paid'e geçilmez). Bugünkü derlemeler 1–2 dakika sürüyor.
    Adımlar: (a) Temiz bir kopyada Workers Builds taklit edilir: Node 24.24.0 (nodejs.org), npm 10.9.2 ile
@@ -167,12 +175,18 @@ eklenmez. Claude'un sınırı dolduğu için dördü de uygulanmadı. Her birind
    kaydında), `build_command` zincire çevrilir. (c) Bir derleme başlatılıp günlüğü izlenir; ortamdan gelen bir sorun
    çıkarsa `build_command` eski hâline (boş) döner. (d) Kurulum kaydı, YAYINA-ALMA bölüm 8 ve CLAUDE.md'deki "Build
    command boş" cümlesi güncellenir.
+   **Yapıldı (17 Aralık 09.59):** npm 10.9.2 ile taklit kurulum `devEngines` yüzünden durdu; Workers Builds kurulumu
+   aslında Node 24'le gelen npm 11.21.3 ile yapıyor (zincirdeki `npm -v`). Taklit bu sürümle geçti (zincir 59 saniye).
+   Cloudflare'de bir yeşil (yayın yapıldı) ve bir kırmızı (yayın yapılmadı) deneme; kurulum kaydında "Test kapısı".
 4. **Workers Logs KVKK'ya** (6. madde, a). Cloudflare belgesine göre günlükler en çok 7 gün tutulur. Cümle
    `src/content/kvkk.ts`'teki varsayılan metne (Cloudflare paragrafı ya da saklama süreleri) yazılır: siteye yapılan
    isteklerin teknik kayıtları (IP adresi, tarayıcı bilgisi, yaklaşık konum, istenen sayfa) güvenlik ve hata takibi
    için Cloudflare'de en çok 7 gün tutulur; dayanak meşru menfaat. Canlı metin veritabanında durduğu için cümle canlıya
    panelden kaydedilmiş gibi eklenir (kurulum kaydında "Yayından sonraki değişiklikler"deki yol). Kod değiştiği için
    bütün denetimler (Playwright dahil) çalışır. Hukukçuya okutulacak metne de girer.
+   **Yapıldı (17 Aralık):** cümleler 2. (veri), 3. (amaç ve hukuki sebep), 4. (toplama yolu), 5. (aktarım) ve 6.
+   (süre) bölümlere yazıldı; "özetler açık hâliyle saklanmaz" cümlesi "sitenin veritabanında" diye daraltıldı (IP
+   adresi günlüklerde açık durur). Süre ölçüldü: 7 günden eski kayıt yok. Canlı metne ekleniş kurulum kaydında.
 
 ## Test kampanyası (13 Aralık, ikinci hesap): değerlendirme ve Faz 5–8
 
@@ -247,6 +261,20 @@ Göç gerekirse sıradaki boş numara alınır (bugün `0015`; `0014` ders notla
 5. **Canlı sohbet (24).** Yerel yük testi: 1000 izleyicide kayıpsız, 2500'de gecikme 5–12 sn. YAYINA-ALMA'daki "düzenli
    olarak 1000'den çok izleyicide Workers Paid" önerisiyle uyumlu; yeni iş yok.
 
+**Ölçüm (17 Aralık; Cloudflare'in istatistikleri ve günlükleri yalnız okundu, kişisel veri yazılmadı):**
+
+- **İstekler:** 10–16 Aralık'ta günde 2.000–5.100 Worker isteği; bunun yaklaşık 1.540'ı zamanlanmış görevler. Sınır
+  günde 100 bin. 7 günde hata yok: 22.840 başarılı, 66 bağlantıyı ziyaretçi kopardı, kaynak sınırı aşımı hiç yok.
+- **İşlemci:** bütün çağrılarda ortanca yaklaşık 2 ms, p99 50–60 ms. Son 24 saatin sayfa isteklerinde (500 istek)
+  ortanca 2 ms, p90 26, p99 64, en çok 119 ms. Bir dakikadan uzun aradan sonra gelen isteklerin ortancası 28 ms (soğuk
+  başlangıç: Worker yeniden yükleniyor), ardışık isteklerde 2 ms. p99 ücretsiz planın 10 ms sınırının üstünde ama hiçbir
+  istek bu yüzden durmadı. Zamanlanmış görevler: dakikalık ortanca 0,97 ms, 15 dakikalık 4,3 ms, günlük 18,5 ms.
+- **D1 ve Durable Objects:** günde 14–95 bin satır okuma (sınır 5 milyon), en çok 462 satır yazma (sınır 100 bin);
+  sohbet odalarına günde en çok 83 istek.
+- **Sonuç:** 1., 2. ve 5. madde için iş yok. 3. madde: bugün iş yok; isteğe bağlı kod işi soğuk başlangıcı kısaltmak
+  (önce sürenin nereden geldiği ölçülür; derleme günlüğünde açılış süresi 59–105 ms, "Worker Startup Time"). 4. madde
+  isteğe bağlı (kapaklar WebP ve `srcset`). İkisi de depo sahibinin kararında.
+
 ### Faz 8: Küçük arayüz ve erişilebilirlik (düşük)
 
 1. Kitabın satın alma bağlantılarındaki hataların hepsi birden gösterilir (5).
@@ -285,6 +313,10 @@ canlıda TEST kayıtları açıp sildi (İşlem kaydında görünür); listeler 
   (sekme sayıları, boş takip kutusu, küçük videolar, iki video başlığı, "1:30'dan itibaren", boş depo satırı) canlıda
   (`b7d8deb`, derleme `dba2fc45`, 09.44, göç yok). Düzeltilmeyenler gerekçesiyle kurulum kaydında ("Faz 8"). Sırada
   Faz 7 (öneriler ve depo sahibinin kararı), sonra onaylanan dört site ayarı.
+- 17 Aralık (öğleden önce): Faz 7 ölçüldü (yukarıda); iki isteğe bağlı öneri depo sahibinin kararında. Onaylanan site
+  ayarlarından CAA (09.52), test kapısı (09.59) ve KVKK cümlesi yapıldı (kurulum kaydında "Site ayarları"). DMARC
+  izlemeyi depo sahibi panelden açar; açınca Claude kaydı dns.google ile denetler. Açık kararlar: Faz 6'nın 2. maddesi
+  (çerezsiz gönderimde cihaz sınırı), sohbet sınırının panelden ayarlanması, Faz 7'nin iki önerisi.
 - İnceleyen hesabın raporu bir ara rapordu: ikinci dalga (nesne düzeyinde yetki envanteri, kapsam eleştirmeni, ikinci
   doğrulayıcı) sürüyordu. Son rapor gelince yeni bulgular aynı yolla değerlendirilir: kaynakta doğrula, fazla, tek tek
   teslim et.

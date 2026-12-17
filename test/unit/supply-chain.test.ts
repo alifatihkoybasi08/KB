@@ -1,8 +1,8 @@
 // Tedarik zinciri: kurulumda betik (install script) çalıştıran paketler. npm 11, package.json'daki allowScripts
-// listesinde olmayan paketin betiğini çalıştırmaz. Canlıya giden derleme (Workers Builds) ise npm 10 ile kurar ve bu
-// listeye bakmaz (KURULUM-KAYDI, "Workers Builds"): kilit dosyasındaki her betik orada çalışır. Bu test, betikli bir
-// paket kilit dosyasına girince ya da onaylı paketin sürümü değişince durur: paket gözden geçirilip allowScripts'e
-// yazılmadan teslim yapılmaz.
+// listesinde olmayan paketin betiğini çalıştırmaz. Canlıya giden derleme (Workers Builds) de Node 24'le gelen npm 11
+// ile kurar (günlükte "npm@10.9.2" yazsa da; KURULUM-KAYDI, "Workers Builds"). Bu test, betikli bir paket kilit
+// dosyasına girince ya da onaylı paketin sürümü değişince durur: paket gözden geçirilip allowScripts'e yazılmadan
+// teslim yapılmaz.
 import { describe, expect, it } from "vitest";
 import packageSource from "../../package.json?raw";
 import lockSource from "../../package-lock.json?raw";

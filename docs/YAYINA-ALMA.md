@@ -310,20 +310,33 @@ Workers Builds API'siyle başlatılır.
 | -------------------------------------- | -------------------------------------- |
 | Git deposu                             | `alifatihkoybasi08/KB`                 |
 | **Production branch**                  | `main`                                 |
-| **Build command**                      | boş                                    |
+| **Build command**                      | denetim zinciri (aşağıda)              |
 | **Deploy command**                     | `npx wrangler deploy --env production` |
 | **Root directory**                     | boş (deponun kökü)                     |
 | **Builds for non-production branches** | kapalı                                 |
 | **Build variables**                    | `NODE_VERSION` = `24`                  |
 | **API token**                          | Cloudflare'in oluşturduğu              |
 
-- **Build command boş kalır.** Bağımlılıkları Cloudflare `package-lock.json` dosyasından kendisi kurar; stil ve
-  betikleri derleyen `node scripts/build.mjs` komutunu `wrangler deploy` kendisi çalıştırır.
+- **Build command test kapısıdır** (17 Aralık 2026'dan beri). Bağımlılıkları Cloudflare `package-lock.json`
+  dosyasından kendisi kurar (`npm clean-install`), sonra şu zinciri çalıştırır:
+
+  ```bash
+  node -v && npm -v && node scripts/build.mjs && ./node_modules/.bin/biome check . && ./node_modules/.bin/tsc --noEmit && ./node_modules/.bin/tsc --noEmit -p src/client && ./node_modules/.bin/tsc --noEmit -p test/e2e && ./node_modules/.bin/vitest run
+  ```
+
+  Biri durursa Deploy command çalışmaz, canlıdaki sürüm yerinde kalır. Araçlar `npm run` yerine doğrudan çağrılır:
+  zincir npm'in sürümüne bağlı kalmaz; baştaki `node -v && npm -v` kayda gerçek sürümleri yazar. Stil ve betikleri
+  derleyen `node scripts/build.mjs` komutunu `wrangler deploy` ayrıca kendisi de çalıştırır. Kapıyla bir yayın
+  yaklaşık 3 dakika sürer (kapısız 1 dakika). Ücretsiz planda ayda 3.000 derleme dakikası var (Aralık'ın ilk 17
+  gününde 60 derleme, 34 dakika); aşım ücreti yalnız ücretli planlarda. Kapı ortamdan gelen bir sebeple (testin
+  kendisi değil) yayını durdurursa Build command geçici olarak boşaltılır ve sebep giderilince zincir geri yazılır
+  (panelde **Settings → Build**, ya da API ile; tetikleyici kurulum kaydında).
 - **Node.js 24 gerekir** (npm 11 onunla gelir). Depodaki `.nvmrc` ve `NODE_VERSION` değişkeni bunu seçer. Derleme
-  kaydının başında Node 24 görünmeli. Kurulum `EBADDEVENGINES` hatasıyla durursa npm 11'den eski bir sürüm
-  kullanılmıştır.
-- **Denetimler Cloudflare'de çalışmaz:** `main` dalına gönderilen kod olduğu gibi yayına çıkar. Derleme, biçim, tip
-  denetimleri ve testler göndermeden önce çalıştırılır (`npm run check`, `npm run test:e2e`).
+  kaydının başında Node 24 görünmeli. Kayıt "npm@10.9.2" algıladığını yazar ama kurulumu ve derlemeyi Node 24'le gelen
+  npm yapar: 17 Aralık'ta zincirdeki `npm -v` 11.21.3 yazdı. Kurulum `EBADDEVENGINES` hatasıyla durursa npm 11'den eski
+  bir sürüm kullanılmıştır.
+- **Tarayıcı testleri Cloudflare'de çalışmaz:** kapıda derleme, biçim, tip denetimleri ve Vitest var; Playwright
+  (tarayıcı gerekir) yok. Hepsi yine göndermeden önce yerelde çalıştırılır (`npm run check`, `npm run test:e2e`).
 - **Veritabanı göçleri yayına dahil değildir** (Cloudflare'in oluşturduğu token'ın veritabanı yetkisine
   güvenilmez). Yeni bir göç, onu kullanan kod `main` dalına gönderilmeden önce ayrıca uygulanır:
 

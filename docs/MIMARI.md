@@ -931,7 +931,10 @@ stillerde sabit renk yoktur.
   tutulur; yazılan cevabın metni hiç saklanmaz (yukarıda). Onay bekleyen ve yayınlanmayan yorumlar 90 gün sonra
   silinir; yazan kişi yorumunu takip bağlantısından kendisi silebilir (yukarıda: "Yorumlar"). Soru ve yorum
   sınırlarının gönderim kaydı (cihaz ve bağlantı özeti) 2 gün sonra silinir; soru ve yorum satırlarında özet tutulmaz,
-  göç `0011`'den önce yazılmış satırlardaki özetler 30 gün sonra boşaltılır.
+  göç `0011`'den önce yazılmış satırlardaki özetler 30 gün sonra boşaltılır. Bunlar sitenin veritabanı içindir:
+  Cloudflare'in istek günlükleri (Workers Logs, `wrangler.jsonc` → `observability`) her isteğin adresini, ziyaretçinin
+  IP adresini, tarayıcı bilgisini ve yaklaşık konumunu açık hâliyle en çok 7 gün tutar (çerezler ve Access belirteci
+  gizlenir). KVKK metni bunu anlatır; `test/unit/kvkk.test.ts` günlükler açıkken metnin bunu söylediğini denetler.
 
 ## Zamanlanmış görevler
 

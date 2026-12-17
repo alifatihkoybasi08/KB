@@ -314,7 +314,7 @@ export const DEFAULT_SETTINGS: Settings = {
   },
   kvkk: {
     bodyMd: DEFAULT_KVKK_MD,
-    updatedOn: "13 Aralık 2026",
+    updatedOn: "17 Aralık 2026",
   },
   questions: {
     open: true,

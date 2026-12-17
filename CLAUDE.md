@@ -104,12 +104,14 @@ Bu durumda ya `npm install -g npm@11` ile npm'i güncelleyin ya da araçları do
   yorum sınırları gönderim kaydından sayılır (`src/lib/submission-log.ts`); kayıt gönderimle aynı `batch` içinde
   yazılır. İki adımlı doğrulamanın deneme hakkı kod denetlenmeden önce ayrılır (`reserveAttempt`). Kullanıcının yolundan
   kurulan yönlendirme adresi `canonicalPath` ile kurulur (`//ornek.com` başka siteye götürmemeli).
-- **Kişisel veri.** Veri en az tutulur: IP ve cihaz bilgisi yalnız özet olarak ve 30 gün saklanır. Canlı
-  sohbetteki kişisel veriler (takma ad, mesaj, onay kuyruğu, cihaz özeti, engel, soru cevapları) 24 saat dolmadan
-  silinir; IP özeti hiç yazılmaz. Yeni bir kişisel veri toplanırsa KVKK metni ve kılavuz da güncellenir.
+- **Kişisel veri.** Veri en az tutulur: sitenin veritabanında IP ve cihaz bilgisi yalnız özet olarak ve 30 gün
+  saklanır. Canlı sohbetteki kişisel veriler (takma ad, mesaj, onay kuyruğu, cihaz özeti, engel, soru cevapları) 24 saat
+  dolmadan silinir; IP özeti hiç yazılmaz. Cloudflare'in istek günlükleri (Workers Logs) IP adresini açık hâliyle en çok
+  7 gün tutar; KVKK metninde yazılıdır (`test/unit/kvkk.test.ts`). Yeni bir kişisel veri toplanırsa KVKK metni ve
+  kılavuz da güncellenir.
 - **Tedarik zinciri.** Kurulumda betik çalıştıran paketler `package.json` → `allowScripts`'te onaylıdır. Workers Builds
-  npm 10 ile kurar ve bu listeye bakmaz. Betikli yeni bir paket ya da sürüm gelirse `test/unit/supply-chain.test.ts`
-  durur: paket gözden geçirilmeden listeye yazılmaz.
+  da Node 24'le gelen npm 11 ile kurar (günlükte "npm@10.9.2" yazsa da). Betikli yeni bir paket ya da sürüm gelirse
+  `test/unit/supply-chain.test.ts` durur: paket gözden geçirilmeden listeye yazılmaz.
 - **Testler.** Her değişikliğe test eklenir: saf işlevler `test/unit`, istekler `test/integration`, tarayıcıdaki
   davranış ve ölçümler (hizalama gibi) `test/e2e` altında.
 
@@ -199,14 +201,16 @@ Bu durumda ya `npm install -g npm@11` ile npm'i güncelleyin ya da araçları do
   fotoğraflarının alanı ve günlük sınırı; canlıda, göç `0013`), Faz 4 işletim (olay müdahale listeleri, tedarik
   zinciri testi, Workers Logs ve derleme ortamının denetimi; `main`'de). Depo sahibinin on kararı DEVIR'de
   Faz 4'ün altında. 14 Aralık'ta test kapısı, günlüklerin KVKK metnine eklenmesi, CAA kaydı ve DMARC izleme
-  onaylandı (şartı: ücretsiz olmalı, başka yeri bozmamalı); uygulanmadı, adımlar DEVIR'de "Onaylanan kararlar"da.
+  onaylandı (şartı: ücretsiz olmalı, başka yeri bozmamalı). CAA kaydı, test kapısı ve KVKK cümlesi 17 Aralık'ta
+  uygulandı (kurulum kaydında "Site ayarları"); DMARC izlemeyi depo sahibi panelden açar (DEVIR, "Onaylanan kararlar").
   Kalan kararlar gelmedikçe uygulanmaz. İnceleyenin son raporu gelince yeni bulgular aynı yolla ele alınır.
   İkinci hesabın 13 Aralık'taki test kampanyası (748 vaka) değerlendirildi: Faz 5–8, DEVIR'de. Depo sahibinin 16
   Aralık'taki sırası: Faz 5, Faz 6, Faz 8, Faz 7, en sonda onaylanan site ayarları. Faz 5 16 Aralık'ta canlıya alındı
   (göç yok; kurulum kaydında "Faz 5"). Faz 6'nın 1. ve 3. maddeleri ile 4. maddenin ilk yarısı aynı gün canlıya alındı
   (göç yok; oy sayaçları da; kurulum kaydında "Faz 6"). Çerezsiz gönderimde cihaz sınırı ve sohbet sınırının panelden
-  ayarlanması depo sahibinin kararında. Faz 8 17 Aralık'ta canlıya alındı (göç yok; kurulum kaydında "Faz 8"). Sırada
-  Faz 7 (öneriler; karar depo sahibinin), sonra onaylanan site ayarları.
+  ayarlanması depo sahibinin kararında. Faz 8 17 Aralık'ta canlıya alındı (göç yok; kurulum kaydında "Faz 8"). Faz 7
+  17 Aralık'ta ölçüldü (DEVIR'de); isteğe bağlı iki öneri (soğuk başlangıcın kısaltılması, kapakların WebP ve
+  `srcset` ile hafifletilmesi) depo sahibinin kararında.
 - **Kendini Dene.** 4. aşama 10 Aralık'ta, deneme sınavı türü 12 Aralık'ta canlıya alındı (kurulum kaydında "Yayından
   sonraki değişiklikler"). Canlıdaki örnek soruları depo sahibi kendi soruları gelince silecek; onaysız silinmez.
   Deneme sınavı süreli olabilir; doğru cevaplar ve puan sınav bitince görünür. Kurallar [docs/MIMARI.md](docs/MIMARI.md)
@@ -247,7 +251,8 @@ Bu durumda ya `npm install -g npm@11` ile npm'i güncelleyin ya da araçları do
   açıp her sayfaya `cloudflareinsights` betiği ekler; açılırsa her ziyaret iki kez sayılır. Kapatma yolu ve
   ayrıntılar YAYINA-ALMA bölüm 9'da. Kurulum token'ı Web Analytics kaydını okuyabilir, değiştiremez.
 - **Yayın Workers Builds ile.** `kadirbasar-production` Worker'ı GitHub'daki `main` dalına bağlıdır (9 Aralık): Build
-  command boş, deploy komutu `npx wrangler deploy --env production`, Node 24 (`.nvmrc`, `NODE_VERSION`). Derleme bu
+  command test kapısıdır (derleme, Biome, üç tip denetimi ve Vitest; biri durursa yayın yapılmaz; YAYINA-ALMA bölüm 8),
+  deploy komutu `npx wrangler deploy --env production`, Node 24 (`.nvmrc`, `NODE_VERSION`). Derleme bu
   oturumdan Workers Builds API'siyle başlatılıp izlenebilir (tetikleyici kurulum kaydında). Cloudflare API'si zaman
   zaman `971` (HTTP 429) ile "bekleyin" der, özellikle panel açıkken: `Retry-After` kadar beklenip yeniden denenir. Bu
   bulut oturumundan `wrangler deploy` çalışmaz: Cloudflare token'ı ağ gizli değeri (network secret) olarak durduğu için
@@ -259,8 +264,9 @@ Bu durumda ya `npm install -g npm@11` ile npm'i güncelleyin ya da araçları do
   başvuru adresi `info@` yerine hocanın Workspace adresi (panelden kaydedilmiş gibi; İşlem kaydında "kurulum"). Bu
   yüzden `src/content/kvkk.ts` içindeki varsayılan metinde yapılan değişiklikler canlıya kendiliğinden geçmez; canlıda
   panelden yapılır (**Sayfa metinleri → KVKK aydınlatma metni**). Canlı sohbetin paragrafları (2. aşama) 9 Aralık'ta,
-  canlı sorunun (3. aşama) ve Kendini Dene'nin (4. aşama) paragrafları 10 Aralık'ta canlı metne aynı yolla eklendi
-  (kurulum kaydında "Yayından sonraki değişiklikler"). Canlı sohbete katılım, yayında sorulan soruların cevapları ve
+  canlı sorunun (3. aşama) ve Kendini Dene'nin (4. aşama) paragrafları 10 Aralık'ta, yorumlarınki 13 Aralık'ta,
+  Cloudflare'in istek günlüklerinin cümleleri 17 Aralık'ta canlı metne aynı yolla eklendi (kurulum kaydında "Yayından
+  sonraki değişiklikler"). Canlı sohbete katılım, yayında sorulan soruların cevapları ve
   Kendini Dene cevapları için hukuki dayanak olarak meşru menfaat yazıldı; katılım formunda, soru kartında ve Kendini
   Dene'de onay kutusu yok. Hukukçu açık rıza gerektiğini söylerse ilgili forma onay kutusu eklenir.
 - **Canlı sohbet ve ücretsiz plan.** Ücretsiz planın günlük Durable Object sınırları yaklaşık 14.000 sohbet

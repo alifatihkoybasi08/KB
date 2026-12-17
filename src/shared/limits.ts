@@ -95,4 +95,4 @@ export const LIMITS = {
 } as const;
 
 /** KVKK aydınlatma metni sürümü: metin değiştiğinde artırılır ve her kayıtta saklanır. */
-export const CONSENT_VERSION = "2026-12-13";
+export const CONSENT_VERSION = "2026-12-17";

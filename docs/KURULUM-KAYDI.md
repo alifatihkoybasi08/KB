@@ -29,7 +29,7 @@ Kurulum token'ı bu ortamda `api.cloudflare.com` için ağ gizli değeri olarak 
 | Worker            | `kadirbasar-production`                                                            |
 | Adres             | `https://kadirbasar.com` (özel alan adı). workers.dev ve önizleme adresleri kapalı |
 | Git deposu ve dal | `alifatihkoybasi08/KB`, `main`                                                     |
-| Build command     | boş                                                                                |
+| Build command     | test kapısı (aşağıda "Test kapısı")                                                |
 | Deploy command    | `npx wrangler deploy --env production`                                             |
 | Root directory    | `/`                                                                                |
 | Build variable    | `NODE_VERSION` = `24`                                                              |
@@ -43,18 +43,28 @@ Kurulum token'ı bu ortamda `api.cloudflare.com` için ağ gizli değeri olarak 
   başarılı. Access koruması ve Google girişi tarayıcıda denendi.
 - `main` dalına ilk gönderim (`823caac`, 9 Aralık) derlemeyi kendiliğinden başlattı ve bir dakikada yayına çıktı.
 - Alan adına geçiş derlemesi önce başarısız oldu, ikinci denemede yayına çıktı (aşağıda "Siteye geçiş").
-- **Derleme ortamı** (13 Aralık'taki derleme günlüğünden): Node 24.24.0, npm 10.9.2. Kurulum `npm clean-install`, sonra
-  `wrangler.jsonc`'deki derleme komutu (`node scripts/build.mjs`). npm 10, `package.json`'daki `allowScripts` listesine
-  bakmaz: kilit dosyasındaki bütün kurulum betikleri çalışır. Bugün betikli paketler yalnız esbuild ve workerd (ikisi de
+- **Derleme ortamı:** Node 24.24.0. Derleme günlüğü "npm@10.9.2" algıladığını yazar; 13 Aralık'ta buradan npm 10
+  sanıldı. 17 Aralık'ta test kapısındaki `npm -v` 11.21.3 yazdı: kurulumu (`npm clean-install`) ve derlemeyi Node 24'le
+  gelen npm 11 yapar (npm 10.9.2 `devEngines` yüzünden kurulumu durdururdu). npm 11.21.3, `package.json`'daki
+  `allowScripts` listesini tanır (yereldeki sürümle aynı). Bugün betikli paketler yalnız esbuild ve workerd (ikisi de
   listede; fsevents yalnız macOS'ta kurulur). Betikli yeni bir paket ya da sürüm gelirse
-  `test/unit/supply-chain.test.ts` durur. npm 10'da `npm run …` komutları `devEngines` yüzünden çalışmaz; derlemede
-  araçlar doğrudan çağrılır.
+  `test/unit/supply-chain.test.ts` durur. Yayın komutu (`wrangler deploy`) `wrangler.jsonc`'deki derleme komutunu
+  (`node scripts/build.mjs`) kendisi de çalıştırır.
+- **Test kapısı (17 Aralık 2026 09.59):** Build command, YAYINA-ALMA bölüm 8'deki denetim zinciridir: derleme, Biome,
+  üç tip denetimi ve Vitest (Playwright yok). Biri durursa yayın komutu çalışmaz. Önceki ayar (boş) ve tetikleyicinin
+  yedeği Claude'un çalışma klasöründe; geri almak için Build command boşaltılır. Önce temiz bir kopyada Workers Builds
+  taklit edildi (Node 24.24.0 ve onunla gelen npm 11.21.3, `CI=true`): kurulum 10 saniye, zincir 59 saniye, başarılı.
+  Cloudflare'de iki deneme yapıldı: `main`'deki `0dfc673` derlendi, zincir 1 dakika 55 saniyede geçti (Vitest 52
+  dosya, 619 test), yayın yapıldı (derleme `5e407899`, sürüm `bca6838e`, aynı kod); sonra Build command bilerek
+  başarısız bir komuta çevrilip aynı commit derlendi: derleme durdu, yayın yapılmadı, son yayın değişmedi (derleme
+  `32b0a10b`). Zincir 10.05'te geri yazıldı ve API'den okunarak denetlendi. Bir yayın artık yaklaşık 3 dakika sürer.
+  Ücretsiz planda ayda 3.000 derleme dakikası var; Aralık'ın ilk 17 gününde 60 derleme, toplam 34 dakika.
 - **Günlükler (Workers Logs):** açık. `wrangler.jsonc`'deki üst düzey `observability` ayarı canlıya da geçer; 13 Aralık'ta
   API'den denetlendi: bütün istekler kaydediliyor (örnekleme 1), Logpush yok. İstek günlüğünde adres, yanıt ve istek
   başlıkları durur: ziyaretçinin IP adresi, tarayıcı bilgisi ve yaklaşık konumu açık yazılır; çerezler, Access belirteci ve
   yöneticinin e-postası gizlenir (`REDACTED`). 13 Aralık'ta 9 Aralık'tan (ilk yayın) beri bütün kayıtlar duruyordu.
-  Günlükleri yalnız Cloudflare hesabına girebilenler okur. KVKK metninde ayrıca anılmaz (depo sahibinin kararı bekleniyor,
-  [DEVIR.md](DEVIR.md) Faz 4).
+  Günlükleri yalnız Cloudflare hesabına girebilenler okur. 17 Aralık'tan beri KVKK metninde yazılı (aşağıda "Site
+  ayarları"). Saklama süresi 17 Aralık'ta günlerin kayıt sayısıyla ölçüldü: 7 günden eski kayıt yok.
 
 ## Gizli değerler
 
@@ -85,18 +95,19 @@ Saatler Türkiye saatidir.
 
 Cloudflare'deki kayıtlar (ilk ikisi **Proxied**, diğerleri **DNS only**):
 
-| Ad                    | Tür          | Değer                                                                                       | Ne için                                                                          |
-| --------------------- | ------------ | ------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| `kadirbasar.com`      | AAAA         | `100::`                                                                                     | Site. Worker'ın özel alan adı kaydı; Cloudflare kendisi ekledi ve kilitli tutar. |
-| `www`                 | AAAA         | `100::`                                                                                     | Yalnız yönlendirme için: `www` adresleri kök adrese 301 ile yönlenir (aşağıda).  |
-| `_domainconnect`      | CNAME        | `_domainconnect.domains.squarespace.com`                                                    | Squarespace'in Domain Connect kaydı.                                             |
-| `kadirbasar.com`      | MX           | `1 smtp.google.com`                                                                         | Google Workspace postası. Dokunulmaz.                                            |
-| `kadirbasar.com`      | TXT          | `v=spf1 include:_spf.google.com ~all`                                                       | SPF (Workspace). Dokunulmaz.                                                     |
-| `google._domainkey`   | TXT          | Workspace'in DKIM anahtarı (`v=DKIM1; k=rsa; p=…`)                                          | DKIM (Workspace). Dokunulmaz.                                                    |
-| `_dmarc`              | TXT          | `v=DMARC1; p=none`                                                                          | DMARC, yalnız izleme (aşağıda E-posta).                                          |
-| `bildirim`            | MX (3 kayıt) | `14 route1.mx.cloudflare.net`, `14 route2.mx.cloudflare.net`, `21 route3.mx.cloudflare.net` | Email Routing, yalnız bildirim alt alan adı. Cloudflare kilitli tutar.           |
-| `bildirim`            | TXT          | `v=spf1 include:_spf.mx.cloudflare.net ~all`                                                | Bildirim alt alan adının SPF'i.                                                  |
-| `cf2024-1._domainkey` | TXT          | Cloudflare'in DKIM anahtarı (`v=DKIM1; h=sha256; k=rsa; p=…`)                               | Email Routing'in imza anahtarı. Cloudflare kilitli tutar.                        |
+| Ad                    | Tür           | Değer                                                                                       | Ne için                                                                          |
+| --------------------- | ------------- | ------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `kadirbasar.com`      | AAAA          | `100::`                                                                                     | Site. Worker'ın özel alan adı kaydı; Cloudflare kendisi ekledi ve kilitli tutar. |
+| `www`                 | AAAA          | `100::`                                                                                     | Yalnız yönlendirme için: `www` adresleri kök adrese 301 ile yönlenir (aşağıda).  |
+| `_domainconnect`      | CNAME         | `_domainconnect.domains.squarespace.com`                                                    | Squarespace'in Domain Connect kaydı.                                             |
+| `kadirbasar.com`      | MX            | `1 smtp.google.com`                                                                         | Google Workspace postası. Dokunulmaz.                                            |
+| `kadirbasar.com`      | TXT           | `v=spf1 include:_spf.google.com ~all`                                                       | SPF (Workspace). Dokunulmaz.                                                     |
+| `google._domainkey`   | TXT           | Workspace'in DKIM anahtarı (`v=DKIM1; k=rsa; p=…`)                                          | DKIM (Workspace). Dokunulmaz.                                                    |
+| `_dmarc`              | TXT           | `v=DMARC1; p=none`                                                                          | DMARC, yalnız izleme (aşağıda E-posta).                                          |
+| `kadirbasar.com`      | CAA (8 kayıt) | `issue` ve `issuewild`: Let's Encrypt, SSL.com, Sectigo, Google Trust Services              | Sertifikayı yalnız bu yetkililer verir (aşağıda "Site ayarları").                |
+| `bildirim`            | MX (3 kayıt)  | `14 route1.mx.cloudflare.net`, `14 route2.mx.cloudflare.net`, `21 route3.mx.cloudflare.net` | Email Routing, yalnız bildirim alt alan adı. Cloudflare kilitli tutar.           |
+| `bildirim`            | TXT           | `v=spf1 include:_spf.mx.cloudflare.net ~all`                                                | Bildirim alt alan adının SPF'i.                                                  |
+| `cf2024-1._domainkey` | TXT           | Cloudflare'in DKIM anahtarı (`v=DKIM1; h=sha256; k=rsa; p=…`)                               | Email Routing'in imza anahtarı. Cloudflare kilitli tutar.                        |
 
 - Ad sunucusu değişikliğinde Squarespace'ten 9 kayıt aktarıldı: kökte dört A kaydı (`198.185.159.144`,
   `198.185.159.145`, `198.49.23.144`, `198.49.23.145`) ve `www` CNAME'i (`ext-sq.squarespace.com`), ikisi de
@@ -602,6 +613,24 @@ panelden girilmiş gibidir: her biri için **İşlem kaydı**'nda bir "Kayıt ek
     aynı; denetlenen sayfalarda başlık sırası atlanmıyor. Canlıda YouTube başlangıçlı bir cevap olmadığı için
     "…'dan itibaren" yazısı yerelde denetlendi. Panel bu oturumdan açılamadığı için panel değişiklikleri canlıda
     denenmedi; yerelde testlerle ve masaüstü ile telefon boyutunda gerçek tarayıcıda denetlendi.
+- **Site ayarları (17 Aralık 2026):** depo sahibinin 14 Aralık'ta onayladığı dört ayar ([DEVIR.md](DEVIR.md),
+  "Onaylanan kararlar"); şartı: ücretsiz olmalı, başka yeri bozmamalı.
+  - **CAA (09.52):** `kadirbasar.com`'a API ile sekiz kayıt: `0 issue` ve `0 issuewild`, her biri `letsencrypt.org`,
+    `ssl.com`, `sectigo.com` ve `pki.goog; cansignhttpexchanges=yes` için (yukarıdaki DNS tablosunda). Cloudflare kendi
+    yetkililerinin (`digicert.com`, `comodoca.com`) kayıtlarını kendiliğinden ekledi: panelde görünmez, dns.google'da
+    12 CAA kaydı. DNS kayıtları öncesiyle karşılaştırıldı: MX (`1 smtp.google.com`), SPF, DKIM, DMARC ve `bildirim`
+    kayıtları aynı. Site açılıyor, `www` köke 301 ile gidiyor; sunulan sertifika aynı (Google Trust Services, 9 Mart
+    2027'ye kadar). Geri almak için bu sekiz kayıt silinir (panelde "Sertifika yetkilileri (Cloudflare Universal SSL),
+    17 Aralık 2026" notuyla görünürler; kimlikleri Claude'un çalışma klasöründe).
+  - **Test kapısı (09.59):** yukarıda "Yayın: Workers Builds".
+  - **DMARC izleme:** bekliyor. API'de DMARC Management'ın yolu yok; depo sahibi panelden açar (aşağıda "Sonraya
+    kalanlar").
+  - **KVKK:** varsayılan metne Cloudflare'in istek günlüklerinin cümleleri yazıldı: 2. bölümde veri ("Siteyi ziyaret
+    ettiğinizde": IP adresi, tarayıcı bilgisi, IP adresinden çıkarılan yaklaşık konum, istenen sayfa), 3. bölümde amaç
+    ve hukuki sebep (güvenlik, saldırıların ve hataların takibi; meşru menfaat), 4. bölümde toplama yolu, 5. bölümde
+    aktarım (Cloudflare), 6. bölümde süre (en çok 7 gün). 2. bölümdeki "bu bilgiler açık hâliyle saklanmaz" cümlesi
+    "sitenin veritabanında" diye daraltıldı: IP adresi günlüklerde açık durur. Metnin tarihi ve onay sürümü 17 Aralık
+    2026. Canlı metne ekleniş bu teslimin yayınından sonra (aşağıya yazılır).
 - **Önizleme güncellenmedi:** aşağıda Kapanışta yapılacaklar.
 
 ## Diğer kayıtlar (gizli değil)
@@ -695,3 +724,8 @@ Depo sahibinin kararıyla (9 Aralık 2026):
     sonra önce **Ders notları → Notlar**'dan örnek notlar, sonra **Ders notları → Kategoriler**'den boş kalan örnek
     kategoriler silinir (notu olan kategori silinemez). Örnek notun şeması, onu kullanan not silinince depodan da silinir.
     Bütün notlar silinirse menüdeki Ders Notları bağlantısı ve ana sayfadaki şerit kendiliğinden kalkar.
+  - DMARC izleme (14 Aralık'ta onaylandı, 17 Aralık'tan beri depo sahibini bekliyor): **Cloudflare → kadirbasar.com →
+    Email → DMARC Management → Enable DMARC Management**. Cloudflare `_dmarc` kaydına kendi rapor adresini (`rua`)
+    ekler; `p=none` kalır, MX kayıtlarına dokunmaz. Aynı menüdeki **Email Routing açılmaz** (posta Google
+    Workspace'te). Açılınca Claude kaydı dns.google ile denetler; 2–4 hafta raporlar izlenince `quarantine` kararı
+    verilir.
