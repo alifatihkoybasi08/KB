@@ -613,8 +613,8 @@ panelden girilmiş gibidir: her biri için **İşlem kaydı**'nda bir "Kayıt ek
     aynı; denetlenen sayfalarda başlık sırası atlanmıyor. Canlıda YouTube başlangıçlı bir cevap olmadığı için
     "…'dan itibaren" yazısı yerelde denetlendi. Panel bu oturumdan açılamadığı için panel değişiklikleri canlıda
     denenmedi; yerelde testlerle ve masaüstü ile telefon boyutunda gerçek tarayıcıda denetlendi.
-- **Site ayarları (17 Aralık 2026):** depo sahibinin 14 Aralık'ta onayladığı dört ayar ([DEVIR.md](DEVIR.md),
-  "Onaylanan kararlar"); şartı: ücretsiz olmalı, başka yeri bozmamalı.
+- **Site ayarları (17 Aralık 2026; KVKK kodu `930c6dd`, derleme `db919652`, 10.27):** depo sahibinin 14 Aralık'ta
+  onayladığı dört ayar ([DEVIR.md](DEVIR.md), "Onaylanan kararlar"); şartı: ücretsiz olmalı, başka yeri bozmamalı.
   - **CAA (09.52):** `kadirbasar.com`'a API ile sekiz kayıt: `0 issue` ve `0 issuewild`, her biri `letsencrypt.org`,
     `ssl.com`, `sectigo.com` ve `pki.goog; cansignhttpexchanges=yes` için (yukarıdaki DNS tablosunda). Cloudflare kendi
     yetkililerinin (`digicert.com`, `comodoca.com`) kayıtlarını kendiliğinden ekledi: panelde görünmez, dns.google'da
@@ -630,7 +630,17 @@ panelden girilmiş gibidir: her biri için **İşlem kaydı**'nda bir "Kayıt ek
     ve hukuki sebep (güvenlik, saldırıların ve hataların takibi; meşru menfaat), 4. bölümde toplama yolu, 5. bölümde
     aktarım (Cloudflare), 6. bölümde süre (en çok 7 gün). 2. bölümdeki "bu bilgiler açık hâliyle saklanmaz" cümlesi
     "sitenin veritabanında" diye daraltıldı: IP adresi günlüklerde açık durur. Metnin tarihi ve onay sürümü 17 Aralık
-    2026. Canlı metne ekleniş bu teslimin yayınından sonra (aşağıya yazılır).
+    2026. Bu teslim test kapısından geçen ilk gönderim: zincir geçti (Vitest 53 dosya, 622 test), yayın yapıldı (sürüm
+    `aee5ee86`); gönderimden yayına 6 dakika (2,5 dakikası Cloudflare'in sırası).
+  - **KVKK, canlı metin (10.28):** canlıdaki metin (13 Aralık'ta "kurulum" kaydetmişti) başvuru adresi dışında eski
+    varsayılanla aynıydı; varsayılandaki değişiklikler aynen uygulandı, sonuç yeni varsayılanla aynı (başvuru adresi
+    canlıdaki gibi). Son güncelleme tarihi 17 Aralık 2026. Panelden kaydedilmiş gibi yazıldı: sürüm koşullu ve
+    **İşlem kaydı**'nda "kurulum" adıyla (kayıt 204).
+  - **Denetim (10.30):** önbellek yenilenince canlı KVKK sayfası masaüstü (1440) ve telefon (412) boyutunda açıldı:
+    200, tarih 17 Aralık 2026, yeni cümlelerin hepsi görünüyor, başlık sırası atlanmıyor, yatay taşma yok. Ana sayfa,
+    Soru-Cevap ve Canlı yayın 200.
+  - **Göç ve canlı içerik:** göç yok; KVKK metni dışında canlı içerik ve ayarlar değişmedi. Gönderimden önce açık yayın
+    yoktu.
 - **Önizleme güncellenmedi:** aşağıda Kapanışta yapılacaklar.
 
 ## Diğer kayıtlar (gizli değil)

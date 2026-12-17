@@ -314,7 +314,8 @@ canlıda TEST kayıtları açıp sildi (İşlem kaydında görünür); listeler 
   (`b7d8deb`, derleme `dba2fc45`, 09.44, göç yok). Düzeltilmeyenler gerekçesiyle kurulum kaydında ("Faz 8"). Sırada
   Faz 7 (öneriler ve depo sahibinin kararı), sonra onaylanan dört site ayarı.
 - 17 Aralık (öğleden önce): Faz 7 ölçüldü (yukarıda); iki isteğe bağlı öneri depo sahibinin kararında. Onaylanan site
-  ayarlarından CAA (09.52), test kapısı (09.59) ve KVKK cümlesi yapıldı (kurulum kaydında "Site ayarları"). DMARC
+  ayarlarından CAA (09.52), test kapısı (09.59) ve KVKK cümlesi (`930c6dd`, derleme `db919652`, canlı metin 10.28)
+  yapıldı (kurulum kaydında "Site ayarları"). DMARC
   izlemeyi depo sahibi panelden açar; açınca Claude kaydı dns.google ile denetler. Açık kararlar: Faz 6'nın 2. maddesi
   (çerezsiz gönderimde cihaz sınırı), sohbet sınırının panelden ayarlanması, Faz 7'nin iki önerisi.
 - İnceleyen hesabın raporu bir ara rapordu: ikinci dalga (nesne düzeyinde yetki envanteri, kapsam eleştirmeni, ikinci
