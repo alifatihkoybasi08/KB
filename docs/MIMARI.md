@@ -79,6 +79,9 @@ Bu belge sitenin nasıl çalıştığını ve hangi kurallara göre yazıldığ�
 | `quiz_categories`, `quiz_questions`                     | Kendini Dene: kategoriler (ayarlarıyla) ve sorular; sayılar sorudadır         |
 | `quiz_answers`                                          | Kendini Dene cevapları: cihaz özeti başına ilk cevap (30 gün)                 |
 | `quiz_ip_counts`, `quiz_day_counts`                     | Kendini Dene'nin günlük sayaçları: ağ (IP özeti) ve site (ertesi gün silinir) |
+| `quiz_passages`                                         | Ortak metinler: birkaç sorunun bağlı olduğu metin (ve görseli)                |
+| `guidance_groups`, `guidance_topics`                    | Rehberlik: ana konular ve soruların gizli kategorileri, hocanın kısa notu     |
+| `guidance_items`                                        | Rehberlik önerileri: not, video, alıştırma, kitap ya da bağlantı              |
 | `note_categories`, `notes`                              | Ders notları: kategoriler ve notlar (temizlenmiş HTML; resimler MEDIA'da)     |
 | `contact_messages`                                      | İletişim formu mesajları                                                      |
 | `email_outbox`                                          | Giden e-posta kuyruğu (alıcı ve içerik şifreli)                               |
@@ -623,6 +626,16 @@ sonunda; aşağıda). Üyelik yoktur; ziyaretçi cihaz çerezinin özetiyle tan�
   yalnız cevabın yanıtıyla gelir. Görselin genişliği ve yüksekliği sayfada yazılıdır: görsel yüklenirken sayfa
   kaymaz. Menüdeki bağlantı ve ana sayfanın şeridi, görünür bir kategoride yayında soru varsa çizilir; yoksa ikisi
   de çizilmez (boş bir sayfaya götürmezler). Ana sayfada "Soru sor" şeridi yoktur; Soru sor menüde ve üst çubuktadır.
+- **Ortak metin** (`quiz_passages`, göç `0015`): "4–6. soruları aşağıdaki metne göre cevaplayın" gibi, birkaç sorunun
+  bağlı olduğu metin ve görsel. Metin her sorunun üstünde açılır kapanır bir kutudadır: sorular tek tek gelirken
+  (betikle) hep açık, sonuçta kapalıdır; betik kapalıyken grubun ilk sorusunda açık gelir. Aynı metnin soruları her
+  yerde art arda gelir ve kendi sıralarını korur (`passageGroups`): sayfada, sınavın değerlendirilmesinde ve betiksiz
+  sonuçta sıra aynıdır; deneme sınavında karışırken grup tek parça gibi taşınır. Metin ve soruları aynı kategoridedir:
+  metnin kategorisi panelde değişince soruları da aynı `batch` içinde taşınır.
+- **Altı çizili yazı** (`++metin++`, `src/shared/markup.ts`): sitenin bütün Markdown alanlarında ve şıklarda geçer;
+  sayfada `<u>` olur. Panelde soru metni, açıklama, ortak metin ve şıkların üstünde biçim düğmeleri vardır (kalın,
+  italik, altı çizili; Ctrl+B, I, U; `src/client/form-tools.ts`, kuralları `mark-rules.ts`). Betik kapalıyken işaretler
+  elle yazılır.
 - **Tarayıcı** (`src/client/quiz.ts`, yalnız bu sayfalarda yüklenir): soruları tek tek gösterir ("Soru 3 / 12",
   adres `#soru-3`), cevabı sayfa yenilenmeden gönderir ve sonucu kartta açar. Cevaplar yalnız bu tarayıcıda
   saklanır (`localStorage`, sunucuya gitmez): dönen ziyaretçi kaldığı sorudan devam eder, son sorudan sonra sonuç
@@ -694,7 +707,12 @@ sonunda; aşağıda). Üyelik yoktur; ziyaretçi cihaz çerezinin özetiyle tan�
 - **Panel** (`src/admin/resources.ts`): **Kendini Dene → Kategoriler** ve **Sorular** (kategoriye göre süzülen
   liste; soru başına toplam cevap ve doğru oranı). Soru `validateQuizQuestion` ile denetlenir (şıklı soruda en az A
   ve B, şıklar arada boş şık bırakmadan, doğru şık doldurulan şıklardan biri; yazarak cevaplanan soruda şık yok, en
-  az bir kabul edilen cevap ya da açıklama var).
+  az bir kabul edilen cevap ya da açıklama var). **Deneme sınavındaki soru, açıklaması ve gizli kategorisi
+  girilmeden yayınlanmaz**; taslak olarak kaydedilir (`src/admin/quiz-checks.ts`). Aynı kural alıştırma deneme sınavına
+  çevrilirken, metin bir denemeye taşınırken ve denemenin analizi açılırken yayındaki sorulara bakar. Gizli kategori
+  yalnız analiz çıkacaksa aranır (aşağıda: "Rehberlik"). **Kaydet ve yeni soru ekle** kategoriyi, ortak metni, türü ve
+  durumu taşıyarak yeni form açar; boş bırakılan sıra numarası sona eklenir. Liste kategoriye ve gizli kategoriye göre
+  süzülür. Denemenin ve ortak metnin sayfasında soruları, eksikleri ve doğru oranlarıyla listelenir.
   Görsel panelde tarayıcıda küçültülür (uzun kenar en çok 1600 piksel, JPEG; `src/client/images.ts`); sunucu üst
   veriyi siler, genişliği ve yüksekliği kaydeder. Düzenleme ekranında sorunun istatistiği ve **İstatistiği sıfırla**
   vardır (`src/views/admin/quiz.tsx`): sayılar ve cevap kayıtları işlem kaydıyla birlikte tek `batch` içinde
@@ -702,6 +720,63 @@ sonunda; aşağıda). Üyelik yoktur; ziyaretçi cihaz çerezinin özetiyle tan�
   taşıyan ana sayfalar, Kendini Dene sayfası ve bütün kategori sayfaları önbellekten silinir.
 - **Saklama (KVKK):** cevap kayıtları (cihaz özeti) 30 gün sonra, günlük sayaçlar (ağınki IP özetiyle) ertesi gün
   silinir (`src/services/maintenance.ts`); sorunun toplu sayıları kalır.
+
+### Rehberlik
+
+Deneme sınavındaki yanlış ve boş cevaplardan öğrencinin eksik konularını bulan ve "şu ders notunu oku, şu videoyu izle"
+diyen modül (göç `0015`). Her deneme sorusunun panelde seçilen bir **gizli kategorisi** vardır (ör. "Ana düşünce");
+gizli kategoriler **ana konuların** altındadır (ör. "Paragraf"). Hoca öneri listesini gizli kategoriye ya da ana konuya
+ekler. Kurala dayalıdır, yapay zekâ kullanılmaz: aynı cevaplar her zaman aynı analizi verir, ek maliyeti yoktur.
+
+```text
+ Sınavın sonu:
+ Tarayıcı ──POST /kendini-dene/<deneme>/sinav──▶ Worker: değerlendirir ──▶ D1 (konular, öneriler; yalnız okunur)
+          ◀── sonuç · analiz (HTML) · konu başına [doğru, yanlış, boş] ──▶ localStorage (kb-rehberlik)
+ Bütün denemelerin toplamı:
+ Tarayıcı ──POST /kendini-dene/rehberlik (toplanmış sayılar, çerezsiz)──▶ Worker ──▶ analiz (HTML), hiçbir şey yazılmaz
+```
+
+- **Gizlilik.** Gizli kategori sınav sayfasında yoktur (`src/data/quiz.ts` okumaz) ve sonuçtan önce hiçbir yanıtta
+  geçmez; adı yalnız analizde görünür. Sonucun açılacağı zaman ilerideyse analiz de o zaman gelir. Sonucu ziyaretçiye
+  hiç gösterilmeyen sınavda (**Hiçbirini gösterme**) analiz çıkmaz.
+- **Sayım** (`tallyQuestions`, `submitExam`): konu başına doğru, yanlış ve boş. Gizli kategorisi olmayan ve
+  değerlendirilemeyen soru (kabul edilen cevabı girilmemiş açık uçlu soru) sayılmaz. Alıştırmalar analize girmez.
+- **Sıralama** (`rankGuidance`, `src/shared/guidance.ts`): eksik = yanlış + (ayara göre) boş. Dengeli sırada puan
+  eksik² / soru sayısıdır: 4 sorudan 3'ünü kaçırdığı konu, 50 sorudan 5'ini kaçırdığından önce gelir. Eşitlikte eksiği
+  çok olan, sonra eksiklerin daha çok toplandığı ana konu, sonra panelin sırası öndedir. İlk üç konu (sayısı ayardan)
+  önerileriyle öne çıkar; eksiği olan ötekiler altta tek satırdır ve dokununca açılır; eksiği olmayanlar "İyi olduğun
+  konular"da yazar. "En çok zorlandığın ana konu" yalnız birden çok ana konu varsa, bu konuda en az iki eksik varsa ve
+  ikinciyle başa baş değilse yazılır.
+- **Öneriler** (`guidanceReport`, `src/services/guidance.ts`): sitedeki içerik (ders notu, video, alıştırma ya da deneme,
+  kitap) kimliğiyle tutulur: başlık ve adres o içerikten okunur, yayından kalkan içerik öğrenciye önerilmez (panelde
+  işaretlenir), silinen içeriğin önerileri de silinir (`ON DELETE CASCADE`). Bağlantı türünde adres ve başlık elle
+  yazılır (`https://` ya da site içi yol). Çözülen deneme kendisine önerilmez. Konunun kendi önerisi yoksa ana
+  konununkiler çıkar (ayar); ana konunun not ve önerileri raporda bir kez yazar, sonraki konularında "yukarıda" denir.
+- **Görünüm** (`src/views/public/guidance.tsx`): analiz her zaman sunucuda çizilir. Betik kapalıyken sonuç sayfasının
+  içindedir; betik açıkken JSON yanıtındaki HTML olarak sayfaya yerleşir ve soru numaraları öğrencinin gördüğü sıraya
+  çevrilir (`src/client/guidance.ts`). Çubuktaki parçalar sorulardır; aynı sayılar yanında yazıyla durur.
+- **Toplam analiz** (`/kendini-dene/rehberlik`): öğrencinin her denemesinin konu sayıları kendi tarayıcısında birikir
+  (en çok 100 deneme; aynı deneme yeniden çözülürse son sonuç sayılır). Sayfa herkese aynıdır ve önbelleğe alınır; betik
+  toplanmış sayıları aynı adrese gönderir, sunucu analizi çizip döner ve hiçbir şey saklamaz. İstek çerezsizdir
+  (`credentials: "omit"`), gövdesi en çok 32 KB'tır, sayılar `parseGuidanceTotalRequest` ile denetlenir. "Tamamladım"
+  işaretleri de yalnız tarayıcıda durur (`kb-rehberlik-biten`). Başkasının sonuç bağlantısıyla açılan sınav toplama
+  katılmaz. Öğrenci bilgileri sayfadaki düğmeyle siler. Sayfa arama motorlarına kapalıdır; `rehberlik` kısa adı
+  kategorilere verilmez. Kendini Dene sayfasındaki kutu, sonunda analiz çıkan en az bir deneme varsa görünür.
+- **Hazır liste.** Göç, Türkçe sınavlarının konularını hazır getirir (11 ana konu, 71 gizli kategori). Sitedeki **Konular**
+  (videoların ve soruların herkese açık süzgeci, `topics`) bilerek ayrıdır: gizli kategoriler oradaki süzgeçlerde
+  görünmez.
+- **Panel: Rehberlik** (`src/routes/admin/guidance.tsx`, `src/views/admin/guidance.tsx`). **Genel bakış:** eksikler
+  (gizli kategorisi ya da açıklaması girilmemiş yayındaki deneme sorusu, önerisi olmayan konu, yayından kalkmış öneri)
+  ve öğrencilerin konu başına doğru oranı; oranlar soruların zaten tutulan toplu sayılarındandır, yeni kişisel veri
+  yoktur. **Gizli kategoriler:** ana konulara göre liste, süzgeç, toplu silme ve kapatma. Soruda kullanılan kategori
+  silinemez (koşul silme sorgusunun içindedir); kapatılan kategori yeni soruda çıkmaz, eski sorularda ve analizde kalır.
+  **Ana konular** ve **Kurallar ve yazılar** (`settings` → `guidance`): kaç konunun öne çıkacağı, sıralama, boşların
+  sayılması, ana konu önerileri, bütün yazılar. Öneriler konunun kendi sayfasında eklenir, sıralanır ve silinir (konu
+  başına en çok 30); notun, videonun, kitabın ve denemenin kendi sayfasından da bir konuya eklenebilir. Her değişiklik
+  İşlem kaydına yazılır (`guidance.*`).
+- **Maliyet.** Analiz yazmaz; tek veritabanı turunda üç sorgudur ve yalnız sınavda geçen konuların satırlarını okur
+  (konu başına 5 öneriyle 10 konu yaklaşık 210 satır, 20 konu 420 satır; Miniflare'in `rows_read` değeriyle ölçüldü).
+  Analiz kurulamazsa öğrenci sonucunu yine görür (`guidance_failed` loglanır).
 
 ## Ders notları
 
@@ -828,8 +903,9 @@ yayınlanınca, yayından kalkınca, düzenlenince ya da silinince (yazanın sil
 sorunun sayfası silinir. Bütün soru sayfalarını etkileyen ayarlar (**Ayarlar → Yorumlar**, **Sayfa metinleri →
 Soru-Cevap**) soru sayfalarına en geç bu süre dolunca yansır; süzülmüş ve sayfalanmış listeler (ör.
 `/sorular?konu=paragraf`) en geç bu süre dolunca yenilenir. Kendini Dene'de cevap sayfaları silmez: sayılar sayfada
-değil, cevabın yanıtındadır. Formlar,
-takip sayfası ve panel hiç önbelleğe alınmaz. Sayfa yeniden üretilirken veritabanı hata verirse son başarılı
+değil, cevabın yanıtındadır. Rehberlik analizi de yanıttadır ve önbelleğe alınmaz: öneriler ve gizli kategoriler
+değişince silinecek sayfa yoktur, sonraki analizde yeni hâli çıkar. Formlar, takip sayfası ve panel hiç önbelleğe
+alınmaz. Sayfa yeniden üretilirken veritabanı hata verirse son başarılı
 kopya (en çok 7 gün eski) sunulur: D1'deki geçici bir aksaklıkta site açık kalır. Statik dosyaların adlarında
 içerik özeti vardır ve bir yıl önbellekte kalırlar. Önbellek anahtarında derlemenin kimliği de vardır
 (`ASSETS.build`, dosya adlarından üretilir): yeni bir yayında eski derlemenin kopyaları, yani artık olmayan stil
@@ -928,7 +1004,8 @@ stillerde sabit renk yoktur.
   (`src/services/maintenance.ts`). Öğrenci sorusunu takip bağlantısından kendisi de kalıcı olarak silebilir.
   Canlı sohbetin takma adları, mesajları, cihaz özetleri ve engelleri ile canlı soruya verilen cevaplar en çok 24
   saat tutulur (yukarıda). Kendini Dene cevapları cihaz özetiyle 30 gün, ağların günlük sayaçları ertesi güne kadar
-  tutulur; yazılan cevabın metni hiç saklanmaz (yukarıda). Onay bekleyen ve yayınlanmayan yorumlar 90 gün sonra
+  tutulur; yazılan cevabın metni hiç saklanmaz (yukarıda). Rehberlik analizinin konu sayıları yalnız öğrencinin
+  tarayıcısında durur; toplam analiz istenince çerezsiz gönderilir, sunucuda saklanmaz (yukarıda). Onay bekleyen ve yayınlanmayan yorumlar 90 gün sonra
   silinir; yazan kişi yorumunu takip bağlantısından kendisi silebilir (yukarıda: "Yorumlar"). Soru ve yorum
   sınırlarının gönderim kaydı (cihaz ve bağlantı özeti) 2 gün sonra silinir; soru ve yorum satırlarında özet tutulmaz,
   göç `0011`'den önce yazılmış satırlardaki özetler 30 gün sonra boşaltılır. Bunlar sitenin veritabanı içindir:
@@ -953,8 +1030,9 @@ kalır. YouTube eşitlemesi 50 videoluk her sayfa için iki sorgu yapar ve bir t
 - `test/unit`: saf işlevler (yapılandırma, şifreleme, CSRF, TOTP, görsel temizleme, Markdown, içerik filtresi, tema
   renklerinin kontrastı, canlı yayının durumu ve geri sayımı, canlı sorunun yüzdeleri ve denetimi, soru setinin
   sorusunun canlı soruya dönüşmesi ve geri sayımın yazısı, Kendini Dene'de yazılan cevabın karşılaştırılması ve sorunun
-  denetimi, deneme sınavının puanı, neti, kalan süresi, sonucun zamanı ve sonuç bağlantısı, cevap videosunun parçalara yazılması ve bölünmesi, hedef
-  boyutu, `Range` başlığı, depo göstergesi, hareketli WebP ve APNG dosyasının çözümlenmesi, tur sayısının yazılması ve
+  denetimi, deneme sınavının puanı, neti, kalan süresi, sonucun zamanı ve sonuç bağlantısı, rehberlikte sayım, sıralama,
+  öneriler, çubuk, tarayıcıdaki kayıtlar ve panelin genel bakışı, altı çizili yazı ve biçim düğmelerinin kuralları, cevap
+  videosunun parçalara yazılması ve bölünmesi, hedef boyutu, `Range` başlığı, depo göstergesi, hareketli WebP ve APNG dosyasının çözümlenmesi, tur sayısının yazılması ve
   ilk karenin çıkarılması, ders notunun HTML temizleyicisi, Word'den yapıştırmanın RTF'teki resimleri, stil sayfası,
   renkleri ve liste imleri…).
 - `test/integration`: gerçek Workers çalışma ortamında (Miniflare) uçtan uca istekler: soru gönderme, cevaplama, çakışma
@@ -971,7 +1049,11 @@ kalır. YouTube eşitlemesi 50 videoluk her sayfa için iki sorgu yapar ve bir t
   ayarları, ilk cevabın sayılması, günlük sınırlar ve sayaçlar, yazma hatasında sonuç, betik kapalıyken sonuç sayfası,
   deneme sınavının cevaplarının birlikte değerlendirilmesi, neti ve sınırları, aynı anda gelen iki gönderim, sonucun
   zamanı: zamandan önce yalnız "kaydedildi" ve sayılması, sonuca bakmanın sayılmaması, zamandan sonra sonuç, betik
-  kapalıyken bekletme sayfası; panel, saklama süreleri); cevap dosyaları (videoda ve ses kaydında parçalı yükleme ve tamamlama, boyut ve biçim
+  kapalıyken bekletme sayfası; panel, saklama süreleri); rehberlik (sınavın yanıtındaki ve betiksiz sonuç sayfasındaki
+  analiz, gizli kategorinin sınav sayfasında olmaması, analizin kapalı olduğu durumlar, zamanı gelmemiş sonuç, yayından
+  kalkmış öneri, ana konunun önerileri, ortak metnin sorularının art arda gelmesi, toplam sayfası ve isteğinin sınırları;
+  panelde hazır liste, toplu silme ve kapatma, önerilerin eklenmesi, sıralanması ve silinmesi, yayın denetimleri, ortak
+  metnin taşınması, genel bakış, kuralların analize yansıması); cevap dosyaları (videoda ve ses kaydında parçalı yükleme ve tamamlama, boyut ve biçim
   denetimleri, başlıktaki belirteç ve köken, depo sınırı, imzalı adresler ve imzanın türe bağlı olması, `Range` ve
   304, bir soruya bir dosya kuralı ve iki türün aynı anda yüklenmesi, cevabın tek içeriği olan dosyanın korunması ve
   aynı anda iki sekme, soru silinince ve saklama süresi dolunca dosyanın silinmesi, yarıda kalan yüklemenin temizliği,
@@ -996,7 +1078,10 @@ kalır. YouTube eşitlemesi 50 videoluk her sayfa için iki sorgu yapar ve bir t
   tek tek çözme, sonuç özeti, kaldığı yerden devam, deneme sınavı: karışık sıra, soru numaraları, cevabı silme, onay
   penceresi, sonuç ve net, kaldığı yerden devam, süre dolması, kalan süre şeridinin soruyu örtmemesinin ölçülmesi,
   sonucun belirlenen zamanda açılması ve sonuç bağlantısının başka tarayıcıda açılması;
-  betik kapalıyken çözme, panelde görselli soru ve istatistik, masaüstü menüsünün tek satıra sığması), cevap videosu
+  betik kapalıyken çözme, panelde görselli soru ve istatistik, masaüstü menüsünün tek satıra sığması), rehberlik (15
+  soruluk denemeden analiz, soru numaraları, "Tamamladım", toplam sayfası ve silme, sunucuya ulaşılamayınca uyarı, betik
+  kapalıyken analiz; hocanın panelden ortak metinli deneme kurup öneri eklemesi ve öğrencinin bunu görmesi; gizli
+  kategorilerde toplu seçim), cevap videosu
   (ekle seçenekleri, gerçek bir 1080p videonun tarayıcıda 720p'ye çevrilip yüklenmesi, kapak, oynatma bilgisinin başta
   olması, sitede oynatma ve kartta "Videolu Cevaplandı"; çeviremeyen tarayıcıda küçültmeden yükleme, uzun ya da video
   olmayan dosya, silme; süren yüklemenin listedeki etiketinin hizası ve iptali), ses kaydı (AAC kaydın olduğu gibi

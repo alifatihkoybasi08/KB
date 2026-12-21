@@ -1,7 +1,8 @@
 // Yönetim panelinin tarayıcı betiği: dar ekranda menü, onay soruları, kısa ad üretimi, kaydedilmemiş
-// değişiklik uyarısı, görsel önizleme ve küçültme, yazdırma ve canlı sohbet ekranı (moderation.ts). Panel betik
-// olmadan da kullanılabilir.
+// değişiklik uyarısı, görsel önizleme ve küçültme, biçim düğmeleri ve toplu seçim (form-tools.ts), yazdırma ve canlı
+// sohbet ekranı (moderation.ts). Panel betik olmadan da kullanılabilir.
 import { slugify } from "../shared/text.ts";
+import { initBulkSelect, initLinkedOptions, initMarkTools } from "./form-tools.ts";
 import { shrinkImage } from "./images.ts";
 import { initModeration } from "./moderation.ts";
 
@@ -172,6 +173,9 @@ initUnsavedWarning();
 initImagePreview();
 initImageShrink();
 initCounters();
+initMarkTools();
+initLinkedOptions();
+initBulkSelect();
 initPrint();
 focusErrors();
 // Onay sorusu dinleyicisinden (initConfirm) sonra: vazgeçilen gönderim sohbet ekranında da gönderilmez.

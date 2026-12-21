@@ -1,6 +1,7 @@
 // Panelde Kendini Dene sorusunun düzenleme ekranındaki istatistik bölümü: toplam cevap, şık başına sayılar ve yüzdeler,
 // doğru cevap oranı, sitedeki yeri ve istatistiği sıfırlama. Sonuç çubukları canlı sorudaki gibi <progress> öğesidir
 // (satır içi stil gerekmez); yüzde ve sayı metin olarak yazılır.
+import { stripUnderline } from "../../shared/markup.ts";
 import {
   COUNT_COLUMNS,
   filledOptions,
@@ -57,7 +58,7 @@ export function QuizStatsSection(props: {
           {options.map((text, index) => (
             <li class={index === correct ? "q-result q-result--correct" : "q-result"}>
               <span class="q-result__letter">{QUIZ_LETTERS[index]}</span>
-              <span class="q-result__text">{text}</span>
+              <span class="q-result__text">{stripUnderline(text)}</span>
               <span class="q-result__count">
                 <strong>%{percents[index] ?? 0}</strong> <span>({quizNumber(counts[index] ?? 0)})</span>
               </span>

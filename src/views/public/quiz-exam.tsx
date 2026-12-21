@@ -9,6 +9,7 @@
 //
 // Kategoride sonucun açılacağı zaman ileride ise sınav bitince sonuç yerine "Cevapların kaydedildi" bölümü açılır:
 // sonucun zamanı ve ziyaretçinin sonuç bağlantısı (ExamPending; betik kapalıyken QuizExamPendingPage).
+import type { Child } from "hono/jsx";
 import type { AppConfig } from "../../config.ts";
 import type { QuizCategory, QuizQuestion } from "../../data/quiz.ts";
 import { ASSETS } from "../../generated/assets.ts";
@@ -37,7 +38,16 @@ import {
 } from "../../shared/quiz.ts";
 import { Icon } from "../icon.tsx";
 import { EmptyState, PageHead } from "./components.tsx";
-import { QuizAnswerField, QuizFigure, QuizPrompt, QuizResultView, type QuizTexts, quizCrumbs } from "./quiz.tsx";
+import {
+  QuizAnswerField,
+  QuizFigure,
+  QuizPassageBox,
+  QuizPrompt,
+  QuizResultView,
+  type QuizTexts,
+  quizCrumbs,
+  startsPassage,
+} from "./quiz.tsx";
 
 const CONFIRM_ID = "sinav-bitir";
 const LINK_ID = "sonuc-baglantisi";
@@ -69,6 +79,8 @@ function ExamCard(props: {
   question: QuizQuestion;
   index: number;
   total: number;
+  /** Ortak metin açık gelsin mi (betik kapalıyken: metnin ilk sorusunda). */
+  passageOpen: boolean;
 }) {
   const { texts, question } = props;
   const anchor = questionAnchor(question.id);
@@ -78,7 +90,10 @@ function ExamCard(props: {
       <h2 class="quiz-card__count" id={`${anchor}-baslik`}>
         {label}
       </h2>
-      <QuizFigure config={props.config} question={question} eager={props.index === 0} />
+      {question.passage ? (
+        <QuizPassageBox config={props.config} texts={texts} passage={question.passage} open={props.passageOpen} />
+      ) : null}
+      <QuizFigure config={props.config} image={question} eager={props.index === 0} />
       <QuizPrompt question={question} category={props.category} />
       <QuizAnswerField
         texts={texts}
@@ -158,13 +173,17 @@ export function QuizExamPage(props: {
   texts: QuizTexts;
   category: QuizCategory;
   questions: QuizQuestion[];
+  /** Sınavın sonunda rehberlik analizi çıkacağını söyleyen cümle; analiz yoksa boş. */
+  guidanceNote: string;
 }) {
   const { config, texts, category, questions } = props;
   const minutes = category.time_limit_minutes;
   // Sonuç sonraki bir zamanda açılacaksa girişte o zaman yazar; açıldıysa ya da zaman yoksa sonuç sınav bitince görünür.
   const resultsLater = category.results_at && !examResultsOpen(category.results_at, Date.now());
   const resultsAtText = category.results_at ? formatLongDateTime(category.results_at) : "";
-  const introText = [texts.examIntroText, resultsLater ? "" : texts.resultsOnFinishText].filter(Boolean).join(" ");
+  const introText = [texts.examIntroText, resultsLater ? "" : texts.resultsOnFinishText, props.guidanceNote]
+    .filter(Boolean)
+    .join(" ");
   return (
     <>
       <PageHead
@@ -183,6 +202,7 @@ export function QuizExamPage(props: {
             <div
               class="quiz-exam"
               data-quiz-exam={category.slug}
+              data-quiz-name={category.name}
               data-quiz-minutes={minutes ? String(minutes) : ""}
               data-quiz-icons={ASSETS.icons}
               data-quiz-texts={JSON.stringify(quizClientTexts(texts))}
@@ -233,6 +253,9 @@ export function QuizExamPage(props: {
                 </div>
               </section>
 
+              {/* Rehberlik analizi: sınavın sonucuyla birlikte gelir (src/views/public/guidance.tsx). */}
+              <div class="quiz-exam__guidance" data-exam-guidance hidden />
+
               <ExamPending texts={texts} resultsAtText={resultsAtText} link="" hidden script />
 
               {minutes ? (
@@ -255,6 +278,7 @@ export function QuizExamPage(props: {
                       id={questionAnchor(question.id)}
                       data-quiz-question={String(question.id)}
                       data-quiz-kind={question.kind}
+                      data-quiz-passage={question.passage ? String(question.passage.id) : undefined}
                     >
                       <ExamCard
                         config={config}
@@ -263,6 +287,7 @@ export function QuizExamPage(props: {
                         question={question}
                         index={index}
                         total={questions.length}
+                        passageOpen={startsPassage(questions, index)}
                       />
                     </li>
                   ))}
@@ -319,6 +344,8 @@ export function QuizExamResultPage(props: {
   result: QuizExamResult;
   /** Yazarak cevaplanan sorularda ziyaretçinin yazdıkları (soru kimliğine göre). */
   typed: ReadonlyMap<number, string>;
+  /** Rehberlik analizi (GuidanceReportView); yoksa null. */
+  analysis: Child;
 }) {
   const { config, texts, category } = props;
   const questions = new Map(props.questions.map((question) => [question.id, question]));
@@ -364,6 +391,7 @@ export function QuizExamResultPage(props: {
                 </a>
               </div>
             </section>
+            {props.analysis}
             <h2 class="quiz-exam__review">{texts.reviewTitle}</h2>
             <ol class="quiz__list">
               {items.map((item, index) => {
@@ -376,7 +404,10 @@ export function QuizExamResultPage(props: {
                       <h2 class="quiz-card__count" id={`${anchor}-baslik`}>
                         {questionLabel(texts, index, items.length)}
                       </h2>
-                      <QuizFigure config={config} question={question} eager={index === 0} />
+                      {question.passage ? (
+                        <QuizPassageBox config={config} texts={texts} passage={question.passage} open={false} />
+                      ) : null}
+                      <QuizFigure config={config} image={question} eager={index === 0} />
                       <QuizPrompt question={question} category={category} />
                       <QuizResultView
                         texts={texts}

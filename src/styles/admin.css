@@ -332,6 +332,7 @@ p {
 .stat {
   display: grid;
   gap: 4px;
+  align-content: start;
   padding: 18px 20px;
   border-radius: 18px;
   background: var(--paper);
@@ -1895,6 +1896,473 @@ p {
 .preview-link {
   font-size: 0.9rem;
   font-weight: 700;
+}
+
+/* ---------- Rehberlik (src/views/admin/guidance.tsx) ve Kendini Dene formları ---------- */
+
+/* Kaydın formunun altındaki bölümler (öneriler, sorular, gizli kategoriler). */
+.panel-section {
+  margin-top: 28px;
+}
+
+/* Uzun ayar formunun ara başlığı: bölümler ince bir çizgiyle ayrılır. */
+.form-section__part {
+  display: grid;
+  gap: 4px;
+}
+
+.form-grid + .form-section__part {
+  margin-top: 10px;
+  padding-top: 24px;
+  border-top: 1px solid var(--line);
+}
+
+/* Birden çok süzgeç: süzgeçler ve arama kutusu masaüstünde tek satıra sığar. */
+.admin-search--filters {
+  max-width: 1040px;
+}
+
+.admin-search > .button {
+  min-height: 44px;
+}
+
+/* Biçim düğmeleri (src/client/form-tools.ts) metin kutusunun hemen üstünde durur. */
+.mark-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin-bottom: -2px;
+}
+
+.mark-tools > .mark-tools__wide {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 10px 0 8px;
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+
+/* Gizli kategorilerin listesi: ana konu başına bir kart, altında satırlar. */
+.topic-groups {
+  display: grid;
+  gap: 16px;
+}
+
+.topic-group {
+  border-radius: 18px;
+  background: var(--paper);
+}
+
+.topic-group__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 16px 20px 12px;
+}
+
+.topic-group__name {
+  font-size: 1.05rem;
+}
+
+.topic-group__name a {
+  text-decoration: none;
+}
+
+.topic-group__name a:hover {
+  text-decoration: underline;
+}
+
+.topic-group__meta {
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
+.topic-group__add {
+  margin-left: auto;
+}
+
+.topic-group__empty {
+  margin: 0;
+  padding: 0 20px 16px;
+  color: var(--muted);
+}
+
+.topic-list {
+  margin: 0;
+  padding: 0 20px 8px;
+  list-style: none;
+}
+
+.topic-list--plain {
+  padding: 0;
+}
+
+.topic-row {
+  display: flex;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+
+.topic-list--plain .topic-row:first-child {
+  border-top: 0;
+}
+
+.topic-row__check {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--navy);
+}
+
+.topic-row__name {
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.topic-row__name:hover {
+  text-decoration: underline;
+}
+
+.topic-row__meta {
+  display: grid;
+  flex: none;
+  grid-template-columns: 68px 68px;
+  margin-left: auto;
+  font-size: 0.88rem;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.topic-row__remove {
+  margin-left: auto;
+  font-size: 0.9rem;
+}
+
+/* Toplu işlem düğmeleri listenin sonundadır; seçim yapılınca (betikle) ekranın altında kalır. */
+.bulk-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 20px;
+  padding: 12px 20px;
+  border-radius: 18px;
+  background: var(--paper);
+}
+
+.bulk-bar--active {
+  position: sticky;
+  bottom: 12px;
+  box-shadow:
+    0 0 0 2px var(--navy),
+    0 10px 24px rgba(0, 63, 114, 0.18);
+}
+
+.bulk-bar__count {
+  margin: 0;
+  font-size: 0.92rem;
+  font-weight: 700;
+}
+
+.bulk-bar .button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+@media (max-width: 700px) {
+  /* Ana konunun adı kutunun yanında; sayılar ve bağlantı adın altında, onunla aynı hizada. */
+  .topic-group__meta,
+  .topic-group__add {
+    margin-left: 32px;
+  }
+
+  .topic-group__meta {
+    flex-basis: calc(100% - 32px);
+  }
+
+  .topic-row {
+    flex-wrap: wrap;
+  }
+
+  /* Ad kutunun yanında, sayılar adın altında. */
+  .topic-row__name {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .topic-row__meta {
+    display: flex;
+    flex-basis: 100%;
+    gap: 14px;
+    margin-left: 32px;
+  }
+
+  .topic-row--plain .topic-row__meta {
+    margin-left: 0;
+  }
+
+  .topic-row__meta > :empty,
+  .topic-row__meta:not(:has(> :not(:empty))) {
+    display: none;
+  }
+
+  .bulk-bar {
+    padding: 12px 16px;
+  }
+}
+
+/* Öneriler: solda sıra düğmeleri, ortada içerik, sağda silme. */
+.advice-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.advice-item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 6px 14px;
+  padding: 12px 16px;
+  border-radius: 14px;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.advice-item__moves {
+  display: grid;
+  gap: 2px;
+}
+
+.advice-item__move {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: var(--navy-soft);
+  color: var(--navy);
+  font: inherit;
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.advice-item__move:hover {
+  background: var(--lime);
+}
+
+.advice-item__move:disabled {
+  background: transparent;
+  opacity: 0.3;
+  cursor: default;
+}
+
+.advice-item__body {
+  display: grid;
+  gap: 2px;
+}
+
+.advice-item__body p {
+  margin: 0;
+}
+
+.advice-item__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+
+.advice-item__kind {
+  color: var(--muted);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.advice-item__title {
+  overflow-wrap: anywhere;
+}
+
+.advice-item__title a {
+  font-weight: 700;
+}
+
+.advice-item__note {
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
+.advice-item__edit summary {
+  width: fit-content;
+  padding: 4px 0;
+  color: var(--navy);
+  font-size: 0.88rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.advice-item__delete {
+  padding-top: 2px;
+  font-size: 0.9rem;
+}
+
+.advice-form {
+  display: grid;
+  gap: 12px;
+  max-width: 640px;
+}
+
+.advice-form .button {
+  justify-self: start;
+}
+
+.advice-item__edit .advice-form {
+  padding: 8px 0 6px;
+}
+
+.advice-add {
+  display: grid;
+  gap: 14px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+
+/* Bir denemenin, ortak metnin ya da gizli kategorinin soruları. */
+.quiz-rows__summary {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  font-weight: 700;
+}
+
+.quiz-rows__spread {
+  color: var(--muted);
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.quiz-rows__list {
+  margin: 0;
+  padding: 0 0 0 2.2em;
+}
+
+.quiz-rows__list > li {
+  padding: 8px 0 8px 4px;
+  border-top: 1px solid var(--line);
+}
+
+.quiz-rows__list > li::marker {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.quiz-row__text {
+  font-weight: 700;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.quiz-row__text:hover {
+  text-decoration: underline;
+}
+
+.quiz-row__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
+.quiz-rows__passage {
+  margin: 0;
+  padding: 10px 14px 8px;
+  border-radius: 12px 12px 0 0;
+  background: var(--cream);
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.quiz-rows__list--passage {
+  margin-bottom: 12px;
+  padding-right: 14px;
+  border-radius: 0 0 12px 12px;
+  background: var(--cream);
+}
+
+/* Genel bakış. */
+.todo-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding-left: 1.2em;
+}
+
+.overview {
+  margin-top: 28px;
+}
+
+.overview__title {
+  margin-bottom: 14px;
+}
+
+.overview__tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  margin-bottom: 14px;
+}
+
+.overview__tools > * {
+  margin: 0;
+}
+
+.overview__tools > .admin-search {
+  flex: 0 1 380px;
+}
+
+.overview__parent {
+  display: block;
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.overview__rate {
+  min-width: 200px;
+}
+
+.overview__percent {
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+}
+
+.overview__number {
+  font-variant-numeric: tabular-nums;
+}
+
+.overview__note {
+  margin-top: 10px;
+}
+
+@media (max-width: 700px) {
+  .table .overview__rate {
+    flex-basis: 100%;
+  }
 }
 
 /* ---------- Ayarlar > Görünüm: tema seçimi ---------- */

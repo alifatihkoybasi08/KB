@@ -117,6 +117,18 @@ Bu durumda ya `npm install -g npm@11` ile npm'i güncelleyin ya da araçları do
 
 ## Açık işler
 
+- **Rehberlik modülü yapıldı.** Depo sahibinin ve hocanın isteği (21 Aralık): deneme sınavını bitiren öğrenciye hangi
+  konularda eksiği olduğunu ve o konular için hocanın seçtiği içeriği (ders notu, video, alıştırma, kitap, bağlantı)
+  gösteren analiz; ayrıca bütün denemelerin toplamı (`/kendini-dene/rehberlik`, yalnız öğrencinin tarayıcısında
+  birikir). Menüye bağlantı eklenmedi, bölüm Kendini Dene'nin içindedir. Her deneme sorusunun bir **gizli kategorisi**
+  ve açıklaması vardır; ikisi olmadan soru yayınlanmaz (taslak kaydedilir). Panelde **Rehberlik** (Genel bakış, Gizli
+  kategoriler, Ana konular, Kurallar ve yazılar); soru girişine **Ortak metinler**, "Kaydet ve yeni soru ekle" ve altı
+  çizili yazı (`++metin++`) eklendi. Yapay zekâ kullanılmaz. On iki karar ve konu listesinin kaynağı
+  [docs/DEVIR.md](docs/DEVIR.md) "Rehberlik modülü", kurallar [docs/MIMARI.md](docs/MIMARI.md) "Rehberlik" bölümünde.
+  22 Aralık'ta canlıya alındı (göç `0015` koddan önce; kurulum kaydında "Rehberlik modülü"). Hazır gelen 11 ana konu ve
+  71 gizli kategori ile Claude'un taslak önerileri hocanın düzeltmesini bekler; dil bilgisi, noktalama, ses bilgisi ve
+  anlatım bozukluğu konularında sitede önerilecek içerik henüz yok. Canlıda deneme sınavı türünde kategori olmadığı için
+  analiz, hoca bir deneme yayınlayınca görünür.
 - **Ders notları yapıldı.** Depo sahibinin isteği (10 Aralık): hocanın ders notları sitede spiral defter görünümünde,
   el yazısıyla okunur; indirme, kopyalama ve yazdırma kapalıdır (ekran görüntüsü engellenemez). Bölüm menüde ve ana
   sayfada (Kendini Dene şeridinin yarısında) yer alır; görünür bir kategoride yayında not yokken ikisi de çıkmaz.
@@ -265,10 +277,10 @@ Bu durumda ya `npm install -g npm@11` ile npm'i güncelleyin ya da araçları do
   yüzden `src/content/kvkk.ts` içindeki varsayılan metinde yapılan değişiklikler canlıya kendiliğinden geçmez; canlıda
   panelden yapılır (**Sayfa metinleri → KVKK aydınlatma metni**). Canlı sohbetin paragrafları (2. aşama) 9 Aralık'ta,
   canlı sorunun (3. aşama) ve Kendini Dene'nin (4. aşama) paragrafları 10 Aralık'ta, yorumlarınki 13 Aralık'ta,
-  Cloudflare'in istek günlüklerinin cümleleri 17 Aralık'ta canlı metne aynı yolla eklendi (kurulum kaydında "Yayından
-  sonraki değişiklikler"). Canlı sohbete katılım, yayında sorulan soruların cevapları ve
-  Kendini Dene cevapları için hukuki dayanak olarak meşru menfaat yazıldı; katılım formunda, soru kartında ve Kendini
-  Dene'de onay kutusu yok. Hukukçu açık rıza gerektiğini söylerse ilgili forma onay kutusu eklenir.
+  Cloudflare'in istek günlüklerinin cümleleri 17 Aralık'ta, rehberlik analizininkiler 22 Aralık'ta canlı metne aynı yolla
+  eklendi (kurulum kaydında "Yayından sonraki değişiklikler"). Canlı sohbete katılım, yayında sorulan soruların
+  cevapları ve Kendini Dene cevapları için hukuki dayanak olarak meşru menfaat yazıldı; katılım formunda, soru kartında
+  ve Kendini Dene'de onay kutusu yok. Hukukçu açık rıza gerektiğini söylerse ilgili forma onay kutusu eklenir.
 - **Canlı sohbet ve ücretsiz plan.** Ücretsiz planın günlük Durable Object sınırları yaklaşık 14.000 sohbet
   mesajına yeter. Yayınları düzenli olarak 1000'den çok kişi izlerse Workers Paid önerilir (YAYINA-ALMA, "Canlı
   sohbet ve ücretsiz plan"). Karar depo sahibinindir.

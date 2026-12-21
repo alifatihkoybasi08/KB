@@ -23,6 +23,8 @@
 //     yanıtta yalnız zaman döner: puan, doğru cevap, açıklama ve sayılar sunucudan çıkmaz. Zamandan sonra sonuç döner,
 //     cevaplar istatistiğe sayılmaz (doğru cevaplar artık biliniyor olabilir). Sonuca bakmak için yapılan gönderim
 //     (aynı tarayıcıda yeniden ya da sonuç bağlantısıyla) hiçbir zaman sayılmaz.
+//   * Sonuç açıldığında sınavın soruları rehberlik analizi için gizli kategorileriyle birlikte döner (guidance);
+//     analizi src/services/guidance.ts kurar. Gizli kategori bundan önce hiçbir yanıtta yoktur.
 import { questionOptions } from "../data/quiz.ts";
 import { auditStatement, PREVIOUS_CHANGED } from "../lib/audit.ts";
 import { nowIso } from "../lib/db.ts";
@@ -33,6 +35,7 @@ import {
   isAcceptedAnswer,
   isQuizLetter,
   parseAccepted,
+  passageGroups,
   QUIZ_LETTERS,
   QUIZ_LIMITS,
   type QuizExamItem,
@@ -43,6 +46,7 @@ import {
   type QuizReveal,
   type QuizStats,
 } from "../shared/quiz.ts";
+import type { GuidanceExamQuestion } from "./guidance.ts";
 
 export interface QuizAnswerInput {
   /** Kategorinin kısa adı: soru bu kategoride değilse cevap kabul edilmez. */
@@ -286,7 +290,8 @@ export interface QuizExamInput {
 }
 
 export type QuizExamOutcome =
-  | { kind: "ok"; result: QuizExamResult }
+  /** guidance: soruların gizli kategorileri ve cevapların durumu (sonuçtaki sırayla); bu sınavda analiz yoksa null. */
+  | { kind: "ok"; result: QuizExamResult; guidance: GuidanceExamQuestion[] | null }
   /** Sonuç henüz açılmadı (kategoride sonucun zamanı ileride): cevaplar kaydedildi, yalnız zaman döner. */
   | { kind: "pending"; resultsAt: string }
   | { kind: "missing" }
@@ -295,6 +300,9 @@ export type QuizExamOutcome =
 interface ExamRow extends StateRow {
   wrong_penalty: number;
   results_at: string | null;
+  show_guidance: number;
+  passage_id: number | null;
+  guidance_topic_id: number | null;
 }
 
 /** Sayılacak cevaplar (JSON dizisi, ?1): [{"q": soru, "c": şık ya da null, "ok": 1, 0 ya da null}]. */
@@ -331,7 +339,7 @@ export async function submitExam(db: D1Database, input: QuizExamInput): Promise<
       `SELECT q.id, q.kind, q.option_a, q.option_b, q.option_c, q.option_d, q.option_e, q.correct, q.accepted,
               q.case_sensitive, q.explanation_md, q.answer_count, q.correct_count,
               q.count_a, q.count_b, q.count_c, q.count_d, q.count_e, c.reveal, c.show_stats, c.wrong_penalty,
-              c.results_at,
+              c.results_at, c.show_guidance, q.passage_id, q.guidance_topic_id,
               EXISTS (SELECT 1 FROM quiz_answers WHERE question_id = q.id AND device_hash = ?2) AS answered,
               COALESCE((SELECT answers FROM quiz_ip_counts WHERE ip_hash = ?3 AND day = ?4 AND question_id = 0), 0) AS ip_day,
               COALESCE((SELECT answers FROM quiz_ip_counts WHERE ip_hash = ?3 AND day = ?4 AND question_id = q.id), 0) AS ip_question,
@@ -342,7 +350,8 @@ export async function submitExam(db: D1Database, input: QuizExamInput): Promise<
     )
     .bind(input.slug, input.deviceHash, input.ipHash, day)
     .all<ExamRow>();
-  const states = rows.results;
+  // Sayfadaki sırayla (getQuizCategory): ortak metnin soruları art arda.
+  const states = passageGroups(rows.results, (row) => row.passage_id).flat();
   const first = states[0];
   if (!first) return { kind: "missing" };
 
@@ -470,7 +479,21 @@ export async function submitExam(db: D1Database, input: QuizExamInput): Promise<
       ),
     };
   });
-  return { kind: "ok", result: { penalty: first.wrong_penalty === 1, items } };
+  // Rehberlik: doğru, yanlış ya da boş. Otomatik değerlendirilemeyen soru (kabul edilen cevabı girilmemiş açık uçlu
+  // soru) analize girmez; sonucu hiç gösterilmeyen sınavda (reveal = none) analiz de yoktur.
+  const guidance =
+    first.show_guidance === 1 && first.reveal !== "none"
+      ? evaluated.map(({ state, accepted, answer }): GuidanceExamQuestion => {
+          const gradable = state.kind === "choice" ? state.correct !== null : accepted.length > 0;
+          const answered = answer?.correct === true ? "correct" : answer?.correct === false ? "wrong" : null;
+          return {
+            id: state.id,
+            topicId: state.guidance_topic_id,
+            state: answer ? answered : gradable ? "blank" : null,
+          };
+        })
+      : null;
+  return { kind: "ok", result: { penalty: first.wrong_penalty === 1, items }, guidance };
 }
 
 /**

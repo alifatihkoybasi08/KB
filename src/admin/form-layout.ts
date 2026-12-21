@@ -8,6 +8,7 @@ const SIMPLE_KINDS: ReadonlySet<string> = new Set([
   "email",
   "int",
   "select",
+  "choice",
   "slug",
   "url",
   "link",

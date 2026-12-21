@@ -3,6 +3,7 @@
 // ayar yüzünden açılmaz hale gelmez). Ayarların yapısı (hangi alanların olduğu) koddadır.
 import { z } from "zod";
 import { DEFAULT_KVKK_MD } from "../content/kvkk.ts";
+import { GUIDANCE_GROUP_ITEMS, GUIDANCE_ORDERS } from "../shared/guidance.ts";
 import { DEFAULT_THEME_ID, THEME_IDS } from "../shared/themes.ts";
 import { MAX_CYCLE_MS } from "./animation.ts";
 
@@ -214,6 +215,65 @@ export const SETTINGS_SCHEMAS = {
     resultLinkLabel: text(40).min(1),
     resultLinkNote: text(300),
     showResultLabel: text(30).min(1),
+    /** Birkaç sorunun bağlı olduğu ortak metnin başlığı. */
+    passageLabel: text(40).min(1),
+  }),
+  /** Rehberlik: deneme sınavından sonraki analiz ve bütün denemelerin toplamı (Rehberlik → Kurallar ve yazılar). */
+  guidance: z.object({
+    enabled: z.boolean(),
+    // Kurallar
+    focusCount: z.number().int().min(1).max(10),
+    focusMin: z.number().int().min(1).max(20),
+    order: z.enum(GUIDANCE_ORDERS),
+    countBlank: z.boolean(),
+    itemsPerTopic: z.number().int().min(1).max(20),
+    groupItems: z.enum(GUIDANCE_GROUP_ITEMS),
+    showQuestions: z.boolean(),
+    showStrong: z.boolean(),
+    showGroups: z.boolean(),
+    checklist: z.boolean(),
+    totalEnabled: z.boolean(),
+    // Analizin yazıları
+    /** Sınavın girişinde, sonunda analiz çıkacağını söyleyen cümle. */
+    examNoteText: text(200),
+    title: text(60).min(1),
+    introText: text(300),
+    weakestLabel: text(80).min(1),
+    restTitle: text(60).min(1),
+    strongTitle: text(60).min(1),
+    groupsTitle: text(60).min(1),
+    perfectText: text(200).min(1),
+    noItemsText: text(300),
+    sameItemsText: text(160).min(1),
+    inQuestionsLabel: text(20).min(1),
+    correctLabel: text(20).min(1),
+    wrongLabel: text(20).min(1),
+    blankLabel: text(20).min(1),
+    questionsLabel: text(30).min(1),
+    doneLabel: text(30).min(1),
+    // Önerilerin türleri
+    noteKindLabel: text(30).min(1),
+    videoKindLabel: text(30).min(1),
+    quizKindLabel: text(30).min(1),
+    examKindLabel: text(30).min(1),
+    bookKindLabel: text(30).min(1),
+    linkKindLabel: text(30).min(1),
+    // Toplam analiz
+    totalLinkLabel: text(60).min(1),
+    bandText: text(200),
+    totalTitle: text(60).min(1),
+    totalIntroMd: text(2000),
+    focusTitle: text(60).min(1),
+    examsTitle: text(60).min(1),
+    emptyText: text(300).min(1),
+    emptyButton: text(40).min(1),
+    privacyText: text(300).min(1),
+    clearLabel: text(40).min(1),
+    clearConfirmText: text(200).min(1),
+    cancelLabel: text(30).min(1),
+    loadingText: text(100).min(1),
+    errorText: text(200).min(1),
+    retryLabel: text(30).min(1),
   }),
   /** Soru-Cevap kartlarındaki ve soru sayfasındaki yazılar. */
   qa: z.object({
@@ -314,7 +374,7 @@ export const DEFAULT_SETTINGS: Settings = {
   },
   kvkk: {
     bodyMd: DEFAULT_KVKK_MD,
-    updatedOn: "17 Aralık 2026",
+    updatedOn: "22 Aralık 2026",
   },
   questions: {
     open: true,
@@ -469,6 +529,60 @@ export const DEFAULT_SETTINGS: Settings = {
     resultLinkNote:
       "Sonucuna başka bir cihazdan bakmak için bu bağlantıyı bir yere kaydet. Bağlantıda cevapların var: paylaşırsan başkaları da görür.",
     showResultLabel: "Sonucu göster",
+    passageLabel: "Metin",
+  },
+  guidance: {
+    enabled: true,
+    focusCount: 3,
+    focusMin: 1,
+    order: "balanced",
+    countBlank: true,
+    itemsPerTopic: 5,
+    groupItems: "empty",
+    showQuestions: true,
+    showStrong: true,
+    showGroups: true,
+    checklist: true,
+    totalEnabled: true,
+    examNoteText: "Sınavın sonunda hangi konulara çalışman gerektiğini de görürsün.",
+    title: "Rehberlik analizi",
+    introText: "Önce bu konulara çalış. En çok zorlandığın konu en üstte.",
+    weakestLabel: "En çok zorlandığın ana konu",
+    restTitle: "Öteki konular",
+    strongTitle: "İyi olduğun konular",
+    groupsTitle: "Ana konulara göre",
+    perfectText: "Hiçbir konuda eksiğin yok. Böyle devam et.",
+    noItemsText: "Yanlışlarının açıklamalarını oku, sonra bu konuyu kaynak kitabından tekrar et.",
+    sameItemsText: "Bu konunun önerileri yukarıda, aynı ana konunun altında.",
+    inQuestionsLabel: "soruda",
+    correctLabel: "doğru",
+    wrongLabel: "yanlış",
+    blankLabel: "boş",
+    questionsLabel: "Sorular",
+    doneLabel: "Tamamladım",
+    noteKindLabel: "Ders notu",
+    videoKindLabel: "Video",
+    quizKindLabel: "Alıştırma",
+    examKindLabel: "Deneme",
+    bookKindLabel: "Kitap",
+    linkKindLabel: "Bağlantı",
+    totalLinkLabel: "Bütün denemelerinin analizi",
+    bandText: "Çözdüğün denemelerde hangi konularda zorlandığını ve önce neye çalışman gerektiğini gör.",
+    totalTitle: "Rehberlik",
+    totalIntroMd:
+      "Çözdüğün bütün denemelerin toplamı: hangi konularda zorlanıyorsun, önce neye çalışmalısın? Yeni bir deneme çözdükçe burası da değişir.",
+    focusTitle: "En çok zorlandığın konular",
+    examsTitle: "Hesaba katılan denemeler",
+    emptyText: "Bu tarayıcıda bitirdiğin bir deneme yok. Bir deneme sınavını bitirince analizin burada toplanır.",
+    emptyButton: "Denemelere git",
+    privacyText:
+      "Bu bilgiler yalnız bu tarayıcıda durur; sitede saklanmaz. Başka bir cihazda ya da tarayıcıda görünmez.",
+    clearLabel: "Analiz bilgilerimi sil",
+    clearConfirmText: "Bu tarayıcıdaki bütün analiz bilgilerin silinsin mi? Geri alınamaz.",
+    cancelLabel: "Vazgeç",
+    loadingText: "Analizin hazırlanıyor…",
+    errorText: "Analizin şu an hazırlanamadı. Bağlantını denetleyip yeniden dene.",
+    retryLabel: "Yeniden dene",
   },
   qa: {
     photoLabel: "Fotoğraflı",

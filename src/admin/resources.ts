@@ -31,6 +31,7 @@ import { putPublicImage } from "../lib/media.ts";
 import { discardUnusedNoteImagesStatements, purge, returnedObjects, type StoredObject } from "../lib/storage.ts";
 import { parseYouTubeId, storeThumbnail } from "../lib/youtube.ts";
 import { addedNoteImages, missingNoteImages, noteImageStatements } from "../services/notes.ts";
+import { GUIDANCE_LIMITS } from "../shared/guidance.ts";
 import { CHAT_MODE_LABELS, CHAT_MODES, LIVE_MAX_MS, LIVE_PATH } from "../shared/live.ts";
 import {
   OPTION_LETTERS,
@@ -39,6 +40,7 @@ import {
   QUESTION_LIMITS,
   validateQuestion,
 } from "../shared/live-question.ts";
+import { stripUnderline } from "../shared/markup.ts";
 import { NOTE_LIMITS, NOTES_PATH, noteHtmlToText, noteImageKeys, notePath, sanitizeNoteHtml } from "../shared/notes.ts";
 import { SET_LIMITS, SET_OPTION_COLUMNS, setTimingLabel } from "../shared/question-sets.ts";
 import {
@@ -56,6 +58,7 @@ import {
   validateQuizQuestion,
 } from "../shared/quiz.ts";
 import { cleanInput, excerpt, slugify } from "../shared/text.ts";
+import { checkQuizCategory, checkQuizPassage, checkQuizQuestion, fillSortOrder } from "./quiz-checks.ts";
 
 export type FieldKind =
   | "text"
@@ -81,6 +84,10 @@ export type FieldKind =
 export interface Option {
   value: string;
   label: string;
+  /** Açılır listede bu başlığın altında toplanır (ör. gizli kategoride ana konu). */
+  group?: string;
+  /** Yeni seçimlerde çıkmaz; yalnız kayıtta zaten seçiliyse görünür (ör. kapatılmış gizli kategori). */
+  closed?: boolean;
 }
 
 export interface FieldDef {
@@ -101,8 +108,13 @@ export interface FieldDef {
    * Formu atlayan gönderimi kaynağın `check` denetimi reddeder.
    */
   optionsFor?: (row: Record<string, unknown>) => Option[] | undefined;
-  /** Seçenekleri veritabanından getiren sabit sorgu: "SELECT id AS value, name AS label ...". */
+  /**
+   * Seçenekleri veritabanından getiren sabit sorgu: "SELECT id AS value, name AS label ...". İsteğe bağlı iki sütun:
+   * grp (Option.group) ve closed (Option.closed, 1/0).
+   */
   optionsSql?: string;
+  /** Yeni kayıt formuna adresten hazır gelen değerin adı ("?kategori=3"). Listenin süzgeçleri de böyle gelir. */
+  preset?: string;
   slugSource?: string;
   relation?: { table: string; ownerColumn: string; targetColumn: string; optionsSql: string };
   image?: {
@@ -124,7 +136,33 @@ export interface FieldDef {
    * harfiyle çizilir (canlı soru formundaki gibi); kutunun açıklaması ilk şıkkın açıklamasıdır (hint).
    */
   choice?: string;
+  /**
+   * Seçim listesinde yalnız bu alanda seçili olanın öbeği kalır (ör. sorunun kategorisindeki ortak metinler). Öbekleri
+   * panel betiği süzer (src/client/form-tools.ts); betik yokken bütün öbekler görünür, yanlış seçimi kayıt denetimi yakalar.
+   */
+  optionsFrom?: string;
+  /**
+   * Kutunun üstünde biçim düğmeleri: "markdown" (kalın, italik, altı çizili) ya da "underline" (yalnız altı çizili).
+   * Düğmeleri panel betiği ekler (src/client/form-tools.ts); betik yokken işaretler elle yazılır.
+   */
+  tools?: "markdown" | "underline";
 }
+
+/** Listeyi bir seçim alanına göre süzme (ör. kategoriye göre sorular): adres parametresi, alan ve yazılar. */
+export interface ListFilter {
+  param: string;
+  field: string;
+  label: string;
+  allLabel: string;
+  /** Varsa listeye, alanı boş olan kayıtları gösteren bir seçenek eklenir (değeri FILTER_NONE). */
+  noneLabel?: string;
+}
+
+/** Süzgeçte "alanı boş olanlar" seçeneğinin değeri. */
+export const FILTER_NONE = "yok";
+
+/** Seçili süzgeçler: adres parametresi -> seçeneğin değeri ya da FILTER_NONE. */
+export type ListFilters = Record<string, string>;
 
 export interface UsageCheck {
   /** Tek parametreli ("?" kaydın kimliği) sayım sorgusu: "SELECT COUNT(*) AS n ...". */
@@ -166,15 +204,25 @@ export interface ResourceDef {
   listSelect?: string;
   /** Listede alanlardan sonra gelen, kayıttan hesaplanan sütunlar. */
   listColumns?: { label: string; value: (row: Record<string, unknown>) => string }[];
-  /** Listeyi bir seçim alanına göre süzme (ör. kategoriye göre sorular): adres parametresi, alan ve yazılar. */
-  listFilter?: { param: string; field: string; label: string; allLabel: string };
+  /** Listenin üstündeki süzgeçler, soldan sağa. */
+  listFilters?: ListFilter[];
   /** Arama kutusundaki silik yazı (varsayılan: "Başlıkta ara"). */
   searchPlaceholder?: string;
+  /**
+   * Boş bırakılan değerleri veritabanına bakarak doldurur (ör. sıra numarası: sona ekle); denetimden (check) önce
+   * çalışır. id: düzenlenen kayıt (yeni kayıtta null).
+   */
+  prepare?: (db: D1Database, parsed: Parsed, id: number | null) => Promise<void>;
   /**
    * Veritabanına bakan ek doğrulama (alan kurallarından sonra çalışır). Hata iletileri alan adına göre döner.
    * id: düzenlenen kayıt (yeni kayıtta null).
    */
   check?: (db: D1Database, parsed: Parsed, id: number | null) => Promise<Record<string, string>>;
+  /**
+   * Yeni kayıt formunun ikinci düğmesi: kaydeder ve yeni bir form açar. carry: yeni formda hazır gelen alanlar
+   * (adres parametreleriyle taşınır, bkz. FieldDef.preset).
+   */
+  saveAndNew?: { label: string; message: string; carry: string[] };
 }
 
 const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -202,6 +250,14 @@ const ALL_PAGES = [
 ];
 
 const QUIZ_CATEGORY_OPTIONS_SQL = "SELECT id AS value, name AS label FROM quiz_categories ORDER BY sort_order, id";
+/** Ortak metinler, bağlı oldukları kategorinin altında; yenisi önce. */
+const QUIZ_PASSAGE_OPTIONS_SQL = `SELECT p.id AS value, p.title AS label, c.name AS grp
+  FROM quiz_passages p JOIN quiz_categories c ON c.id = p.category_id ORDER BY c.sort_order, c.id, p.id DESC`;
+const GUIDANCE_GROUP_OPTIONS_SQL = "SELECT id AS value, name AS label FROM guidance_groups ORDER BY sort_order, id";
+/** Gizli kategoriler, ana konularının altında; kapatılanlar yeni soruda çıkmaz. */
+const GUIDANCE_TOPIC_OPTIONS_SQL = `SELECT t.id AS value, t.name AS label, g.name AS grp, t.is_active = 0 AS closed
+  FROM guidance_topics t JOIN guidance_groups g ON g.id = t.group_id
+ ORDER BY g.sort_order, g.id, t.sort_order, t.id`;
 /** Kendini Dene'de bir kayıt değişince: menü ve ana sayfa şeridi (soru var mı), kategoriler ve kategori sayfaları. */
 const QUIZ_PURGE_SQL = `SELECT '${QUIZ_PATH}/' || slug AS path FROM quiz_categories`;
 
@@ -219,8 +275,8 @@ export const LIVE_ENDED_LOCKED =
   "Biten yayın yeniden açılamaz: bitişte sohbeti kapandı, canlı sorusu ve soru seti bitti. Yeniden yayın yapacaksanız yeni bir yayın ekleyin.";
 
 /** Kendini Dene sorusunun panelde görünen adı: kendi metni, görselin açıklaması ya da şıkları. */
-function quizQuestionLabel(row: Record<string, unknown>): string {
-  const text = (name: string) => (typeof row[name] === "string" ? (row[name] as string).trim() : "");
+export function quizQuestionLabel(row: Record<string, unknown>): string {
+  const text = (name: string) => (typeof row[name] === "string" ? stripUnderline((row[name] as string).trim()) : "");
   const prompt = markdownToText(text("prompt")).replace(/\s+/g, " ").trim();
   if (prompt) return excerpt(prompt, 110);
   const alt = text("image_alt");
@@ -246,6 +302,7 @@ export const RESOURCES: ResourceDef[] = [
     listFields: ["title", "publisher_id", "edition_year", "status", "is_featured", "sort_order"],
     usage: [
       { sql: "SELECT COUNT(*) AS n FROM questions WHERE book_id = ?", label: "soruda kaynak kitap olarak seçili" },
+      { sql: "SELECT COUNT(*) AS n FROM guidance_items WHERE book_id = ?", label: "rehberlik önerisi" },
     ],
     deleteHint: "Kitabı geçici olarak gizlemek için silmek yerine durumunu “Taslak” yapabilirsiniz.",
     publicPath: (row) => (row.status === "published" ? `/yayinlar/${String(row.slug)}` : null),
@@ -374,6 +431,7 @@ export const RESOURCES: ResourceDef[] = [
         sql: "SELECT COUNT(*) AS n FROM questions WHERE answer_video_id = ?",
         label: "soru cevabında çözüm videosu olarak kullanılıyor",
       },
+      { sql: "SELECT COUNT(*) AS n FROM guidance_items WHERE video_id = ?", label: "rehberlik önerisi" },
     ],
     deleteHint:
       "Videoyu sitede gizlemek için silmek yerine durumunu “Taslak” yapabilirsiniz. Oynatma listesi eşitlenen bir seriden silinen video, sonraki eşitlemede yeniden eklenir.",
@@ -799,7 +857,7 @@ export const RESOURCES: ResourceDef[] = [
     searchColumns: ["body", ...SET_OPTION_COLUMNS],
     searchPlaceholder: "Soruda ara",
     listFields: ["body", "set_id", "kind", "sort_order"],
-    listFilter: { param: "set", field: "set_id", label: "Set", allLabel: "Bütün setler" },
+    listFilters: [{ param: "set", field: "set_id", label: "Set", allLabel: "Bütün setler" }],
     label: (row) =>
       String(row.body ?? "")
         .replace(/\s+/g, " ")
@@ -877,15 +935,24 @@ export const RESOURCES: ResourceDef[] = [
     table: "quiz_questions",
     title: "Kendini Dene soruları",
     singular: "Soru",
-    lead: "Kendini Dene'deki sorular. Görsel isteğe bağlıdır. Şıklı soruda doğru şıkkı, yazarak cevaplanan soruda kabul edilen cevapları girersiniz. Ziyaretçi cevapladıktan sonra, kategorinin ayarına göre doğru cevabı, açıklamayı ve istatistiği görür.",
+    lead: "Kendini Dene'deki sorular. Şıklı soruda doğru şıkkı, yazarak cevaplanan soruda kabul edilen cevapları girersiniz. Deneme sınavındaki soru, gizli kategorisi ve açıklaması girilince yayınlanır: sınavdan sonra öğrencinin neye çalışacağı gizli kategorilerden çıkar. Birkaç sorunun paylaştığı metni Ortak metinler bölümüne yazıp soruda seçersiniz.",
     orderBy:
       "(SELECT sort_order FROM quiz_categories c WHERE c.id = quiz_questions.category_id), category_id, sort_order, id",
     perPage: 50,
     searchColumns: ["prompt", "image_alt", ...OPTION_COLUMNS, "accepted"],
     searchPlaceholder: "Soruda ara",
     listImage: "image_key",
-    listFields: ["prompt", "category_id", "kind", "status", "sort_order"],
-    listFilter: { param: "kategori", field: "category_id", label: "Kategori", allLabel: "Bütün kategoriler" },
+    listFields: ["prompt", "category_id", "guidance_topic_id", "status", "sort_order"],
+    listFilters: [
+      { param: "kategori", field: "category_id", label: "Kategori", allLabel: "Bütün kategoriler" },
+      {
+        param: "gizli",
+        field: "guidance_topic_id",
+        label: "Gizli kategori",
+        allLabel: "Bütün gizli kategoriler",
+        noneLabel: "Gizli kategorisi girilmemiş",
+      },
+    ],
     listColumns: [
       {
         label: "Cevap",
@@ -904,19 +971,12 @@ export const RESOURCES: ResourceDef[] = [
       "Soruyu geçici olarak gizlemek için silmek yerine durumunu “Taslak” yapabilirsiniz. Silinen sorunun istatistiği de silinir.",
     purgePaths: () => ALL_PAGES,
     purgeSql: QUIZ_PURGE_SQL,
-    check: async (db, parsed): Promise<Record<string, string>> => {
-      // Soru metni boşsa kategorinin varsayılan soru metni görünür; o da boşsa ziyaretçi soruyu göremez.
-      const prompt = parsed.columns.prompt;
-      if (typeof prompt === "string" && prompt.trim()) return {};
-      const category = await db
-        .prepare("SELECT default_prompt FROM quiz_categories WHERE id = ?")
-        .bind(parsed.columns.category_id ?? null)
-        .first<{ default_prompt: string }>();
-      if (!category || category.default_prompt.trim()) return {};
-      return {
-        prompt:
-          "Bu kategorinin varsayılan soru metni boş. Soru metnini yazın ya da kategoriye bir varsayılan soru metni girin.",
-      };
+    prepare: (db, parsed, id) => fillSortOrder(db, parsed.columns, id, "quiz_questions", "category_id"),
+    check: (db, parsed) => checkQuizQuestion(db, parsed.columns),
+    saveAndNew: {
+      label: "Kaydet ve yeni soru ekle",
+      message: "Sıradaki soruyu yazabilirsiniz: kategori, ortak metin, tür ve durum aynı kaldı.",
+      carry: ["category_id", "passage_id", "kind", "status"],
     },
     fields: [
       {
@@ -933,8 +993,25 @@ export const RESOURCES: ResourceDef[] = [
         kind: "select",
         required: true,
         initial: "choice",
+        preset: "tur",
         options: QUIZ_KINDS.map((kind) => ({ value: kind, label: QUIZ_KIND_LABELS[kind] })),
         hint: "Şıklı: ziyaretçi şıklardan birini seçer. Yazarak cevap: ziyaretçi cevabı kendisi yazar (açık uçlu).",
+      },
+      {
+        name: "guidance_topic_id",
+        label: "Gizli kategori",
+        kind: "select",
+        optionsSql: GUIDANCE_TOPIC_OPTIONS_SQL,
+        hint: "Sorunun ölçtüğü konu. Öğrenci sınavda görmez; sınavdan sonraki rehberlik analizinde neye çalışacağı buna göre çıkar. Yayındaki deneme sorusunda zorunludur. Listeyi Rehberlik → Gizli kategoriler bölümünde değiştirirsiniz.",
+      },
+      {
+        name: "passage_id",
+        label: "Ortak metin",
+        kind: "select",
+        optionsSql: QUIZ_PASSAGE_OPTIONS_SQL,
+        optionsFrom: "category_id",
+        preset: "metin",
+        hint: "Birkaç sorunun bağlı olduğu metin (“4–6. soruları aşağıdaki metne göre cevaplayın” gibi). Sorunun üstünde görünür; aynı metnin soruları sınavda hep art arda gelir. Metinleri Kendini Dene → Ortak metinler bölümünde yazarsınız.",
       },
       {
         name: "image_key",
@@ -963,7 +1040,8 @@ export const RESOURCES: ResourceDef[] = [
         kind: "markdown",
         max: QUIZ_LIMITS.promptMax,
         full: true,
-        hint: "Boş bırakırsanız kategorinin varsayılan soru metni görünür (ör. “Görseldeki ifadenin doğru yazımı hangisidir?”). Kalın yazı için **iki yıldız** kullanılabilir.",
+        tools: "markdown",
+        hint: "Boş bırakırsanız kategorinin varsayılan soru metni görünür (ör. “Görseldeki ifadenin doğru yazımı hangisidir?”). Bir sözü kalın, italik ya da altı çizili yapmak için onu seçip kutunun üstündeki düğmeye basın.",
       },
       ...OPTION_COLUMNS.map((name, index) => ({
         name,
@@ -973,7 +1051,8 @@ export const RESOURCES: ResourceDef[] = [
         choice: QUIZ_LETTERS[index],
         ...(index === 0
           ? {
-              hint: "Şıklı soruda en az A ve B dolu olmalı; şıkları sırayla doldurun. Yazarak cevaplanan soruda şıkları boş bırakın.",
+              tools: "underline" as const,
+              hint: "Şıklı soruda en az A ve B dolu olmalı; şıkları sırayla doldurun. Yazarak cevaplanan soruda şıkları boş bırakın. Şıktaki bir sözün altını çizmek için onu seçip “Altı çizili” düğmesine basın.",
             }
           : {}),
       })),
@@ -1004,7 +1083,8 @@ export const RESOURCES: ResourceDef[] = [
         kind: "markdown",
         max: QUIZ_LIMITS.explanationMax,
         full: true,
-        hint: "Alıştırmada cevaptan sonra, deneme sınavında sınav bitince gösterilir (kategoride “Doğru cevabı ve açıklamayı göster” seçiliyse). Örnek: “Herkes” sözcüğü s ile yazılır; yönelme eki alınca “herkese” olur.",
+        tools: "markdown",
+        hint: "Sorunun çözümü: doğru cevabın neden doğru olduğu. Alıştırmada cevaptan sonra, deneme sınavında sınav bitince gösterilir (kategoride “Doğru cevabı ve açıklamayı göster” seçiliyse). Yayındaki deneme sorusunda zorunludur. Örnek: “Herkes” sözcüğü s ile yazılır; yönelme eki alınca “herkese” olur.",
       },
       {
         name: "status",
@@ -1013,6 +1093,8 @@ export const RESOURCES: ResourceDef[] = [
         required: true,
         options: STATUS_OPTIONS,
         initial: "published",
+        preset: "durum",
+        hint: "Eksik kalan soruyu taslak olarak kaydedip sonra tamamlayabilirsiniz.",
       },
       {
         name: "sort_order",
@@ -1020,8 +1102,81 @@ export const RESOURCES: ResourceDef[] = [
         kind: "int",
         min: -1000,
         max: 1000,
-        initial: "0",
-        hint: "Kategorideki sırası: küçük sayı önce gelir. Deneme sınavında sorular her denemede karışık sırayla gelir.",
+        hint: "Kategorideki sırası: küçük sayı önce gelir. Boş bırakırsanız sona eklenir. Deneme sınavında sorular her denemede karışık sırayla gelir.",
+      },
+    ],
+  },
+  {
+    key: "ortak-metinler",
+    table: "quiz_passages",
+    title: "Ortak metinler",
+    singular: "Ortak metin",
+    lead: "Birkaç sorunun paylaştığı metinler (“4–6. soruları aşağıdaki metne göre cevaplayın” gibi). Metni bir kez yazar, sorularda seçersiniz: her sorunun üstünde görünür. Aynı metnin soruları deneme sınavında karışık sıraya girince de birbirinden ayrılmaz.",
+    orderBy: "id DESC",
+    perPage: 50,
+    searchColumns: ["title", "body_md"],
+    searchPlaceholder: "Adında ve metninde ara",
+    listFields: ["title", "category_id"],
+    listFilters: [{ param: "kategori", field: "category_id", label: "Kategori", allLabel: "Bütün kategoriler" }],
+    listSelect: "(SELECT COUNT(*) FROM quiz_questions q WHERE q.passage_id = quiz_passages.id) AS question_count",
+    listColumns: [{ label: "Soru", value: (row) => String(Number(row.question_count ?? 0)) }],
+    usage: [
+      {
+        sql: "SELECT COUNT(*) AS n FROM quiz_questions WHERE passage_id = ?",
+        label: "soru",
+        blocking:
+          "Sorusu olan metin silinemez: önce sorularını silin ya da sorularda “Ortak metin” seçimini kaldırın. Metni sitede göstermemek için sorularını taslak yapmanız yeterli.",
+      },
+    ],
+    purgePaths: () => [],
+    purgeSql: QUIZ_PURGE_SQL,
+    check: (db, parsed, id) => checkQuizPassage(db, parsed.columns, parsed.image, id),
+    fields: [
+      {
+        name: "category_id",
+        label: "Kategori",
+        kind: "select",
+        required: true,
+        optionsSql: QUIZ_CATEGORY_OPTIONS_SQL,
+        hint: "Metnin soruları da bu kategoridedir. Kategoriyi değiştirirseniz metne bağlı sorular da birlikte taşınır.",
+      },
+      {
+        name: "title",
+        label: "Metnin adı",
+        kind: "text",
+        required: true,
+        max: QUIZ_LIMITS.passageTitleMax,
+        hint: "Yalnız panelde görünür: soruda metni bu adla seçersiniz. Örnek: Kitap okumak (4–6. sorular)",
+      },
+      {
+        name: "body_md",
+        label: "Metin",
+        kind: "markdown",
+        max: QUIZ_LIMITS.passageMax,
+        full: true,
+        tools: "markdown",
+        hint: "Boş satır yeni paragraf başlatır. Bir sözü kalın, italik ya da altı çizili yapmak için onu seçip kutunun üstündeki düğmeye basın.",
+      },
+      {
+        name: "image_key",
+        label: "Görsel",
+        kind: "image",
+        image: {
+          prefix: "kendini-dene",
+          widthColumn: "image_width",
+          heightColumn: "image_height",
+          wide: true,
+          maxEdge: QUIZ_LIMITS.imageMaxEdge,
+        },
+        hint: "Tablo, grafik ya da şema (isteğe bağlı); metnin üstünde görünür. JPEG, PNG ya da WebP. Büyük görsel yüklenmeden önce küçültülür (uzun kenarı en çok 1600 piksel).",
+      },
+      {
+        name: "image_alt",
+        label: "Görselin açıklaması",
+        kind: "text",
+        max: QUIZ_LIMITS.imageAltMax,
+        full: true,
+        hint: "Görme engelli ziyaretçiler için görselde ne olduğunu yazın.",
       },
     ],
   },
@@ -1044,11 +1199,19 @@ export const RESOURCES: ResourceDef[] = [
         blocking:
           "Sorusu olan kategori silinemez: önce sorularını silin ya da başka bir kategoriye taşıyın. Kategoriyi sitede gizlemek için “Sitede göster” kutusunu kaldırmanız yeterli.",
       },
+      {
+        sql: "SELECT COUNT(*) AS n FROM quiz_passages WHERE category_id = ?",
+        label: "ortak metin",
+        blocking:
+          "Ortak metni olan kategori silinemez: önce Kendini Dene → Ortak metinler bölümünde metinlerini silin ya da başka bir kategoriye taşıyın.",
+      },
+      { sql: "SELECT COUNT(*) AS n FROM guidance_items WHERE quiz_id = ?", label: "rehberlik önerisi" },
     ],
     deleteHint: "Kategoriyi geçici olarak gizlemek için silmek yerine “Sitede göster” kutusunu kaldırabilirsiniz.",
     publicPath: (row) => (row.is_active === 1 ? `${QUIZ_PATH}/${String(row.slug)}` : null),
     purgePaths: (row) => [...ALL_PAGES, `${QUIZ_PATH}/${String(row.slug ?? "")}`],
     purgeSql: QUIZ_PURGE_SQL,
+    check: (db, parsed, id) => checkQuizCategory(db, parsed.columns, id),
     fields: [
       {
         name: "name",
@@ -1088,6 +1251,7 @@ export const RESOURCES: ResourceDef[] = [
         kind: "select",
         required: true,
         initial: "practice",
+        preset: "tur",
         options: QUIZ_MODES.map((mode) => ({ value: mode, label: QUIZ_MODE_LABELS[mode] })),
         hint: "Alıştırma: ziyaretçi her sorunun sonucunu cevaplar cevaplamaz görür. Deneme sınavı: sorular her denemede karışık sırayla gelir; ziyaretçi soruları cevaplayıp sınavı bitirir, sonucunu ve cevapları sınavın sonunda görür.",
       },
@@ -1130,11 +1294,145 @@ export const RESOURCES: ResourceDef[] = [
         kind: "datetime",
         hint: "Yalnız deneme sınavında. Boş bırakırsanız sonuç ve doğru cevaplar sınav bitince görünür. Bir zaman girerseniz bu zamandan önce sınavı bitiren ziyaretçi yalnız “Cevapların kaydedildi” yazısını ve sonucun açılacağı zamanı görür; sonucunu zaman gelince aynı tarayıcıda ya da kendisine verilen sonuç bağlantısıyla görür. Zamandan önceki cevaplar istatistiğe sayılır, sonrakiler sayılmaz (doğru cevaplar artık biliniyor olabilir). Zamanı istediğiniz an öne alabilir ya da silebilirsiniz.",
       },
+      {
+        name: "show_guidance",
+        label: "Sınavdan sonra rehberlik analizini göster",
+        listLabel: "Rehberlik",
+        kind: "bool",
+        initial: "1",
+        hint: "Yalnız deneme sınavında. Sınav bitince öğrenci hangi konularda eksiği olduğunu ve ne çalışacağını görür; bunun için yayındaki her sorunun gizli kategorisi olmalıdır. Türkçe dışındaki bir denemede işareti kaldırın. “Cevaptan sonra: Hiçbirini gösterme” seçiliyken analiz de çıkmaz.",
+      },
       { name: "sort_order", label: "Sıra", kind: "int", min: -1000, max: 1000, initial: "0" },
       { name: "is_active", label: "Sitede göster", kind: "bool", initial: "1" },
     ],
   },
-
+  {
+    key: "gizli-kategoriler",
+    table: "guidance_topics",
+    title: "Gizli kategoriler",
+    singular: "Gizli kategori",
+    orderBy:
+      "(SELECT sort_order FROM guidance_groups g WHERE g.id = guidance_topics.group_id), group_id, sort_order, id",
+    perPage: 50,
+    listFields: ["name", "group_id", "is_active", "sort_order"],
+    listFilters: [{ param: "ana", field: "group_id", label: "Ana konu", allLabel: "Bütün ana konular" }],
+    usage: [
+      {
+        sql: "SELECT COUNT(*) AS n FROM quiz_questions WHERE guidance_topic_id = ?",
+        label: "soru",
+        blocking:
+          "Soruda kullanılan gizli kategori silinemez: önce sorularına başka bir gizli kategori seçin. Yeni sorularda çıkmaması için “Soru eklerken seçilebilir” kutusunu kaldırmanız yeterli.",
+      },
+      { sql: "SELECT COUNT(*) AS n FROM guidance_items WHERE topic_id = ?", label: "öneri" },
+    ],
+    // Analiz önbelleğe alınmaz: önerilerdeki değişiklik öğrencinin bir sonraki analizinde görünür.
+    purgePaths: () => [],
+    prepare: (db, parsed, id) => fillSortOrder(db, parsed.columns, id, "guidance_topics", "group_id"),
+    check: async (db, parsed, id): Promise<Record<string, string>> => {
+      const same = await db
+        .prepare("SELECT 1 FROM guidance_topics WHERE group_id = ? AND name = ? AND id <> ?")
+        .bind(parsed.columns.group_id ?? null, parsed.columns.name ?? null, id ?? 0)
+        .first();
+      return same ? { name: "Bu ana konuda aynı adda bir gizli kategori var." } : {};
+    },
+    fields: [
+      {
+        name: "group_id",
+        label: "Ana konu",
+        kind: "select",
+        required: true,
+        optionsSql: GUIDANCE_GROUP_OPTIONS_SQL,
+        hint: "Ana konuları Rehberlik → Ana konular bölümünde eklersiniz.",
+      },
+      {
+        name: "name",
+        label: "Gizli kategorinin adı",
+        kind: "text",
+        required: true,
+        max: GUIDANCE_LIMITS.topicNameMax,
+        hint: "Örnek: Ana düşünce. Öğrenci sınavda görmez; analizde eksiği olan konunun adı olarak görür.",
+      },
+      {
+        name: "advice_md",
+        label: "Öğrenciye not",
+        kind: "markdown",
+        max: GUIDANCE_LIMITS.adviceMax,
+        full: true,
+        tools: "markdown",
+        hint: "Bu konuda eksiği çıkan öğrencinin, önerilerden önce okuyacağı kısa yazı. Örnek: Önce paragrafın ne anlattığını kendi cümlenle söyle, sonra şıklara bak.",
+      },
+      {
+        name: "sort_order",
+        label: "Sıra",
+        kind: "int",
+        min: -1000,
+        max: 1000,
+        hint: "Ana konudaki sırası: küçük sayı önce gelir. Boş bırakırsanız sona eklenir.",
+      },
+      {
+        name: "is_active",
+        label: "Soru eklerken seçilebilir",
+        listLabel: "Durum",
+        kind: "bool",
+        initial: "1",
+        hint: "İşareti kaldırırsanız yeni sorularda çıkmaz; bu kategorideki eski sorular ve analizleri değişmez.",
+      },
+    ],
+  },
+  {
+    key: "rehberlik-ana-konular",
+    table: "guidance_groups",
+    title: "Ana konular",
+    singular: "Ana konu",
+    lead: "Gizli kategorilerin toplandığı ana konular (Paragraf, Yazım Kuralları gibi). Ana konuya eklediğiniz öneriler, kendi önerisi olmayan gizli kategorilerde kullanılır: önce ana konulara öneri girmek, bütün gizli kategorileri tek tek doldurmaktan daha hızlıdır.",
+    orderBy: "sort_order, id",
+    perPage: 50,
+    listFields: ["name", "sort_order"],
+    listSelect: `(SELECT COUNT(*) FROM guidance_topics t WHERE t.group_id = guidance_groups.id) AS topic_count,
+      (SELECT COUNT(*) FROM guidance_items i WHERE i.group_id = guidance_groups.id) AS item_count`,
+    listColumns: [
+      { label: "Gizli kategori", value: (row) => String(Number(row.topic_count ?? 0)) },
+      { label: "Öneri", value: (row) => String(Number(row.item_count ?? 0)) },
+    ],
+    usage: [
+      {
+        sql: "SELECT COUNT(*) AS n FROM guidance_topics WHERE group_id = ?",
+        label: "gizli kategori",
+        blocking:
+          "Gizli kategorisi olan ana konu silinemez: önce Rehberlik → Gizli kategoriler bölümünde kategorilerini silin ya da başka bir ana konuya taşıyın.",
+      },
+      { sql: "SELECT COUNT(*) AS n FROM guidance_items WHERE group_id = ?", label: "öneri" },
+    ],
+    purgePaths: () => [],
+    prepare: (db, parsed, id) => fillSortOrder(db, parsed.columns, id, "guidance_groups"),
+    fields: [
+      {
+        name: "name",
+        label: "Ana konunun adı",
+        kind: "text",
+        required: true,
+        max: GUIDANCE_LIMITS.groupNameMax,
+        hint: "Örnek: Paragraf. Öğrenci analizde gizli kategorinin yanında görür.",
+      },
+      {
+        name: "sort_order",
+        label: "Sıra",
+        kind: "int",
+        min: -1000,
+        max: 1000,
+        hint: "Küçük sayı önce gelir. Boş bırakırsanız sona eklenir.",
+      },
+      {
+        name: "advice_md",
+        label: "Öğrenciye not",
+        kind: "markdown",
+        max: GUIDANCE_LIMITS.adviceMax,
+        full: true,
+        tools: "markdown",
+        hint: "Öğrencinin önerilerden önce okuyacağı kısa yazı. Kendi notu olmayan gizli kategorilerde kullanılır.",
+      },
+    ],
+  },
   {
     key: "ders-notlari",
     table: "notes",
@@ -1146,7 +1444,8 @@ export const RESOURCES: ResourceDef[] = [
     searchColumns: ["title", "summary", "body_html"],
     searchPlaceholder: "Notlarda ara",
     listFields: ["title", "category_id", "status", "sort_order"],
-    listFilter: { param: "kategori", field: "category_id", label: "Kategori", allLabel: "Bütün kategoriler" },
+    listFilters: [{ param: "kategori", field: "category_id", label: "Kategori", allLabel: "Bütün kategoriler" }],
+    usage: [{ sql: "SELECT COUNT(*) AS n FROM guidance_items WHERE note_id = ?", label: "rehberlik önerisi" }],
     deleteHint:
       "Notu geçici olarak gizlemek için silmek yerine durumunu “Taslak” yapabilirsiniz. Silinen notun resimleri de silinir (başka bir notta da kullanılıyorsa kalır).",
     publicPath: (row) => (row.status === "published" ? notePath(String(row.slug)) : null),
@@ -1315,13 +1614,15 @@ export async function loadOptions(db: D1Database, resource: ResourceDef): Promis
   const options: LoadedOptions = {};
   const dynamic = resource.fields.filter((field) => field.optionsSql || field.relation);
   if (dynamic.length > 0) {
-    const results = await db.batch<{ value: number | string; label: string }>(
+    const results = await db.batch<{ value: number | string; label: string; grp?: string; closed?: number }>(
       dynamic.map((field) => db.prepare(field.relation?.optionsSql ?? field.optionsSql ?? "")),
     );
     dynamic.forEach((field, index) => {
       options[field.name] = (results[index]?.results ?? []).map((row) => ({
         value: String(row.value),
         label: row.label,
+        ...(row.grp ? { group: row.grp } : {}),
+        ...(row.closed === 1 ? { closed: true } : {}),
       }));
     });
   }
@@ -1341,8 +1642,7 @@ export async function listRows(
   resource: ResourceDef,
   search: string,
   page: number,
-  /** Süzgeç (listFilter) seçildiyse değeri. */
-  filter: number | null = null,
+  filters: ListFilters = {},
 ): Promise<ListResult> {
   const columns = search && resource.searchColumns ? resource.searchColumns : [];
   const conditions: string[] = [];
@@ -1351,10 +1651,15 @@ export async function listRows(
     conditions.push(`(${columns.map((column) => `${column} LIKE ? ESCAPE '\\'`).join(" OR ")})`);
     params.push(...columns.map(() => likePattern(search)));
   }
-  const filterField = resource.listFilter?.field;
-  if (filterField && filter !== null) {
-    conditions.push(`${filterField} = ?`);
-    params.push(filter);
+  for (const filter of resource.listFilters ?? []) {
+    const value = filters[filter.param];
+    if (value === undefined) continue;
+    if (value === FILTER_NONE) {
+      conditions.push(`${filter.field} IS NULL`);
+      continue;
+    }
+    conditions.push(`${filter.field} = ?`);
+    params.push(Number(value));
   }
   const where = conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
   const select = resource.listSelect ? `*, ${resource.listSelect}` : "*";
@@ -1529,6 +1834,13 @@ function richTextString(form: FormData, name: string): string {
     .trim();
 }
 
+export const LINK_MESSAGE = "https:// ile başlayan bir adres ya da / ile başlayan site içi bir adres yazın.";
+
+/** Bağlantı alanına yazılabilen adres: https:// ile başlayan ya da sitedeki bir sayfa ("/sorular"). */
+export function isLinkAddress(value: string): boolean {
+  return isHttpsUrl(value) || SITE_PATH_RE.test(value);
+}
+
 export function isHttpsUrl(value: string): boolean {
   if (!/^https:\/\//i.test(value) || /\s/.test(value)) return false;
   try {
@@ -1632,9 +1944,7 @@ export function parseForm(
       }
       case "link": {
         values[field.name] = raw;
-        if (raw && (raw.length > (field.max ?? 500) || !(isHttpsUrl(raw) || SITE_PATH_RE.test(raw)))) {
-          fail("https:// ile başlayan bir adres ya da / ile başlayan site içi bir adres yazın.");
-        }
+        if (raw && (raw.length > (field.max ?? 500) || !isLinkAddress(raw))) fail(LINK_MESSAGE);
         parsed.columns[field.name] = raw;
         break;
       }
@@ -1968,6 +2278,19 @@ export async function saveResource(
     }
   }
 
+  // Ortak metnin kategorisi değiştiyse soruları da birlikte taşınır (yalnız metin bu işlemde gerçekten yazıldıysa).
+  if (resource.table === "quiz_passages" && id !== null && previousRow?.category_id !== columns.category_id) {
+    statements.push(
+      db
+        .prepare(
+          `UPDATE quiz_questions SET category_id = ?1, updated_at = ?2
+            WHERE passage_id = ?3 AND category_id <> ?1
+              AND EXISTS (SELECT 1 FROM quiz_passages WHERE id = ?3 AND updated_at = ?2)`,
+        )
+        .bind(columns.category_id ?? null, now, id),
+    );
+  }
+
   // Ders notunun resimleri (services/notes.ts): metindeki resimlerin "silinecek" işareti kaldırılır, metinden çıkan ve
   // hiçbir notta geçmeyen resimler silinir. Güncellemede işaret yalnız not bu işlemde gerçekten yazıldıysa kalkar.
   let discardFrom = statements.length;
@@ -2023,7 +2346,7 @@ export async function saveResource(
       return {
         ok: false,
         errors: {
-          _: "Seçtiğiniz bağlantılı kayıtlardan biri (yayınevi, seri, sınav, konu) bu arada silinmiş. Sayfayı yenileyip tekrar deneyin.",
+          _: "Seçtiğiniz bağlantılı kayıtlardan biri (yayınevi, seri, sınav, konu, kategori) bu arada silinmiş. Sayfayı yenileyip tekrar deneyin.",
         },
       };
     }

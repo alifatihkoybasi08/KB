@@ -42,7 +42,17 @@ const NAV: { group?: string; items: { href: string; label: string; count?: keyof
     group: "Kendini Dene",
     items: [
       { href: "/yonetim/icerik/kendini-dene", label: "Sorular" },
+      { href: "/yonetim/icerik/ortak-metinler", label: "Ortak metinler" },
       { href: "/yonetim/icerik/kendini-dene-kategoriler", label: "Kategoriler" },
+    ],
+  },
+  {
+    group: "Rehberlik",
+    items: [
+      { href: "/yonetim/rehberlik", label: "Genel bakış" },
+      { href: "/yonetim/icerik/gizli-kategoriler", label: "Gizli kategoriler" },
+      { href: "/yonetim/icerik/rehberlik-ana-konular", label: "Ana konular" },
+      { href: "/yonetim/sayfalar/rehberlik", label: "Kurallar ve yazılar" },
     ],
   },
   {
@@ -78,8 +88,18 @@ const NAV: { group?: string; items: { href: string; label: string; count?: keyof
   },
 ];
 
-function isCurrent(path: string, href: string): boolean {
+function matches(path: string, href: string): boolean {
   return href === "/yonetim" ? path === "/yonetim" : path === href || path.startsWith(`${href}/`);
+}
+
+/**
+ * Menüde işaretlenecek bağlantı: sayfanın adresine uyanların en uzunu ("Kurallar ve yazılar" açıkken onun üst adresi
+ * olan "Sayfa metinleri" işaretlenmez).
+ */
+export function currentNavHref(path: string): string | undefined {
+  return NAV.flatMap((group) => group.items.map((item) => item.href))
+    .filter((href) => matches(path, href))
+    .sort((a, b) => b.length - a.length)[0];
 }
 
 function Head(props: { title: string }) {
@@ -128,6 +148,7 @@ export function AdminLayout(props: {
   children?: Child;
 }) {
   const { chrome } = props;
+  const current = currentNavHref(chrome.path);
   return (
     <html lang="tr">
       <Head title={props.title} />
@@ -166,7 +187,7 @@ export function AdminLayout(props: {
                         <a
                           class="sidebar__link"
                           href={item.href}
-                          aria-current={isCurrent(chrome.path, item.href) ? "page" : undefined}
+                          aria-current={item.href === current ? "page" : undefined}
                         >
                           <span>{item.label}</span>
                           {count > 0 ? (

@@ -15,8 +15,11 @@
 //     bağlantısı görünür. Sonuç bağlantısı sınav sayfasının adresidir, cevaplar # işaretinden sonradır (sunucuya
 //     gitmez). Bağlantıyla açılan sayfa cevapları adresten okur ve sonucu (ya da zamanı) gösterir; bu tarayıcıda saklı
 //     sınava dokunmaz.
+//   * Sonuçla birlikte gelen rehberlik analizini sonucun altında gösterir ve sayılarını bütün denemelerin toplamı için
+//     saklar (src/client/guidance.ts).
 //
 // Doğru şık ve açıklama sayfada yoktur; yalnız sınavın sonucuyla gelir. Satır içi stil kullanılmaz.
+import { readExamGuidance } from "../shared/guidance.ts";
 import {
   EXAM_LOOKUP_FIELD,
   examFieldName,
@@ -26,6 +29,7 @@ import {
   isQuizExamResult,
   isQuizLetter,
   parseExamLinkHash,
+  passageGroups,
   QUIZ_LIMITS,
   type QuizClientTexts,
   type QuizExamItem,
@@ -42,7 +46,18 @@ import {
   quizMarkState,
   quizNumber,
 } from "../shared/quiz.ts";
-import { $all, element, icon, renderResult, SLUG_RE, SUMMARY_HASH, setHash, storage } from "./quiz-dom.ts";
+import { saveGuidanceRecord, showExamGuidance } from "./guidance.ts";
+import {
+  $all,
+  element,
+  icon,
+  openPassages,
+  renderResult,
+  SLUG_RE,
+  SUMMARY_HASH,
+  setHash,
+  storage,
+} from "./quiz-dom.ts";
 
 const STORE_PREFIX = "kb-kendini-dene-sinav:";
 const ID_RE = /^\d{1,12}$/;
@@ -137,7 +152,7 @@ export function readExamProgress(store: Storage | null, slug: string): "none" | 
   return state.done ? "finished" : "started";
 }
 
-/** Soruların bu denemedeki sırası (Fisher–Yates). */
+/** Karışık sıra (Fisher–Yates). */
 function shuffled<T>(items: readonly T[]): T[] {
   const copy = items.slice();
   for (let index = copy.length - 1; index > 0; index--) {
@@ -165,7 +180,10 @@ interface Card {
   clear: HTMLButtonElement | null;
   result: HTMLElement;
   nav: HTMLElement;
-  options: string[];
+  /** Şıkların yazıları (sonuca kopyalanır). */
+  options: HTMLElement[];
+  /** Sorunun bağlı olduğu ortak metin (kimliği); yoksa boş. Aynı metnin soruları karışık sırada da art arda gelir. */
+  passage: string;
   /** Soru numaraları arasındaki düğmesi ve düğmenin ekran okuyucuya söylenen durumu. */
   mark: HTMLButtonElement | null;
   markState: HTMLElement | null;
@@ -189,6 +207,7 @@ export function initExam(root: HTMLElement): void {
   const start = find<HTMLElement>("[data-exam-start]");
   const begin = find<HTMLAnchorElement>("[data-exam-begin]");
   const summary = find<HTMLElement>("[data-exam-summary]");
+  const guidanceBox = find<HTMLElement>("[data-exam-guidance]");
   const scoreBox = find<HTMLElement>("[data-exam-score]");
   const marks = find<HTMLElement>("[data-quiz-marks]");
   const form = find<HTMLFormElement>("[data-exam-form]");
@@ -247,7 +266,8 @@ export function initExam(root: HTMLElement): void {
       clear: item.querySelector<HTMLButtonElement>("[data-exam-clear]"),
       result,
       nav,
-      options: $all<HTMLElement>(".quiz-option__text", field).map((node) => node.textContent ?? ""),
+      options: $all<HTMLElement>(".quiz-option__text", field),
+      passage: item.dataset.quizPassage ?? "",
       mark: null,
       markState: null,
     });
@@ -327,9 +347,11 @@ export function initExam(root: HTMLElement): void {
     if (!state) return;
     const known = state.order.filter((id) => byId.has(id));
     const added = cards.filter((card) => !known.includes(card.id)).map((card) => card.id);
-    state.order = [...known, ...added];
     for (const id of Object.keys(state.answers)) if (!byId.has(id)) delete state.answers[id];
-    order = state.order.flatMap((id) => byId.get(id) ?? []);
+    // Sınav başladıktan sonra bir metne bağlanan sorular da metnin öteki sorularının yanına gelir.
+    const cardsInOrder = [...known, ...added].flatMap((id) => byId.get(id) ?? []);
+    order = passageGroups(cardsInOrder, (card) => card.passage).flat();
+    state.order = order.map((card) => card.id);
     for (const card of order) list.append(card.item);
     renumber();
     buildMap();
@@ -440,11 +462,41 @@ export function initExam(root: HTMLElement): void {
     }
   };
 
+  const hideGuidance = () => {
+    if (!guidanceBox) return;
+    guidanceBox.hidden = true;
+    guidanceBox.replaceChildren();
+  };
+
+  /**
+   * Rehberlik analizi: sonuçla birlikte geldiyse gösterilir ve sayıları toplam analiz için saklanır. Sonuç bağlantısıyla
+   * açılan sayfada saklanmaz: bağlantı başkasının olabilir.
+   */
+  const showGuidance = (result: QuizExamResult) => {
+    const guidance = readExamGuidance(result);
+    if (guidanceBox) {
+      showExamGuidance(
+        guidanceBox,
+        guidance,
+        order.map((card) => card.id),
+        store,
+      );
+    }
+    if (!guidance || linked || !state) return;
+    saveGuidanceRecord(store, {
+      slug,
+      name: root.dataset.quizName ?? "",
+      at: state.started,
+      tallies: guidance.tallies,
+    });
+  };
+
   /** Sınavın girişi (sınav başlamadan önce ya da baştan çözerken). */
   const showIntro = () => {
     root.classList.remove("quiz-exam--running", "quiz-exam--done");
     start.hidden = false;
     summary.hidden = true;
+    hideGuidance();
     pendingBox.hidden = true;
     form.hidden = true;
     if (timer) timer.hidden = true;
@@ -456,8 +508,10 @@ export function initExam(root: HTMLElement): void {
     root.classList.add("quiz-exam--running");
     start.hidden = true;
     summary.hidden = true;
+    hideGuidance();
     pendingBox.hidden = true;
     form.hidden = false;
+    openPassages(form, true);
     if (review) review.hidden = true;
     foot.hidden = false;
     map.hidden = false;
@@ -523,6 +577,8 @@ export function initExam(root: HTMLElement): void {
     }
     renderScore(quizExamScore({ penalty: result.penalty, items: shown }));
     renderMarks(shown);
+    showGuidance(result);
+    openPassages(form, false);
     if (summaryError) summaryError.hidden = true;
     if (timeUpNote) timeUpNote.hidden = !state.timeUp;
     stopTimer();
@@ -564,6 +620,7 @@ export function initExam(root: HTMLElement): void {
     root.classList.add("quiz-exam--done");
     start.hidden = true;
     summary.hidden = true;
+    hideGuidance();
     form.hidden = true;
     if (timer) timer.hidden = true;
     pendingBox.hidden = false;
@@ -641,7 +698,8 @@ export function initExam(root: HTMLElement): void {
   begin.addEventListener("click", (event) => {
     event.preventDefault();
     state = {
-      order: shuffled(cards.map((card) => card.id)),
+      // Aynı ortak metne bağlı sorular tek parça gibi karışır: art arda ve kendi sıralarıyla gelir.
+      order: shuffled(passageGroups(cards, (card) => card.passage)).flatMap((group) => group.map((card) => card.id)),
       started: Date.now(),
       at: 0,
       answers: {},

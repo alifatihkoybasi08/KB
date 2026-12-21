@@ -5,14 +5,21 @@
 // sayfada gelir. Sonuç sayfası ziyaretçiye özeldir (cihaz çerezi), önbelleğe alınmaz. Deneme sınavında bütün
 // cevaplar sınavın sonunda birlikte gönderilir (…/sinav); kategoride sonucun zamanı ileride ise yanıtta yalnız
 // "Cevapların kaydedildi" ve zaman vardır.
-import { Hono } from "hono";
+//
+// Rehberlik: sınavın sonucuyla birlikte analizi de döner (src/services/guidance.ts). Bütün denemelerin toplamı
+// /kendini-dene/rehberlik adresindedir: öğrencinin tarayıcısında biriken sayılar gönderilir, analiz döner; sunucuda
+// hiçbir şey saklanmaz.
+import { type Context, Hono } from "hono";
+import { listExamNames } from "../data/guidance.ts";
 import { getQuizCategory, listQuizCategories } from "../data/quiz.ts";
 import { formatLongDateTime } from "../lib/format.ts";
-import { ensureDeviceHash, formText, ipHash, readForm } from "../lib/forms.ts";
+import { ensureDeviceHash, formText, ipHash, readBounded, readForm } from "../lib/forms.ts";
 import { HttpError } from "../lib/http.ts";
 import { markdownToText } from "../lib/markdown.ts";
 import { mediaUrl } from "../lib/media.ts";
+import { analyze, analyzeExam } from "../services/guidance.ts";
 import { answerQuiz, type QuizExamAnswer, submitExam } from "../services/quiz.ts";
+import { type ExamGuidance, GUIDANCE_PATH, parseGuidanceTotalRequest } from "../shared/guidance.ts";
 import {
   EXAM_FIELD_RE,
   EXAM_LOOKUP_FIELD,
@@ -23,6 +30,7 @@ import {
 } from "../shared/quiz.ts";
 import { excerpt } from "../shared/text.ts";
 import type { AppEnv } from "../types.ts";
+import { GuidanceReportView, GuidanceTotalPage } from "../views/public/guidance.tsx";
 import { QuizAnswerPage, QuizCategoryPage, QuizIndexPage } from "../views/public/quiz.tsx";
 import { QuizExamPage, QuizExamPendingPage, QuizExamResultPage } from "../views/public/quiz-exam.tsx";
 import { loadChrome, renderPublic } from "../views/render.tsx";
@@ -39,6 +47,22 @@ const MISSING_MESSAGE = "Bu soru yayından kaldırılmış olabilir. Sayfayı ye
 const EXAM_BODY_LIMIT = 256 * 1024;
 
 const EXAM_MISSING_MESSAGE = "Bu sınav şu an yayında değil. Sayfayı yenileyip tekrar dene.";
+
+/** Toplam analizin isteği: en çok yüz denemenin kısa adı ve dört yüz kategorinin sayıları birkaç kilobayttır. */
+const GUIDANCE_BODY_LIMIT = 32 * 1024;
+
+/** JSON gövdesi; türü ya da biçimi JSON değilse hata. */
+async function readJson(c: Context<AppEnv>, maxBytes: number): Promise<unknown> {
+  const type = (c.req.header("Content-Type") ?? "").toLowerCase();
+  if (!type.startsWith("application/json")) throw new HttpError(415, "JSON bekleniyordu.");
+  return readBounded(c.req.raw, maxBytes, undefined, async (raw): Promise<unknown> => {
+    try {
+      return await raw.json();
+    } catch {
+      throw new HttpError(400, "Gövde geçerli JSON değil.");
+    }
+  });
+}
 
 /** Formdaki deneme sınavı cevapları (secim-<kimlik>, cevap-<kimlik>); öteki alanlar yok sayılır. */
 function examAnswers(form: FormData): Map<number, QuizExamAnswer> {
@@ -61,6 +85,9 @@ export const quizRoutes = new Hono<AppEnv>();
 quizRoutes.get(QUIZ_PATH, async (c) => {
   const [chrome, categories] = await Promise.all([loadChrome(c), listQuizCategories(c.env.DB)]);
   const texts = chrome.settings.quiz;
+  const { guidance } = chrome.settings;
+  // Toplam analizin kutusu, sonunda analiz çıkan en az bir deneme sınavı varsa görünür.
+  const guided = guidance.enabled && guidance.totalEnabled && categories.some((category) => category.guided === 1);
   return renderPublic(
     c,
     chrome,
@@ -73,9 +100,40 @@ quizRoutes.get(QUIZ_PATH, async (c) => {
       // Soru yokken sayfa arama motorlarına kapalıdır (boş sayfa dizine girmesin).
       noindex: categories.length === 0,
     },
-    <QuizIndexPage texts={texts} categories={categories} />,
+    <QuizIndexPage texts={texts} categories={categories} guidance={guided ? guidance : null} />,
     { cacheable: true },
   );
+});
+
+// Bütün denemelerin toplam analizi. Sayfada öğrencinin hiçbir bilgisi yoktur (herkese aynıdır); betik tarayıcıda
+// biriken sayıları aynı adrese gönderir. Kategorilerin adresinden (/kendini-dene/<kısa ad>) önce tanımlanır; panel bu
+// kısa adı kategoriye vermez.
+quizRoutes.get(GUIDANCE_PATH, async (c) => {
+  const chrome = await loadChrome(c);
+  const texts = chrome.settings.guidance;
+  if (!texts.enabled || !texts.totalEnabled) throw new HttpError(404);
+  return renderPublic(
+    c,
+    chrome,
+    { title: texts.totalTitle, path: GUIDANCE_PATH, nav: "quiz", quiz: true, noindex: true },
+    <GuidanceTotalPage texts={texts} quizTitle={chrome.settings.quiz.title} />,
+    { cacheable: true },
+  );
+});
+
+quizRoutes.post(GUIDANCE_PATH, async (c) => {
+  const input = parseGuidanceTotalRequest(await readJson(c, GUIDANCE_BODY_LIMIT));
+  if (!input) throw new HttpError(422, "Analiz bilgileri okunamadı. Sayfayı yenileyip tekrar dene.");
+  const [{ settings, report }, exams] = await Promise.all([
+    analyze(c.env.DB, input.tallies),
+    listExamNames(c.env.DB, input.exams),
+  ]);
+  if (!settings.enabled || !settings.totalEnabled) throw new HttpError(404);
+  c.header("Cache-Control", "no-store");
+  return c.json({
+    html: report ? String(<GuidanceReportView texts={settings} report={report} title={settings.focusTitle} />) : "",
+    exams: Object.fromEntries(exams.map((exam) => [exam.slug, exam.name])),
+  });
 });
 
 quizRoutes.get(`${QUIZ_PATH}/:slug{[a-z0-9-]{1,80}}`, async (c) => {
@@ -98,7 +156,15 @@ quizRoutes.get(`${QUIZ_PATH}/:slug{[a-z0-9-]{1,80}}`, async (c) => {
       noindex: questions.length === 0,
     },
     category.mode === "exam" ? (
-      <QuizExamPage config={chrome.config} texts={texts} category={category} questions={questions} />
+      <QuizExamPage
+        config={chrome.config}
+        texts={texts}
+        category={category}
+        questions={questions}
+        guidanceNote={
+          chrome.settings.guidance.enabled && category.guided === 1 ? chrome.settings.guidance.examNoteText : ""
+        }
+      />
     ) : (
       <QuizCategoryPage config={chrome.config} texts={texts} category={category} questions={questions} />
     ),
@@ -185,7 +251,21 @@ quizRoutes.post(`${QUIZ_PATH}/:slug{[a-z0-9-]{1,80}}/sinav`, async (c) => {
       };
       return c.json(pending);
     }
-    return c.json(outcome.result);
+    const analysis = await analyzeExam(c.env.DB, slug, outcome.guidance);
+    const guidance: ExamGuidance | undefined = analysis
+      ? {
+          html: String(
+            <GuidanceReportView
+              texts={analysis.settings}
+              report={analysis.report}
+              title={analysis.settings.title}
+              totalLink={analysis.settings.totalEnabled}
+            />,
+          ),
+          tallies: analysis.tallies,
+        }
+      : undefined;
+    return c.json({ ...outcome.result, guidance });
   }
 
   const [outcome, chrome, found] = await Promise.all([submitted, loadChrome(c), getQuizCategory(c.env.DB, slug)]);
@@ -215,6 +295,7 @@ quizRoutes.post(`${QUIZ_PATH}/:slug{[a-z0-9-]{1,80}}/sinav`, async (c) => {
   }
   const typed = new Map<number, string>();
   for (const [id, answer] of answers) if (answer.text) typed.set(id, answer.text);
+  const analysis = await analyzeExam(c.env.DB, slug, outcome.guidance);
   return renderPublic(
     c,
     chrome,
@@ -226,6 +307,12 @@ quizRoutes.post(`${QUIZ_PATH}/:slug{[a-z0-9-]{1,80}}/sinav`, async (c) => {
       questions={found.questions}
       result={outcome.result}
       typed={typed}
+      analysis={
+        // Toplam analiz tarayıcıda birikir: betik kapalıyken bağlantısı yazılmaz.
+        analysis ? (
+          <GuidanceReportView texts={analysis.settings} report={analysis.report} title={analysis.settings.title} />
+        ) : null
+      }
     />,
     { headers: { "Cache-Control": "no-store" } },
   );

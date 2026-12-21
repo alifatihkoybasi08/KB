@@ -10,8 +10,11 @@ import { type HeadingTop, markdownToText, renderMarkdown, renderPlainText } from
 import { mediaUrl } from "../../lib/media.ts";
 import type { Settings } from "../../lib/settings.ts";
 import { watchUrl } from "../../lib/youtube.ts";
+import { bookPath, videoPath } from "../../shared/paths.ts";
 import { excerpt } from "../../shared/text.ts";
 import { Icon } from "../icon.tsx";
+
+export { bookPath, videoPath };
 
 export interface Crumb {
   href?: string;
@@ -83,14 +86,6 @@ export function SectionHead(props: { title: string; lead?: string; id?: string; 
 
 export function ExternalLabel() {
   return <span class="visually-hidden"> (yeni sekmede açılır)</span>;
-}
-
-export function bookPath(slug: string): string {
-  return `/yayinlar/${slug}`;
-}
-
-export function videoPath(slug: string): string {
-  return `/videolar/${slug}`;
 }
 
 export function questionPath(question: { id: number; slug: string }): string {
@@ -607,6 +602,8 @@ export function TextField(
     inputmode?: "text" | "email" | "tel" | "numeric" | "url" | "search";
     placeholder?: string;
     pattern?: string;
+    /** Kalıba (pattern) uymayan yazıda tarayıcının uyarısına eklenen açıklama. */
+    title?: string;
     /** İstemci betiği için ek veri öznitelikleri (ör. kısa ad üretimi). */
     data?: Record<string, string>;
   },
@@ -629,6 +626,7 @@ export function TextField(
         inputmode={props.inputmode}
         placeholder={props.placeholder}
         pattern={props.pattern}
+        title={props.title}
         spellcheck={props.type === "email" || props.type === "url" ? false : undefined}
         {...dataAttributes(props.data)}
         aria-invalid={props.error ? "true" : undefined}
@@ -646,6 +644,8 @@ export function TextAreaField(
     maxLength: number;
     rows?: number;
     inputClass?: string;
+    /** Panelde kutunun üstünde biçim düğmeleri (src/client/admin.ts). */
+    tools?: string | undefined;
   },
 ) {
   const ids = fieldIds(props.name, props.hint, props.error, props.idPrefix);
@@ -660,6 +660,7 @@ export function TextAreaField(
         minlength={props.minLength}
         maxlength={props.maxLength}
         data-counter
+        data-mark-tools={props.tools}
         aria-invalid={props.error ? "true" : undefined}
         aria-describedby={ids.describedBy}
       >
@@ -669,12 +670,48 @@ export function TextAreaField(
   );
 }
 
+export interface SelectOption {
+  value: string;
+  label: string;
+  /** Bu başlığın altında toplanır (art arda gelen aynı başlıklar tek <optgroup> olur). */
+  group?: string | undefined;
+}
+
+/** Açılır listenin seçenekleri; başlığı olanlar <optgroup> içinde. */
+export function SelectOptions(props: { options: readonly SelectOption[]; value?: string | undefined }) {
+  const groups: { label: string | undefined; options: SelectOption[] }[] = [];
+  for (const option of props.options) {
+    const last = groups.at(-1);
+    if (last && last.label === option.group) last.options.push(option);
+    else groups.push({ label: option.group, options: [option] });
+  }
+  const list = (options: SelectOption[]) =>
+    options.map((option) => (
+      <option value={option.value} selected={option.value === props.value}>
+        {option.label}
+      </option>
+    ));
+  return (
+    <>
+      {groups.map((group) =>
+        group.label === undefined ? (
+          list(group.options)
+        ) : (
+          <optgroup label={group.label}>{list(group.options)}</optgroup>
+        ),
+      )}
+    </>
+  );
+}
+
 export function SelectField(
   props: FieldBase & {
-    options: { value: string; label: string }[];
+    options: readonly SelectOption[];
     value?: string | undefined;
     required?: boolean;
     placeholder?: string;
+    /** Listede yalnız bu alanda seçili olanın öbeği kalır (panel betiği, src/client/form-tools.ts). */
+    optionsFrom?: string | undefined;
   },
 ) {
   const ids = fieldIds(props.name, props.hint, props.error, props.idPrefix);
@@ -685,15 +722,12 @@ export function SelectField(
         id={ids.id}
         name={props.name}
         required={props.required}
+        data-options-from={props.optionsFrom}
         aria-invalid={props.error ? "true" : undefined}
         aria-describedby={ids.describedBy}
       >
         {props.placeholder !== undefined ? <option value="">{props.placeholder}</option> : null}
-        {props.options.map((option) => (
-          <option value={option.value} selected={option.value === props.value}>
-            {option.label}
-          </option>
-        ))}
+        <SelectOptions options={props.options} value={props.value} />
       </select>
     </FieldFrame>
   );

@@ -10,6 +10,13 @@ import { ImageError, type SanitizedImage, sanitizeImage } from "../lib/images.ts
 import { putPublicImage } from "../lib/media.ts";
 import { SETTINGS_SCHEMAS, type Settings, type SettingsKey, saveSettingStatement } from "../lib/settings.ts";
 import { WEB_MANIFEST_PATH } from "../lib/web-manifest.ts";
+import {
+  GUIDANCE_GROUP_ITEMS,
+  GUIDANCE_GROUP_ITEMS_LABELS,
+  GUIDANCE_ORDER_LABELS,
+  GUIDANCE_ORDERS,
+  GUIDANCE_PATH,
+} from "../shared/guidance.ts";
 import { LIVE_PATH } from "../shared/live.ts";
 import { NOTES_PATH } from "../shared/notes.ts";
 import { QUIZ_PATH } from "../shared/quiz.ts";
@@ -27,7 +34,9 @@ export type SettingFieldKind =
   | "image"
   | "animation"
   | "theme"
-  | "select";
+  | "select"
+  /** Sabit seçenekler (choices); değer yazıdır. */
+  | "choice";
 
 export interface SettingField {
   name: string;
@@ -43,6 +52,10 @@ export interface SettingField {
   optionsSql?: string;
   /** "select": 0 değerli ilk seçeneğin yazısı (seçim yapılmadığında). */
   emptyOption?: string;
+  /** "choice": seçenekler. */
+  choices?: SettingOption[];
+  /** Bu alandan önce formda yeni bir ara başlık açılır (uzun formlar bölümlere ayrılır). */
+  section?: { title: string; hint?: string };
   /**
    * "animation": yüklenen dosyanın ilk karesinin ("hareketi azalt") ve oynama süresinin (ms) yazıldığı alanlar. Formda
    * görünmezler; dosya yüklenince ya da kaldırılınca sunucu doldurur (src/lib/animation.ts).
@@ -58,6 +71,20 @@ export interface SettingOption {
 
 /** Formdaki seçim alanlarının seçenekleri (alan adı -> seçenekler). */
 export type SettingOptions = Record<string, SettingOption[]>;
+
+/** Formun bölümleri: ara başlığı olan alan yeni bölüm açar. Ara başlık yoksa tek, başlıksız bölüm. */
+export function settingSections(
+  fields: readonly SettingField[],
+): { title?: string; hint?: string | undefined; fields: SettingField[] }[] {
+  const sections: { title?: string; hint?: string | undefined; fields: SettingField[] }[] = [];
+  for (const field of fields) {
+    const last = sections.at(-1);
+    if (field.section) sections.push({ title: field.section.title, hint: field.section.hint, fields: [field] });
+    else if (last) last.fields.push(field);
+    else sections.push({ fields: [field] });
+  }
+  return sections;
+}
 
 export interface SettingsForm {
   key: SettingsKey;
@@ -89,7 +116,7 @@ const ALL_PAGES = [
   WEB_MANIFEST_PATH,
 ];
 export const MARKDOWN_HINT =
-  "Biçim için: **kalın**, *italik*, ## ara başlık, satır başında - ile madde, [yazı](adres) ile bağlantı. Boş satır yeni paragraf başlatır.";
+  "Biçim için: **kalın**, *italik*, ++altı çizili++, ## ara başlık, satır başında - ile madde, [yazı](adres) ile bağlantı. Boş satır yeni paragraf başlatır.";
 
 /** Sayfa metinleri: /yonetim/sayfalar/<slug>. */
 export const PAGE_FORMS: SettingsForm[] = [
@@ -652,6 +679,14 @@ export const PAGE_FORMS: SettingsForm[] = [
         required: true,
         hint: "Örnek: “Soru 3 / 12”.",
       },
+      {
+        name: "passageLabel",
+        label: "Ortak metnin başlığı",
+        kind: "text",
+        max: 40,
+        required: true,
+        hint: "Birkaç sorunun paylaştığı metin varsa sorunun üstünde görünür.",
+      },
       { name: "answerLabel", label: "Cevapla düğmesi", kind: "text", max: 30, required: true },
       {
         name: "textPlaceholder",
@@ -926,6 +961,222 @@ export const PAGE_FORMS: SettingsForm[] = [
         max: 30,
         required: true,
         hint: "Yalnız tarayıcısında betik çalışmayan ziyaretçiye, sonuç açılmadan sınavı bitirince görünür.",
+      },
+    ],
+  },
+  {
+    key: "guidance",
+    slug: "rehberlik",
+    title: "Rehberlik",
+    lead: "Deneme sınavından sonra öğrenciye hangi konularda eksiği olduğunu ve ne çalışacağını gösteren analizin kuralları ve yazıları. Gizli kategorileri ve önerileri menüdeki Rehberlik bölümünde yönetirsiniz.",
+    publicPath: GUIDANCE_PATH,
+    purge: [QUIZ_PATH, GUIDANCE_PATH],
+    purgeSql: `SELECT '${QUIZ_PATH}/' || slug AS path FROM quiz_categories WHERE mode = 'exam'`,
+    fields: [
+      {
+        name: "enabled",
+        label: "Rehberlik analizi açık",
+        kind: "bool",
+        section: { title: "Analizin kuralları" },
+        hint: "İşareti kaldırırsanız hiçbir denemenin sonunda analiz çıkmaz, toplam analiz sayfası kapanır ve deneme soruları gizli kategorisiz de yayınlanabilir. Tek bir denemede kapatmak için Kendini Dene → Kategoriler bölümünde o denemeyi açın.",
+      },
+      {
+        name: "focusCount",
+        label: "Kaç konu öne çıksın",
+        kind: "int",
+        min: 1,
+        max: 10,
+        hint: "En çok zorlanılan bu kadar konu, önerileriyle birlikte en üstte görünür. Eksiği olan öteki konular altında listelenir.",
+      },
+      {
+        name: "focusMin",
+        label: "Öne çıkmak için en az eksik soru",
+        kind: "int",
+        min: 1,
+        max: 20,
+        hint: "1 ise tek yanlış da öne çıkabilir. 2 yaparsanız tek yanlışlı konular yalnız alttaki listede görünür.",
+      },
+      {
+        name: "order",
+        label: "Konuların sırası",
+        kind: "choice",
+        choices: GUIDANCE_ORDERS.map((order) => ({ value: order, label: GUIDANCE_ORDER_LABELS[order] })),
+        hint: "Dengeli sırada 4 sorudan 3'ünü kaçırdığı konu, 50 sorudan 5'ini kaçırdığı konudan önce gelir.",
+      },
+      {
+        name: "itemsPerTopic",
+        label: "Bir konuda en çok kaç öneri görünsün",
+        kind: "int",
+        min: 1,
+        max: 20,
+        hint: "Fazlası panelde durur, öğrenciye gösterilmez.",
+      },
+      {
+        name: "groupItems",
+        label: "Ana konunun notu ve önerileri",
+        kind: "choice",
+        choices: GUIDANCE_GROUP_ITEMS.map((rule) => ({ value: rule, label: GUIDANCE_GROUP_ITEMS_LABELS[rule] })),
+        hint: "Ana konuya (ör. Paragraf) eklediğiniz not ve öneriler ne zaman kullanılsın.",
+      },
+      {
+        name: "countBlank",
+        label: "Boş bırakılan soruları da eksik say",
+        kind: "bool",
+        hint: "İşareti kaldırırsanız yalnız yanlışlar eksik sayılır; boşların sayısı yine yazar.",
+      },
+      {
+        name: "showQuestions",
+        label: "Konunun altında, eksik yapılan soruların numaralarını göster",
+        kind: "bool",
+        hint: "Öğrenci numaraya basınca o sorunun çözümüne gider.",
+      },
+      { name: "showGroups", label: "Ana konuların özetini göster", kind: "bool" },
+      { name: "showStrong", label: "Eksiği olmayan konuları da göster", kind: "bool" },
+      {
+        name: "checklist",
+        label: "Önerilerin yanında “Tamamladım” işareti olsun",
+        kind: "bool",
+        hint: "İşaret öğrencinin kendi tarayıcısında durur, siteye gönderilmez.",
+      },
+      {
+        name: "totalEnabled",
+        label: "Bütün denemelerin toplam analizi sayfası açık",
+        kind: "bool",
+        hint: "Öğrenci çözdüğü bütün denemelerin toplamını Kendini Dene sayfasındaki kutudan görür. Sayılar öğrencinin kendi tarayıcısında birikir, sitede saklanmaz.",
+      },
+      {
+        name: "examNoteText",
+        label: "Sınavın girişindeki cümle",
+        kind: "text",
+        max: 200,
+        full: true,
+        section: {
+          title: "Sınavın sonundaki analizin yazıları",
+          hint: "Toplam analiz sayfasında da aynı yazılar kullanılır.",
+        },
+        hint: "Sınava başlamadan önce, sonunda analiz çıkacağını söyler. Boş bırakılırsa görünmez.",
+      },
+      { name: "title", label: "Analizin başlığı", kind: "text", max: 60, required: true },
+      {
+        name: "weakestLabel",
+        label: "En çok zorlanılan ana konunun yazısı",
+        kind: "text",
+        max: 80,
+        required: true,
+        hint: "Örnek: “En çok zorlandığın ana konu: Paragraf”.",
+      },
+      { name: "introText", label: "Başlığın altındaki yazı", kind: "text", max: 300, full: true },
+      {
+        name: "perfectText",
+        label: "Hiç eksiği olmayana gösterilen yazı",
+        kind: "text",
+        max: 200,
+        required: true,
+        full: true,
+      },
+      {
+        name: "noItemsText",
+        label: "Notu ve önerisi olmayan konuda gösterilen yazı",
+        kind: "text",
+        max: 300,
+        full: true,
+        hint: "Öne çıkan konunun (ve ana konusunun) notu da önerisi de yoksa görünür. Boş bırakılabilir.",
+      },
+      {
+        name: "sameItemsText",
+        label: "Önerileri yukarıda yazılan konunun yazısı",
+        kind: "text",
+        max: 160,
+        required: true,
+        full: true,
+        hint: "Aynı ana konudan iki konu öne çıkarsa ana konunun önerileri yalnız ilkinde yazar; ikincisinde bu cümle görünür.",
+      },
+      { name: "restTitle", label: "Öteki konuların başlığı", kind: "text", max: 60, required: true },
+      { name: "groupsTitle", label: "Ana konu özetinin başlığı", kind: "text", max: 60, required: true },
+      { name: "strongTitle", label: "Eksiği olmayan konuların başlığı", kind: "text", max: 60, required: true },
+      { name: "questionsLabel", label: "Soru numaralarının yazısı", kind: "text", max: 30, required: true },
+      {
+        name: "inQuestionsLabel",
+        label: "Soru sayısının yazısı",
+        kind: "text",
+        max: 20,
+        required: true,
+        hint: "Örnek: “4 soruda 2 yanlış, 1 boş”.",
+      },
+      { name: "correctLabel", label: "Doğru sayısının yazısı", kind: "text", max: 20, required: true },
+      { name: "wrongLabel", label: "Yanlış sayısının yazısı", kind: "text", max: 20, required: true },
+      { name: "blankLabel", label: "Boş sayısının yazısı", kind: "text", max: 20, required: true },
+      { name: "doneLabel", label: "“Tamamladım” işaretinin yazısı", kind: "text", max: 30, required: true },
+      {
+        name: "noteKindLabel",
+        label: "Ders notu",
+        kind: "text",
+        max: 30,
+        required: true,
+        section: { title: "Önerilerin türleri", hint: "Önerinin başlığından önce yazan etiketler." },
+      },
+      { name: "videoKindLabel", label: "Video", kind: "text", max: 30, required: true },
+      { name: "quizKindLabel", label: "Kendini Dene alıştırması", kind: "text", max: 30, required: true },
+      { name: "examKindLabel", label: "Deneme sınavı", kind: "text", max: 30, required: true },
+      { name: "bookKindLabel", label: "Kitap", kind: "text", max: 30, required: true },
+      { name: "linkKindLabel", label: "Bağlantı", kind: "text", max: 30, required: true },
+      {
+        name: "totalTitle",
+        label: "Sayfanın başlığı",
+        kind: "text",
+        max: 60,
+        required: true,
+        section: { title: "Toplam analiz sayfası", hint: "Öğrencinin çözdüğü bütün denemelerin toplamı." },
+        hint: "Kendini Dene sayfasındaki kutunun başlığı da budur.",
+      },
+      {
+        name: "totalLinkLabel",
+        label: "Sayfaya götüren bağlantı",
+        kind: "text",
+        max: 60,
+        required: true,
+        hint: "Kendini Dene sayfasındaki kutuda ve sınavın analizinin sonunda görünür.",
+      },
+      { name: "bandText", label: "Kendini Dene sayfasındaki kutunun yazısı", kind: "text", max: 200, full: true },
+      { name: "totalIntroMd", label: "Giriş yazısı", kind: "markdown", max: 2000, full: true, rows: 3 },
+      { name: "focusTitle", label: "Öne çıkan konuların başlığı", kind: "text", max: 60, required: true },
+      { name: "examsTitle", label: "Hesaba katılan denemelerin başlığı", kind: "text", max: 60, required: true },
+      {
+        name: "emptyText",
+        label: "Henüz deneme çözmeyene gösterilen yazı",
+        kind: "text",
+        max: 300,
+        required: true,
+        full: true,
+      },
+      { name: "emptyButton", label: "Denemelere götüren düğme", kind: "text", max: 40, required: true },
+      { name: "clearLabel", label: "Bilgileri silme düğmesi", kind: "text", max: 40, required: true },
+      {
+        name: "privacyText",
+        label: "Bilgilerin nerede durduğunu anlatan yazı",
+        kind: "text",
+        max: 300,
+        required: true,
+        full: true,
+      },
+      {
+        name: "clearConfirmText",
+        label: "Silmeden önceki soru",
+        kind: "text",
+        max: 200,
+        required: true,
+        full: true,
+      },
+      { name: "cancelLabel", label: "Silmekten vazgeçme düğmesi", kind: "text", max: 30, required: true },
+      { name: "loadingText", label: "Analiz hazırlanırken gösterilen yazı", kind: "text", max: 100, required: true },
+      { name: "retryLabel", label: "Yeniden deneme düğmesi", kind: "text", max: 30, required: true },
+      {
+        name: "errorText",
+        label: "Analiz hazırlanamazsa gösterilen yazı",
+        kind: "text",
+        max: 200,
+        required: true,
+        full: true,
       },
     ],
   },
@@ -1337,6 +1588,12 @@ export function parseSettingsForm(
         const known = choice === "0" || (options[field.name] ?? []).some((option) => option.value === choice);
         if (!/^\d{1,9}$/.test(choice) || !known) fail("Listeden bir seçim yapın.");
         value[field.name] = /^\d{1,9}$/.test(choice) ? Number(choice) : 0;
+        break;
+      }
+      case "choice": {
+        values[field.name] = raw;
+        if (!field.choices?.some((option) => option.value === raw)) fail("Listeden bir seçim yapın.");
+        value[field.name] = raw;
         break;
       }
       case "image":

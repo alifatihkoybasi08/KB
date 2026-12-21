@@ -7,11 +7,12 @@
 // form gönderilir ve sonuç ayrı bir sayfada gelir (QuizAnswerPage). Sonucun görünüşü iki yolda da aynıdır: betik,
 // buradaki QuizResultView ile aynı yapıyı kurar.
 import type { AppConfig } from "../../config.ts";
-import type { QuizCategory, QuizCategorySummary, QuizQuestion } from "../../data/quiz.ts";
+import type { QuizCategory, QuizCategorySummary, QuizPassage, QuizQuestion } from "../../data/quiz.ts";
 import { ASSETS } from "../../generated/assets.ts";
 import { formatNumber } from "../../lib/format.ts";
 import { mediaUrl } from "../../lib/media.ts";
 import type { Settings } from "../../lib/settings.ts";
+import { underlinePieces } from "../../shared/markup.ts";
 import {
   QUIZ_LETTERS,
   QUIZ_LIMITS,
@@ -27,6 +28,7 @@ import {
 } from "../../shared/quiz.ts";
 import { Icon } from "../icon.tsx";
 import { type Crumb, EmptyState, Markdown, PageHead, Prose } from "./components.tsx";
+import { GuidanceBand } from "./guidance.tsx";
 
 export type QuizTexts = Settings["quiz"];
 
@@ -39,7 +41,12 @@ export function quizCrumbs(texts: QuizTexts, category?: QuizCategory): Crumb[] {
 // ---------------------------------------------------------------------------------------------------
 // Kategoriler
 
-export function QuizIndexPage(props: { texts: QuizTexts; categories: QuizCategorySummary[] }) {
+export function QuizIndexPage(props: {
+  texts: QuizTexts;
+  categories: QuizCategorySummary[];
+  /** Bütün denemelerin toplam analizine götüren kutunun yazıları; kutu gösterilmeyecekse null. */
+  guidance: Settings["guidance"] | null;
+}) {
   const { texts, categories } = props;
   return (
     <>
@@ -85,6 +92,7 @@ export function QuizIndexPage(props: { texts: QuizTexts; categories: QuizCategor
               ))}
             </ul>
           )}
+          {props.guidance ? <GuidanceBand texts={props.guidance} /> : null}
         </div>
       </section>
     </>
@@ -94,6 +102,34 @@ export function QuizIndexPage(props: { texts: QuizTexts; categories: QuizCategor
 // ---------------------------------------------------------------------------------------------------
 // Soru kartı
 
+/** Şıkkın yazısı: düz metindir, yalnız altı çizili parça ("++metin++") işlenir. */
+export function QuizOptionText(props: { text: string }) {
+  return <>{underlinePieces(props.text).map((piece) => (piece.underline ? <u>{piece.text}</u> : piece.text))}</>;
+}
+
+/**
+ * Birkaç sorunun bağlı olduğu ortak metin: her sorunun kartında, sorunun üstünde durur ve kapatılabilir. Sorular tek
+ * tek gösterilirken (betik) hepsinde açıktır; alt alta listede yalnız metnin ilk sorusunda.
+ */
+export function QuizPassageBox(props: { config: AppConfig; texts: QuizTexts; passage: QuizPassage; open: boolean }) {
+  const { passage } = props;
+  return (
+    <details class="quiz-passage" open={props.open} data-quiz-passage-box>
+      <summary class="quiz-passage__title">{props.texts.passageLabel}</summary>
+      <div class="quiz-passage__body">
+        <QuizFigure config={props.config} image={passage} eager={false} />
+        {passage.body_md.trim() ? <Markdown source={passage.body_md} top={3} class="quiz-passage__text" /> : null}
+      </div>
+    </details>
+  );
+}
+
+/** Sorudan önceki soru aynı ortak metne bağlı değil mi: metin alt alta listede burada açık gelir. */
+export function startsPassage(questions: readonly QuizQuestion[], index: number): boolean {
+  const passage = questions[index]?.passage;
+  return Boolean(passage) && questions[index - 1]?.passage?.id !== passage?.id;
+}
+
 export function QuizPrompt(props: { question: QuizQuestion; category: QuizCategory }) {
   if (props.question.prompt.trim())
     return <Markdown source={props.question.prompt} top={3} class="quiz-card__prompt" />;
@@ -101,19 +137,24 @@ export function QuizPrompt(props: { question: QuizQuestion; category: QuizCatego
   return fallback ? <p class="quiz-card__prompt">{fallback}</p> : null;
 }
 
-export function QuizFigure(props: { config: AppConfig; question: QuizQuestion; eager: boolean }) {
-  const src = mediaUrl(props.config, props.question.image_key);
+export function QuizFigure(props: {
+  config: AppConfig;
+  /** Sorunun ya da ortak metnin görseli. */
+  image: Pick<QuizQuestion, "image_key" | "image_width" | "image_height" | "image_alt">;
+  eager: boolean;
+}) {
+  const { image } = props;
+  const src = mediaUrl(props.config, image.image_key);
   if (!src) return null;
-  const { question } = props;
   return (
     <figure class="quiz-card__figure">
       {/* Görsel tam boyutunda yeni sekmede açılır: tabeladaki küçük yazılar için. */}
       <a class="quiz-card__zoom" href={src} target="_blank" rel="noopener">
         <img
           src={src}
-          alt={question.image_alt}
-          width={question.image_width ?? 1200}
-          height={question.image_height ?? 800}
+          alt={image.image_alt}
+          width={image.image_width ?? 1200}
+          height={image.image_height ?? 800}
           loading={props.eager ? undefined : "lazy"}
           decoding="async"
         />
@@ -153,7 +194,9 @@ export function QuizAnswerField(props: {
                 <span class="quiz-option__letter" aria-hidden="true">
                   {QUIZ_LETTERS[index]}
                 </span>
-                <span class="quiz-option__text">{option}</span>
+                <span class="quiz-option__text">
+                  <QuizOptionText text={option} />
+                </span>
               </label>
             </li>
           ))}
@@ -257,7 +300,7 @@ export function QuizResultView(props: {
                 <span class="quiz-result__label">
                   <span class="quiz-result__option">
                     <span class="visually-hidden">{letter}) </span>
-                    {option}
+                    <QuizOptionText text={option} />
                   </span>
                   {correct || mine ? (
                     <span class="quiz-result__tags">
@@ -315,6 +358,8 @@ function QuizCard(props: {
   question: QuizQuestion;
   index: number;
   total: number;
+  /** Ortak metin açık gelsin mi (sorunun ortak metni varsa). */
+  passageOpen: boolean;
   answered?: { result: QuizResult; submittedText?: string };
 }) {
   const { texts, question } = props;
@@ -325,7 +370,10 @@ function QuizCard(props: {
       <h2 class="quiz-card__count" id={`${anchor}-baslik`}>
         {label}
       </h2>
-      <QuizFigure config={props.config} question={question} eager={props.index === 0} />
+      {question.passage ? (
+        <QuizPassageBox config={props.config} texts={texts} passage={question.passage} open={props.passageOpen} />
+      ) : null}
+      <QuizFigure config={props.config} image={question} eager={props.index === 0} />
       <QuizPrompt question={question} category={props.category} />
       {props.answered ? (
         <QuizResultView
@@ -392,6 +440,7 @@ export function QuizCategoryPage(props: {
                       question={question}
                       index={index}
                       total={questions.length}
+                      passageOpen={startsPassage(questions, index)}
                     />
                   </li>
                 ))}
@@ -446,6 +495,7 @@ export function QuizAnswerPage(props: {
             question={props.question}
             index={props.index}
             total={props.total}
+            passageOpen
             answered={{ result: props.result, submittedText: props.submittedText }}
           />
           <div class="button-row quiz-card__links">

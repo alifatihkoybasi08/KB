@@ -4,10 +4,32 @@
 // Güvenlik: ham HTML kapalı (html: false), resim sözdizimi kapalı (görseller ayrı yüklenir),
 // bağlantılar markdown-it'in güvenli şema denetiminden geçer (javascript:, data: vb. reddedilir) ve
 // dış bağlantılar yeni sekmede "noopener noreferrer" ile açılır.
+//
+// Markdown'da olmayan tek ek, altı çizili yazıdır: "++metin++" (src/shared/markup.ts).
 import MarkdownIt from "markdown-it";
+import { underlineAt } from "../shared/markup.ts";
 
 const md = new MarkdownIt({ html: false, linkify: true, typographer: false, breaks: true });
 md.disable(["image"]);
+
+// "++metin++" -> <u>metin</u>. Kod parçalarından (`…`) sonra denenir: kodun içindeki "++" olduğu gibi kalır. İçindeki
+// kalın, italik ve bağlantı işaretleri de işlenir.
+md.inline.ruler.after("backticks", "underline", (state, silent) => {
+  if (state.src.charCodeAt(state.pos) !== 0x2b /* + */) return false;
+  const found = underlineAt(state.src, state.pos);
+  if (!found || found.after > state.posMax) return false;
+  if (!silent) {
+    const max = state.posMax;
+    state.push("underline_open", "u", 1);
+    state.pos = found.start;
+    state.posMax = found.end;
+    state.md.inline.tokenize(state);
+    state.push("underline_close", "u", -1);
+    state.posMax = max;
+  }
+  state.pos = found.after;
+  return true;
+});
 
 md.renderer.rules.link_open = (tokens, idx, options, _env, self) => {
   const token = tokens[idx];

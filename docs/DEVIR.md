@@ -291,6 +291,55 @@ Koşulmayan 4 vaka: Playwright (inceleyenin ortamında tarayıcı inmedi) ve can
 gönderimi (Turnstile otomatik tarayıcıda geçmiyor). Bu üç formu depo sahibi canlıda bir kez elle denemeli. İnceleyen
 canlıda TEST kayıtları açıp sildi (İşlem kaydında görünür); listeler test öncesi hâlinde.
 
+## Rehberlik modülü (21 Aralık; göç `0015`)
+
+Durum: göç `0015` 22 Aralık 01.58'de canlıya uygulandı, kod ardından `main`'e gönderildi. Kalan işler sırayla: yayının
+denetlenmesi, taslak önerilerin (`seed/rehberlik.json`; `advice` ve `note` alanları yalnız yerel demo örneğidir) ve KVKK
+cümlelerinin canlıya yazılması, kurulum kaydı.
+
+Depo sahibinin isteği (21 Aralık): öğrencinin deneme sınavındaki yanlışlarını konu konu çözümleyip "şu ders notunu oku,
+şu videoyu izle, şu konuya çalış" diyen modül; bütün süreç panelden yönetilir. Hocayla birlikte verilen cevaplar:
+
+| No  | Karar                                                                                                                                             |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Türkçe konularının hepsi araştırılıp hazır gelir (11 ana konu, 71 gizli kategori); hoca istemediklerini siler: kullanılmayanı silmek kolay olmalı |
+| 2   | Yanlışı olan her kategori listelenir; en çok zorlanılan üçü önerileriyle öne çıkar                                                                |
+| 3   | Boş bırakılan soru da eksik sayılır                                                                                                               |
+| 4   | Kategori başına tek öneri listesi                                                                                                                 |
+| 5   | İlk önerileri Claude sitedeki videolardan ve notlardan hazırlar (2026 serisi öncelikli); hoca panelden düzeltir                                   |
+| 6   | Analiz her sınavın sonunda; ayrıca bütün denemelerin toplamı ayrı bir sayfada. Toplam öğrencinin kendi tarayıcısında birikir (üyelik yok)         |
+| 7   | Panelde kategori başına doğru oranı (toplam tablo); yeni kişisel veri yok                                                                         |
+| 8   | Yalnız deneme sınavları çözümlenir, alıştırmalar değil                                                                                            |
+| 9   | Bölüm Kendini Dene'nin içindedir; menüye bağlantı eklenmez                                                                                        |
+| 10  | Gizli kategori süzgeci panelde, hoca içindir                                                                                                      |
+| 11  | Soru grubu için ortak metin eklenir; gruptaki sorular sınavda bir arada kalır                                                                     |
+| 12  | Sorular bugünkü gibi tek tek girilir; giriş kolaylaştırılır                                                                                       |
+
+"Zengin bir yapı tasarla. Panelden çoğu şey yönetilebilir olsun." İtiraz gelmeyen varsayılanlar: soru başına bir gizli
+kategori; deneme sorusu kategorisi ve açıklaması girilmeden yayınlanamaz (taslak kaydedilir); öğrenci kategoriyi sınav
+sırasında görmez; sonucun zamanı ilerideyse analiz de o zaman açılır; yapay zekâ kullanılmaz (kurala dayalı, ücretsiz);
+soru metnine ve şıklara altı çizili yazı (`++metin++`) eklenir.
+
+**Tasarım.** Tablolar ve gerekçeleri göç dosyasında (`migrations/0015_rehberlik.sql`). Ortak kurallar
+`src/shared/guidance.ts`, analiz `src/services/guidance.ts`, öğrenci görünümü `src/views/public/guidance.tsx` (betiksiz
+sonuç, JSON sonuç ve toplam sayfa aynı bileşeni kullanır), tarayıcı `src/client/guidance.ts`. Toplam sayfa
+`/kendini-dene/rehberlik`: tarayıcı çözülen denemelerin listesini ve konu başına doğru, yanlış, boş sayılarını gönderir,
+sunucu hiçbir şey saklamadan analizi çizer. Panelde **Rehberlik** bölümü: Genel bakış, Gizli kategoriler (toplu silme),
+Ana konular, Kurallar ve yazılar. Öneriler kategorinin ve ana konunun kendi sayfasında, bir de içeriğin (ders notu,
+video, kitap, Kendini Dene kategorisi) kendi sayfasından eklenir. Kurallar [MIMARI.md](MIMARI.md) "Rehberlik"
+bölümünde, hocanın anlatımı kılavuzun 7. bölümünde.
+
+**Konu listesinin kaynağı.** Liste arama sonuçlarındaki özetlerden (TYT, ALES, DGS ve KPSS Türkçe konu listeleri) ve
+Türkçe öğretiminin yerleşik konu dağılımından derlendi; sayfaların kendisi bu ortamdan açılamadı. ÖSYM konu listesi
+yayımlamaz. Son söz hocanındır.
+
+## Takvim (21 Aralık gecesi istendi; Rehberlik'ten sonra yapılacak)
+
+Depo sahibinin isteği, kendi sözleriyle: "Hoca yeni bir fikirle geldi. Takvim yapısı. Menü olarak değil ama. Sitenin bir
+yerinde duran, panelden yönetilen, denemenin, canlı yayının, notun paylaşılacağı günü aylık yıllık takvimde planladığı ve
+ziyaretçilerin gördüğü bir yapı. […] Sen bu geliştirme bitince bunu da yap. Hoca panelden takvime log girsin, kullanıcı
+görsün özetle."
+
 ## Nerede kalındı
 
 - 13 Aralık: değerlendirme yapıldı, bu plan yazıldı. Faz 1, Faz 2 (`b7a8f15`, derleme `c62cedfb`) ve Faz 3

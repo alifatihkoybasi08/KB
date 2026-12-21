@@ -8,7 +8,8 @@
 //     dönen ziyaretçi kaldığı sorudan devam eder; daha önce cevapladığı soruya dönünce sonucu yeniden alınır
 //     (istatistiğe yeniden sayılmaz). Son sorudan sonra sonuç özeti gösterilir.
 //   * Kategoriler sayfasında, yarıda bırakılan kategorinin düğmesini "Devam et", bitirileninkini "Sonucu gör" yapar.
-//   * Deneme sınavı kategorisinin sayfasını src/client/quiz-exam.ts yönetir.
+//   * Deneme sınavı kategorisinin sayfasını src/client/quiz-exam.ts, bütün denemelerin toplam analizini (Rehberlik)
+//     src/client/guidance.ts yönetir.
 //
 // Doğru şık, açıklama ve sayılar sayfada yoktur; yalnız cevabın yanıtıyla gelir. Satır içi stil kullanılmaz.
 import {
@@ -21,7 +22,18 @@ import {
   quizMarkState,
   quizNumber,
 } from "../shared/quiz.ts";
-import { $all, element, icon, renderResult, SLUG_RE, SUMMARY_HASH, setHash, storage } from "./quiz-dom.ts";
+import { initGuidanceTotal } from "./guidance.ts";
+import {
+  $all,
+  element,
+  icon,
+  openPassages,
+  renderResult,
+  SLUG_RE,
+  SUMMARY_HASH,
+  setHash,
+  storage,
+} from "./quiz-dom.ts";
 import { initExam, readExamProgress } from "./quiz-exam.ts";
 
 const STORE_PREFIX = "kb-kendini-dene:";
@@ -86,7 +98,8 @@ interface Card {
   error: HTMLElement | null;
   result: HTMLElement;
   nav: HTMLElement;
-  options: string[];
+  /** Şıkların yazıları (sonuca kopyalanır). */
+  options: HTMLElement[];
   /** Bu sayfa açıkken sonucu kartta gösterildi mi. */
   shown: boolean;
   busy: boolean;
@@ -125,7 +138,7 @@ function initQuiz(root: HTMLElement): void {
       error: form.querySelector<HTMLElement>("[data-quiz-error]"),
       result,
       nav,
-      options: $all<HTMLElement>(".quiz-option__text", form).map((node) => node.textContent ?? ""),
+      options: $all<HTMLElement>(".quiz-option__text", form),
       shown: false,
       busy: false,
     });
@@ -337,6 +350,7 @@ function initQuiz(root: HTMLElement): void {
   // Adreste soru ya da sonuç varsa oradan, yoksa ilk cevaplanmamış sorudan başlanır (hepsi cevaplandıysa özet).
   const firstOpen = cards.findIndex((card) => !answers[card.id]);
   root.classList.add("quiz--ready");
+  openPassages(root, true);
   show(fromHash() ?? (firstOpen >= 0 ? firstOpen : cards.length), false);
 }
 
@@ -371,3 +385,4 @@ function initIndex(list: HTMLElement): void {
 for (const root of $all<HTMLElement>("[data-quiz]")) initQuiz(root);
 for (const root of $all<HTMLElement>("[data-quiz-exam]")) initExam(root);
 for (const list of $all<HTMLElement>("[data-quiz-index]")) initIndex(list);
+for (const root of $all<HTMLElement>("[data-guidance-total]")) initGuidanceTotal(root);

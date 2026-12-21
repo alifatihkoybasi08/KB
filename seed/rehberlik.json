@@ -1,0 +1,301 @@
+{
+  "_kaynak": "Rehberliğin önerileri: hangi konuda eksiği olan öğrenciye hangi ders notu, video ve alıştırma önerilir. Claude'un taslağıdır; videoların ve notların başlıklarına bakılarak hazırlandı, hoca panelden (Rehberlik) düzeltir. 2026 serisi önceliklidir, orada karşılığı olmayan konuda 2024 serisi önerilir. \"advice\" (hocanın notu) örnektir ve yalnız yerel demo içindir.",
+  "groups": [
+    {
+      "name": "Sözcükte Anlam",
+      "items": [
+        {
+          "kind": "video",
+          "slug": "sozcukte-anlam-1-2026"
+        },
+        {
+          "kind": "video",
+          "slug": "sozcukte-anlam-2-2026"
+        },
+        {
+          "kind": "video",
+          "slug": "sozcukte-anlam-3-soru-cozumu-2026"
+        }
+      ]
+    },
+    {
+      "name": "Cümlede Anlam",
+      "items": [
+        {
+          "kind": "video",
+          "slug": "cumlede-anlam-1-2026"
+        },
+        {
+          "kind": "video",
+          "slug": "cumlede-anlam-2-2026"
+        }
+      ]
+    },
+    {
+      "name": "Paragraf",
+      "items": [
+        {
+          "kind": "video",
+          "slug": "paragrafta-anlam-2026"
+        },
+        {
+          "kind": "video",
+          "slug": "paragraf-soru-cozumu-1-2024"
+        }
+      ]
+    },
+    {
+      "name": "Sözel Mantık",
+      "items": [
+        {
+          "kind": "video",
+          "slug": "sozel-mantik-1-2026"
+        },
+        {
+          "kind": "video",
+          "slug": "sozel-mantik-2-2026"
+        },
+        {
+          "kind": "video",
+          "slug": "sozel-mantik-3-2026"
+        },
+        {
+          "kind": "video",
+          "slug": "sozel-mantik-4-2026"
+        },
+        {
+          "kind": "video",
+          "slug": "sozel-mantik-5-2026"
+        }
+      ]
+    },
+    {
+      "name": "Yazım Kuralları",
+      "items": [
+        {
+          "kind": "quiz",
+          "slug": "yazim-yanlislari"
+        },
+        {
+          "kind": "quiz",
+          "slug": "yazim-kurallari-denemesi"
+        }
+      ]
+    }
+  ],
+  "topics": [
+    {
+      "group": "Sözcükte Anlam",
+      "name": "Gerçek, yan ve mecaz anlam",
+      "items": [
+        {
+          "kind": "note",
+          "slug": "gercek-yan-mecaz-anlam"
+        },
+        {
+          "kind": "video",
+          "slug": "sozcukte-anlam-1-2026"
+        },
+        {
+          "kind": "video",
+          "slug": "sozcukte-anlam-2-2026"
+        }
+      ]
+    },
+    {
+      "group": "Sözcükte Anlam",
+      "name": "Eş, yakın ve zıt anlamlı sözcükler",
+      "items": [
+        {
+          "kind": "note",
+          "slug": "es-ve-zit-anlamli-sozcukler"
+        },
+        {
+          "kind": "video",
+          "slug": "sozcukte-anlam-1-2026"
+        },
+        {
+          "kind": "video",
+          "slug": "sozcukte-anlam-2-2026"
+        }
+      ]
+    },
+    {
+      "group": "Cümlede Anlam",
+      "name": "Cümle yorumu",
+      "items": [
+        {
+          "kind": "video",
+          "slug": "cumlede-anlam-4-soru-cozumu-anlam-yorumu-ve-cumlenin-anlatim-ozellikleri-2026"
+        }
+      ]
+    },
+    {
+      "group": "Cümlede Anlam",
+      "name": "Kesin yargı",
+      "advice": "Cümleye kendi yorumunu katma. Yalnız **cümlede yazana** bak: seçenek mümkün olabilir ama cümleden kesin olarak çıkmıyorsa doğru cevap değildir.",
+      "items": [
+        {
+          "kind": "video",
+          "slug": "cumlede-anlam-3-soru-cozumu-kesin-yargi-2026"
+        }
+      ]
+    },
+    {
+      "group": "Cümlede Anlam",
+      "name": "Cümle oluşturma",
+      "items": [
+        {
+          "kind": "video",
+          "slug": "cumlede-anlam-5-soru-cozumu-cumle-olusturma-2026"
+        }
+      ]
+    },
+    {
+      "group": "Cümlede Anlam",
+      "name": "Cümlenin anlatım özellikleri",
+      "items": [
+        {
+          "kind": "video",
+          "slug": "cumlede-anlam-4-soru-cozumu-anlam-yorumu-ve-cumlenin-anlatim-ozellikleri-2026"
+        }
+      ]
+    },
+    {
+      "group": "Paragraf",
+      "name": "Ana düşünce",
+      "advice": "Önce soru kökünü oku, sonra paragrafı. Ana düşünce **bütün cümlelerin** hizmet ettiği yargıdır; yalnız bir cümlede geçen bilgi yardımcı düşüncedir.",
+      "items": [
+        {
+          "kind": "note",
+          "slug": "paragrafta-ana-dusunce",
+          "note": "Önce bunu oku."
+        },
+        {
+          "kind": "video",
+          "slug": "paragraf-soru-cozumu-ana-dusunce-2026"
+        }
+      ]
+    },
+    {
+      "group": "Paragraf",
+      "name": "Yardımcı düşünce",
+      "items": [
+        {
+          "kind": "video",
+          "slug": "paragraf-soru-cozumu-yardimci-dusunce-2026"
+        }
+      ]
+    },
+    {
+      "group": "Paragraf",
+      "name": "Anlatım biçimleri",
+      "items": [
+        {
+          "kind": "video",
+          "slug": "paragrafta-anlam-anlatim-bicimleri-2024"
+        }
+      ]
+    },
+    {
+      "group": "Paragraf",
+      "name": "Düşünceyi geliştirme yolları",
+      "items": [
+        {
+          "kind": "video",
+          "slug": "paragrafta-anlam-dusunceyi-gelistirme-yollari-2024"
+        }
+      ]
+    },
+    {
+      "group": "Paragraf",
+      "name": "Anlatım ilkeleri",
+      "items": [
+        {
+          "kind": "video",
+          "slug": "paragrafta-anlam-anlatim-ilkeleri-2024"
+        }
+      ]
+    },
+    {
+      "group": "Paragraf",
+      "name": "Akışı bozan cümle",
+      "items": [
+        {
+          "kind": "video",
+          "slug": "paragraf-soru-cozumu-akisi-bozan-cumle-ve-paragrafi-ikiye-bolme-2026"
+        }
+      ]
+    },
+    {
+      "group": "Paragraf",
+      "name": "Paragrafı ikiye bölme",
+      "items": [
+        {
+          "kind": "video",
+          "slug": "paragraf-soru-cozumu-akisi-bozan-cumle-ve-paragrafi-ikiye-bolme-2026"
+        }
+      ]
+    },
+    {
+      "group": "Paragraf",
+      "name": "Paragraf oluşturma",
+      "items": [
+        {
+          "kind": "video",
+          "slug": "paragraf-soru-cozumu-paragraf-olusturma-ve-yer-degistirme-2026"
+        }
+      ]
+    },
+    {
+      "group": "Paragraf",
+      "name": "Cümlelerin yerini değiştirme",
+      "items": [
+        {
+          "kind": "video",
+          "slug": "paragraf-soru-cozumu-paragraf-olusturma-ve-yer-degistirme-2026"
+        }
+      ]
+    },
+    {
+      "group": "Paragraf",
+      "name": "Boşluk tamamlama",
+      "items": [
+        {
+          "kind": "video",
+          "slug": "paragrafta-bosluk-tamamlama-ve-paragrafa-cumle-yerlestirme-2026"
+        }
+      ]
+    },
+    {
+      "group": "Paragraf",
+      "name": "Paragrafa cümle yerleştirme",
+      "items": [
+        {
+          "kind": "video",
+          "slug": "paragrafta-bosluk-tamamlama-ve-paragrafa-cumle-yerlestirme-2026"
+        }
+      ]
+    },
+    {
+      "group": "Yazım Kuralları",
+      "name": "Büyük harflerin yazımı",
+      "items": [
+        {
+          "kind": "note",
+          "slug": "buyuk-harflerin-kullanimi"
+        }
+      ]
+    },
+    {
+      "group": "Yazım Kuralları",
+      "name": "Yazımı karıştırılan sözcükler",
+      "items": [
+        {
+          "kind": "quiz",
+          "slug": "yazim-yanlislari"
+        }
+      ]
+    }
+  ]
+}

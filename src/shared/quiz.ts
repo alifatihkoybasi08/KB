@@ -48,8 +48,12 @@ export const QUIZ_LIMITS = {
   nameMax: 80,
   descriptionMax: 500,
   defaultPromptMax: 300,
-  promptMax: 2000,
+  /** Paragraf soruları sorunun metnine sığmalı; birkaç sorunun paylaştığı metin ortak metne yazılır. */
+  promptMax: 4000,
   optionMax: 300,
+  /** Ortak metnin paneldeki adı ve metni (veritabanı da denetler, göç 0015). */
+  passageTitleMax: 120,
+  passageMax: 8000,
   acceptedMax: 1000,
   explanationMax: 4000,
   imageAltMax: 300,
@@ -112,6 +116,28 @@ export function examFieldName(kind: QuizKind, id: number | string): string {
 
 /** examFieldName'in ürettiği alan adları: türü ve sorunun kimliği. */
 export const EXAM_FIELD_RE = /^(secim|cevap)-(\d{1,12})$/;
+
+/**
+ * Ortak metne bağlı soruları bir arada tutar: metnin soruları, gruptaki ilk sorunun yerinde kendi sıralarıyla art arda
+ * gelir. Sayfa, sınavın değerlendirilmesi ve betiksiz sonuç aynı sırayı kullanır (soru numaraları birbirini tutar);
+ * deneme sınavında betik soruları karıştırırken grupları tek parça gibi taşır.
+ */
+export function passageGroups<T>(items: readonly T[], passageOf: (item: T) => unknown): T[][] {
+  const groups: T[][] = [];
+  const byPassage = new Map<unknown, T[]>();
+  for (const item of items) {
+    const passage = passageOf(item);
+    const group = passage ? byPassage.get(passage) : undefined;
+    if (group) {
+      group.push(item);
+      continue;
+    }
+    const started = [item];
+    if (passage) byPassage.set(passage, started);
+    groups.push(started);
+  }
+  return groups;
+}
 
 /** Dolu şıklar, A'dan başlayarak; ilk boş şıkta liste biter (şıklar sırayla doldurulur). */
 export function filledOptions(options: readonly string[]): string[] {
@@ -669,23 +695,28 @@ export interface QuizCountsRow {
 }
 
 /**
- * Sorunun istatistik özeti (panel): toplam cevap ve doğru cevap oranı (yüzde; hesaplanamıyorsa null). Şıklı soruda
- * toplam, sitede gösterildiği gibi dolu şıkların sayılarının toplamıdır; oran, şu anki doğru şıkkın payıdır (doğru şık
- * sonradan değiştirilse de doğru kalır). Yazarak cevapta oran, kabul edilen cevap varsa cevap anındaki denetimdir.
+ * Sorunun cevap sayıları (panel): toplam ve doğru cevap; doğru sayısı hesaplanamıyorsa null. Şıklı soruda toplam,
+ * sitede gösterildiği gibi dolu şıkların sayılarının toplamıdır; doğru sayısı, şu anki doğru şıkkın sayısıdır (doğru şık
+ * sonradan değiştirilse de doğru kalır). Yazarak cevapta doğru sayısı, kabul edilen cevap varsa cevap anındaki denetimdir.
  */
-export function quizStatsSummary(row: QuizCountsRow): { total: number; correctRate: number | null } {
+export function quizAnswerCounts(row: QuizCountsRow): { total: number; correct: number | null } {
   if (row.kind === "choice") {
     const filled = filledOptions(OPTION_COLUMNS.map((column) => row[column] ?? "")).length;
     const counts = COUNT_COLUMNS.slice(0, filled).map((column) => Number(row[column]) || 0);
-    const total = counts.reduce((sum, count) => sum + count, 0);
     const index = isQuizLetter(row.correct) ? QUIZ_LETTERS.indexOf(row.correct) : -1;
-    const correct = index >= 0 && index < filled ? (counts[index] ?? 0) : null;
-    return { total, correctRate: correct !== null && total > 0 ? Math.round((correct / total) * 100) : null };
+    return {
+      total: counts.reduce((sum, count) => sum + count, 0),
+      correct: index >= 0 && index < filled ? (counts[index] ?? 0) : null,
+    };
   }
-  const total = Number(row.answer_count) || 0;
-  const graded = parseAccepted(row.accepted).length > 0;
   return {
-    total,
-    correctRate: graded && total > 0 ? Math.round(((Number(row.correct_count) || 0) / total) * 100) : null,
+    total: Number(row.answer_count) || 0,
+    correct: parseAccepted(row.accepted).length > 0 ? Number(row.correct_count) || 0 : null,
   };
+}
+
+/** Sorunun istatistik özeti (panel): toplam cevap ve doğru cevap oranı (yüzde; hesaplanamıyorsa null). */
+export function quizStatsSummary(row: QuizCountsRow): { total: number; correctRate: number | null } {
+  const { total, correct } = quizAnswerCounts(row);
+  return { total, correctRate: correct !== null && total > 0 ? Math.round((correct / total) * 100) : null };
 }

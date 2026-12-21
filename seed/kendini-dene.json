@@ -13,10 +13,20 @@
           "kind": "choice",
           "image": "herkeze-indirim.jpg",
           "imageAlt": "Bir mağazanın camına bantlanmış kırmızı indirim afişi.",
-          "options": ["Herkeze %50 indirim", "Herkese %50 indirim", "Herkes'e %50 indirim", "Herkesse %50 indirim"],
+          "options": [
+            "Herkeze %50 indirim",
+            "Herkese %50 indirim",
+            "Herkes'e %50 indirim",
+            "Herkesse %50 indirim"
+          ],
           "correct": "B",
           "explanation": "**Herkes** sözcüğü *s* ile yazılır; yönelme ekini alınca *herkese* olur. *Herkez* biçimi yanlıştır. Herkes özel ad olmadığı için ekten önce kesme işareti de konmaz.",
-          "counts": [46, 212, 31, 9]
+          "counts": [
+            46,
+            212,
+            31,
+            9
+          ]
         },
         {
           "kind": "choice",
@@ -30,23 +40,38 @@
           ],
           "correct": "B",
           "explanation": "Doğrusu **yanlış**tır: sözcük *yanılmak* fiilinden türemiştir. *Yalnış* biçimi, *yalnız* sözcüğüyle karıştırılmaktan doğan bir yanlıştır. *Park etmek* birleşik fiili de ayrı yazılır.",
-          "counts": [58, 187, 12, 41]
+          "counts": [
+            58,
+            187,
+            12,
+            41
+          ]
         },
         {
           "kind": "choice",
           "image": "orjinal-yedek-parca.jpg",
           "imageAlt": "Bir dükkânın lacivert tabelası; üzerinde sarı harflerle yazı var.",
-          "options": ["Orjinal yedek parça", "Orijinal yedek parça", "Orijinal yedekparça"],
+          "options": [
+            "Orjinal yedek parça",
+            "Orijinal yedek parça",
+            "Orijinal yedekparça"
+          ],
           "correct": "B",
           "explanation": "Sözcük Fransızca *original*den gelir ve **orijinal** biçiminde yazılır. *Yedek parça* ayrı yazılır.",
-          "counts": [64, 171, 37]
+          "counts": [
+            64,
+            171,
+            37
+          ]
         },
         {
           "kind": "text",
           "image": "bir-kac-gun.jpg",
           "imageAlt": "Mantar panoya iğneyle tutturulmuş bir kargo broşürü.",
           "prompt": "Broşürde yazımı yanlış olan sözcüğü doğru biçimiyle yaz.",
-          "accepted": ["birkaç"],
+          "accepted": [
+            "birkaç"
+          ],
           "explanation": "**Birkaç** her zaman bitişik yazılır. *Birçok* ve *birtakım* da bitişik yazılır.",
           "answerCount": 143,
           "correctCount": 88
@@ -65,12 +90,20 @@
           ],
           "correct": "B",
           "explanation": "Doğru yazım **yalnız**dır; *yanlız* biçimi yanlıştır. Yeterlilik bildiren *-ebilmek* de fiile bitişik yazılır: *girebilir*.",
-          "counts": [39, 151, 8, 22, 5]
+          "counts": [
+            39,
+            151,
+            8,
+            22,
+            5
+          ]
         },
         {
           "kind": "text",
           "prompt": "Cümlede yazımı yanlış olan sözcüğü doğru biçimiyle yaz: *Hiç bir öğrenci sınava geç kalmadı.*",
-          "accepted": ["hiçbir"],
+          "accepted": [
+            "hiçbir"
+          ],
           "explanation": "**Hiçbir** bitişik yazılır. *Hiç kimse* ise ayrı yazılır.",
           "answerCount": 96,
           "correctCount": 70
@@ -99,14 +132,22 @@
             "Hiçbir soruyu boş bırakmadı."
           ],
           "correct": "C",
-          "explanation": "*Herkez* değil **herkes** yazılır."
+          "explanation": "*Herkez* değil **herkes** yazılır.",
+          "guidance": "Yazımı karıştırılan sözcükler"
         },
         {
           "kind": "choice",
           "prompt": "Aşağıdaki sözcüklerden hangisinin yazımı doğrudur?",
-          "options": ["yanlız", "orjinal", "şoför", "eşortman", "herkez"],
+          "options": [
+            "yanlız",
+            "orjinal",
+            "şoför",
+            "eşortman",
+            "herkez"
+          ],
           "correct": "C",
-          "explanation": "Doğru yazımlar: *yalnız*, *orijinal*, **şoför**, *eşofman*, *herkes*."
+          "explanation": "Doğru yazımlar: *yalnız*, *orijinal*, **şoför**, *eşofman*, *herkes*.",
+          "guidance": "Yazımı karıştırılan sözcükler"
         },
         {
           "kind": "choice",
@@ -119,13 +160,355 @@
             "Bu kitap da güzelmiş."
           ],
           "correct": "D",
-          "explanation": "Bağlaç olan *de* her zaman ayrı yazılır ve kesme işaretiyle ayrılmaz: **O da** bizimle gelecek."
+          "explanation": "Bağlaç olan *de* her zaman ayrı yazılır ve kesme işaretiyle ayrılmaz: **O da** bizimle gelecek.",
+          "guidance": "“de”, “ki” ve “mi”nin yazımı"
         },
         {
           "kind": "text",
           "prompt": "Cümlede yazımı yanlış olan sözcüğü doğru biçimiyle yaz: *Toplantıya herkez zamanında geldi.*",
-          "accepted": ["herkes"],
-          "explanation": "*Herkez* değil **herkes** yazılır."
+          "accepted": [
+            "herkes"
+          ],
+          "explanation": "*Herkez* değil **herkes** yazılır.",
+          "guidance": "Yazımı karıştırılan sözcükler"
+        }
+      ]
+    },
+    {
+      "slug": "turkce-denemesi",
+      "name": "Türkçe denemesi",
+      "description": "Sözcükte anlamdan paragrafa karışık sorular. Sınavın sonunda hangi konulara çalışman gerektiğini de görürsün.",
+      "defaultPrompt": "",
+      "mode": "exam",
+      "timeLimitMinutes": 20,
+      "wrongPenalty": true,
+      "reveal": "answer",
+      "showStats": false,
+      "passages": [
+        {
+          "key": "kitap-okumak",
+          "title": "Kitap okumak (3 soru)",
+          "body": "Kitap okumayı görev gibi gören çocuk, sayfaları sayarak ilerler; bitirdiği kitap kadar okumuş sayar kendini. Oysa okumak, bir evin odalarını dolaşmaya benzer: Kapıyı açmak yetmez, ++içeride oyalanmak++, pencereden bakmak, eşyalara dokunmak gerekir. Evi böyle dolaşan çocuk, bir sonraki kapının ardını kendiliğinden merak eder. Bu yüzden çocuğa kaç kitap okuduğunu değil, okuduğu kitabın neresinde durup düşündüğünü sormalıyız."
+        }
+      ],
+      "questions": [
+        {
+          "kind": "choice",
+          "passage": "kitap-okumak",
+          "guidance": "Ana düşünce",
+          "prompt": "Bu parçada asıl anlatılmak istenen aşağıdakilerden hangisidir?",
+          "options": [
+            "Çocuklar çok sayıda kitap okumaya özendirilmelidir.",
+            "Okumada önemli olan kitap sayısı değil, okurun kitapla kurduğu bağdır.",
+            "Kitapların sayfa sayısı çocuğun yaşına uygun olmalıdır.",
+            "Okuma alışkanlığı en kolay ev ortamında kazanılır.",
+            "Çocuklar okudukları kitapları başkalarına anlatmalıdır."
+          ],
+          "correct": "B",
+          "explanation": "Parça, sayfa ve kitap saymayla **kitabın içinde oyalanmayı** karşılaştırır; son cümlede yargısını toplar: sayıyı değil, çocuğun nerede durup düşündüğünü sormalıyız.",
+          "counts": [
+            14,
+            96,
+            3,
+            11,
+            8
+          ]
+        },
+        {
+          "kind": "choice",
+          "passage": "kitap-okumak",
+          "guidance": "Altı çizili sözle anlatılmak istenen",
+          "prompt": "Bu parçadaki altı çizili sözle anlatılmak istenen aşağıdakilerden hangisidir?",
+          "options": [
+            "Okunan kitabı yarıda bırakmak",
+            "Kitabı, ayrıntılarına dikkat edip üzerinde düşünerek okumak",
+            "Kitabı kısa sürede bitirmeye çalışmak",
+            "Kitap yerine başka işlerle uğraşmak",
+            "Aynı kitabı birkaç kez baştan okumak"
+          ],
+          "correct": "B",
+          "explanation": "Okumak bir evi dolaşmaya benzetilmiş. *İçeride oyalanmak*, kitabın içinde acele etmeden, **ayrıntılara dikkat ederek** kalmaktır.",
+          "counts": [
+            6,
+            88,
+            4,
+            19,
+            15
+          ]
+        },
+        {
+          "kind": "choice",
+          "passage": "kitap-okumak",
+          "guidance": "Düşünceyi geliştirme yolları",
+          "prompt": "Bu parçada düşünceyi geliştirme yollarından hangisine başvurulmuştur?",
+          "options": [
+            "Sayısal verilerden yararlanma",
+            "Tanık gösterme",
+            "Benzetme",
+            "Tanımlama",
+            "Örnekleme"
+          ],
+          "correct": "C",
+          "explanation": "*Okumak, bir evin odalarını dolaşmaya **benzer***: okuma, daha somut bir işe benzetilerek anlatılmıştır.",
+          "counts": [
+            2,
+            5,
+            61,
+            23,
+            41
+          ]
+        },
+        {
+          "kind": "choice",
+          "guidance": "Ana düşünce",
+          "prompt": "“Bir dili iyi bilmek, onun sözcüklerini ezberlemek değildir. Sözcüğün hangi cümlede parladığını, hangisinde söndüğünü sezmektir. Bu seziş ise ancak çok okumakla, iyi yazarların cümleleri arasında uzun süre kalmakla kazanılır.”\n\nBu parçada asıl anlatılmak istenen aşağıdakilerden hangisidir?",
+          "options": [
+            "Bir dilin sözcüklerini ezberlemek zor bir iştir.",
+            "İyi yazarlar az bilinen sözcükleri kullanmayı sever.",
+            "Dili iyi bilmek, çok okuyarak kazanılan bir seziştir.",
+            "Her sözcük her cümlede aynı anlama gelir.",
+            "Okumaya küçük yaşta başlamak gerekir."
+          ],
+          "correct": "C",
+          "explanation": "İlk iki cümle dili bilmenin **bir seziş** olduğunu, son cümle bu sezişin **çok okuyarak** kazanıldığını söyler. C ikisini birlikte karşılar.",
+          "counts": [
+            9,
+            6,
+            104,
+            2,
+            11
+          ]
+        },
+        {
+          "kind": "choice",
+          "guidance": "Akışı bozan cümle",
+          "prompt": "(I) Çay, Karadeniz'in nemli yamaçlarında yetişir. (II) Bitkinin en değerli bölümü, dalların ucundaki taze yapraklardır. (III) Bu yapraklar mayıs ayından başlayarak yılda birkaç kez toplanır. (IV) Bölgenin dağ evleri son yıllarda turistlerin ilgisini çekiyor. (V) Toplanan yapraklar bekletilmeden fabrikaya ulaştırılır ve işlenir.\n\nNumaralanmış cümlelerden hangisi düşüncenin akışını bozmaktadır?",
+          "options": [
+            "I",
+            "II",
+            "III",
+            "IV",
+            "V"
+          ],
+          "correct": "D",
+          "explanation": "Parça çayın yetişmesini ve işlenmesini anlatır. IV. cümle **turizme** geçer; III. cümledeki *toplama* V. cümledeki *toplanan yapraklar* sözüyle sürer.",
+          "counts": [
+            3,
+            4,
+            12,
+            109,
+            4
+          ]
+        },
+        {
+          "kind": "choice",
+          "guidance": "Ana düşünce",
+          "prompt": "“Bahçıvan, fidanı diktiği gün meyve beklemez. Toprağı havalandırır, suyunu verir, dalını budar; sonra sabreder. Öğrenme de böyledir. Bugün çözülen sorunun karşılığı bugün görünmeyebilir ama emek boşa gitmez.”\n\nBu parçada asıl anlatılmak istenen aşağıdakilerden hangisidir?",
+          "options": [
+            "Öğrenmenin karşılığı, düzenli emek ve sabırla zaman içinde alınır.",
+            "Öğrenciler boş zamanlarında bahçe işleriyle uğraşmalıdır.",
+            "Çok soru çözmek her zaman başarı getirmez.",
+            "Fidan dikmek için en uygun mevsim seçilmelidir.",
+            "Öğrenme, doğayla iç içe olunca kolaylaşır."
+          ],
+          "correct": "A",
+          "explanation": "Bahçıvan örneği öğrenmeyi açıklamak için verilmiştir. Ana düşünce *Öğrenme de böyledir* cümlesinden sonra gelir: **emek boşa gitmez, sonuç zamanla görünür.**",
+          "counts": [
+            92,
+            3,
+            21,
+            2,
+            14
+          ]
+        },
+        {
+          "kind": "choice",
+          "guidance": "Altı çizili sözle anlatılmak istenen",
+          "prompt": "“Genç yazarın son romanı, edebiyat çevrelerinde ++ses getirdi++.”\n\nBu cümledeki altı çizili sözle anlatılmak istenen aşağıdakilerden hangisidir?",
+          "options": [
+            "Sesli kitap olarak yayımlanmak",
+            "İlgi uyandırmak, yankı bulmak",
+            "Tartışılıp yasaklanmak",
+            "Uzun süredir beklenmek",
+            "Başka dillere çevrilmek"
+          ],
+          "correct": "B",
+          "explanation": "*Ses getirmek*, **yankı uyandırmak, ilgi çekmek** anlamında bir deyimdir.",
+          "counts": [
+            1,
+            113,
+            10,
+            5,
+            3
+          ]
+        },
+        {
+          "kind": "choice",
+          "guidance": "Kesin yargı",
+          "prompt": "“Kütüphaneye bu yıl gelen okur sayısı, geçen yılın iki katına çıktı.”\n\nBu cümleden aşağıdakilerin hangisi kesin olarak çıkarılabilir?",
+          "options": [
+            "Kütüphanedeki kitap sayısı da artmıştır.",
+            "Geçen yıl da kütüphaneye gelen okurlar olmuştur.",
+            "Kütüphane bu yıl daha uzun süre açık kalmıştır.",
+            "Okurların çoğu öğrencidir.",
+            "Gelecek yıl okur sayısı yeniden iki katına çıkacaktır."
+          ],
+          "correct": "B",
+          "explanation": "Bir sayının *iki katına çıkması* için geçen yıl sıfırdan büyük olması gerekir: **geçen yıl da okur gelmiştir.** Ötekiler olabilir ama cümleden kesin olarak çıkmaz.",
+          "counts": [
+            38,
+            47,
+            22,
+            9,
+            16
+          ]
+        },
+        {
+          "kind": "choice",
+          "guidance": "Kesin yargı",
+          "prompt": "“Fotoğraf yarışmasına bu yıl yurt dışından da başvuru geldi.”\n\nBu cümleden aşağıdakilerin hangisi kesin olarak çıkarılabilir?",
+          "options": [
+            "Yarışmayı yurt dışından bir yarışmacı kazanmıştır.",
+            "Yarışmaya yurt içinden de başvuranlar olmuştur.",
+            "Başvuru sayısı geçen yılın iki katına çıkmıştır.",
+            "Yarışma gelecek yıl yurt dışında düzenlenecektir.",
+            "Yarışmaya yalnız amatör fotoğrafçılar katılmıştır."
+          ],
+          "correct": "B",
+          "explanation": "Buradaki *da* bağlacı “öteki başvuruların yanında” anlamı katar: **yurt içinden de başvuru vardır.**",
+          "counts": [
+            17,
+            72,
+            29,
+            8,
+            6
+          ]
+        },
+        {
+          "kind": "choice",
+          "guidance": "Gerçek, yan ve mecaz anlam",
+          "prompt": "Aşağıdaki cümlelerin hangisinde altı çizili sözcük mecaz anlamda kullanılmıştır?",
+          "options": [
+            "Masanın ++ayağı++ kırılmış.",
+            "Çorba ++sıcak++ geldi.",
+            "Bize çok ++soğuk++ davrandı.",
+            "Şişenin ++ağzı++ kapalıydı.",
+            "Bahçedeki ++ağaç++ çiçek açtı."
+          ],
+          "correct": "C",
+          "explanation": "*Soğuk davranmak*, **ilgisiz, içtenlikten uzak** davranmaktır; sözcük gerçek anlamından bütünüyle uzaklaşmıştır. *Masanın ayağı* ve *şişenin ağzı* yan anlamdır.",
+          "counts": [
+            33,
+            4,
+            78,
+            16,
+            1
+          ]
+        },
+        {
+          "kind": "choice",
+          "guidance": "Gerçek, yan ve mecaz anlam",
+          "prompt": "Aşağıdaki cümlelerin hangisinde “ağır” sözcüğü gerçek anlamıyla kullanılmıştır?",
+          "options": [
+            "Bu sözler bana çok ağır geldi.",
+            "Kitap dolu koli çok ağırdı.",
+            "Sınavda ağır bir soru vardı.",
+            "Ağır adımlarla yanımıza geldi.",
+            "Ağır bir ceza aldı."
+          ],
+          "correct": "B",
+          "explanation": "Gerçek anlamda *ağır*, **tartıda çok çeken** demektir; bu anlam yalnız koli için geçerlidir.",
+          "counts": [
+            5,
+            102,
+            7,
+            14,
+            4
+          ]
+        },
+        {
+          "kind": "choice",
+          "guidance": "“de”, “ki” ve “mi”nin yazımı",
+          "prompt": "Aşağıdaki cümlelerin hangisinde “ki”nin yazımı yanlıştır?",
+          "options": [
+            "Bir baktım ki herkes gitmiş.",
+            "Bahçedeki çiçekler açmış.",
+            "Seninki daha büyükmüş.",
+            "Öyle bir konuştuki herkes şaşırdı.",
+            "Mademki geldin, biraz otur."
+          ],
+          "correct": "D",
+          "explanation": "Bağlaç olan *ki* ayrı yazılır: *Öyle bir **konuştu ki** herkes şaşırdı.* *Mademki* kalıplaştığı için bitişiktir.",
+          "counts": [
+            8,
+            3,
+            6,
+            81,
+            34
+          ]
+        },
+        {
+          "kind": "choice",
+          "guidance": "“de”, “ki” ve “mi”nin yazımı",
+          "prompt": "Aşağıdaki cümlelerin hangisinde “mi”nin yazımı yanlıştır?",
+          "options": [
+            "Bizimle geliyor musun?",
+            "Bunu sen mi yazdın?",
+            "Güzel mi güzel bir evdi.",
+            "Akşam oldumu kuşlar susar.",
+            "Kitabı okudun mu?"
+          ],
+          "correct": "D",
+          "explanation": "*mi* her zaman ayrı yazılır: *Akşam **oldu mu** kuşlar susar.* Soru anlamı olmasa da kural değişmez.",
+          "counts": [
+            2,
+            4,
+            27,
+            95,
+            4
+          ]
+        },
+        {
+          "kind": "choice",
+          "guidance": "Yazımı karıştırılan sözcükler",
+          "prompt": "Aşağıdaki cümlelerin hangisinde yazım yanlışı yapılmıştır?",
+          "options": [
+            "Şoför, trafiğe takılmamak için arka yoldan gitti.",
+            "Bu konuda hiçbir şey söylemedi.",
+            "Kılavuzda her kuralın bir örneği var.",
+            "Birkaç gün sonra yeniden görüşeceğiz.",
+            "Süpriz bir konuk programı renklendirdi."
+          ],
+          "correct": "E",
+          "explanation": "Doğrusu **sürpriz**dir.",
+          "counts": [
+            11,
+            19,
+            5,
+            7,
+            90
+          ]
+        },
+        {
+          "kind": "choice",
+          "guidance": "Nokta, virgül ve noktalı virgül",
+          "prompt": "“Pazardan elma, armut, üzüm ( ) manavdan maydanoz, marul, nane aldık.”\n\nBu cümlede ayraçla gösterilen yere aşağıdaki noktalama işaretlerinden hangisi getirilmelidir?",
+          "options": [
+            "Virgül",
+            "Noktalı virgül",
+            "İki nokta",
+            "Nokta",
+            "Üç nokta"
+          ],
+          "correct": "B",
+          "explanation": "Kendi içinde virgülle ayrılmış sözcük gruplarını birbirinden ayırmak için **noktalı virgül** kullanılır.",
+          "counts": [
+            44,
+            63,
+            18,
+            4,
+            3
+          ]
         }
       ]
     }

@@ -11,6 +11,7 @@
 //     için çizilmiş tabelalardır (seed/media/kendini-dene); cevap sayıları da örnektir
 //   * Ders notları: ÖRNEK kategoriler ve notlar (seed/ders-notlari.json). Notlar bu demo için yazıldı, şema
 //     (seed/media/ders-notlari) da demo için çizildi
+//   * Rehberlik: gizli kategorilerin önerileri (seed/rehberlik.json: taslak); gizli kategorilerin kendisi göçle gelir
 //   * ÖRNEK soru-cevaplar ve bir ÖRNEK iletişim mesajı: yalnız demo içindir, canlıya taşınmaz
 //
 // Veritabanında zaten içerik varsa hiçbir şey yapmaz. Baştan kurmak için: npm run db:reset
@@ -502,6 +503,7 @@ async function seedLive(db, now, stamp) {
 async function seedQuiz(env, stamp) {
   const db = env.DB;
   const data = await readJson("seed/kendini-dene.json");
+  const topics = await guidanceIds(db, "guidance_topics");
   let questions = 0;
   for (const [categoryIndex, category] of data.categories.entries()) {
     const statements = [
@@ -525,7 +527,16 @@ async function seedQuiz(env, stamp) {
           stamp,
           stamp,
         ),
+      ...(category.passages ?? []).map((passage) =>
+        db
+          .prepare(
+            `INSERT INTO quiz_passages (category_id, title, body_md, created_at, updated_at)
+             VALUES ((SELECT id FROM quiz_categories WHERE slug = ?), ?, ?, ?, ?)`,
+          )
+          .bind(category.slug, passage.title, passage.body, stamp, stamp),
+      ),
     ];
+    const passageTitles = new Map((category.passages ?? []).map((passage) => [passage.key, passage.title]));
     for (const [index, question] of category.questions.entries()) {
       const options = QUIZ_LETTERS.map((_, i) => question.options?.[i] ?? "");
       const accepted = (question.accepted ?? []).join("\n");
@@ -557,14 +568,20 @@ async function seedQuiz(env, stamp) {
       statements.push(
         db
           .prepare(
-            `INSERT INTO quiz_questions (category_id, kind, prompt, image_key, image_width, image_height, image_alt,
-               option_a, option_b, option_c, option_d, option_e, correct, accepted, explanation_md, status, sort_order,
-               answer_count, correct_count, count_a, count_b, count_c, count_d, count_e, created_at, updated_at)
-             VALUES ((SELECT id FROM quiz_categories WHERE slug = ?), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
-               'published', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            `INSERT INTO quiz_questions (category_id, guidance_topic_id, passage_id, kind, prompt, image_key,
+               image_width, image_height, image_alt, option_a, option_b, option_c, option_d, option_e, correct,
+               accepted, explanation_md, status, sort_order, answer_count, correct_count, count_a, count_b, count_c,
+               count_d, count_e, created_at, updated_at)
+             VALUES ((SELECT id FROM quiz_categories WHERE slug = ?1), ?2,
+               (SELECT p.id FROM quiz_passages p JOIN quiz_categories c ON c.id = p.category_id
+                 WHERE c.slug = ?1 AND p.title = ?3),
+               ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, 'published', ?18, ?19, ?20, ?21, ?22,
+               ?23, ?24, ?25, ?26, ?27)`,
           )
           .bind(
             category.slug,
+            question.guidance ? required(topics, question.guidance, "Gizli kategori") : null,
+            question.passage ? required(passageTitles, question.passage, "Ortak metin") : null,
             question.kind,
             question.prompt ?? "",
             imageKey,
@@ -637,6 +654,53 @@ async function seedNotes(env, stamp) {
   }
   await db.batch(statements);
   return { categories: data.categories.length, notes };
+}
+
+/** Gizli kategorilerin ya da ana konuların kimlikleri, ada göre (hazır konular göçle gelir, adları birbirinden farklıdır). */
+async function guidanceIds(db, table) {
+  const { results } = await db.prepare(`SELECT id, name FROM ${table}`).all();
+  return new Map(results.map((row) => [row.name, row.id]));
+}
+
+// Rehberliğin önerileri: ana konulara ve gizli kategorilere bağlı ders notları, videolar ve alıştırmalar.
+async function seedGuidance(env, stamp) {
+  const db = env.DB;
+  const data = await readJson("seed/rehberlik.json");
+  const targets = {
+    note: await idsBySlug(db, "notes"),
+    video: await idsBySlug(db, "videos"),
+    quiz: await idsBySlug(db, "quiz_categories"),
+    book: await idsBySlug(db, "books"),
+  };
+  const statements = [];
+  let items = 0;
+  for (const [table, column, owners] of [
+    ["guidance_groups", "group_id", data.groups],
+    ["guidance_topics", "topic_id", data.topics],
+  ]) {
+    const ids = await guidanceIds(db, table);
+    for (const owner of owners) {
+      const id = required(ids, owner.name, "Rehberlik konusu");
+      if (owner.advice) {
+        statements.push(db.prepare(`UPDATE ${table} SET advice_md = ? WHERE id = ?`).bind(owner.advice, id));
+      }
+      for (const [index, item] of owner.items.entries()) {
+        const { kind, slug, note = "" } = item;
+        const targetId = required(targets[kind] ?? new Map(), slug, "Önerilen içerik");
+        statements.push(
+          db
+            .prepare(
+              `INSERT INTO guidance_items (${column}, kind, ${kind}_id, note, sort_order, created_at, updated_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?)`,
+            )
+            .bind(id, kind, targetId, note, index, stamp, stamp),
+        );
+        items++;
+      }
+    }
+  }
+  await db.batch(statements);
+  return { items };
 }
 
 async function seedQuestions(env, ids, now) {
@@ -766,6 +830,7 @@ async function main(env) {
   const live = await seedLive(env.DB, now, stamp);
   const quiz = await seedQuiz(env, stamp);
   const notes = await seedNotes(env, stamp);
+  const guidance = await seedGuidance(env, stamp);
   const questions = await seedQuestions(env, ids, now);
 
   console.log("✔ Örnek veriler yüklendi:");
@@ -779,6 +844,7 @@ async function main(env) {
     `  Kendini Dene: ${quiz.categories} kategori, ${quiz.questions} örnek soru (görseller demo için çizildi)`,
   );
   console.log(`  Ders notları: ${notes.categories} kategori, ${notes.notes} örnek not (şema demo için çizildi)`);
+  console.log(`  Rehberlik: ${guidance.items} öneri (taslak)`);
   console.log(`  ${questions.published} yayında ve ${questions.pending} bekleyen örnek soru, 1 örnek iletişim mesajı`);
   console.log("  Bekleyen örnek soruların takip bağlantıları (öğrencinin göreceği sayfa):");
   for (const link of questions.pendingLinks) console.log(`    ${link}`);

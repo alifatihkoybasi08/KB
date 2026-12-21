@@ -1,11 +1,17 @@
 // /yonetim/icerik/*: kitap, yayınevi, video, seri, sınav, konu, duyuru, sosyal medya, canlı yayın, soru seti (set ve
-// soruları), Kendini Dene (soru ve kategori) ve ders notu (not ve kategori) kayıtları.
+// soruları), Kendini Dene (soru, ortak metin ve kategori), rehberlik (gizli kategori ve ana konu) ve ders notu (not ve
+// kategori) kayıtları. Rehberliğin önerileri ve gizli kategorilerin listesi src/routes/admin/guidance.tsx dosyasındadır.
 import { Hono } from "hono";
+import type { Child } from "hono/jsx";
+import { hasGuidance } from "../../admin/quiz-checks.ts";
 import {
   deleteResource,
+  FILTER_NONE,
   type FormValues,
   findResource,
   initialValues,
+  type ListFilters,
+  type LoadedOptions,
   listRows,
   loadOptions,
   loadRow,
@@ -17,6 +23,14 @@ import {
   rowToValues,
   saveResource,
 } from "../../admin/resources.ts";
+import {
+  type GuidanceContentKind,
+  listContentPlaces,
+  listGuidanceTargets,
+  listGuidanceTree,
+  listOwnerItems,
+  listPanelQuestions,
+} from "../../data/guidance-admin.ts";
 import { listStreamQuestions } from "../../data/live-questions.ts";
 import { announcementQuery } from "../../data/public.ts";
 import { getRun, listSetItems } from "../../data/question-sets.ts";
@@ -26,6 +40,7 @@ import { ImageError } from "../../lib/images.ts";
 import { LIVE_SOURCE } from "../../lib/live-source.ts";
 import { mediaUrl } from "../../lib/media.ts";
 import { purgePages } from "../../lib/page-cache.ts";
+import { loadSettings } from "../../lib/settings.ts";
 import { syncYouTube } from "../../lib/youtube.ts";
 import { refreshChatRooms } from "../../services/chat.ts";
 import { endLiveStream, LIVE_PAGES } from "../../services/live.ts";
@@ -34,13 +49,22 @@ import { resetQuizStats } from "../../services/quiz.ts";
 import { effectiveStatus, isLiveStatus } from "../../shared/live.ts";
 import { questionAnchor, quizPath } from "../../shared/quiz.ts";
 import type { AppEnv } from "../../types.ts";
+import {
+  CategoryQuestionActions,
+  ContentGuidanceSection,
+  GroupTopicsSection,
+  GuidanceItemsSection,
+  PanelQuestionsSection,
+  PassageQuestionActions,
+  QuizQuestionLinks,
+} from "../../views/admin/guidance.tsx";
 import { CsrfField } from "../../views/admin/layout.tsx";
 import { LiveStreamActions } from "../../views/admin/live.tsx";
 import { StreamQuestionsSection } from "../../views/admin/live-questions.tsx";
 import { SetItemLinks, SetItemsSection } from "../../views/admin/question-sets.tsx";
 import { QuizStatsSection } from "../../views/admin/quiz.tsx";
 import { ResourceFormView, ResourceListView, resourcePath } from "../../views/admin/resource.tsx";
-import { type AdminCtx, adminForm, idParam, redirectWith, renderAdmin, requireAdmin } from "./support.tsx";
+import { type AdminCtx, adminForm, idParam, redirectWith, renderAdmin, requireAdmin, text } from "./support.tsx";
 
 export const contentRoutes = new Hono<AppEnv>();
 
@@ -65,11 +89,33 @@ async function purgeResource(c: AdminCtx, resource: ResourceDef, rows: Record<st
   purge(c, paths);
 }
 
-/** Listedeki süzgecin (ör. kategori) seçili değeri. */
-function filterParam(c: AdminCtx, resource: ResourceDef): number | null {
-  const param = resource.listFilter?.param;
-  const value = param ? (c.req.query(param) ?? "") : "";
-  return /^[0-9]{1,12}$/.test(value) ? Number(value) : null;
+/** Listedeki süzgeçlerin (ör. kategori) seçili değerleri; tanınmayan değer yok sayılır. */
+function filterParams(c: AdminCtx, resource: ResourceDef): ListFilters {
+  const filters: ListFilters = {};
+  for (const filter of resource.listFilters ?? []) {
+    const value = c.req.query(filter.param) ?? "";
+    if (/^[0-9]{1,12}$/.test(value) || (filter.noneLabel && value === FILTER_NONE)) filters[filter.param] = value;
+  }
+  return filters;
+}
+
+/** Yeni kayıt formuna adresten hazır gelen değerlerin parametreleri: süzgeçler ve alanların kendi adları (preset). */
+function presetParams(resource: ResourceDef): { param: string; field: string }[] {
+  return [
+    ...(resource.listFilters ?? []).map(({ param, field }) => ({ param, field })),
+    ...resource.fields.flatMap((field) => (field.preset ? [{ param: field.preset, field: field.name }] : [])),
+  ];
+}
+
+/** Yeni kayıt formunun adresi, verilen alanlar hazır gelecek biçimde. */
+function newRecordPath(resource: ResourceDef, values: Record<string, unknown>): string {
+  const params = new URLSearchParams();
+  for (const { param, field } of presetParams(resource)) {
+    const value = values[field];
+    if (value !== undefined && value !== null && value !== "") params.set(param, String(value));
+  }
+  const query = params.toString();
+  return resourcePath(resource, `/yeni${query ? `?${query}` : ""}`);
 }
 
 /** Kendini Dene sorusunun sitedeki yeri: soru yayında ve kategorisi görünürse kategori sayfasındaki yeri. */
@@ -183,11 +229,11 @@ contentRoutes.post("/kendini-dene/:id{[0-9]+}/istatistigi-sifirla", async (c) =>
 contentRoutes.get("/:resource", async (c) => {
   const resource = resourceParam(c);
   const search = (c.req.query("ara") ?? "").trim().slice(0, 100);
-  const filter = filterParam(c, resource);
+  const filters = filterParams(c, resource);
   const { page } = pagination(c.req.query("sayfa"), resource.perPage);
   const db = c.env.DB;
   const [list, options, live] = await Promise.all([
-    listRows(db, resource, search, page, filter),
+    listRows(db, resource, search, page, filters),
     loadOptions(db, resource),
     resource.table === "announcements"
       ? announcementQuery(db, nowIso()).first<{ id: number }>()
@@ -206,10 +252,14 @@ contentRoutes.get("/:resource", async (c) => {
       ) : null}
       <a
         class="button button--small"
-        href={resourcePath(
+        // Süzgeç seçiliyse (ör. bir setin soruları) yeni kayıt o seçimle açılır.
+        href={newRecordPath(
           resource,
-          // Süzgeç seçiliyse (ör. bir setin soruları) yeni kayıt o seçimle açılır.
-          resource.listFilter && filter !== null ? `/yeni?${resource.listFilter.param}=${filter}` : "/yeni",
+          Object.fromEntries(
+            (resource.listFilters ?? [])
+              .filter(({ param }) => filters[param] !== FILTER_NONE)
+              .map(({ param, field }) => [field, filters[param]]),
+          ),
         )}
       >
         Yeni {resource.singular.toLocaleLowerCase("tr")}
@@ -225,11 +275,167 @@ contentRoutes.get("/:resource", async (c) => {
       list={list}
       options={options}
       search={search}
-      filter={filter}
+      filters={filters}
       liveId={resource.table === "announcements" ? (live?.id ?? null) : undefined}
     />,
   );
 });
+
+/** Rehberlikte önerilebilen içerikler: kendi kayıtlarında önerildikleri konular gösterilir. */
+const GUIDANCE_CONTENT: Record<string, GuidanceContentKind> = {
+  notes: "note",
+  videos: "video",
+  books: "book",
+  quiz_categories: "quiz",
+};
+
+/** Kaydın formundan sonraki bölümler: türe göre sorular, istatistik, bağlantılar; önerilebilen içerikte konular. */
+async function recordSections(
+  c: AdminCtx,
+  resource: ResourceDef,
+  row: Record<string, unknown>,
+  options: LoadedOptions,
+): Promise<Child> {
+  const own = await ownSections(c, resource, row, options);
+  const kind = GUIDANCE_CONTENT[resource.table];
+  if (!kind) return own;
+  const id = Number(row.id);
+  const [places, tree] = await Promise.all([listContentPlaces(c.env.DB, kind, id), listGuidanceTree(c.env.DB)]);
+  return (
+    <>
+      {own}
+      <ContentGuidanceSection csrf={requireAdmin(c).csrf} kind={kind} id={id} places={places} tree={tree} />
+    </>
+  );
+}
+
+async function ownSections(
+  c: AdminCtx,
+  resource: ResourceDef,
+  row: Record<string, unknown>,
+  options: LoadedOptions,
+): Promise<Child> {
+  const { csrf } = requireAdmin(c);
+  const db = c.env.DB;
+  const id = Number(row.id);
+  const optionLabel = (field: string, value: unknown) =>
+    options[field]?.find((option) => option.value === String(value))?.label;
+  switch (resource.table) {
+    case "live_streams": {
+      const [questions, run] = await Promise.all([listStreamQuestions(db, id), getRun(db, id)]);
+      const ended =
+        effectiveStatus(
+          isLiveStatus(row.status) ? row.status : "ended",
+          Date.parse(String(row.starts_at ?? "")),
+          Date.now(),
+        ) === "ended";
+      return (
+        <>
+          <LiveStreamActions csrf={csrf} row={row} canCheck={LIVE_SOURCE.canCheck(c.var.config)} />
+          <StreamQuestionsSection
+            csrf={csrf}
+            streamId={id}
+            questions={questions}
+            ended={ended}
+            running={run !== null}
+          />
+        </>
+      );
+    }
+    case "question_sets":
+      return <SetItemsSection setId={id} items={await listSetItems(db, id)} />;
+    case "question_set_items":
+      return <SetItemLinks setId={Number(row.set_id)} setName={optionLabel("set_id", row.set_id)} />;
+    case "quiz_questions": {
+      const passage = typeof row.passage_id === "number" ? row.passage_id : null;
+      return (
+        <>
+          <QuizQuestionLinks
+            categoryId={Number(row.category_id)}
+            categoryName={optionLabel("category_id", row.category_id)}
+            passage={
+              passage === null ? undefined : { id: passage, name: optionLabel("passage_id", passage) ?? "Ortak metin" }
+            }
+          />
+          <QuizStatsSection csrf={csrf} row={row} publicUrl={await quizQuestionUrl(db, row)} />
+        </>
+      );
+    }
+    case "quiz_categories": {
+      const [questions, settings] = await Promise.all([listPanelQuestions(db, "category_id", id), loadSettings(db)]);
+      const exam = row.mode === "exam";
+      return (
+        <PanelQuestionsSection
+          title={exam ? "Denemenin soruları" : "Alıştırmanın soruları"}
+          hint={
+            exam
+              ? "Panelde bu sırayla durur; öğrenciye her denemede karışık sırayla gelir. Aynı ortak metnin soruları birbirinden ayrılmaz."
+              : "Ziyaretçiye bu sırayla gelir. Sırayı her sorunun “Sıra” alanından değiştirebilirsiniz."
+          }
+          questions={questions}
+          empty="Henüz soru yok."
+          exam={exam}
+          guided={hasGuidance(row) && settings.guidance.enabled}
+          actions={<CategoryQuestionActions categoryId={id} />}
+        />
+      );
+    }
+    case "quiz_passages":
+      return (
+        <PanelQuestionsSection
+          title="Metnin soruları"
+          hint="Bu metin aşağıdaki soruların üstünde görünür. Sınavda hepsi bu sırayla art arda gelir."
+          questions={await listPanelQuestions(db, "passage_id", id)}
+          empty="Bu metne bağlı soru yok. Metin, bir soruda seçilene kadar sitede görünmez."
+          showPassages={false}
+          actions={<PassageQuestionActions categoryId={Number(row.category_id)} passageId={id} />}
+        />
+      );
+    case "guidance_topics":
+    case "guidance_groups": {
+      const topic = resource.table === "guidance_topics";
+      const groupId = topic ? Number(row.group_id) : id;
+      const [items, targets, settings, groupItems, questions, tree] = await Promise.all([
+        listOwnerItems(db, { column: topic ? "topic_id" : "group_id", id }),
+        listGuidanceTargets(db),
+        loadSettings(db),
+        topic ? listOwnerItems(db, { column: "group_id", id: groupId }) : [],
+        topic ? listPanelQuestions(db, "guidance_topic_id", id) : [],
+        topic ? [] : listGuidanceTree(db),
+      ]);
+      const group = tree.find((item) => item.id === id);
+      return (
+        <>
+          <GuidanceItemsSection
+            csrf={csrf}
+            base={resourcePath(resource, `/${id}/oneriler`)}
+            items={items}
+            targets={targets}
+            settings={settings.guidance}
+            group={
+              topic
+                ? { id: groupId, name: optionLabel("group_id", groupId) ?? "Ana konu", items: groupItems.length }
+                : undefined
+            }
+          />
+          {topic ? (
+            <PanelQuestionsSection
+              title="Bu gizli kategorideki sorular"
+              questions={questions}
+              empty="Bu gizli kategoride soru yok."
+              showCategory
+              showTopic={false}
+            />
+          ) : group ? (
+            <GroupTopicsSection group={group} />
+          ) : null}
+        </>
+      );
+    }
+    default:
+      return null;
+  }
+}
 
 async function renderForm(
   c: AdminCtx,
@@ -238,7 +444,7 @@ async function renderForm(
     row: Record<string, unknown> | null;
     values: FormValues;
     errors: Record<string, string>;
-    options: Awaited<ReturnType<typeof loadOptions>>;
+    options: LoadedOptions;
     usage?: Awaited<ReturnType<typeof loadUsage>>;
     version?: string;
     status?: 200 | 409 | 422;
@@ -246,23 +452,7 @@ async function renderForm(
 ) {
   const admin = requireAdmin(c);
   const title = state.row ? rowLabel(resource, state.row) : `Yeni ${resource.singular.toLocaleLowerCase("tr")}`;
-  const streamId = resource.table === "live_streams" && state.row ? Number(state.row.id) : null;
-  const [questions, run] =
-    streamId === null
-      ? [[], null]
-      : await Promise.all([listStreamQuestions(c.env.DB, streamId), getRun(c.env.DB, streamId)]);
-  const setId = resource.table === "question_sets" && state.row ? Number(state.row.id) : null;
-  const setItems = setId === null ? [] : await listSetItems(c.env.DB, setId);
-  const itemSetId = resource.table === "question_set_items" && state.row ? Number(state.row.set_id) : null;
-  const quizRow = resource.table === "quiz_questions" ? state.row : null;
-  const quizUrl = quizRow ? await quizQuestionUrl(c.env.DB, quizRow) : null;
-  const streamStatus = state.row?.status;
-  const streamEnded =
-    effectiveStatus(
-      isLiveStatus(streamStatus) ? streamStatus : "ended",
-      Date.parse(String(state.row?.starts_at ?? "")),
-      Date.now(),
-    ) === "ended";
+  const after = state.row ? await recordSections(c, resource, state.row, state.options) : null;
   return renderAdmin(
     c,
     {
@@ -272,6 +462,19 @@ async function renderForm(
           ← {resource.title}
         </a>
       ),
+      // Kategorinin formu uzundur: sorularına ve yeni soruya sayfanın başından gidilir.
+      ...(state.row && resource.table === "quiz_categories"
+        ? {
+            actions: (
+              <>
+                <a class="button button--outline button--small" href="#sorular">
+                  Soruları
+                </a>
+                <CategoryQuestionActions categoryId={Number(state.row.id)} />
+              </>
+            ),
+          }
+        : {}),
       status: state.status ?? 200,
       ...(Object.keys(state.errors).length > 0 ? { flash: null } : {}),
     },
@@ -285,29 +488,7 @@ async function renderForm(
       row={state.row}
       version={state.version}
       usage={state.usage}
-      after={
-        streamId !== null && state.row ? (
-          <>
-            <LiveStreamActions csrf={admin.csrf} row={state.row} canCheck={LIVE_SOURCE.canCheck(c.var.config)} />
-            <StreamQuestionsSection
-              csrf={admin.csrf}
-              streamId={streamId}
-              questions={questions}
-              ended={streamEnded}
-              running={run !== null}
-            />
-          </>
-        ) : quizRow ? (
-          <QuizStatsSection csrf={admin.csrf} row={quizRow} publicUrl={quizUrl} />
-        ) : setId !== null ? (
-          <SetItemsSection setId={setId} items={setItems} />
-        ) : itemSetId !== null && Number.isSafeInteger(itemSetId) ? (
-          <SetItemLinks
-            setId={itemSetId}
-            setName={state.options.set_id?.find((option) => option.value === String(itemSetId))?.label}
-          />
-        ) : null
-      }
+      after={after}
     />,
   );
 }
@@ -316,11 +497,12 @@ contentRoutes.get("/:resource/yeni", async (c) => {
   const resource = resourceParam(c);
   const options = await loadOptions(c.env.DB, resource);
   const values = initialValues(resource);
-  // Süzgeçle gelindiyse (ör. "Bu sete soru ekle": ?set=3) o seçim hazır gelir; listede yoksa yok sayılır.
-  const preset = filterParam(c, resource);
-  const field = resource.listFilter?.field;
-  if (field && preset !== null && (options[field] ?? []).some((option) => option.value === String(preset))) {
-    values[field] = String(preset);
+  // Bir kayıttan gelindiyse (ör. "Bu sete soru ekle": ?set=3) o seçimler hazır gelir; listede yoksa yok sayılır.
+  for (const { param, field } of presetParams(resource)) {
+    const preset = c.req.query(param);
+    if (preset && (options[field] ?? []).some((option) => option.value === preset && !option.closed)) {
+      values[field] = preset;
+    }
   }
   return renderForm(c, resource, { row: null, values, errors: {}, options });
 });
@@ -352,6 +534,7 @@ async function save(c: AdminCtx, resource: ResourceDef, id: number | null): Prom
   }
   const options = await loadOptions(db, resource);
   const { parsed, values, errors } = parseForm(resource, form, options);
+  await resource.prepare?.(db, parsed, id);
   if (resource.check) {
     for (const [name, message] of Object.entries(await resource.check(db, parsed, id))) errors[name] ??= message;
   }
@@ -381,12 +564,18 @@ async function save(c: AdminCtx, resource: ResourceDef, id: number | null): Prom
   await purgeResource(c, resource, result.previousRow ? [result.row, result.previousRow] : [result.row]);
   // Yayının sohbet modu, yavaş modu, saati ya da durumu değişmiş olabilir: bağlı izleyicilere hemen yansır.
   if (resource.table === "live_streams") await refreshChatRooms(c.env, [result.id]);
-  const singular = resource.singular;
-  const message = id === null ? `${singular} eklendi.` : "Değişiklikler kaydedildi.";
-  return redirectWith(c, resourcePath(resource, `/${result.id}`), {
-    kind: result.warnings.length > 0 ? "warning" : "success",
-    message: [message, ...result.warnings].join(" "),
-  });
+  const again = id === null && resource.saveAndNew && text(form, "sonra") === "yeni" ? resource.saveAndNew : null;
+  const message = id === null ? `${resource.singular} eklendi.` : "Değişiklikler kaydedildi.";
+  return redirectWith(
+    c,
+    again
+      ? newRecordPath(resource, Object.fromEntries(again.carry.map((name) => [name, result.row[name]])))
+      : resourcePath(resource, `/${result.id}`),
+    {
+      kind: result.warnings.length > 0 ? "warning" : "success",
+      message: [message, ...result.warnings, ...(again ? [again.message] : [])].join(" "),
+    },
+  );
 }
 
 contentRoutes.post("/:resource/yeni", (c) => save(c, resourceParam(c), null));

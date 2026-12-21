@@ -29,6 +29,11 @@ Türkçe öğretmeni Kadir Başar'ın kişisel sitesi. ALES ve DGS'ye hazırlana
   yazarak cevaplanan, görselli ya da görselsiz. Sorular kategorilere ayrılır; her kategori açılıp kapanır, sırası ve
   cevaptan sonra ne gösterileceği (doğru cevap ve açıklama, her şıkkı kaç kişinin seçtiği) panelden ayarlanır.
   Ziyaretçi soruları tek tek çözer, sonunda sonucunu görür; cevapları yalnız kendi tarayıcısında saklanır.
+- **Rehberlik:** deneme sınavının sorularına hoca panelde birer gizli kategori (ör. "Ana düşünce") verir. Sınav bitince
+  öğrenci yanlışlarının ve boşlarının hangi konularda toplandığını ve o konular için hocanın seçtiği ders notunu, videoyu,
+  alıştırmayı ya da kitabı görür; çözdüğü bütün denemelerin toplamı da ayrı bir sayfadadır ve yalnız kendi tarayıcısında
+  birikir. Panelde öğrencilerin hangi konularda zorlandığı görünür; konular, öneriler, kurallar ve yazılar panelden
+  düzenlenir.
 - **Ders notları:** hoca notlarını panelde yazar ya da Word'den yapıştırır (başlıklar, listeler, renkli yazı,
   tablolar ve resimlerle). Sitede notlar kategorilere ayrılmış bir İçindekiler'de listelenir; her not spiral bir
   defterde, el yazısıyla okunur: sayfalara bölünür, düğmeyle, klavyeyle ya da parmakla çevrilir. İndirme yoktur;
@@ -116,8 +121,8 @@ src/
   config.ts         Ortam değişkenlerinin doğrulanması (eksik/hatalıysa site çalışmayı reddeder)
   routes/           Herkese açık sayfalar ve yönetim paneli rotaları
   services/         İş kuralları: soru gönderme, cevaplama, oylar, yorumlar ve onayları, Kendini Dene cevabı,
-                    canlı yayının durumu, soru setlerinin sırayla verilmesi, sohbet odalarının uyarılması, ders
-                    notlarının resimleri, bakım
+                    rehberlik analizi, canlı yayının durumu, soru setlerinin sırayla verilmesi, sohbet odalarının
+                    uyarılması, ders notlarının resimleri, bakım
   chat/             Canlı sohbet odası (Durable Object, WebSocket); canlı sorunun cevapları, sonucu ve süreli soru
                     setinin zamanlayıcısı da burada
   lib/              Altyapı: veritabanı, depo, e-posta, şifreleme, CSRF, Turnstile, Access, TOTP, görseller

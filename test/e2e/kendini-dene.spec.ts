@@ -5,8 +5,8 @@
 //
 // Örnek veri (seed/kendini-dene.json): "Yazım yanlışları" (alıştırma, 6 soru; doğru cevap, açıklama ve istatistik
 // görünür) ve "Yazım kuralları denemesi" (deneme sınavı, 4 soru, 5 dakika, 4 yanlış 1 doğruyu götürür; istatistik
-// gösterilmez). İki proje aynı veritabanını kullanır: sayılar kesin değil, önceki ve sonraki değer karşılaştırılarak
-// denetlenir.
+// gösterilmez). Üçüncü kategori "Türkçe denemesi" (15 soru, ortak metinli) test/e2e/rehberlik.spec.ts'te denenir. İki
+// proje aynı veritabanını kullanır: sayılar kesin değil, önceki ve sonraki değer karşılaştırılarak denetlenir.
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { expectNoHorizontalOverflow, istanbulInput, signInAdmin, watchErrors } from "./support.ts";
 
@@ -257,6 +257,8 @@ async function pick(page: Page, option: string): Promise<void> {
 /** Sonuçtaki sayılar: doğru, yanlış, boş, net. */
 async function examScore(page: Page): Promise<Record<string, string>> {
   const items = exam(page).locator("[data-exam-summary] .quiz-score__item");
+  // Bitirilmiş sınavın sayfası yeniden açılınca özet hemen görünür, puan sunucunun yanıtıyla gelir.
+  await expect(items.first()).toBeVisible();
   const score: Record<string, string> = {};
   for (const item of await items.all()) {
     score[(await item.locator("dt").textContent()) ?? ""] = (await item.locator("dd").textContent()) ?? "";
@@ -504,7 +506,9 @@ test("deneme sınavında sonuç belirlenen zamanda açılır; sonuç bağlantıs
   await page.locator('input[name="option_b"]').fill("herkez");
   await page.locator('select[name="correct"]').selectOption("A");
   await page.locator('textarea[name="explanation_md"]').fill("Doğru yazım **herkes**tir.");
-  await page.getByRole("button", { name: "Soru ekle" }).click();
+  // Deneme sınavının sorusu gizli kategorisi olmadan yayınlanmaz (test/e2e/rehberlik.spec.ts).
+  await page.locator('select[name="guidance_topic_id"]').selectOption({ label: "Yazımı karıştırılan sözcükler" });
+  await page.getByRole("button", { name: "Soru ekle", exact: true }).click();
   await expect(page.locator(".flash")).toContainText("Soru eklendi.");
   const questionPage = page.url();
 
@@ -530,6 +534,7 @@ test("deneme sınavında sonuç belirlenen zamanda açılır; sonuç bağlantıs
   await expect(summary).toBeHidden();
   await expect(exam(site).locator("[data-exam-form]")).toBeHidden();
   await expect(exam(site).locator(".quiz-score")).toHaveCount(0);
+  await expect(exam(site).locator("[data-exam-guidance]")).toBeHidden();
   const link = (await pending.locator("[data-exam-link]").textContent()) ?? "";
   expect(link).toMatch(new RegExp(`/kendini-dene/${slug}#cevaplarim:secim-\\d+=A$`));
   await expectNoHorizontalOverflow(site);
@@ -548,6 +553,10 @@ test("deneme sınavında sonuç belirlenen zamanda açılır; sonuç bağlantıs
   await expect(pending).toBeHidden();
   expect(await examScore(site)).toEqual({ Doğru: "1", Yanlış: "0", Boş: "0" });
   await expect(exam(site).locator(".quiz-explanation")).toContainText("Doğru yazım herkestir.");
+  // Rehberlik analizi de sonuçla birlikte açılır ve toplam analiz için bu tarayıcıda saklanır.
+  await expect(exam(site).locator("[data-guidance]")).toContainText("Hiçbir konuda eksiğin yok.");
+  const guidanceStore = (target: Page) => target.evaluate(() => localStorage.getItem("kb-rehberlik"));
+  expect(await guidanceStore(site)).toContain(`"slug":"${slug}"`);
 
   // Sonuç bağlantısı başka bir tarayıcıda da sonucu gösterir; o tarayıcıda sınav saklanmaz, adres değişmez.
   const other = await browser.newContext();
@@ -558,6 +567,9 @@ test("deneme sınavında sonuç belirlenen zamanda açılır; sonuç bağlantıs
   expect(await examScore(linked)).toEqual({ Doğru: "1", Yanlış: "0", Boş: "0" });
   expect(linked.url()).toBe(link);
   expect(await linked.evaluate((key) => localStorage.getItem(key), `kb-kendini-dene-sinav:${slug}`)).toBeNull();
+  // Analiz görünür ama toplam analize katılmaz: bağlantı başkasının olabilir.
+  await expect(exam(linked).locator("[data-guidance]")).toBeVisible();
+  expect(await guidanceStore(linked)).toBeNull();
   // "Baştan çöz" sınavı bu tarayıcının kendi kaydıyla açar: sınavın girişi.
   await exam(linked).getByRole("button", { name: "Baştan çöz" }).click();
   await expect(linked).toHaveURL(new RegExp(`/kendini-dene/${slug}$`));
@@ -705,7 +717,7 @@ test("öğretmen panelden kategori ve görselli soru ekler; görsel yüklenmeden
   await page.locator('input[name="option_b"]').fill("Toptan ve parekende satış");
   await page.locator('select[name="correct"]').selectOption("A");
   await page.locator('textarea[name="explanation_md"]').fill("Doğru yazım **perakende**dir.");
-  await page.getByRole("button", { name: "Soru ekle" }).click();
+  await page.getByRole("button", { name: "Soru ekle", exact: true }).click();
   await expect(page.locator(".flash")).toContainText("Soru eklendi.");
   const questionPage = page.url();
   const preview = page.locator("img.image-field__preview");

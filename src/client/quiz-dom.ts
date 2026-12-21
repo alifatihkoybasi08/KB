@@ -70,12 +70,15 @@ export interface ResultOptions {
   hideRepeat?: boolean;
 }
 
-/** Cevabın sonucunu kurar (sunucudaki QuizResultView ile aynı yapı) ve ilk satırını (odak için) döndürür. */
+/**
+ * Cevabın sonucunu kurar (sunucudaki QuizResultView ile aynı yapı) ve ilk satırını (odak için) döndürür. options: soru
+ * kartındaki şıkların yazıları; sonuca kopyalanır (altı çizili parçalar korunur).
+ */
 export function renderResult(
   container: HTMLElement,
   texts: QuizClientTexts,
   sprite: string,
-  options: string[],
+  options: readonly HTMLElement[],
   result: QuizResult,
   submittedText: string | null,
   extra: ResultOptions = {},
@@ -105,7 +108,10 @@ export function renderResult(
       badge.setAttribute("aria-hidden", "true");
       const label = element("span", "quiz-result__label");
       const text = element("span", "quiz-result__option");
-      text.append(element("span", "visually-hidden", `${letter}) `), option);
+      text.append(
+        element("span", "visually-hidden", `${letter}) `),
+        ...Array.from(option.childNodes, (node) => node.cloneNode(true)),
+      );
       label.append(text);
       if (correct || mine) {
         const tags = element("span", "quiz-result__tags");
@@ -151,4 +157,9 @@ export function renderResult(
   }
   container.replaceChildren(...parts);
   return head;
+}
+
+/** Ortak metinlerin kutuları: sorular tek tek gösterilirken açık, alt alta sonuçlarda kapalı durur. */
+export function openPassages(root: ParentNode, open: boolean): void {
+  for (const box of $all<HTMLDetailsElement>("[data-quiz-passage-box]", root)) box.open = open;
 }

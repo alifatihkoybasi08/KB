@@ -3,9 +3,11 @@
 import type { Child } from "hono/jsx";
 import { pairedFields } from "../../admin/form-layout.ts";
 import {
+  FILTER_NONE,
   type FieldDef,
   type FormValues,
   type LinkValue,
+  type ListFilters,
   type ListResult,
   type LoadedOptions,
   linkRowProblem,
@@ -23,7 +25,14 @@ import { LIVE_SOURCE } from "../../lib/live-source.ts";
 import { mediaUrl } from "../../lib/media.ts";
 import { NOTE_LIMITS } from "../../shared/notes.ts";
 import { excerpt } from "../../shared/text.ts";
-import { CheckField, ExternalLabel, SelectField, TextAreaField, TextField } from "../public/components.tsx";
+import {
+  CheckField,
+  ExternalLabel,
+  SelectField,
+  SelectOptions,
+  TextAreaField,
+  TextField,
+} from "../public/components.tsx";
 import { AdminPagination, CsrfField, EmptyRow, StatusBadge } from "./layout.tsx";
 
 export function resourcePath(resource: ResourceDef, suffix = ""): string {
@@ -90,8 +99,7 @@ export function ResourceListView(props: {
   list: ListResult;
   options: LoadedOptions;
   search: string;
-  /** Süzgecin (listFilter) seçili değeri. */
-  filter?: number | null;
+  filters: ListFilters;
   /** Duyurularda şu an sitede gösterilen kayıt. */
   liveId?: number | null;
 }) {
@@ -99,17 +107,16 @@ export function ResourceListView(props: {
   const fields = resource.listFields
     .map((name) => resource.fields.find((field) => field.name === name))
     .filter((field): field is FieldDef => Boolean(field));
-  const listFilter = resource.listFilter;
-  const filter = props.filter ?? null;
+  const listFilters = resource.listFilters ?? [];
   const href = (page: number) => {
     const params = new URLSearchParams();
     if (props.search) params.set("ara", props.search);
-    if (listFilter && filter !== null) params.set(listFilter.param, String(filter));
+    for (const [param, value] of Object.entries(props.filters)) params.set(param, value);
     if (page > 1) params.set("sayfa", String(page));
     const query = params.toString();
     return resourcePath(resource) + (query ? `?${query}` : "");
   };
-  const filtered = Boolean(props.search) || filter !== null;
+  const filtered = Boolean(props.search) || Object.keys(props.filters).length > 0;
   const columns = resource.listColumns ?? [];
   const imageField = resource.listImage
     ? resource.fields.find((field) => field.name === resource.listImage)
@@ -117,27 +124,34 @@ export function ResourceListView(props: {
 
   return (
     <>
-      {resource.searchColumns || listFilter ? (
+      {resource.searchColumns || listFilters.length > 0 ? (
         <form
-          class={listFilter ? "admin-search admin-search--filter" : "admin-search"}
+          class={
+            listFilters.length > 1
+              ? "admin-search admin-search--filters"
+              : listFilters.length === 1
+                ? "admin-search admin-search--filter"
+                : "admin-search"
+          }
           method="get"
           action={resourcePath(resource)}
         >
-          {listFilter ? (
+          {listFilters.map((filter) => (
             <>
-              <label class="visually-hidden" for="kayit-suz">
-                {listFilter.label}
+              <label class="visually-hidden" for={`suz-${filter.param}`}>
+                {filter.label}
               </label>
-              <select class="select admin-search__filter" id="kayit-suz" name={listFilter.param}>
-                <option value="">{listFilter.allLabel}</option>
-                {(props.options[listFilter.field] ?? []).map((option) => (
-                  <option value={option.value} selected={option.value === String(filter)}>
-                    {option.label}
+              <select class="select admin-search__filter" id={`suz-${filter.param}`} name={filter.param}>
+                <option value="">{filter.allLabel}</option>
+                {filter.noneLabel ? (
+                  <option value={FILTER_NONE} selected={props.filters[filter.param] === FILTER_NONE}>
+                    {filter.noneLabel}
                   </option>
-                ))}
+                ) : null}
+                <SelectOptions options={props.options[filter.field] ?? []} value={props.filters[filter.param]} />
               </select>
             </>
-          ) : null}
+          ))}
           {resource.searchColumns ? (
             <>
               <label class="visually-hidden" for="kayit-ara">
@@ -478,7 +492,7 @@ function RichTextField(props: { config: AppConfig; field: FieldDef; value: strin
 function ChoiceGroup(props: { fields: FieldDef[]; values: FormValues; errors: Record<string, string> }) {
   const hint = props.fields[0]?.hint;
   return (
-    <fieldset class="field field--full field-group" id="alan-siklar">
+    <fieldset class="field field--full field-group" id="alan-siklar" data-mark-tools={props.fields[0]?.tools}>
       <legend>Şıklar</legend>
       {hint ? (
         <p class="field__hint" id="alan-siklar-ipucu">
@@ -565,7 +579,8 @@ function FieldInput(props: {
           hint={field.hint ?? MARKDOWN_HINT}
           value={value}
           maxLength={field.max ?? 20_000}
-          rows={10}
+          rows={(field.max ?? 20_000) <= 4000 ? 6 : 10}
+          tools={field.tools}
         />
       );
     case "slug":
@@ -632,10 +647,13 @@ function FieldInput(props: {
       return (
         <SelectField
           {...common}
-          options={(props.row && field.optionsFor?.(props.row)) || (props.options[field.name] ?? [])}
+          options={((props.row && field.optionsFor?.(props.row)) || (props.options[field.name] ?? [])).filter(
+            (option) => !option.closed || option.value === value,
+          )}
           value={value}
           required={field.required}
           placeholder={field.required ? undefined : "— Seçilmedi —"}
+          optionsFrom={field.optionsFrom}
         />
       );
     case "relation": {
@@ -727,6 +745,11 @@ export function ResourceFormView(props: {
           <button class="button" type="submit">
             {row ? "Değişiklikleri kaydet" : `${resource.singular} ekle`}
           </button>
+          {!row && resource.saveAndNew ? (
+            <button class="button button--navy" type="submit" name="sonra" value="yeni">
+              {resource.saveAndNew.label}
+            </button>
+          ) : null}
           <a class="button button--outline" href={resourcePath(resource)}>
             Vazgeç
           </a>

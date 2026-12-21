@@ -8,6 +8,7 @@ import {
   type SettingOptions,
   type SettingsForm,
   type SettingValues,
+  settingSections,
 } from "../../admin/settings-forms.ts";
 import type { AppConfig } from "../../config.ts";
 import { ASSETS } from "../../generated/assets.ts";
@@ -46,7 +47,7 @@ export interface DashboardData {
   messages: { id: number; name: string; message: string; created_at: string }[];
 }
 
-function Stat(props: { href: string; value: number; label: string; alert?: boolean }) {
+export function Stat(props: { href: string; value: number; label: string; alert?: boolean }) {
   return (
     <a class={props.alert ? "stat stat--alert" : "stat"} href={props.href}>
       <span class="stat__value">{props.value}</span>
@@ -522,6 +523,8 @@ function SettingInput(props: {
           value={props.value || "0"}
         />
       );
+    case "choice":
+      return <SelectField {...common} options={field.choices ?? []} value={props.value} />;
     case "image": {
       const src = props.value ? mediaUrl(props.config, props.value) : null;
       const id = fieldId(field.name, props.idPrefix);
@@ -626,7 +629,6 @@ export function SettingsFormView(props: {
   const multipart = form.fields.some((field) => field.kind === "image" || field.kind === "animation");
   const labels = new Map(form.fields.map((field) => [field.name, field.label]));
   const errorEntries = Object.entries(props.errors);
-  const paired = pairedFields(form.fields);
   const idPrefix = props.showTitle ? form.slug : undefined;
   return (
     <form
@@ -662,19 +664,32 @@ export function SettingsFormView(props: {
             <p class="field__hint">{form.lead}</p>
           </>
         ) : null}
-        <div class="form-grid">
-          {form.fields.map((field) => (
-            <SettingInput
-              config={props.config}
-              field={field}
-              value={props.values[field.name] ?? ""}
-              error={props.errors[field.name]}
-              options={props.options?.[field.name]}
-              paired={paired.has(field.name)}
-              idPrefix={idPrefix}
-            />
-          ))}
-        </div>
+        {settingSections(form.fields).map((section) => {
+          const paired = pairedFields(section.fields);
+          return (
+            <>
+              {section.title ? (
+                <div class="form-section__part">
+                  <h2 class="form-section__title">{section.title}</h2>
+                  {section.hint ? <p class="field__hint">{section.hint}</p> : null}
+                </div>
+              ) : null}
+              <div class="form-grid">
+                {section.fields.map((field) => (
+                  <SettingInput
+                    config={props.config}
+                    field={field}
+                    value={props.values[field.name] ?? ""}
+                    error={props.errors[field.name]}
+                    options={props.options?.[field.name]}
+                    paired={paired.has(field.name)}
+                    idPrefix={idPrefix}
+                  />
+                ))}
+              </div>
+            </>
+          );
+        })}
         <div class="form-actions">
           <button class="button" type="submit">
             Kaydet
