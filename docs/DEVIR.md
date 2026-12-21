@@ -293,9 +293,9 @@ canlıda TEST kayıtları açıp sildi (İşlem kaydında görünür); listeler 
 
 ## Rehberlik modülü (21 Aralık; göç `0015`)
 
-Durum: göç `0015` 22 Aralık 01.58'de canlıya uygulandı, kod ardından `main`'e gönderildi. Kalan işler sırayla: yayının
-denetlenmesi, taslak önerilerin (`seed/rehberlik.json`; `advice` ve `note` alanları yalnız yerel demo örneğidir) ve KVKK
-cümlelerinin canlıya yazılması, kurulum kaydı.
+Durum: canlıda (göç `0015` 22 Aralık 01.58'de, `9b23062`, derleme `a3f14b0f`). Taslak öneriler (`seed/rehberlik.json`;
+`advice` ve `note` alanları yalnız yerel demo örneğidir) ve KVKK cümleleri 02.07'de canlıya yazıldı (kurulum kaydında
+"Rehberlik modülü"). Hocanın konu listesine ve önerilere bakması bekleniyor.
 
 Depo sahibinin isteği (21 Aralık): öğrencinin deneme sınavındaki yanlışlarını konu konu çözümleyip "şu ders notunu oku,
 şu videoyu izle, şu konuya çalış" diyen modül; bütün süreç panelden yönetilir. Hocayla birlikte verilen cevaplar:
@@ -367,6 +367,8 @@ görsün özetle."
   yapıldı (kurulum kaydında "Site ayarları"). DMARC
   izlemeyi depo sahibi panelden açar; açınca Claude kaydı dns.google ile denetler. Açık kararlar: Faz 6'nın 2. maddesi
   (çerezsiz gönderimde cihaz sınırı), sohbet sınırının panelden ayarlanması, Faz 7'nin iki önerisi.
+- 21–22 Aralık: hocanın Rehberlik modülü yapıldı ve canlıya alındı (yukarıda "Rehberlik modülü"). Aynı gece istenen
+  takvim sırada (yukarıda "Takvim").
 - İnceleyen hesabın raporu bir ara rapordu: ikinci dalga (nesne düzeyinde yetki envanteri, kapsam eleştirmeni, ikinci
   doğrulayıcı) sürüyordu. Son rapor gelince yeni bulgular aynı yolla değerlendirilir: kaynakta doğrula, fazla, tek tek
   teslim et.

@@ -641,6 +641,27 @@ panelden girilmiş gibidir: her biri için **İşlem kaydı**'nda bir "Kayıt ek
     Soru-Cevap ve Canlı yayın 200.
   - **Göç ve canlı içerik:** göç yok; KVKK metni dışında canlı içerik ve ayarlar değişmedi. Gönderimden önce açık yayın
     yoktu.
+- **Rehberlik modülü (22 Aralık 2026 01.59, `9b23062`, derleme `a3f14b0f`, 02.03'te yayında):** hocanın 21 Aralık'taki
+  isteği. Deneme sınavını bitiren öğrenci hangi konularda eksiği olduğunu ve hocanın o konular için seçtiği içeriği
+  (ders notu, video, alıştırma, kitap, bağlantı) görür; çözdüğü bütün denemelerin toplamı `/kendini-dene/rehberlik`
+  sayfasındadır ve yalnız kendi tarayıcısında birikir. Panelde **Rehberlik** bölümü, soru girişinde gizli kategori,
+  ortak metin, "Kaydet ve yeni soru ekle" ve altı çizili yazı. Hocayla verilen on iki karar [DEVIR.md](DEVIR.md)
+  "Rehberlik modülü" bölümünde.
+  - **Göç (01.58):** `0015_rehberlik.sql` canlı veritabanına koddan önce uygulandı; yeni dört tablo, iki tablodaki yeni
+    sütunlar ve hazır gelen liste (11 ana konu, 71 gizli kategori) denetlendi. Eski kod yeni şemayla sayfaları açmaya
+    devam etti. Canlıdaki iki Kendini Dene kategorisi ve 9 sorusu değişmedi.
+  - **Denetim (02.06):** on sayfa gerçek tarayıcıda masaüstü (1440) ve telefon (390) boyutunda açıldı: hepsi 200, yeni
+    derlemenin dosyaları yükleniyor, yatay taşma ve sayfa hatası yok. Konsol hatası yalnız Claude'un bulut ortamının
+    engellediği Turnstile adresi. Toplam analiz sayfası boş hâliyle açılıyor ve arama motorlarına kapalı.
+  - **Taslak öneriler (02.07):** hocanın isteğiyle ilk önerileri Claude sitedeki içerikten hazırladı: 5 ana konuya ve 19
+    gizli kategoriye 38 öneri (31 video, 4 ders notu, 3 Kendini Dene kategorisi). Panelden eklenmiş gibi yazıldı
+    (**İşlem kaydı**'nda "kurulum" adıyla 24 kayıt). Hoca **Rehberlik → Gizli kategoriler**'den düzeltir.
+  - **KVKK (02.07):** canlıdaki metne iki cümle eklendi: çözülen denemelerin listesi ve sonuçları yalnız öğrencinin
+    tarayıcısında durur, toplam analiz için sunucuya gönderilir ama saklanmaz. Canlı metin başvuru adresi dışında eski
+    varsayılanla aynıydı, şimdi yeni varsayılanla aynı. Son güncelleme tarihi 22 Aralık 2026. Panelden kaydedilmiş gibi
+    yazıldı: sürüm koşullu ve **İşlem kaydı**'nda "kurulum" adıyla.
+  - **Görünürlük:** canlıda deneme sınavı türünde kategori yok; analiz, hoca bir deneme yayınlayınca görünür.
+  - **Gönderim:** canlıda süren ya da planlı yayın yoktu.
 - **Önizleme güncellenmedi:** aşağıda Kapanışta yapılacaklar.
 
 ## Diğer kayıtlar (gizli değil)
@@ -648,7 +669,7 @@ panelden girilmiş gibidir: her biri için **İşlem kaydı**'nda bir "Kayıt ek
 - **D1:** `kadirbasar` (`d1b4ebf9-c6a8-4a3b-b015-812781c5f735`). Göçler: 0001–0003 8 Aralık 2026'da, 0004 10 Aralık
   02.30'da, 0005 10 Aralık 15.42'de, 0006 10 Aralık 19.42'de, 0007 12 Aralık 13.00'te, 0008 12 Aralık
   21.53'te, 0009 13 Aralık 03.52'de, 0010 13 Aralık 16.51'de, 0011 13 Aralık 18.54'te, 0012 13 Aralık 22.19'da,
-  0013 13 Aralık 22.40'ta, 0014 16 Aralık 16.42'de uygulandı.
+  0013 13 Aralık 22.40'ta, 0014 16 Aralık 16.42'de, 0015 22 Aralık 01.58'de uygulandı.
 - **Durable Object:** `kadirbasar-production_ChatRoom` (sınıf `ChatRoom`, SQLite depolamalı, göç etiketi `v1`). Canlı
   sohbetin odaları; 9 Aralık 2026 20.46'daki yayınla kuruldu.
 - **R2:** `kadirbasar-uploads`, `kadirbasar-media`. Herkese kapalı; r2.dev adresi ve özel alan adı yok.
@@ -734,6 +755,11 @@ Depo sahibinin kararıyla (9 Aralık 2026):
     sonra önce **Ders notları → Notlar**'dan örnek notlar, sonra **Ders notları → Kategoriler**'den boş kalan örnek
     kategoriler silinir (notu olan kategori silinemez). Örnek notun şeması, onu kullanan not silinince depodan da silinir.
     Bütün notlar silinirse menüdeki Ders Notları bağlantısı ve ana sayfadaki şerit kendiliğinden kalkar.
+  - Rehberlik (22 Aralık 2026'da canlıya alındı): hoca hazır gelen konu listesine ve taslak önerilere bakar
+    (**Rehberlik → Gizli kategoriler**); kullanmayacağı kategorileri işaretleyip siler, önerileri düzeltir. Dil bilgisi,
+    noktalama, ses bilgisi ve anlatım bozukluğu konularında sitede önerilecek içerik henüz yok. Analiz, ilk deneme
+    sınavı yayınlanınca görünür (**Kendini Dene → Kategoriler → Tür: Deneme sınavı**; her soruda gizli kategori ve
+    açıklama ister).
   - DMARC izleme (14 Aralık'ta onaylandı, 17 Aralık'tan beri depo sahibini bekliyor): **Cloudflare → kadirbasar.com →
     Email → DMARC Management → Enable DMARC Management**. Cloudflare `_dmarc` kaydına kendi rapor adresini (`rua`)
     ekler; `p=none` kalır, MX kayıtlarına dokunmaz. Aynı menüdeki **Email Routing açılmaz** (posta Google
