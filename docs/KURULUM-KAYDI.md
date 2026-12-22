@@ -698,6 +698,29 @@ panelden girilmiş gibidir: her biri için **İşlem kaydı**'nda bir "Kayıt ek
     hatası yalnız Claude'un bulut ortamının engellediği Turnstile adresi.
   - **Canlı içerik ve ayarlar:** değişmedi. KVKK metni değişmedi: yeni bir veri toplanmıyor.
   - **Gönderim:** canlıda süren ya da planlı yayın yoktu.
+- **Gerçek ders notları (22 Aralık 2026; notlar 16.52'de, kod `eeec746`, derleme `75006375`, 16.56'da yayında, göç
+  yok):** depo sahibi hocanın konu anlatımı PDF'ini (142 sayfa) verdi ve metin değiştirilmeden ders notlarına
+  aktarılmasını istedi.
+  - **Eklenen:** 9 kategori (Sözcükte anlam, Cümlede anlam, Paragrafta anlam, Yapı bilgisi, Sözcük türleri, Cümle
+    bilgisi, Ses bilgisi, Yazım kuralları, Noktalama işaretleri) ve 60 not, hepsi yayında; `MEDIA` kovasına 2 resim.
+    Panelden eklenmiş gibi, tek işlemde yazıldı (**İşlem kaydı**'nda "kurulum" adıyla 69 satır) ve geri okunup yerel
+    kopyayla karşılaştırıldı: fark yok. PDF ve notların metni depoya girmedi (depo herkese açık).
+  - **Aktarımın kuralları:** hocanın sözlerine ve yazımına dokunulmadı. PDF'teki öğrenci yorumları ve işaretleri,
+    kapak, sayfa başlıkları ve numaraları ile dış bağlantılar alınmadı. Depo sahibinin isteğiyle önemli yerler
+    vurgulandı ve kalın yazıldı. Not özetleri ve kategori açıklamaları Claude'un yazısıdır. Aktarırken görülen yazım ve
+    bilgi hataları düzeltilmedi; sayfa sayfa listesi depo sahibine dosya olarak verildi, karar hocanın.
+  - **Koddaki değişiklik:** uzun notlarda görülen sayfa sonu kusurları giderildi. Başlık, tablonun başlık satırı ve
+    notun sonundaki bağlantılar sayfada tek başına kalmaz; İçindekiler'de notun adı ile açıklaması ayrı sayfalara
+    düşmez; geniş tablo sayfaya sığana kadar üç kademede küçülür; ekin başındaki çizgi satır sonunda ekinden ayrılmaz.
+    Sayfa parmakla büyütülmüşken kaydırmak sayfayı çevirmez. Kayıtlı metinler değişmedi.
+  - **Denetim (16.57):** canlıdaki 64 not sayfasının hepsi 200 ve yerel kopyayla aynı (örnek notun kendi resminin adı
+    dışında); İçindekiler'de 64 bağlantı doğru sırada, site haritasında 65 ders notu adresi var. 60 not canlıda gerçek
+    Chromium'da masaüstü (1280) ve telefon (390) boyutunda açıldı: taşan yazı ya da sayfa sonunda tek kalan başlık
+    yok. Safari, Firefox ve gerçek telefon denenmedi.
+  - **Örnek notlar** (3 kategori, 4 not) duruyor. Bu yüzden İçindekiler'de "Sözcükte anlam" ve "Yazım kuralları" iki
+    kez görünür. Silinmeleri aşağıda "Sonraya kalanlar"da.
+  - **Canlı ayarlar:** değişmedi. KVKK metni değişmedi: yeni bir veri toplanmıyor.
+  - **Gönderim:** canlıda süren ya da planlı yayın yoktu.
 - **Önizleme güncellenmedi:** aşağıda Kapanışta yapılacaklar.
 
 ## Diğer kayıtlar (gizli değil)
@@ -787,18 +810,21 @@ Depo sahibinin kararıyla (9 Aralık 2026):
     kaydedilir, **Sitede gör** ile defterde bakılır. Taslak not sitede açılmaz. Deneme bitince not silinir ya da
     **Taslak** yapılır. Claude'un ortamında Word yok: yapıştırma yalnız Chromium'da, Word'ün panoya yazdığı örnek bir
     içerikle denendi.
-  - Ders notlarındaki örnekler (16 Aralık 2026'da depo sahibinin isteğiyle eklendi): hoca kendi notlarını ekledikten
-    sonra önce **Ders notları → Notlar**'dan örnek notlar, sonra **Ders notları → Kategoriler**'den boş kalan örnek
-    kategoriler silinir (notu olan kategori silinemez). Örnek notun şeması, onu kullanan not silinince depodan da silinir.
-    Bütün notlar silinirse menüdeki Ders Notları bağlantısı ve ana sayfadaki şerit kendiliğinden kalkar.
+  - Ders notlarındaki örnekler (16 Aralık 2026'da depo sahibinin isteğiyle eklendi): gerçek notlar 22 Aralık'ta geldi;
+    örneklerin silinmesi depo sahibinin onayını bekliyor. Örnekler: "Sözcükte anlam" (Gerçek, yan ve mecaz anlam; Eş ve
+    zıt anlamlı sözcükler), "Paragraf" (Paragrafta ana düşünce) ve "Yazım kuralları" (Büyük harflerin kullanımı);
+    İçindekiler'in sonunda dururlar. Rehberlikteki dört taslak öneri bu notlara bağlıdır ve notla birlikte silinir: önce
+    yeni notlara bağlanır (**Rehberlik → Gizli kategoriler**). Sonra **Ders notları → Notlar**'dan örnek notlar, en son
+    **Ders notları → Kategoriler**'den boş kalan örnek kategoriler silinir (notu olan kategori silinemez). Örnek notun
+    şeması, onu kullanan not silinince depodan da silinir.
   - Takvimdeki örnek kayıt (22 Aralık 2026'da depo sahibinin isteğiyle eklendi): hoca kendi kayıtlarını ekleyince
     **Takvim → Kayıtlar → Örnek kayıt**'tan silinir. Takvimde bugün ya da sonrası için kayıt kalmazsa ana sayfadaki
     bölüm ve alt bilgideki bağlantı kendiliğinden kalkar.
   - Rehberlik (22 Aralık 2026'da canlıya alındı): hoca hazır gelen konu listesine ve taslak önerilere bakar
-    (**Rehberlik → Gizli kategoriler**); kullanmayacağı kategorileri işaretleyip siler, önerileri düzeltir. Dil bilgisi,
-    noktalama, ses bilgisi ve anlatım bozukluğu konularında sitede önerilecek içerik henüz yok. Analiz, ilk deneme
-    sınavı yayınlanınca görünür (**Kendini Dene → Kategoriler → Tür: Deneme sınavı**; her soruda gizli kategori ve
-    açıklama ister).
+    (**Rehberlik → Gizli kategoriler**); kullanmayacağı kategorileri işaretleyip siler, önerileri düzeltir. 22
+    Aralık'ta eklenen ders notları (dil bilgisi, ses bilgisi, noktalama ve ötekiler) gizli kategorilere henüz
+    bağlanmadı; anlatım bozukluğu konusunda sitede içerik yok. Analiz, ilk deneme sınavı yayınlanınca görünür (**Kendini
+    Dene → Kategoriler → Tür: Deneme sınavı**; her soruda gizli kategori ve açıklama ister).
   - DMARC izleme (14 Aralık'ta onaylandı, 17 Aralık'tan beri depo sahibini bekliyor): **Cloudflare → kadirbasar.com →
     Email → DMARC Management → Enable DMARC Management**. Cloudflare `_dmarc` kaydına kendi rapor adresini (`rua`)
     ekler; `p=none` kalır, MX kayıtlarına dokunmaz. Aynı menüdeki **Email Routing açılmaz** (posta Google

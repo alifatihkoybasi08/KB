@@ -404,6 +404,9 @@ hafta yineleme, birkaç gün süren kayıt, ÖSYM'nin sınav günlerinin hazır 
   sohbetin ağ sınırının panelden ayarlanması (Faz 6, 4. madde). İkisi de yapıldı (göç yok; kurulum kaydında "Faz 6'nın
   kalanı"). Takvimi görebilmek için istediği örnek kayıt canlıya eklendi. Açık kararlar: Faz 7'nin iki önerisi, Faz 4'ün
   kalanları.
+- 22 Aralık (öğleden sonra): depo sahibinin verdiği konu anlatımı PDF'i ders notlarına aktarıldı (9 kategori, 60 not;
+  kurulum kaydında "Gerçek ders notları"). Açık kararlar: örnek notların silinmesi, yeni notların rehberlikteki gizli
+  kategorilere bağlanması, hocanın düzeltme listesi.
 - İnceleyen hesabın raporu bir ara rapordu: ikinci dalga (nesne düzeyinde yetki envanteri, kapsam eleştirmeni, ikinci
   doğrulayıcı) sürüyordu. Son rapor gelince yeni bulgular aynı yolla değerlendirilir: kaynakta doğrula, fazla, tek tek
   teslim et.

@@ -127,9 +127,9 @@ Bu durumda ya `npm install -g npm@11` ile npm'i güncelleyin ya da araçları do
   çizili yazı (`++metin++`) eklendi. Yapay zekâ kullanılmaz. On iki karar ve konu listesinin kaynağı
   [docs/DEVIR.md](docs/DEVIR.md) "Rehberlik modülü", kurallar [docs/MIMARI.md](docs/MIMARI.md) "Rehberlik" bölümünde.
   22 Aralık'ta canlıya alındı (göç `0015` koddan önce; kurulum kaydında "Rehberlik modülü"). Hazır gelen 11 ana konu ve
-  71 gizli kategori ile Claude'un taslak önerileri hocanın düzeltmesini bekler; dil bilgisi, noktalama, ses bilgisi ve
-  anlatım bozukluğu konularında sitede önerilecek içerik henüz yok. Canlıda deneme sınavı türünde kategori olmadığı için
-  analiz, hoca bir deneme yayınlayınca görünür.
+  71 gizli kategori ile Claude'un taslak önerileri hocanın düzeltmesini bekler. 22 Aralık'ta eklenen gerçek ders notları
+  gizli kategorilere henüz bağlanmadı; anlatım bozukluğu konusunda sitede içerik yok. Canlıda deneme sınavı türünde
+  kategori olmadığı için analiz, hoca bir deneme yayınlayınca görünür.
 - **Takvim yapıldı.** Depo sahibinin isteği (21 Aralık gecesi, hocanın fikri): menüde olmayan, sitenin bir yerinde
   duran, panelden yönetilen, denemenin, canlı yayının, notun paylaşılacağı günün aylık ve yıllık görüldüğü takvim. Ana
   sayfada kendi bölümü ve alt bilgide bir bağlantısı vardır; ikisi de yalnız bugün ya da sonrası için kayıt varken
@@ -147,11 +147,14 @@ Bu durumda ya `npm install -g npm@11` ile npm'i güncelleyin ya da araçları do
   Google'da görünmesi panelden seçilir (**Sayfa metinleri → Ders notları**). Hoca notu panelde yazar ya da Word'den
   yapıştırır (**Ders notları → Notlar**, **Kategoriler**); resimler `MEDIA` kovasında durur, depo sınırı cevap
   dosyalarıyla ortaktır. Kurallar [docs/MIMARI.md](docs/MIMARI.md) "Ders notları" bölümünde. 16 Aralık'ta canlıya
-  alındı (göç `0014` koddan önce; kurulum kaydında "Yayından sonraki değişiklikler"). Depo sahibinin isteğiyle canlıda
-  yerel demodaki örnek notlar duruyor (3 kategori, 4 not); hoca kendi notlarını ekleyince silinecek, onaysız silinmez
-  (kurulum kaydında "Sonraya kalanlar"). Word'den yapıştırma yalnız
-  Chromium'da, Word'ün panoya yazdığı örnek bir içerikle denendi: hoca gerçek bir notu Word'den (Windows ya da Mac)
-  bir kez yapıştırıp sitede görmeli. "Word dosyasından al" (.docx yükleme) istenmedi; Claude'un önerisidir, karar
+  alındı (göç `0014` koddan önce; kurulum kaydında "Yayından sonraki değişiklikler"). **Gerçek notlar 22 Aralık'ta
+  eklendi:** depo sahibinin verdiği konu anlatımı PDF'i (142 sayfa) metni değiştirilmeden 9 kategori ve 60 not olarak
+  canlıya aktarıldı (kurulum kaydında "Gerçek ders notları"). PDF ve notların metni depoya girmez. Görülen yazım ve
+  bilgi hataları düzeltilmedi, listesi depo sahibinde; hoca karar vermeden not metni değiştirilmez. Yerel demodaki
+  örnek notlar (3 kategori, 4 not) canlıda hâlâ duruyor; silinmeleri depo sahibinin onayını bekliyor, önce rehberlikteki
+  dört taslak öneri yeni notlara bağlanır (kurulum kaydında "Sonraya kalanlar"). Word'den yapıştırma yalnız Chromium'da,
+  Word'ün panoya yazdığı örnek bir içerikle denendi: hoca gerçek bir notu Word'den (Windows ya da Mac) bir kez
+  yapıştırıp sitede görmeli. "Word dosyasından al" (.docx yükleme) istenmedi; Claude'un önerisidir, karar
   depo sahibinin.
 - **Soru setleri (canlı yayın) yapıldı.** Depo sahibinin isteği (10 Aralık): hoca yayından önce panelde soru setleri
   hazırlar (**Canlı yayın → Soru setleri**, **Set soruları**). Yayında Canlı sohbet ekranında seti seçip "Sırayla ver"
