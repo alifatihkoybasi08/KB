@@ -401,12 +401,25 @@ takvimdeki "Örnek kayıt") aynı akşam silindi; onlara bağlı dört taslak re
 
 ## Yazım yanlışları slaytından deneme (22 Aralık'ta istendi)
 
-Durum: yapılıyor. Slayt dosyası geldi (kapalı `kadirbasar-uploads` kovasında, `Slayt/` altında; deneme bitince oradan
-silinir) ve okundu: 207 slaytın 71'i fotoğraf, 136'sı iki yazımın alt alta durduğu metin. İşletme adı görünenler
-kırpılınca ya da çıkarılınca yaklaşık 58 fotoğraf kalır. Plan: yirmişer soruluk 10 bölüm; bir bölümde 6–7 gerçek
-fotoğraf, 13–14 üretilmiş görsel. Birden çok yanlışı olan birkaç fotoğraftan ikinci bir soru çıkar. Fotoğraflar 22
-Aralık akşamı kırpıldı; plaka, telefon, kişi ve işletme adları kapatıldı (bu oturumun geçici klasöründe, depoda değil).
-Sıradaki iş: soru metinleri, seçilen tarzda 10 soruluk örnek, onaydan sonra kalanı.
+Durum (22 Aralık gecesi): yapılıyor, canlıya hiçbir şey yazılmadı. Slayt dosyası geldi (kapalı `kadirbasar-uploads`
+kovasında, `Slayt/` altında; deneme bitince oradan silinir) ve okundu: 207 slaytın 71'i fotoğraf, 136'sı iki yazımın
+alt alta durduğu metin. İşletme adı görünenler ve tekrarlar çıkarılınca 57 fotoğraf kaldı; plaka, telefon, kişi ve
+işletme adları kapatıldı.
+
+- **Sorular tamam:** yirmişer soruluk 10 bölüm; 64 soru gerçek fotoğraflardan (birden çok yanlışı olan birkaçından
+  ikinci soru çıktı), 136 soru üretilen görselle. Bir bölümde 6–7 gerçek fotoğraf var, arada iki üretilen görsel
+  gelir. Şıklar, açıklamalar ve alternatif metinler sitenin kendi kurallarından geçti; sözcükler TDK'nin sözlüğüyle
+  karşılaştırıldı. Birkaç görselde yazım bilerek doğrudur.
+- **Görseller:** önerilen tarzda (fotoğraf gibi) 66'sı hazır, 70'i kaldı. Modelin bozduğu harfler yeni istekle değil,
+  doğru yazı gerçek yazı tipiyle tabelanın perspektifinde basılarak düzeltilir. Günlük ücretsiz hak Türkiye saatiyle
+  03.00'te yenilenir; kalanlar bir günün hakkına sığar. 1., 3. ve 4. bölüm yerel kopyada masaüstü ve telefonda baştan
+  sona çözüldü.
+- **Beklenen:** depo sahibi iki tarzdan birini seçecek ve 10 soruluk örneği onaylayacak (görüntüler 74, 77–80; biten
+  bölümler 81–83). Onaydan önce canlıya yazılmaz. Siyasi slogan içeren bir fotoğraf (slayt 30) dışarıda, karar onun.
+- **Onaydan sonra:** 1. bölüm canlıdaki `yazim-yanlislari` kategorisinin yerine geçer (adresi değişmez), öbür dokuz
+  bölüm yeni kategori olur; örnek iki deneme ve R2'deki slayt silinir, bağlı öneriler (13, 14, 38) düzeltilir.
+
+Çalışma dosyaları (sorular, betikler, görseller) bu oturumun geçici klasöründedir, depoda değil.
 
 Hocanın yazım yanlışları slaytı (yaklaşık 200 slayt: bir bölümü gerçek tabela ve ilan fotoğrafı, bir bölümü yanlış ve
 doğru yazımın alt alta durduğu metin) Kendini Dene'ye deneme olacak. Depo sahibinin istedikleri:
