@@ -663,6 +663,22 @@ panelden girilmiş gibidir: her biri için **İşlem kaydı**'nda bir "Kayıt ek
     sürüm koşullu ve **İşlem kaydı**'nda "kurulum" adıyla. 02.08'de canlı sayfada görüldü.
   - **Görünürlük:** canlıda deneme sınavı türünde kategori yok; analiz, hoca bir deneme yayınlayınca görünür.
   - **Gönderim:** canlıda süren ya da planlı yayın yoktu.
+- **Takvim (22 Aralık 2026 11.32, `3a385f6`, derleme `ced6e6bc`, 11.35'te yayında):** hocanın 21 Aralık gecesi iletilen
+  fikri. Hoca denemeyi, canlı yayını, ders notunu ya da videoyu hangi gün paylaşacağını panelde takvime yazar
+  (**Takvim**); ziyaretçi `/takvim` sayfasında ayları ve yılın tamamını, ana sayfada ayın küçük takvimini ve sıradaki
+  kayıtları görür. Menüde bağlantısı yoktur. Depo sahibi uyuduğu için ayrıntıları Claude seçti: [DEVIR.md](DEVIR.md)
+  "Takvim" bölümünde.
+  - **Göç (11.31):** `0016_takvim.sql` canlı veritabanına koddan önce uygulandı; yeni iki tablo, hazır gelen yedi tür
+    ve `live_streams.show_on_calendar` sütunu denetlendi. Eski kod yeni şemayla sayfaları açmaya devam etti.
+  - **Denetim (11.36):** on iki sayfa gerçek tarayıcıda masaüstü (1440) ve telefon (390) boyutunda açıldı: hepsi 200,
+    yeni derlemenin dosyaları yükleniyor, yatay taşma ve sayfa hatası yok. Konsol hatası yalnız Claude'un bulut
+    ortamının engellediği Turnstile adresi. Gezilemeyen yıllar (2025, 2029) 404; panelin takvimi Access girişine
+    yönleniyor.
+  - **Görünürlük:** takvimde kayıt yok, canlı içerik onaysız eklenmez. Ana sayfadaki bölüm, alt bilgideki bağlantı ve
+    site haritasındaki satır, hoca bugün ya da sonrası için ilk kaydı girince (ya da bir canlı yayın planlayınca)
+    kendiliğinden belirir. Boş takvim sayfası adresiyle açılıyor ve arama motorlarına kapalı.
+  - **Canlı içerik ve ayarlar:** değişmedi. KVKK metni değişmedi: takvim kişisel veri toplamaz.
+  - **Gönderim:** canlıda süren ya da planlı yayın yoktu.
 - **Önizleme güncellenmedi:** aşağıda Kapanışta yapılacaklar.
 
 ## Diğer kayıtlar (gizli değil)
@@ -670,7 +686,7 @@ panelden girilmiş gibidir: her biri için **İşlem kaydı**'nda bir "Kayıt ek
 - **D1:** `kadirbasar` (`d1b4ebf9-c6a8-4a3b-b015-812781c5f735`). Göçler: 0001–0003 8 Aralık 2026'da, 0004 10 Aralık
   02.30'da, 0005 10 Aralık 15.42'de, 0006 10 Aralık 19.42'de, 0007 12 Aralık 13.00'te, 0008 12 Aralık
   21.53'te, 0009 13 Aralık 03.52'de, 0010 13 Aralık 16.51'de, 0011 13 Aralık 18.54'te, 0012 13 Aralık 22.19'da,
-  0013 13 Aralık 22.40'ta, 0014 16 Aralık 16.42'de, 0015 22 Aralık 01.58'de uygulandı.
+  0013 13 Aralık 22.40'ta, 0014 16 Aralık 16.42'de, 0015 22 Aralık 01.58'de, 0016 22 Aralık 11.31'de uygulandı.
 - **Durable Object:** `kadirbasar-production_ChatRoom` (sınıf `ChatRoom`, SQLite depolamalı, göç etiketi `v1`). Canlı
   sohbetin odaları; 9 Aralık 2026 20.46'daki yayınla kuruldu.
 - **R2:** `kadirbasar-uploads`, `kadirbasar-media`. Herkese kapalı; r2.dev adresi ve özel alan adı yok.

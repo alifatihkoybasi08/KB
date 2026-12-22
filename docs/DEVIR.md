@@ -338,9 +338,9 @@ yayımlamaz. Son söz hocanındır.
 Depo sahibinin isteği, kendi sözleriyle: "Hoca yeni bir fikirle geldi. Takvim yapısı. Menü olarak değil ama. Sitenin bir
 yerinde duran, panelden yönetilen, denemenin, canlı yayının, notun paylaşılacağı günü aylık yıllık takvimde planladığı ve
 ziyaretçilerin gördüğü bir yapı. […] Sen bu geliştirme bitince bunu da yap. Hoca panelden takvime log girsin, kullanıcı
-görsün özetle." Uyuyacağı için soru sorulmadı: aşağıdaki kararları Claude verdi, raporda depo sahibine yazılır. Yapıldı
-(22 Aralık; teslimin ayrıntısı kurulum kaydında "Takvim"). Kurallar MIMARI "Takvim" bölümünde, hocanın anlatımı kılavuzun
-9. bölümünde.
+görsün özetle." Uyuyacağı için soru sorulmadı: aşağıdaki kararları Claude verdi, raporda depo sahibine yazılır.
+Durum: canlıda (göç `0016` 22 Aralık 11.31'de, `3a385f6`, derleme `ced6e6bc`; kurulum kaydında "Takvim"). Kurallar MIMARI
+"Takvim" bölümünde, hocanın anlatımı kılavuzun 9. bölümünde.
 
 **Claude'un seçtikleri** (depo sahibi ya da hoca başka bir şey isterse değişir):
 
