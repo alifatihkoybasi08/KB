@@ -1,5 +1,5 @@
 // Ders notlarının herkese açık sorguları. Yalnız sitede görünen kategoriler ve yayındaki notlar döner; taslaklar ve
-// gizli kategorideki notlar sayfada, İçindekiler'de ve site haritasında yoktur.
+// gizli kategorideki notlar sayfada, İçindekiler'de, kitapta ve site haritasında yoktur.
 import { NOTES_PATH } from "../shared/notes.ts";
 
 export interface NoteLink {
@@ -9,11 +9,11 @@ export interface NoteLink {
 }
 
 /** İçindekiler'deki bir kategori: adı, açıklaması ve yayındaki notları (paneldeki sırayla). */
-export interface NoteContentsCategory {
+export interface NoteContentsCategory<Note extends NoteLink = NoteLink> {
   slug: string;
   name: string;
   description: string;
-  notes: NoteLink[];
+  notes: Note[];
 }
 
 export interface NoteDetail {
@@ -47,47 +47,81 @@ interface ContentsRow {
   summary: string;
 }
 
-function contentsQuery(db: D1Database): D1PreparedStatement {
+function contentsQuery(db: D1Database, extraColumns = ""): D1PreparedStatement {
   return db.prepare(
     `SELECT c.slug AS category_slug, c.name AS category_name, c.description AS category_description,
-            n.slug, n.title, n.summary
+            n.slug, n.title, n.summary${extraColumns}
        FROM note_categories c JOIN notes n ON n.category_id = c.id AND n.status = 'published'
       WHERE c.is_active = 1
       ORDER BY c.sort_order, c.id, n.sort_order, n.id`,
   );
 }
 
-function groupContents(rows: readonly ContentsRow[]): NoteContentsCategory[] {
-  const categories: NoteContentsCategory[] = [];
+const linkOf = (row: ContentsRow): NoteLink => ({ slug: row.slug, title: row.title, summary: row.summary });
+
+function groupContents<Row extends ContentsRow, Note extends NoteLink>(
+  rows: readonly Row[],
+  noteOf: (row: Row) => Note,
+): NoteContentsCategory<Note>[] {
+  const categories: NoteContentsCategory<Note>[] = [];
   for (const row of rows) {
     let category = categories[categories.length - 1];
     if (category?.slug !== row.category_slug) {
       category = { slug: row.category_slug, name: row.category_name, description: row.category_description, notes: [] };
       categories.push(category);
     }
-    category.notes.push({ slug: row.slug, title: row.title, summary: row.summary });
+    category.notes.push(noteOf(row));
   }
   return categories;
 }
 
-/** İçindekiler: yayında notu olan görünür kategoriler ve notları. */
-export async function listNoteContents(db: D1Database): Promise<NoteContentsCategory[]> {
-  const result = await contentsQuery(db).all<ContentsRow>();
-  return groupContents(result.results);
+/**
+ * Kitabın sürümü: yayındaki notların sayısı ile notların ve kategorilerinin son değişikliği. Notlardan biri eklenince,
+ * değişince, silinince ya da gizlenince değişir ve eski bir değerine dönmez (eklemek ve değiştirmek son tarihi
+ * büyütür, çıkarmak sayıyı azaltır). Not yokken sayı 0'dır.
+ */
+export interface NotesVersion {
+  count: number;
+  updated_at: string | null;
 }
 
-export interface NoteWithNeighbours {
-  note: NoteDetail;
+function versionQuery(db: D1Database): D1PreparedStatement {
+  return db.prepare(
+    `SELECT COUNT(*) AS count, MAX(MAX(n.updated_at, c.updated_at)) AS updated_at
+       FROM notes n JOIN note_categories c ON c.id = n.category_id
+      WHERE n.status = 'published' AND c.is_active = 1`,
+  );
+}
+
+const EMPTY_VERSION: NotesVersion = { count: 0, updated_at: null };
+
+export async function getNotesVersion(db: D1Database): Promise<NotesVersion> {
+  return (await versionQuery(db).first<NotesVersion>()) ?? EMPTY_VERSION;
+}
+
+const versionOf = (result: D1Result<unknown> | undefined) =>
+  ((result?.results ?? [])[0] as NotesVersion | undefined) ?? EMPTY_VERSION;
+
+export interface NoteContents {
   contents: NoteContentsCategory[];
-  /** İçindekiler sırasında önceki ve sonraki not (kategori sınırını aşar). */
-  previous: NoteLink | null;
-  next: NoteLink | null;
+  version: NotesVersion;
 }
 
-/** Yayındaki bir not, İçindekiler ve sıradaki komşuları; not yoksa, taslaksa ya da kategorisi gizliyse null. */
-export async function getNote(db: D1Database, slug: string): Promise<NoteWithNeighbours | null> {
-  const [contentsRows, noteRows] = await db.batch<unknown>([
-    contentsQuery(db),
+/** İçindekiler: yayında notu olan görünür kategoriler ve notları. */
+export async function listNoteContents(db: D1Database): Promise<NoteContents> {
+  const [contentsRows, versionRows] = await db.batch<unknown>([contentsQuery(db), versionQuery(db)]);
+  return {
+    contents: groupContents((contentsRows?.results ?? []) as ContentsRow[], linkOf),
+    version: versionOf(versionRows),
+  };
+}
+
+/** Yayındaki bir not ve kitabın sürümü; not yoksa, taslaksa ya da kategorisi gizliyse null. */
+export async function getNote(
+  db: D1Database,
+  slug: string,
+): Promise<{ note: NoteDetail; version: NotesVersion } | null> {
+  const [noteRows, versionRows] = await db.batch<unknown>([
     db
       .prepare(
         `SELECT n.id, n.slug, n.title, n.summary, n.body_html, MAX(n.updated_at, c.updated_at) AS updated_at,
@@ -96,18 +130,21 @@ export async function getNote(db: D1Database, slug: string): Promise<NoteWithNei
           WHERE n.slug = ? AND n.status = 'published' AND c.is_active = 1`,
       )
       .bind(slug),
+    versionQuery(db),
   ]);
   const note = (noteRows?.results ?? [])[0] as NoteDetail | undefined;
-  if (!note) return null;
-  const contents = groupContents((contentsRows?.results ?? []) as ContentsRow[]);
-  const order = contents.flatMap((category) => category.notes);
-  const index = order.findIndex((item) => item.slug === note.slug);
-  return {
-    note,
-    contents,
-    previous: index > 0 ? (order[index - 1] ?? null) : null,
-    next: index >= 0 ? (order[index + 1] ?? null) : null,
-  };
+  return note ? { note, version: versionOf(versionRows) } : null;
+}
+
+/** Kitaptaki not: İçindekiler'deki bilgileri ve metni. */
+export interface BookNote extends NoteLink {
+  body_html: string;
+}
+
+/** Kitabın tamamı: İçindekiler sırasıyla kategoriler, notları ve metinleri. */
+export async function listBook(db: D1Database): Promise<NoteContentsCategory<BookNote>[]> {
+  const result = await contentsQuery(db, ", n.body_html").all<ContentsRow & { body_html: string }>();
+  return groupContents(result.results, (row) => ({ ...linkOf(row), body_html: row.body_html }));
 }
 
 /** Site haritasındaki ders notu sayfaları: not varsa İçindekiler ve yayındaki her not. */

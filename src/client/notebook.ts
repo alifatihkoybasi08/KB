@@ -1,28 +1,43 @@
-// Ders notlarının defteri (yalnız ders notu sayfalarında yüklenir). Sayfa betik olmadan da okunur: not tek uzun bir
-// kâğıttır. Bu betik:
+// Ders notlarının defteri (yalnız ders notu sayfalarında yüklenir). Bütün notlar tek bir kitaptır: önce İçindekiler,
+// sonra ana konular ve altlarındaki notlar peş peşe akar. Sayfa betik olmadan da okunur: her adreste kitabın o parçası
+// (İçindekiler ya da bir not) tek uzun bir kâğıttır. Bu betik:
 //
-//   * Notun metnini defterin sayfalarına böler. Metin, sayfa yüksekliğinde CSS sütunlarına akar; her sütun bir
-//     sayfadır. Her sayfa yuvası metnin bir kopyasını taşır ve kendi sütununu gösterir (scrollLeft). Asıl metin
-//     sayfada kalır ama görünmez olur: ekran okuyucular onu okur, defterdeki kopyalar aria-hidden'dır.
+//   * Kitabın metnini alır (data-book, /api/ders-notlari/<sürüm>) ve defterin sayfalarına böler. Metin bölüm bölüm
+//     (İçindekiler, sonra her ana konu) sayfa yüksekliğinde CSS sütunlarına akar; her sütun bir sayfadır. Başta bütün
+//     bölümler bir kez ölçülür. Her sayfa yuvası yalnız gösterdiği sayfanın bölümünü taşır ve kendi sütununu gösterir
+//     (scrollLeft). Metin gelmezse yalnız sayfadaki parça sayfalara bölünür.
+//   * Adresteki konuyu açar. Sayfa çevrildikçe adres, sekmenin başlığı ve sayfa başındaki yol okunan konuya göre
+//     değişir (geçmişe kayıt eklenmez); İçindekiler'den bir konuya basınca ve İçindekiler'e dönünce geçmişe kayıt
+//     eklenir (tarayıcının geri düğmesi çalışır). Sayfa ile adres arasındaki kurallar src/shared/note-book.ts'tedir.
+//   * Asıl metin (kâğıt) sayfada kalır ama görünmez olur: ekran okuyucular onu okur, defterdeki kopyalar
+//     aria-hidden'dır. Kâğıtta hep okunan konunun metni vardır.
 //   * Geniş ekranda iki yana açılmış defter, dar ekranda tek sayfa gösterir. Sayfa, 3B bir yaprak dönüşüyle çevrilir
 //     (Web Animations); hareketi azaltma ayarı açıksa animasyon yoktur.
-//   * Önceki ve sonraki sayfa düğmeleri, klavyede ← ve →, telefonda parmakla kaydırma. Adresteki #sayfa-N o sayfayı
-//     açar; çevirdikçe adres güncellenir (geçmişe kayıt eklenmez).
+//   * Önceki ve sonraki sayfa düğmeleri, klavyede ← ve →, telefonda parmakla kaydırma.
 //   * "Düz yazı" düğmesi el yazısı yerine sitenin yazı tipine geçer; tercih bu tarayıcıda saklanır.
 //   * Kopyalama, sağ tık, sürükleme, Ctrl+S ve Ctrl+P engellenir. Yazdırma CSS ile de kapalıdır (yalnız uyarı çıkar).
 //
 // Satır içi stil kullanılmaz: sayfanın konumu scrollLeft ile, görselin yüksekliği data-satir özniteliğiyle verilir
 // (src/styles/site.css, "Ders notları").
+import { addressAt, type BookTopic, isPageHash, placeAt, sectionAt, topicAt, topicPath } from "../shared/note-book.ts";
+import { notePath } from "../shared/notes.ts";
 
 const SPREAD_MIN_WIDTH = 880;
-const PAGE_HASH_RE = /^#sayfa-(\d{1,4})$/;
 const FONT_KEY = "kb-ders-notlari:yazi";
 const FLIP_MS = 650;
 const TURN_MS = 450;
 const FONT_WAIT_MS = 3000;
+/** Kitabın metni bu sürede gelmezse yalnız sayfadaki not gösterilir (indirme sürer: sonraki sayfada hazır olur). */
+const BOOK_WAIT_MS = 6000;
+/** Bölümler ölçülürken tarayıcıya en geç bu kadar sürede bir fırsat verilir (sayfa donmasın). */
+const MEASURE_SLICE_MS = 40;
+/** Açılan konunun başlığı bu süre işaretli kalır: konu sayfanın ortasında başlayabilir. */
+const OPENED_MS = 2600;
 /** Bundan büyükse sayfa iki parmakla büyütülmüştür (küçük yuvarlama farkları sayılmaz). */
 const ZOOMED_SCALE = 1.05;
 const EASING = "cubic-bezier(0.45, 0.05, 0.3, 1)";
+/** Okunan yeri bulmak için bakılan öğeler (yazı tipi ya da ekran değişince sayfa bunlardan birine göre bulunur). */
+const BLOCKS = "h1, h2, h3, h4, p, li, tr, img, hr";
 
 type Mode = "spread" | "single";
 
@@ -30,9 +45,28 @@ interface Slot {
   page: HTMLElement;
   window: HTMLElement;
   flow: HTMLElement;
+  running: HTMLElement;
   number: HTMLElement;
-  /** Gösterilen sayfa (0'dan); boş sayfada -1. */
+  /** Yuvadaki bölüm; boşsa -1. */
+  section: number;
+  /** Gösterilen sayfa (kitap boyunca, 0'dan); boş sayfada -1. */
   shown: number;
+}
+
+/** Kitabın ayrı ayrı sayfalara bölünen parçası: İçindekiler ya da bir ana konu. */
+interface Section {
+  /** Ana konunun adı (İçindekiler'de boş). */
+  name: string;
+  /** Bölümün asıl kopyası. Ölçülünce tablo ve görsel işaretleri buna da yazılır; yuvalara bundan kopyalanır. */
+  content: HTMLElement;
+  topics: BookTopic[];
+  pages: number;
+}
+
+/** Bağlantısıyla açılan yer: bir konu; İçindekiler'de ayrıca adı işaretlenen not (kısa adı, yoksa boş). */
+interface Opened {
+  topic: number;
+  entry: string;
 }
 
 function element<K extends keyof HTMLElementTagNameMap>(
@@ -58,6 +92,22 @@ function fontsLoaded(): Promise<unknown> {
     Promise.all([document.fonts.load("400 1em Kalam", sample), document.fonts.load("700 1em Kalam", sample)]),
     delay(FONT_WAIT_MS),
   ]).catch(() => undefined);
+}
+
+/** Kitabın metni: bölümler, sunucunun yazdığı sırayla. Alınamazsa null. */
+async function loadBook(path: string | undefined): Promise<HTMLElement[] | null> {
+  if (!path) return null;
+  try {
+    const response = await fetch(path);
+    if (!response.ok) return null;
+    const parsed = new DOMParser().parseFromString(await response.text(), "text/html");
+    const sections = Array.from(parsed.body.children).filter(
+      (node): node is HTMLElement => node.localName === "section",
+    );
+    return sections.length > 1 ? sections : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Seçim defterin bir kısmını içeriyor mu. */
@@ -104,23 +154,33 @@ function storePlain(plain: boolean): void {
 }
 
 function setup(root: HTMLElement): void {
-  const source = root.querySelector<HTMLElement>("[data-notebook-source]");
-  const text = source?.querySelector<HTMLElement>(".notebook__text");
-  const pager = root.querySelector<HTMLElement>("[data-notebook-pager]");
+  const sheet = root.querySelector<HTMLElement>("[data-notebook-source]");
+  const sheetText = sheet?.querySelector<HTMLElement>(".notebook__text");
+  const pagerBar = root.querySelector<HTMLElement>("[data-notebook-pager]");
   const prevButton = root.querySelector<HTMLButtonElement>("[data-notebook-prev]");
   const nextButton = root.querySelector<HTMLButtonElement>("[data-notebook-next]");
   const status = root.querySelector<HTMLElement>("[data-notebook-status]");
+  const contentsLink = root.querySelector<HTMLAnchorElement>("[data-notebook-contents]");
   const fontButton = root.querySelector<HTMLButtonElement>("[data-notebook-font]");
-  if (!source || !text || !pager || !prevButton || !nextButton || !status) return;
+  if (!sheet || !sheetText || !pagerBar || !prevButton || !nextButton || !status || !contentsLink) return;
+  const source: HTMLElement = sheet;
+  const text: HTMLElement = sheetText;
+  const pager: HTMLElement = pagerBar;
   const prev: HTMLButtonElement = prevButton;
   const next: HTMLButtonElement = nextButton;
   const statusLine: HTMLElement = status;
+  const backLink: HTMLAnchorElement = contentsLink;
   const labels = {
+    title: root.dataset.title ?? "",
+    site: root.dataset.site ?? "",
+    contents: root.dataset.contentsLabel ?? "",
     page: root.dataset.pageLabel || "Sayfa",
     plain: root.dataset.plainLabel || "Düz yazı",
     hand: root.dataset.handLabel || "El yazısı",
   };
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  // Sayfanın defter dışında bir başlığı varsa (İçindekiler sayfası) konunun başlığı onun altındadır.
+  const titleTag = Array.from(document.querySelectorAll("main h1")).some((node) => !root.contains(node)) ? "h2" : "h1";
 
   let mode: Mode = "single";
   let book: HTMLElement | null = null;
@@ -129,30 +189,75 @@ function setup(root: HTMLElement): void {
   let leaf: HTMLElement | null = null;
   let slots: Slot[] = [];
   let faces: Slot[] = [];
+  let sections: Section[] = [];
+  let firstPages: number[] = [];
+  let topics: BookTopic[] = [];
+  /** Notun İçindekiler'de yazılı olduğu sayfa (kısa adına göre). */
+  let listed = new Map<string, number>();
   let pages = 1;
+  /** Bir sütunun (sayfanın) kapladığı yer; yazının ilk sütununun soldan uzaklığı. */
   let step = 1;
+  let indent = 0;
   let current = 0;
-  let animation: Animation | null = null;
+  /** Adreste ve kâğıtta gösterilen konu. */
+  let topic = -1;
+  /** Bağlantısıyla açılan yer; sayfa çevrilince unutulur. Yeniden ölçülünce kitap onun sayfasında kalır. */
+  let opened: Opened | null = null;
+  /** Açık sayfada başlayan ilk öğe; sayfa çevrilince unutulur (art arda ölçmelerde okunan yer kaymasın). */
+  let bookmark: { section: number; block: number } | null = null;
+  let ready = false;
   let pending: (() => void) | null = null;
   let observed = "";
   let resizeTimer = 0;
+  let restTimer = 0;
+  let openedTimer = 0;
 
   const perView = () => (mode === "spread" ? 2 : 1);
   const lastStart = () => Math.floor((pages - 1) / perView()) * perView();
   const align = (index: number) => Math.min(lastStart(), Math.max(0, Math.floor(index / perView()) * perView()));
 
   // -------------------------------------------------------------------------------------------------
+  // Kitabın bölümleri
+
+  /** Kitabın tamamı: İçindekiler (başlığı panelden gelir) ve ana konular. */
+  function useBook(parts: HTMLElement[]): void {
+    sections = parts.map((content, index) => ({
+      name: content.dataset.name ?? "",
+      content,
+      topics:
+        index === 0
+          ? [{ slug: "", title: labels.title, page: 0 }]
+          : Array.from(content.querySelectorAll<HTMLElement>("[data-topic]"), (node) => ({
+              slug: node.dataset.topic ?? "",
+              title: node.firstElementChild?.textContent ?? "",
+              page: 0,
+            })),
+      pages: 1,
+    }));
+    const heading = element("h2", "notebook__title");
+    heading.textContent = labels.contents;
+    sections[0]?.content.prepend(heading);
+  }
+
+  /** Kitap alınamadı: defterde yalnız bu sayfanın metni vardır. */
+  function useSheet(): void {
+    const content = element("section", "");
+    for (const child of Array.from(text.childNodes)) content.append(child.cloneNode(true));
+    const slug = root.dataset.topic ?? "";
+    const title = slug === "" ? labels.title : (source.getAttribute("aria-label") ?? "");
+    sections = [{ name: "", content, topics: [{ slug, title, page: 0 }], pages: 1 }];
+  }
+
+  // -------------------------------------------------------------------------------------------------
   // Defterin kurulması
 
   function makeSlot(parent: HTMLElement, classes: string): Slot {
     const page = element("div", `notebook__page notebook__paper ${classes}`, parent);
+    const running = element("span", "notebook__running", page);
     const view = element("div", "notebook__window", page);
     const flow = element("div", "notebook__flow notebook__text", view);
-    for (const child of Array.from(text?.childNodes ?? [])) flow.append(child.cloneNode(true));
-    element("div", "notebook__tail", flow);
-    for (const link of Array.from(flow.querySelectorAll("a"))) link.tabIndex = -1;
     const number = element("span", "notebook__number", page);
-    const slot: Slot = { page, window: view, flow, number, shown: -1 };
+    const slot: Slot = { page, window: view, flow, running, number, section: -1, shown: -1 };
     // Tarayıcı pencereyi kendisi kaydırırsa (sayfada ara gibi) defter o sayfaya geçer.
     view.addEventListener("scroll", () => onWindowScroll(slot), { passive: true });
     return slot;
@@ -183,32 +288,47 @@ function setup(root: HTMLElement): void {
           ]
         : [makeSlot(leaf, "notebook__face notebook__page--single")];
     spiral = element("div", "notebook__spiral", spread);
-    source?.before(book);
+    source.before(book);
     observed = "";
     resizeObserver.disconnect();
     const first = slots[0];
     if (first) resizeObserver.observe(first.window);
   }
 
+  /** Yuvaya bölümün kopyasını koyar (zaten oradaysa dokunmaz). */
+  function fill(slot: Slot, index: number): void {
+    const section = sections[index];
+    if (!section || slot.section === index) return;
+    const copy = document.importNode(section.content, true);
+    const tail = element("div", "notebook__tail");
+    slot.flow.replaceChildren(...Array.from(copy.childNodes), tail);
+    for (const link of Array.from(slot.flow.querySelectorAll("a"))) link.tabIndex = -1;
+    slot.section = index;
+  }
+
+  /** Yuvadaki öğenin (birden çok sayfaya bölünmüşse ilk parçasının) bölümün kaçıncı sayfasında olduğu. */
+  function pageIn(slot: Slot, node: Element): number {
+    const box = node.getClientRects()[0] ?? node.getBoundingClientRect();
+    return Math.max(0, Math.floor((box.left - slot.flow.getBoundingClientRect().left - indent + 1) / step));
+  }
+
+  // -------------------------------------------------------------------------------------------------
+  // Ölçme
+
   /**
    * Görsellerin yüksekliği çizgi aralığının katına yuvarlanır. Görsel en çok yarım sayfa boyundadır: büyük bir görsel
    * sayfanın altına sığmayıp sonraki sayfaya geçtiğinde arkasında büyük bir boşluk kalmasın.
    */
-  function sizeImages(line: number, linesPerPage: number): void {
-    const lists = [...slots, ...faces].map((slot) => Array.from(slot.flow.querySelectorAll<HTMLImageElement>("img")));
-    const reference = lists[0] ?? [];
-    if (reference.length === 0) return;
-    for (const list of lists) for (const image of list) delete image.dataset.satir;
-    const counts = reference.map((image) => {
+  function sizeImages(flow: HTMLElement, line: number, linesPerPage: number): void {
+    const images = Array.from(flow.querySelectorAll<HTMLImageElement>("img"));
+    const most = Math.max(4, Math.floor(linesPerPage / 2));
+    const counts = images.map((image) => {
       const height = image.getBoundingClientRect().height;
-      const most = Math.max(4, Math.floor(linesPerPage / 2));
       return String(Math.min(most, Math.max(1, Math.ceil((height - 0.5) / line))));
     });
-    for (const list of lists) {
-      list.forEach((image, index) => {
-        image.dataset.satir = counts[index] ?? "1";
-      });
-    }
+    images.forEach((image, index) => {
+      image.dataset.satir = counts[index] ?? "1";
+    });
   }
 
   /**
@@ -216,42 +336,87 @@ function setup(root: HTMLElement): void {
    * küçültür, 3 sözcükleri de böler; tablo sığdığı ilk kademede kalır. Sayfalara bölünen tablonun parçaları tek tek
    * ölçülür: getBoundingClientRect() parçaların hepsini saran kutuyu verir ve sığan tabloyu da geniş gösterir.
    */
-  function fitTables(columnWidth: number): void {
-    const lists = [...slots, ...faces].map((slot) => Array.from(slot.flow.querySelectorAll<HTMLElement>("table")));
-    const reference = lists[0] ?? [];
-    if (reference.length === 0) return;
-    for (const list of lists) for (const table of list) delete table.dataset.sik;
+  function fitTables(flow: HTMLElement, columnWidth: number): void {
+    const tables = Array.from(flow.querySelectorAll<HTMLElement>("table"));
     for (const level of ["1", "2", "3"]) {
-      const wide = reference.map((table) =>
+      const wide = tables.filter((table) =>
         Array.from(table.getClientRects()).some((part) => part.width > columnWidth + 1),
       );
-      if (!wide.includes(true)) return;
-      for (const list of lists) {
-        list.forEach((table, index) => {
-          if (wide[index]) table.dataset.sik = level;
-        });
-      }
+      if (wide.length === 0) return;
+      for (const table of wide) table.dataset.sik = level;
     }
   }
 
-  function measure(): void {
-    const first = slots[0];
-    if (!first) return;
-    const flow = first.flow;
+  /** Bölümü ilk yuvada sayfalara böler; sayfa sayısını, notlarının başladığı sayfaları ve işaretleri kaydeder. */
+  function measureSection(index: number): void {
+    const slot = slots[0];
+    const section = sections[index];
+    if (!slot || !section) return;
+    for (const node of Array.from(section.content.querySelectorAll<HTMLElement>("[data-satir], [data-sik]"))) {
+      delete node.dataset.satir;
+      delete node.dataset.sik;
+    }
+    slot.section = -1;
+    slot.window.scrollLeft = 0;
+    fill(slot, index);
+    const { flow } = slot;
     const style = getComputedStyle(flow);
     const line = Number.parseFloat(style.lineHeight) || 30;
-    const padLeft = Number.parseFloat(style.paddingLeft) || 0;
-    const padRight = Number.parseFloat(style.paddingRight) || 0;
     const padTop = Number.parseFloat(style.paddingTop) || 0;
-    const gap = Number.parseFloat(style.columnGap) || 0;
-    const columnWidth = flow.clientWidth - padLeft - padRight;
-    step = columnWidth + gap;
-    fitTables(columnWidth);
-    sizeImages(line, Math.max(1, Math.round((flow.clientHeight - padTop) / line)));
+    indent = Number.parseFloat(style.paddingLeft) || 0;
+    const columnWidth = flow.clientWidth - indent - (Number.parseFloat(style.paddingRight) || 0);
+    step = columnWidth + (Number.parseFloat(style.columnGap) || 0);
+    fitTables(flow, columnWidth);
+    sizeImages(flow, line, Math.max(1, Math.round((flow.clientHeight - padTop) / line)));
+    for (const selector of ["table", "img"]) {
+      const marked = flow.querySelectorAll<HTMLElement>(selector);
+      section.content.querySelectorAll<HTMLElement>(selector).forEach((node, at) => {
+        const { sik, satir } = marked[at]?.dataset ?? {};
+        if (sik) node.dataset.sik = sik;
+        if (satir) node.dataset.satir = satir;
+      });
+    }
     const tail = flow.querySelector(".notebook__tail");
-    const start = flow.getBoundingClientRect().left + padLeft;
-    pages = tail ? Math.max(1, Math.round((tail.getBoundingClientRect().left - start) / step)) : 1;
+    section.pages = tail ? Math.max(1, pageIn(slot, tail)) : 1;
+    const titles = Array.from(flow.querySelectorAll("[data-topic] > :first-child"));
+    if (titles.length > 0) {
+      section.topics.forEach((item, at) => {
+        const title = titles[at];
+        item.page = title ? pageIn(slot, title) : 0;
+      });
+    }
+    if (index > 0) return;
+    listed = new Map();
+    for (const cell of Array.from(flow.querySelectorAll<HTMLElement>("[data-page-of]"))) {
+      listed.set(cell.dataset.pageOf ?? "", pageIn(slot, cell.closest("li") ?? cell));
+    }
+  }
+
+  /** Bölümler ölçüldükten sonra: sayfa numaraları kitap boyunca sürer, İçindekiler'e yazılır. */
+  function numberPages(): void {
+    firstPages = [];
+    topics = [];
+    pages = 0;
+    for (const section of sections) {
+      firstPages.push(pages);
+      for (const item of section.topics) topics.push({ ...item, page: pages + item.page });
+      pages += section.pages;
+    }
+    // İçindekiler'in kendi sayfaları sayılar yazılınca değişmez: sayıların yeri baştan ayrılmıştır (site.css).
+    const contents = sections[0]?.content;
+    if (contents) writePageNumbers(contents);
+    writePageNumbers(text);
+    // Yuvalardaki kopyalar eskidi (işaretler, sayfa numaraları): gösterilirken yeniden konur.
+    for (const slot of [...slots, ...faces]) slot.section = -1;
     drawRings();
+  }
+
+  /** İçindekiler'deki notların sayfa numaraları. */
+  function writePageNumbers(parent: HTMLElement): void {
+    for (const cell of Array.from(parent.querySelectorAll<HTMLElement>("[data-page-of]"))) {
+      const page = topics.find((item) => item.slug === cell.dataset.pageOf)?.page;
+      cell.textContent = page === undefined ? "" : String(page + 1);
+    }
   }
 
   function drawRings(): void {
@@ -264,32 +429,61 @@ function setup(root: HTMLElement): void {
   // -------------------------------------------------------------------------------------------------
   // Sayfaların gösterilmesi
 
+  /**
+   * Sayfanın üst kenarındaki yazı: iki yana açılmış defterde solda ana konu, sağda not; tek sayfada not. İçindekiler'de
+   * ve ana konunun ilk sayfasında (adı zaten başlıktadır) boştur.
+   */
+  function runningTitle(index: number): string {
+    const at = sectionAt(firstPages, index);
+    if (at === 0 || firstPages[at] === index) return "";
+    if (mode === "spread" && index % 2 === 0) return sections[at]?.name ?? "";
+    return topics[topicAt(topics, index, 1)]?.title ?? "";
+  }
+
   function show(slot: Slot | undefined, index: number): void {
     if (!slot) return;
     const valid = index >= 0 && index < pages;
     slot.page.classList.toggle("notebook__page--blank", !valid);
     slot.number.textContent = valid ? String(index + 1) : "";
+    slot.running.textContent = valid ? runningTitle(index) : "";
     slot.shown = valid ? index : -1;
-    slot.window.scrollLeft = valid ? index * step : 0;
+    if (!valid) return;
+    const at = sectionAt(firstPages, index);
+    fill(slot, at);
+    slot.window.scrollLeft = (index - (firstPages[at] ?? 0)) * step;
   }
 
   function renderSlots(): void {
     show(slots[0], current);
     if (mode === "spread") show(slots[1], current + 1);
+    settleDown();
+  }
+
+  /**
+   * Sayfa yerine oturduktan biraz sonra: okunan yer not edilir ve çevrilecek yaprağa sıradaki sayfanın bölümü önceden
+   * konur (ilk çevirmede beklenmez).
+   */
+  function settleDown(): void {
+    window.clearTimeout(restTimer);
+    restTimer = window.setTimeout(() => {
+      if (pending) return;
+      markPlace();
+      const ahead = sectionAt(firstPages, Math.min(pages - 1, current + perView()));
+      for (const face of faces) {
+        fill(face, ahead);
+        face.flow.getBoundingClientRect();
+      }
+    }, 300);
   }
 
   function updatePager(): void {
     const last = Math.min(pages, current + perView());
     prev.disabled = current <= 0;
     next.disabled = last >= pages;
+    // Kitap alınamadıysa defterde yalnız bu not vardır: İçindekiler bağlantısı sayfayı değiştirir, hep görünür.
+    backLink.hidden = topics[0]?.slug === "" && current === 0;
     const range = last > current + 1 ? `${current + 1}–${last}` : String(current + 1);
     statusLine.textContent = `${labels.page} ${range} / ${pages}`;
-  }
-
-  function updateHash(): void {
-    const hash = current > 0 ? `#sayfa-${current + 1}` : "";
-    if (location.hash === hash) return;
-    history.replaceState(history.state, "", `${location.pathname}${location.search}${hash}`);
   }
 
   /** Süren çevirme hemen biter (yeni bir çevirme ya da yeniden ölçme öncesinde). */
@@ -299,28 +493,25 @@ function setup(root: HTMLElement): void {
     done?.();
   }
 
-  function go(index: number, animate: boolean): void {
+  /** Verilen sayfayı açar: yaprak çevirerek ya da doğrudan. `done` sayfa yerine oturunca çağrılır. */
+  function turn(index: number, animate: boolean, done?: () => void): void {
     settle();
     const target = align(index);
-    if (target === current) {
-      renderSlots();
-      updatePager();
+    if (target !== current && animate && !reduceMotion.matches && leaf && typeof leaf.animate === "function") {
+      flip(target > current, target, done);
       return;
     }
-    const forward = target > current;
-    const adjacent = Math.abs(target - current) === perView();
-    if (!animate || !adjacent || reduceMotion.matches || !leaf || typeof leaf.animate !== "function") {
-      current = target;
-      renderSlots();
-      updatePager();
-      updateHash();
-      return;
-    }
-    flip(forward, target);
+    current = target;
+    renderSlots();
+    updatePager();
+    done?.();
   }
 
-  /** Yaprak çevirme: önündeki sayfa kalkar, arkasındaki sayfa öbür yana iner. Altındaki sayfa önceden hazırlanır. */
-  function flip(forward: boolean, target: number): void {
+  /**
+   * Yaprak çevirme: önündeki sayfa kalkar, arkasındaki sayfa öbür yana iner. Altındaki sayfa önceden hazırlanır. Uzaktaki
+   * bir sayfa da (İçindekiler'den açılan konu) tek yaprakla açılır.
+   */
+  function flip(forward: boolean, target: number, done?: () => void): void {
     if (!leaf) return;
     const from = current;
     const [front, back] = faces;
@@ -333,19 +524,19 @@ function setup(root: HTMLElement): void {
       back.page.classList.toggle("notebook__page--right", !forward);
       if (forward) {
         show(front, from + 1);
-        show(back, from + 2);
-        show(slots[1], from + 3);
+        show(back, target);
+        show(slots[1], target + 1);
       } else {
         show(front, from);
-        show(back, from - 1);
-        show(slots[0], from - 2);
+        show(back, target + 1);
+        show(slots[0], target);
       }
     } else if (front) {
       if (forward) {
         show(front, from);
-        show(slots[0], from + 1);
+        show(slots[0], target);
       } else {
-        show(front, from - 1);
+        show(front, target);
       }
     }
     const keyframes: Keyframe[] =
@@ -370,15 +561,13 @@ function setup(root: HTMLElement): void {
       easing: EASING,
       fill: "forwards",
     });
-    animation = running;
     current = target;
     updatePager();
-    updateHash();
     const complete = () => {
       leaf?.classList.add("notebook__leaf--idle");
       running.cancel();
-      if (animation === running) animation = null;
       renderSlots();
+      done?.();
     };
     pending = complete;
     running.addEventListener("finish", () => {
@@ -388,22 +577,193 @@ function setup(root: HTMLElement): void {
 
   function onWindowScroll(slot: Slot): void {
     if (slot.shown < 0 || pending || !slots.includes(slot)) return;
-    const expected = slot.shown * step;
+    const first = firstPages[slot.section] ?? 0;
+    const expected = (slot.shown - first) * step;
     if (Math.abs(slot.window.scrollLeft - expected) <= 2) return;
-    go(Math.round(slot.window.scrollLeft / step), false);
+    go(first + Math.round(slot.window.scrollLeft / step), false);
   }
 
-  /** Yeniden ölçme (ekranın boyu, yazı tipi): okunan yer, notun aynı oranındaki sayfada kalır. */
+  // -------------------------------------------------------------------------------------------------
+  // Konu: adres, sekmenin başlığı, sayfa başındaki yol ve kâğıttaki asıl metin
+
+  function writeAddress(address: string, push: boolean): void {
+    const url = new URL(address, location.href);
+    url.search = location.search;
+    if (url.href === location.href) return;
+    try {
+      if (push) history.pushState(null, "", url);
+      else history.replaceState(history.state, "", url);
+    } catch {
+      // Safari kısa sürede çok sayıda adres değişikliğine izin vermez: sayfa yine çevrilir, adres sonrakinde yazılır.
+    }
+  }
+
+  /** Sayfa başındaki yol: Ana sayfa / Ders Notları / konu. */
+  function writeTrail(item: BookTopic): void {
+    const trail = document.querySelector(".page-head .breadcrumb");
+    const [home, notes] = Array.from(trail?.children ?? []);
+    if (!trail || !home || !notes) return;
+    const here = (label: string) => {
+      const node = element("li", "");
+      const name = element("span", "", node);
+      name.setAttribute("aria-current", "page");
+      name.textContent = label;
+      return node;
+    };
+    if (item.slug === "") {
+      trail.replaceChildren(home, here(labels.title));
+      return;
+    }
+    const parent = element("li", "");
+    const link = element("a", "", parent);
+    link.href = topicPath({ slug: "", title: "", page: 0 });
+    link.textContent = labels.title;
+    trail.replaceChildren(home, parent, here(item.title));
+  }
+
+  /** Kâğıttaki asıl metin (ekran okuyucular ve klavye için): İçindekiler ya da okunan not. */
+  function writeSheet(item: BookTopic): void {
+    const section = sections[sectionAt(firstPages, item.page)];
+    const isContents = item.slug === "";
+    const part = isContents ? section?.content : section?.content.querySelector(`[data-topic="${item.slug}"]`);
+    if (!section || !part) return;
+    const title = element(titleTag, "notebook__title");
+    title.textContent = isContents ? labels.contents : item.title;
+    // Kitaptaki başlığın (ilk öğe) yerine sayfanın düzenine uyan başlık konur.
+    text.replaceChildren(title, ...Array.from(document.importNode(part, true).childNodes).slice(1));
+    if (!isContents) {
+      const category = element("p", "notebook__category");
+      category.textContent = section.name;
+      text.prepend(category);
+    }
+    source.setAttribute("aria-label", title.textContent);
+  }
+
+  function setTopic(index: number): void {
+    const item = topics[index];
+    if (!item || index === topic) return;
+    // Sayfa açılırken kâğıtta zaten bu konunun metni vardır.
+    const first = topic < 0 && item.slug === (root.dataset.topic ?? "");
+    topic = index;
+    if (first) return;
+    document.title = labels.site ? `${item.title} | ${labels.site}` : item.title;
+    writeTrail(item);
+    writeSheet(item);
+  }
+
+  /**
+   * Konu, açık sayfalara göre değişir. Klavyeyle İçindekiler'deki bağlantılarda gezilirken asıl metin yerinde kalır
+   * (odak kaybolmasın); odak metinden çıkınca yeniden bakılır.
+   */
+  function followTopic(): void {
+    if (!opened && !text.contains(document.activeElement)) setTopic(topicAt(topics, current, perView()));
+  }
+
+  /** Okuyucu sayfa çevirdi. */
+  function follow(): void {
+    opened = null;
+    bookmark = null;
+    followTopic();
+    writeAddress(addressAt(topics, current, perView()), false);
+  }
+
+  function go(index: number, animate: boolean): void {
+    const before = current;
+    turn(index, animate);
+    if (current !== before) follow();
+  }
+
+  /** Bağlantısıyla açılan yerin sayfası. */
+  function openedPage(place: Opened): number {
+    return listed.get(place.entry) ?? topics[place.topic]?.page ?? 0;
+  }
+
+  /** Açılan notun başlığı (İçindekiler'de, gelinen notun adı) kısa bir süre işaretlenir. */
+  function pointOut(place: Opened): void {
+    window.clearTimeout(openedTimer);
+    const unmark = () => {
+      for (const node of Array.from(root.querySelectorAll(".is-opened"))) node.classList.remove("is-opened");
+    };
+    unmark();
+    const slug = topics[place.topic]?.slug;
+    const selector = slug ? `[data-topic="${slug}"] > :first-child` : `a[href="${notePath(place.entry)}"]`;
+    for (const slot of slots) slot.flow.querySelector(selector)?.classList.add("is-opened");
+    openedTimer = window.setTimeout(unmark, OPENED_MS);
+  }
+
+  /**
+   * Bir konuyu bağlantısından açar: İçindekiler'deki ad ya da "İçindekiler" düğmesi. Düğme, okunan notun yazılı olduğu
+   * sayfayı açar (kitapta gezerken yer kaybolmasın); zaten İçindekiler'deyse başına döner.
+   */
+  function openTopic(index: number, byKeyboard: boolean): void {
+    const item = topics[index];
+    if (!item) return;
+    const isContents = item.slug === "";
+    const place: Opened = { topic: index, entry: isContents ? (topics[topic]?.slug ?? "") : "" };
+    const page = align(openedPage(place));
+    writeAddress(isContents ? addressAt(topics, page, perView()) : topicPath(item), true);
+    turn(page, true, () => pointOut(place));
+    bookmark = null;
+    opened = place;
+    setTopic(index);
+    if (byKeyboard) source.focus({ preventScroll: true });
+    // Bağlantı sayfanın altındaysa açılan sayfanın başı ekranın üstünde kalmış olabilir.
+    if (root.getBoundingClientRect().top < 0) {
+      root.scrollIntoView({ block: "start", behavior: reduceMotion.matches ? "auto" : "smooth" });
+    }
+  }
+
+  /** Adresteki konuyu ve sayfayı açar (ilk açılış, geri ve ileri düğmeleri, elle yazılan #sayfa-N). */
+  function openAddress(): void {
+    // Sayfadaki başka bir bağlantı ("İçeriğe geç") kitabın yerini değiştirmez.
+    const here = topics[topic];
+    if (here && topicPath(here) === location.pathname && !isPageHash(location.hash)) return;
+    const place = placeAt(topics, pages, location.pathname, location.hash) ?? (here ? null : { topic: 0, page: 0 });
+    if (!place) return;
+    turn(place.page, false);
+    bookmark = null;
+    opened = place.page === topics[place.topic]?.page ? { topic: place.topic, entry: "" } : null;
+    setTopic(place.topic);
+    if (opened) pointOut(opened);
+  }
+
+  // -------------------------------------------------------------------------------------------------
+  // Yeniden ölçme (ekranın boyu, yazı tipi): okunan yer aynı kalır
+
+  /** Okunan yeri not eder. Sayfaların ölçüsü değişmeden çağrılmalıdır. */
+  function markPlace(): void {
+    const slot = slots[0];
+    if (opened || bookmark || !slot || slot.section < 0) return;
+    const local = current - (firstPages[slot.section] ?? 0);
+    const blocks = Array.from(slot.flow.querySelectorAll(BLOCKS));
+    const found = blocks.findIndex((node) => pageIn(slot, node) >= local);
+    bookmark = { section: slot.section, block: found < 0 ? blocks.length - 1 : found };
+  }
+
   function relayout(rebuild: boolean): void {
     settle();
-    const ratio = pages > 1 ? current / pages : 0;
+    // Okunan yer henüz not edilmediyse (sayfa yeni çevrildi) bölümün aynı oranındaki sayfada kalınır.
+    const at = sectionAt(firstPages, current);
+    const ratio = (current - (firstPages[at] ?? 0)) / (sections[at]?.pages ?? 1);
     if (rebuild) build();
-    measure();
-    current = align(Math.round(ratio * pages));
-    renderSlots();
-    updatePager();
-    updateHash();
+    for (let index = 0; index < sections.length; index += 1) measureSection(index);
+    numberPages();
+    let page = (firstPages[at] ?? 0) + Math.round(ratio * (sections[at]?.pages ?? 1));
+    const slot = slots[0];
+    if (opened) {
+      page = openedPage(opened);
+    } else if (bookmark && slot) {
+      fill(slot, bookmark.section);
+      const node = slot.flow.querySelectorAll(BLOCKS)[bookmark.block];
+      if (node) page = (firstPages[bookmark.section] ?? 0) + pageIn(slot, node);
+    }
+    turn(page, false);
+    followTopic();
+    if (opened && topics[opened.topic]?.slug !== "") return;
+    writeAddress(addressAt(topics, current, perView()), false);
   }
+
+  const wantedMode = (): Mode => (root.clientWidth >= SPREAD_MIN_WIDTH ? "spread" : "single");
 
   const resizeObserver = new ResizeObserver((entries) => {
     const box = entries[0]?.contentRect;
@@ -417,17 +777,29 @@ function setup(root: HTMLElement): void {
     observed = size;
     window.clearTimeout(resizeTimer);
     resizeTimer = window.setTimeout(() => {
-      const wanted: Mode = root.clientWidth >= SPREAD_MIN_WIDTH ? "spread" : "single";
-      relayout(wanted !== mode);
+      if (ready) relayout(wantedMode() !== mode);
     }, 150);
   });
 
   // -------------------------------------------------------------------------------------------------
-  // Klavye, dokunma, düğmeler, odak
+  // Klavye, dokunma, düğmeler, bağlantılar, odak
 
   function bindEvents(): void {
     prev.addEventListener("click", () => go(current - perView(), true));
     next.addEventListener("click", () => go(current + perView(), true));
+
+    // İçindekiler'deki adlar ve İçindekiler düğmesi kitabı o sayfada açar; sayfa yeniden yüklenmez. Yeni sekmede açma
+    // (Ctrl, orta tuş) ve kitapta olmayan adresler tarayıcıya kalır.
+    root.addEventListener("click", (event) => {
+      if (event.defaultPrevented || event.button !== 0) return;
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      const link = event.target instanceof Element ? event.target.closest("a") : null;
+      if (!link || link.origin !== location.origin) return;
+      const index = topics.findIndex((item) => topicPath(item) === link.pathname);
+      if (index < 0) return;
+      event.preventDefault();
+      openTopic(index, event.detail === 0);
+    });
 
     document.addEventListener("keydown", (event) => {
       if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
@@ -467,32 +839,35 @@ function setup(root: HTMLElement): void {
     );
 
     // Klavyeyle görünmez metindeki bir bağlantıya gelinince defter o bağlantının sayfasını açar ve onu işaretler.
-    source?.addEventListener("focusin", (event) => {
+    source.addEventListener("focusin", (event) => {
       const link = event.target instanceof Element ? event.target.closest("a") : null;
-      const first = slots[0];
-      if (!link || !text || !first) return;
+      const slot = slots[0];
+      if (!link || !slot) return;
       const index = Array.from(text.querySelectorAll("a")).indexOf(link);
-      const copy = first.flow.querySelectorAll("a")[index];
-      if (!copy) return;
-      const style = getComputedStyle(first.flow);
-      const start = first.flow.getBoundingClientRect().left + (Number.parseFloat(style.paddingLeft) || 0);
-      const page = Math.floor((copy.getBoundingClientRect().left - start + 1) / step);
-      go(Math.max(0, Math.min(pages - 1, page)), false);
-      for (const slot of slots) slot.flow.querySelectorAll("a")[index]?.classList.add("is-focused");
+      settle();
+      fill(slot, 0);
+      const copy = slot.flow.querySelectorAll("a")[index];
+      const page = copy ? pageIn(slot, copy) : 0;
+      go(page, false);
+      renderSlots();
+      for (const item of slots) {
+        if (item.section === 0) item.flow.querySelectorAll("a")[index]?.classList.add("is-focused");
+      }
     });
-    source?.addEventListener("focusout", () => {
+    source.addEventListener("focusout", () => {
       for (const slot of slots) {
         for (const link of Array.from(slot.flow.querySelectorAll("a.is-focused"))) link.classList.remove("is-focused");
       }
+      window.setTimeout(followTopic);
     });
 
-    window.addEventListener("hashchange", () => {
-      const match = PAGE_HASH_RE.exec(location.hash);
-      go(match ? Number(match[1]) - 1 : 0, false);
-    });
+    window.addEventListener("popstate", openAddress);
+    window.addEventListener("hashchange", openAddress);
 
     fontButton?.addEventListener("click", () => {
       const plain = !root.classList.contains("notebook--plain");
+      settle();
+      markPlace();
       root.classList.toggle("notebook--plain", plain);
       fontButton.textContent = plain ? labels.hand : labels.plain;
       storePlain(plain);
@@ -501,37 +876,62 @@ function setup(root: HTMLElement): void {
 
     // Yazı tipi geç yüklendiyse sayfalar yeniden ölçülür.
     document.fonts?.addEventListener("loadingdone", () => relayout(false));
+    ready = true;
   }
 
   // -------------------------------------------------------------------------------------------------
   // Başlangıç
+
+  /** İlk ölçme parça parça yapılır: uzun kitapta sayfa donmasın. Bu sırada kâğıt görünür, defter gizlidir. */
+  async function measureBook(): Promise<void> {
+    let since = performance.now();
+    for (let index = 0; index < sections.length; index += 1) {
+      measureSection(index);
+      if (performance.now() - since < MEASURE_SLICE_MS) continue;
+      await delay(0);
+      since = performance.now();
+    }
+  }
+
+  async function start(): Promise<void> {
+    const [parts] = await Promise.all([
+      Promise.race([loadBook(root.dataset.book), delay(BOOK_WAIT_MS).then(() => null)]),
+      fontsLoaded(),
+    ]);
+    const slug = root.dataset.topic ?? "";
+    // Bu not kitapta yoksa (sayfa eski, not az önce kaldırıldı) yalnız sayfadaki metin gösterilir.
+    const known = slug === "" || parts?.some((part) => part.querySelector(`[data-topic="${slug}"]`));
+    if (parts && known) useBook(parts);
+    else useSheet();
+    build();
+    const size = () => `${root.clientWidth}x${slots[0]?.window.clientHeight}`;
+    const measured = size();
+    await measureBook();
+    numberPages();
+    root.classList.add("notebook--paged");
+    root.classList.remove("notebook--loading");
+    pager.hidden = false;
+    if (fontButton) fontButton.hidden = false;
+    openAddress();
+    bindEvents();
+    // Ölçme sürerken ekranın boyu değiştiyse (telefon döndürüldü) sayfalar yeniden ölçülür.
+    if (size() !== measured) relayout(wantedMode() !== mode);
+  }
 
   protect(root);
   if (readPlain()) {
     root.classList.add("notebook--plain");
     if (fontButton) fontButton.textContent = labels.hand;
   }
+  // Konu bağlantıyla açılınca klavye odağı metnin başına geçer.
+  source.tabIndex = -1;
   root.classList.add("notebook--loading");
-  void fontsLoaded().then(() => {
-    try {
-      build();
-      measure();
-      const match = PAGE_HASH_RE.exec(location.hash);
-      current = align(match ? Number(match[1]) - 1 : 0);
-      renderSlots();
-      updatePager();
-      root.classList.add("notebook--paged");
-      root.classList.remove("notebook--loading");
-      pager.hidden = false;
-      if (fontButton) fontButton.hidden = false;
-      bindEvents();
-    } catch (error) {
-      // Defter kurulamazsa not uzun kâğıt olarak okunmaya devam eder.
-      console.error(error);
-      book?.remove();
-      resizeObserver.disconnect();
-      root.classList.remove("notebook--loading", "notebook--paged", "notebook--spread", "notebook--single");
-    }
+  start().catch((error: unknown) => {
+    // Defter kurulamazsa sayfa uzun kâğıt olarak okunmaya devam eder.
+    console.error(error);
+    book?.remove();
+    resizeObserver.disconnect();
+    root.classList.remove("notebook--loading", "notebook--paged", "notebook--spread", "notebook--single");
   });
 }
 

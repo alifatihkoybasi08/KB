@@ -1531,7 +1531,7 @@ export const RESOURCES: ResourceDef[] = [
         kind: "text",
         required: true,
         max: NOTE_LIMITS.titleMax,
-        hint: "Örnek: Paragrafta ana düşünce. İçindekiler'de ve notun ilk sayfasında görünür.",
+        hint: "Örnek: Paragrafta ana düşünce. İçindekiler'de, notun başladığı yerde ve sayfaların üst kenarında görünür.",
       },
       {
         name: "slug",
@@ -1547,7 +1547,7 @@ export const RESOURCES: ResourceDef[] = [
         kind: "textarea",
         max: NOTE_LIMITS.summaryMax,
         full: true,
-        hint: "İçindekiler'de notun adının yanında, notun ilk sayfasında başlığın altında ve Google sonuçlarında görünür.",
+        hint: "Google sonuçlarında görünür. Sayfa metinleri → Ders notları bölümünde açarsanız İçindekiler'de notun adının altında da görünür.",
       },
       {
         name: "body_html",
@@ -1582,7 +1582,7 @@ export const RESOURCES: ResourceDef[] = [
     table: "note_categories",
     title: "Ders notu kategorileri",
     singular: "Kategori",
-    lead: "Ders notlarının gruplandığı kategoriler (ör. Paragraf, Dil bilgisi). Kategori, “Sitede göster” işaretliyse ve yayında en az bir notu varsa defterin İçindekiler sayfasında görünür; sıra numarasına göre dizilir.",
+    lead: "Ders notlarının gruplandığı kategoriler (ör. Paragraf, Dil bilgisi). Kategori, “Sitede göster” işaretliyse ve yayında en az bir notu varsa defterin İçindekiler sayfasında görünür. Defterde her kategori yeni sayfadan başlar, notları peş peşe okunur; kategoriler sıra numarasına göre dizilir.",
     orderBy: "sort_order, id",
     perPage: 50,
     listFields: ["name", "is_active", "sort_order"],
