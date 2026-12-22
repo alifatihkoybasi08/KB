@@ -410,6 +410,11 @@ gövde `{"value":"off"}`) betik birkaç dakikada kalktı. Sonra hesapta `kadirba
 göründü (otomatik ekleme türünde, kapalı). Kaydı Cloudflare kendisi açmıştı: oluşturulma saati alan adına geçişten
 öncedir ve eklenen betik bu kaydın anahtarını taşıyordu. Site bu kaydın anahtarını kullanır.
 
+**Kayıt kapalıyken sayı toplanmıyor (22 Aralık 2026'da görüldü):** betik her sayfada olduğu hâlde 9–22 Aralık arasında
+hiç ziyaret kaydedilmedi. Büyük olasılıkla nedeni, Cloudflare'in açtığı kaydın otomatik ekleme türünde ve kapalı
+olması. Kaydın **Enable with JS Snippet installation** türüne çevrilmesi gerekir (Web Analytics → site → **Manage
+site**); betiği yine site ekler. Depo sahibini bekliyor (kurulum kaydında "Sonraya kalanlar").
+
 Kurulum (yapıldı; başka bir alan adında ya da kayıt silinirse):
 
 1. **Analytics & Logs → Web Analytics:** `kadirbasar.com` listede yoksa **Add a site** ile ekleyin. Kurulum

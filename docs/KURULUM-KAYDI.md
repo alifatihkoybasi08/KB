@@ -774,7 +774,8 @@ panelden girilmiş gibidir: her biri için **İşlem kaydı**'nda bir "Kayıt ek
   Anahtar (gizli değil) `wrangler.jsonc` → `env.production` → `WEB_ANALYTICS_TOKEN`. Kaydı Cloudflare kendisi açmış:
   oluşturulma saati 14.15, alan adının Cloudflare'de etkinleştiği saat. Kayıt otomatik ekleme türünde ve kapalı. Alan
   adının `rum` ayarı "off": Cloudflare sayfalara betik eklemez, betiği site ekler. Kurulum token'ı kaydı okuyabilir,
-  değiştiremez. Yukarıda "Siteye geçiş" ve "Yayından sonraki değişiklikler"; ayrıntısı YAYINA-ALMA bölüm 9.
+  değiştiremez. **Sayı toplamıyor** (22 Aralık 2026'da görüldü; aşağıda "Sonraya kalanlar"). Yukarıda "Siteye geçiş" ve
+  "Yayından sonraki değişiklikler"; ayrıntısı YAYINA-ALMA bölüm 9.
 
 ## Kapanışta yapılacaklar
 
@@ -846,6 +847,13 @@ Depo sahibinin kararıyla (9 Aralık 2026):
     Aralık'ta eklenen ders notları (dil bilgisi, ses bilgisi, noktalama ve ötekiler) gizli kategorilere henüz
     bağlanmadı; anlatım bozukluğu konusunda sitede içerik yok. Analiz, ilk deneme sınavı yayınlanınca görünür (**Kendini
     Dene → Kategoriler → Tür: Deneme sınavı**; her soruda gizli kategori ve açıklama ister).
+  - Ziyaretçi istatistiği (22 Aralık 2026'da görüldü): Web Analytics 9 Aralık'tan beri hiç kayıt almamış, oysa site her
+    gün ziyaret ediliyor (Worker'ın istek sayıları API'den okundu). Betik her sayfada var ve CSP izin veriyor. Büyük
+    olasılıkla nedeni kaydın türü: Cloudflare'in kendiliğinden açtığı kayıt "otomatik ekleme" türünde ve kapalı
+    (`auto_install: true`, `ruleset.enabled: false`); kapalı kayda gelen ziyaretler sayılmıyor. Düzeltmesi paneldedir,
+    kurulum token'ı değiştiremez: **Analytics & Logs → Web Analytics → kadirbasar.com → Manage site → Enable with JS
+    Snippet installation**. Yalnız **Enable** seçilmez: Cloudflare betiği ayrıca kendisi ekler, ziyaretler iki kez
+    sayılır. Sonra Claude sayfalarda ikinci bir betik olmadığını ve sayıların geldiğini denetler.
   - DMARC izleme (14 Aralık'ta onaylandı, 17 Aralık'tan beri depo sahibini bekliyor): **Cloudflare → kadirbasar.com →
     Email → DMARC Management → Enable DMARC Management**. Cloudflare `_dmarc` kaydına kendi rapor adresini (`rua`)
     ekler; `p=none` kalır, MX kayıtlarına dokunmaz. Aynı menüdeki **Email Routing açılmaz** (posta Google

@@ -401,7 +401,7 @@ takvimdeki "Örnek kayıt") aynı akşam silindi; onlara bağlı dört taslak re
 
 ## Yazım yanlışları slaytından deneme (22 Aralık'ta istendi)
 
-Durum (22 Aralık gecesi): yapılıyor, canlıya hiçbir şey yazılmadı. Slayt dosyası geldi (kapalı `kadirbasar-uploads`
+Durum (22 Aralık gecesi): yapılıyor, canlıya hiçbir şey yazılmadı; sıradaki iş kalan 93 görselin üretilip incelenmesi. Slayt dosyası geldi (kapalı `kadirbasar-uploads`
 kovasında, `Slayt/` altında; deneme bitince oradan silinir) ve okundu: 207 slaytın 71'i fotoğraf, 136'sı iki yazımın
 alt alta durduğu metin. İşletme adı görünenler ve tekrarlar çıkarılınca 57 fotoğraf kaldı; plaka, telefon, kişi ve
 işletme adları kapatıldı.
@@ -413,17 +413,28 @@ işletme adları kapatıldı.
 - **Tarz seçildi (22 Aralık gecesi):** fotoğraf gibi olan. Depo sahibinin şartı: her görsel gerçekten incelensin, saçma
   yapay zekâ hataları olmasın, sahneler tamamlansın; acele yok. Görseller bu yüzden küçük tabloda değil tam boyutta tek
   tek incelenir; kusurlu olan geçmez.
-- **Görseller:** 66'sı üretilmişti, 70'i kaldı. 66'sının tam boyutta incelemesi: 23'ü olduğu gibi kalır, 25'i kırpma,
-  silme ya da bulanıklaştırmayla düzeltilir, 18'i baştan üretilir (örnek: iki başlı martı, dizilişi yanlış piyano
-  tuşları, bedensiz kollar, bozuk makas, arka planda anlamsız yazılar). Sahneler sadeleştirilir: tek ana nesne, düz ya
-  da bulanık arka plan, insan ve ikinci yazı yok. Modelin bozduğu harfler yeni istekle değil, doğru yazı gerçek yazı
-  tipiyle tabelanın perspektifinde basılarak düzeltilir. Günlük ücretsiz hak (yaklaşık 93 görsel) Türkiye saatiyle
-  03.00'te yenilenir; 88 görsel ve tekrarları iki geceye sığar. 1., 3. ve 4. bölüm yerel kopyada masaüstü ve telefonda
-  baştan sona çözülmüştü; görselleri değişince yeniden bakılır.
-- **Canlıya alma:** onay var (tarz ve yöntem onaylandı); bütün görseller geçmeden canlıya hiçbir şey yazılmaz. Siyasi
-  slogan içeren bir fotoğraf (slayt 30) dışarıda, karar depo sahibinin.
+- **Görseller:** 136 görselin 43'ü geçti (18'i kırpma, silme ya da bulanıklaştırmayla düzeltildi). Kalan 93'ü
+  üretilecek: 23'ü tam boyutta incelemede elendi (örnek: iki başlı martı, dizilişi yanlış piyano tuşları, bedensiz
+  kollar, bozuk makas, arka planda anlamsız yazılar), 70'i hiç üretilmemişti. 93'ünün sahnesi yeniden yazıldı: tek ana
+  nesne, düz ya da bulanık arka plan, insan ve ikinci yazı yok. Modelin bozduğu harfler yeni istekle değil, doğru yazı
+  gerçek yazı tipiyle tabelanın perspektifinde basılarak düzeltilir. Günlük ücretsiz hak (yaklaşık 93 görsel) Türkiye
+  saatiyle 03.00'te yenilenir. 1., 3. ve 4. bölüm yerel kopyada masaüstü ve telefonda baştan sona çözülmüştü;
+  görselleri değişince yeniden bakılır.
+- **Slaytın dışından 120 sözcük daha (22 Aralık gecesi istendi).** Depo sahibinin sözleri: "Soru işi kalsın o zaman ya.
+  Sen resimlere çalış. Hatta bulabilirsen daha da çok yazım yanlışı bul ve görselleştir." Slaytta olmayan 120 sözcük
+  seçildi, hepsi TDK'nin sözlüğünden doğrulandı, soruları, açıklamaları ve sahneleri yazıldı: 11–16. bölümler (yirmişer
+  soru). Gerçek fotoğrafların hepsi ilk on bölümde olduğu için bu bölümlerde yalnız üretilmiş görsel vardır; görselleri
+  ilk on bölüm bittikten sonra üretilir.
+- **Listede her bölümün kendi tanıtımı var.** On altı kartta aynı açıklama tekrar ediyordu. Artık karta kategorinin kısa
+  açıklamasının yalnız ilk satırı çıkar (`quizCardText`), tamamı kategorinin sayfasındadır. İlk satır o bölümün
+  görsellerinden üç dört sahnedir; ortak not (yazım doğru da olabilir, TDK, görseller temsilî) alt satırdadır.
+- **Canlıya alma:** onay var (tarz ve yöntem onaylandı); ilk on bölümün bütün görselleri geçmeden canlıya hiçbir şey
+  yazılmaz. 11–16. bölümler bitince ayrıca yazılır. Siyasi slogan içeren bir fotoğraf (slayt 30) dışarıda, karar depo
+  sahibinin.
 - **Canlıya alınınca:** 1. bölüm canlıdaki `yazim-yanlislari` kategorisinin yerine geçer (adresi değişmez), öbür dokuz
-  bölüm yeni kategori olur; örnek iki deneme ve R2'deki slayt silinir, bağlı öneriler (13, 14, 38) düzeltilir.
+  bölüm yeni kategori olur; örnek iki deneme ve R2'deki slayt silinir. Bağlı öneriler: 13 ve 38 birinci bölümde kalır,
+  14 ikinci bölüme bağlanır. Yazma betiği canlının yerel kopyasında denendi (22 Aralık): tek toplu işlemdir; canlıdaki
+  kayıtlar beklenen hâlde değilse, canlı yayın sürüyorsa ya da ikinci kez gönderilirse hiçbir şey yazmaz.
 
 Çalışma dosyaları (sorular, betikler, görseller) bu oturumun geçici klasöründedir, depoda değil.
 
@@ -480,7 +491,10 @@ yüzler kapatılır. Doğru cevaplar yayından önce denetlenir.
 8. Yayından önce 10 soruluk örnek gösterilir; onaylanınca kalanı doğrudan canlıya alınır.
 9. Örnek iki deneme, yenisi yayınlanınca silinir (taslak rehberlik önerileri 13, 14 ve 38 onlara bağlı).
 
-## Çıkmış soruların kalıbından özgün sorular (22 Aralık'ta soruldu, karar bekliyor)
+## Çıkmış soruların kalıbından özgün sorular (22 Aralık'ta soruldu, aynı gece vazgeçildi)
+
+**Vazgeçildi.** Depo sahibi 22 Aralık gecesi "Soru işi kalsın o zaman ya. Sen resimlere çalış." dedi. İstenmedikçe
+yapılmaz ve yeniden sorulmaz. Aşağısı, konu yeniden açılırsa diye duruyor.
 
 Depo sahibinin sorusu: Kendini Dene'yi doldurmak için ÖSYM'nin son yirmi yılda bütün sınavlarda sorduğu Türkçe
 sorularını bulup küçük dokunuşlarla yeni soru üretmek; hata yapma ve telif sorunu yaşama lüksü yok.
@@ -500,9 +514,6 @@ zorluk) alınır; cümle, metin ve şıklar sıfırdan yazılır, kurallar hocan
 - **Kaynak durumu:** ÖSYM; ALES, DGS ve KPSS kitapçıklarının son yıllarda yalnız %10'unu herkese açıyor, YKS
   kitapçıkları açık. `osym.gov.tr` bu ortamın ağ izinlerinde yok; dağılım kitapçıklardan çıkarılacaksa depo sahibinin
   onayı gerekir ("ortamı değiştirme" kuralı), ya da dağılımı hoca verir.
-- **Bekleyen kararlar:** yol onayı, hangi sınavla başlanacağı (önerilen: ALES–DGS), ilk partinin boyu (önerilen: 50
-  soruluk bir deneme sınavı; rehberlik analizi de böylece canlıda görünür), hocanın kendi yazdığı ve hakkı kendisinde
-  olan testleri varsa onların eklenmesi.
 
 ## Nerede kalındı
 

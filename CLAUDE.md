@@ -127,18 +127,18 @@ Bu durumda ya `npm install -g npm@11` ile npm'i güncelleyin ya da araçları do
   Chromium'da denendi: Safari'de (iPhone) ve Firefox'ta sayfaların bölünüşüne depo sahibi bir kez bakmalı.
 - **Yazım yanlışları slaytından deneme (yapılıyor).** Depo sahibinin isteği (22 Aralık): hocanın slaytındaki gerçek
   fotoğraflar ve metinler Kendini Dene'ye deneme olacak; metinler, yapay zekâ işi gibi durmayan görsellere çevrilecek;
-  canlıdaki iki örnek deneme yenisi hazır olunca silinecek. Sorular cevaplandı (yirmişer soruluk bölümler, TDK esas,
-  işletme adı görünen fotoğraf kullanılmaz, önce 10 soruluk örnek), slayt ve Workers AI izni geldi. Görsellerin tarzı
-  aynı gece onaylandı (fotoğraf gibi); şartı, her görselin tam boyutta incelenmesi ve yapay zekâ hatası kalmaması
-  ([docs/DEVIR.md](docs/DEVIR.md) "Yazım yanlışları slaytından deneme"). Slaytın içeriği depoya girmez. İstediği sonuç
-  ekranı bütün alıştırmalara eklendi ve 22 Aralık'ta canlıya alındı (göç yok): doğru, yanlış, boş, başarı yüzdesi,
-  herkesin ortalaması ve yanlışların doğruları; yazıları **Sayfa metinleri → Kendini Dene**'de, kurallar
-  [docs/MIMARI.md](docs/MIMARI.md) "Kendini Dene" bölümünde ("Alıştırmanın sonu").
-- **Özgün deneme soruları (karar bekliyor).** Depo sahibi 22 Aralık'ta ÖSYM'nin çıkmış Türkçe sorularından küçük
-  değişikliklerle yeni soru üretmeyi sordu. Claude'un cevabı: çıkmış soruyu değiştirmek ÖSYM'nin iznini gerektirir;
-  sınavlardan yalnız kalıp alınır, metin ve şıklar sıfırdan yazılır, hoca onaylamadan yayınlanmaz. 12 örnek soru
-  gönderildi. Ayrıntı ve bekleyen kararlar [docs/DEVIR.md](docs/DEVIR.md) "Çıkmış soruların kalıbından özgün sorular"
-  bölümünde. Soruların metni depoya girmez.
+  canlıdaki iki örnek deneme yenisi hazır olunca silinecek. Kararlar: yirmişer soruluk bölümler, TDK esas, işletme adı
+  görünen fotoğraf kullanılmaz, görseller fotoğraf gibi. Şartı, her görselin tam boyutta incelenmesi ve yapay zekâ
+  hatası kalmaması. Aynı gece slaytta olmayan yazım yanlışlarının da bulunup görselleştirilmesini istedi: 120 sözcük
+  TDK'den doğrulanıp yazıldı (11–16. bölümler, yalnız üretilmiş görsel). Görseller Workers AI'nin günlük ücretsiz
+  hakkıyla geceleri üretilir; ilk on bölüm, bütün görselleri geçince canlıya alınır. Durum, sayılar ve kurallar
+  [docs/DEVIR.md](docs/DEVIR.md) "Yazım yanlışları slaytından deneme" bölümünde. Slaytın içeriği ve soruların metni
+  depoya girmez. İstediği sonuç ekranı bütün alıştırmalara eklendi ve 22 Aralık'ta canlıya alındı (göç yok): doğru,
+  yanlış, boş, başarı yüzdesi, herkesin ortalaması ve yanlışların doğruları; yazıları **Sayfa metinleri → Kendini
+  Dene**'de, kurallar [docs/MIMARI.md](docs/MIMARI.md) "Kendini Dene" bölümünde ("Alıştırmanın sonu").
+- **Çıkmış sınav sorularından yeni soru üretmek (vazgeçildi).** Depo sahibi 22 Aralık'ta sordu, aynı gece vazgeçti
+  ("Soru işi kalsın o zaman ya."). İstenmedikçe yapılmaz, yeniden sorulmaz. Gerekçeler [docs/DEVIR.md](docs/DEVIR.md)
+  "Çıkmış soruların kalıbından özgün sorular" bölümünde.
 - **Rehberlik modülü yapıldı.** Depo sahibinin ve hocanın isteği (21 Aralık): deneme sınavını bitiren öğrenciye hangi
   konularda eksiği olduğunu ve o konular için hocanın seçtiği içeriği (ders notu, video, alıştırma, kitap, bağlantı)
   gösteren analiz; ayrıca bütün denemelerin toplamı (`/kendini-dene/rehberlik`, yalnız öğrencinin tarayıcısında
@@ -296,7 +296,9 @@ Bu durumda ya `npm install -g npm@11` ile npm'i güncelleyin ya da araçları do
   site kendisi ekler** (Cloudflare Web Analytics, çerezsiz; anahtar `wrangler.jsonc` → `WEB_ANALYTICS_TOKEN`).
   **Cloudflare'in otomatik eklemesi kapalı kalmalı:** Cloudflare ücretsiz alan adlarında Web Analytics'i kendiliğinden
   açıp her sayfaya `cloudflareinsights` betiği ekler; açılırsa her ziyaret iki kez sayılır. Kapatma yolu ve
-  ayrıntılar YAYINA-ALMA bölüm 9'da. Kurulum token'ı Web Analytics kaydını okuyabilir, değiştiremez.
+  ayrıntılar YAYINA-ALMA bölüm 9'da. Kurulum token'ı Web Analytics kaydını okuyabilir, değiştiremez. **Sayı
+  toplanmıyor** (22 Aralık'ta görüldü): kaydın türünü depo sahibi panelden değiştirir (kurulum kaydında "Sonraya
+  kalanlar").
 - **Yayın Workers Builds ile.** `kadirbasar-production` Worker'ı GitHub'daki `main` dalına bağlıdır (9 Aralık): Build
   command test kapısıdır (derleme, Biome, üç tip denetimi ve Vitest; biri durursa yayın yapılmaz; YAYINA-ALMA bölüm 8),
   deploy komutu `npx wrangler deploy --env production`, Node 24 (`.nvmrc`, `NODE_VERSION`). Derleme bu
