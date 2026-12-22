@@ -150,7 +150,8 @@ quizRoutes.get(`${QUIZ_PATH}/:slug{[a-z0-9-]{1,80}}`, async (c) => {
     chrome,
     {
       title: category.name,
-      description: category.description || excerpt(markdownToText(texts.introMd), 160) || undefined,
+      description:
+        category.description.replace(/\s+/g, " ") || excerpt(markdownToText(texts.introMd), 160) || undefined,
       path: quizPath(category.slug),
       image: image ? mediaUrl(chrome.config, image) : null,
       nav: "quiz",

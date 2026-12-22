@@ -295,6 +295,19 @@ describe("Kendini Dene sayfaları", () => {
     expect(sitemap).not.toContain("/kendini-dene/gizli");
   });
 
+  it("açıklamanın yalnız ilk satırı karttadır; tamamı kategorinin sayfasında ve sayfa açıklamasında", async () => {
+    const first = "Tabelalar, kapı notları ve pazar kartonları.";
+    const note = "Görsellerin bir bölümü temsilîdir.";
+    await insertQuestion(await insertCategory({ description: `${first}\n${note}` }));
+    const visitor = new Browser();
+    const index = await (await visitor.get("/kendini-dene")).text();
+    expect(index).toContain(`<p class="quiz-category__text">${first}</p>`);
+    expect(index).not.toContain(note);
+    const page = await (await visitor.get(`/kendini-dene/${SLUG}`)).text();
+    expect(page).toContain(`<p class="page-head__lead">${first}\n${note}</p>`);
+    expect(page).toContain(`<meta name="description" content="${first} ${note}"`);
+  });
+
   it("kategori sayfası soruları sırayla listeler; doğru cevap, kabul edilen cevap ve açıklama sayfada yoktur", async () => {
     const categoryId = await insertCategory();
     const choice = await insertQuestion(categoryId, { sort_order: 2 });

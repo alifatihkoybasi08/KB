@@ -402,7 +402,8 @@ Ana sayfadaki vurgulu şerit ve üst menüdeki **Kendini Dene** bağlantısı, s
 
 **Kendini Dene → Kategoriler → Yeni kategori**:
 
-- **Kategori adı**, **Adres (kısa ad)** ve **Kısa açıklama.** Adresi boş bırakırsanız addan üretilir. Sonradan değiştirirseniz kategorinin eski bağlantıları çalışmaz.
+- **Kategori adı** ve **Adres (kısa ad).** Adresi boş bırakırsanız addan üretilir. Sonradan değiştirirseniz kategorinin eski bağlantıları çalışmaz.
+- **Kısa açıklama:** Kategorinin sayfasında başlığın altında görünür. Kendini Dene sayfasındaki kartta yalnız **ilk satırı** yer alır: kartta görünmesini istemediğiniz notu (ör. “Görsellerin bir bölümü temsilîdir.”) alt satıra yazın.
 - **Varsayılan soru metni:** Soru metnini boş bıraktığınız sorularda görünür (ör. “Görseldeki ifadenin doğru yazımı hangisidir?”). Buradan değiştirince bu soruların hepsinde değişir.
 - **Tür:** **Alıştırma** (ilk hâli) ya da **Deneme sınavı** (aşağıda, “Deneme sınavı” başlığında).
 - **Sınavın süresi (dakika):** Yalnız deneme sınavında. Boş bırakırsanız süre sınırı olmaz; süre dolunca ziyaretçinin cevapları kendiliğinden gönderilir.

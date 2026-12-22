@@ -100,7 +100,11 @@ test("sorular tek tek çözülür: doğru şık, açıklama ve istatistik görü
   await expect(quiz(page).locator("[data-quiz-summary]")).toBeHidden();
   await expect(current(page).locator("[data-quiz-result]")).toBeHidden();
   await expect(current(page).locator(".quiz-card__previous")).toHaveCount(0);
-  await expect(page).toHaveURL(/#soru-\d+$/);
+  // Sayfa baştan açılır: adrese soru eklenmez, tarayıcı soruya kaymaz; başlık ve açıklama görünür.
+  await page.waitForLoadState("load");
+  await expect(page).toHaveURL(new RegExp(`${PRACTICE}$`));
+  await expect(page.locator("h1")).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
   await expect(current(page).locator(".quiz-card__prompt")).toHaveText("Görseldeki ifadenin doğru yazımı hangisidir?");
 
   // Görselin boyutu sayfada yazılıdır: görsel yüklenirken sayfa kaymaz.
@@ -119,6 +123,7 @@ test("sorular tek tek çözülür: doğru şık, açıklama ve istatistik görü
   await expect(first.locator("[data-quiz-form]")).toBeHidden();
   await expect(first.locator(".quiz-verdict")).toHaveText("Yanlış.");
   await expect(first.locator(".quiz-verdict")).toBeFocused();
+  await expect(page).toHaveURL(/#soru-\d+$/);
   await expect(first.locator(".quiz-result--correct")).toContainText("Herkese %50 indirim");
   await expect(first.locator(".quiz-result--correct .quiz-result__tag")).toHaveText("Doğru cevap");
   await expect(first.locator(".quiz-result--mine")).toContainText("Herkeze %50 indirim");
@@ -575,6 +580,11 @@ test("deneme sınavı: sorular karışık sırayla tek tek gelir; cevaplar silin
   await page.reload();
   await expect(summary).toBeVisible();
   await expect.poll(() => examScore(page)).toEqual({ Doğru: "2", Yanlış: "1", Boş: "1", Net: "1,75" });
+  // Adreste sonuç yoksa eklenmez: sayfa baştan açılır, başlık görünür.
+  await page.goto(EXAM);
+  await expect(summary).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`${EXAM}$`));
+  await expect(page.locator("h1")).toBeInViewport({ ratio: 1 });
   await page.goto("/kendini-dene");
   const card = page.locator(".quiz-category", { hasText: "Yazım kuralları denemesi" });
   await card.getByRole("link", { name: "Sonucu gör" }).click();
@@ -882,7 +892,7 @@ test("öğretmen panelden kategori ve görselli soru ekler; görsel yüklenmeden
   const card = site.locator(".quiz-category", { hasText: name });
   await expect(card).toContainText("1 soru");
   await card.getByRole("link", { name: "Başla" }).click();
-  await expect(site).toHaveURL(new RegExp(`/kendini-dene/${slug}#soru-\\d+$`));
+  await expect(site).toHaveURL(new RegExp(`/kendini-dene/${slug}$`));
   await expect(quiz(site)).toHaveClass(/\bquiz--ready\b/);
   const image = current(site).locator(".quiz-card__figure img");
   await expect(image).toHaveAttribute("width", "1600");

@@ -372,7 +372,10 @@ function initQuiz(root: HTMLElement): void {
     else start();
   };
 
-  /** Soruyu (ya da index kartların sayısına eşitse sonuç özetini) gösterir. */
+  /**
+   * Soruyu (ya da index kartların sayısına eşitse sonuç özetini) gösterir. Adres yalnız ziyaretçi ilerleyince değişir:
+   * sayfa açılırken adrese eklenen #soru-… tarayıcıyı o soruya kaydırır, başlık ve açıklama görünmez.
+   */
   function show(index: number, moveFocus: boolean): void {
     const target = Math.max(0, Math.min(index, cards.length));
     current = target;
@@ -384,14 +387,14 @@ function initQuiz(root: HTMLElement): void {
       void loadSummary();
       renderSummary();
       summaryBox.hidden = false;
-      setHash(SUMMARY_HASH);
+      if (moveFocus) setHash(SUMMARY_HASH);
       focusTarget = summaryBox.querySelector<HTMLElement>("h2");
     } else {
       summaryBox.hidden = true;
       const card = cards[target];
       if (!card) return;
       updateNav(card, target);
-      setHash(`#soru-${card.id}`);
+      if (moveFocus) setHash(`#soru-${card.id}`);
       preloadNext(target);
       focusTarget = card.heading;
       // Daha önce cevaplanan soruya dönüldü: sonucu sunucudan yeniden alınır (istatistiğe sayılmaz).
@@ -444,7 +447,11 @@ function initQuiz(root: HTMLElement): void {
       card.shown = true;
       if (current === index) {
         updateNav(card, index);
-        if (byUser) head.focus({ preventScroll: true });
+        if (byUser) {
+          // Açıklamadaki bir bağlantıdan geri dönünce bu soru yeniden görünür.
+          setHash(`#soru-${card.id}`);
+          head.focus({ preventScroll: true });
+        }
       }
     } catch {
       setError(card, "Bağlantı kurulamadı. Lütfen tekrar dene.");

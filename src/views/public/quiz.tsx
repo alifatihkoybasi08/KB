@@ -20,6 +20,7 @@ import {
   type QuizResult,
   type QuizVerdictTone,
   questionAnchor,
+  quizCardText,
   quizClientTexts,
   quizPath,
   quizTotalLine,
@@ -76,7 +77,9 @@ export function QuizIndexPage(props: {
                   <h2 class="quiz-category__title">
                     <a href={quizPath(category.slug)}>{category.name}</a>
                   </h2>
-                  {category.description ? <p class="quiz-category__text">{category.description}</p> : null}
+                  {category.description ? (
+                    <p class="quiz-category__text">{quizCardText(category.description)}</p>
+                  ) : null}
                   <div class="quiz-category__foot">
                     <span class="quiz-category__count">
                       {formatNumber(category.question_count)} {texts.questionCountLabel}

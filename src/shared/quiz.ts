@@ -44,6 +44,14 @@ export const QUIZ_MODE_LABELS: Record<QuizMode, string> = {
   exam: "Deneme sınavı",
 };
 
+/**
+ * Kategorinin kısa açıklamasının Kendini Dene sayfasındaki kartta görünen bölümü: ilk satırı. Alt satırlar yalnız
+ * kategorinin kendi sayfasındadır; bölümlere ayrılmış bir alıştırmada ortak not her kartta tekrar etmez.
+ */
+export function quizCardText(description: string): string {
+  return (description.trim().split("\n", 1)[0] ?? "").trim();
+}
+
 export const QUIZ_LIMITS = {
   nameMax: 80,
   descriptionMax: 500,

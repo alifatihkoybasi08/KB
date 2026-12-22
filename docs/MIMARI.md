@@ -626,10 +626,12 @@ sonunda; aşağıda). Üyelik yoktur; ziyaretçi cihaz çerezinin özetiyle tan�
 ```
 
 - **Kategori:** ad, kısa ad (adres), açıklama, varsayılan soru metni (sorunun kendi metni boşsa), sıra, sitede
-  göster. Kategori başına iki ayar: **Cevaptan sonra** (doğru cevap ve açıklama, yalnız doğru mu yanlış mı, ya da
-  hiçbiri) ve **her şıkkı kaç kişinin seçtiği**. **Tür** (`mode`): alıştırma ya da deneme sınavı; deneme sınavında
-  ayrıca **süre** (dakika, 1–300; boşsa süresiz), **4 yanlış 1 doğruyu götürür** (göç `0007`) ve **sonucun açılacağı
-  zaman** (göç `0012`; aşağıda). İçinde soru olan kategori silinemez.
+  göster. Açıklamanın yalnız ilk satırı listedeki kartta görünür (`quizCardText`), tamamı kategorinin sayfasındadır:
+  bölümlere ayrılmış bir alıştırmada ortak not her kartta tekrar etmez. Kategori başına iki ayar: **Cevaptan sonra**
+  (doğru cevap ve açıklama, yalnız doğru mu yanlış mı, ya da hiçbiri) ve **her şıkkı kaç kişinin seçtiği**. **Tür**
+  (`mode`): alıştırma ya da deneme sınavı; deneme sınavında ayrıca **süre** (dakika, 1–300; boşsa süresiz), **4 yanlış
+  1 doğruyu götürür** (göç `0007`) ve **sonucun açılacağı zaman** (göç `0012`; aşağıda). İçinde soru olan kategori
+  silinemez.
 - **Sayfalar** (`src/routes/quiz.tsx`, `src/views/public/quiz.tsx`): `/kendini-dene` görünür kategorileri sırayla,
   `/kendini-dene/<kategori>` kategorinin yayındaki bütün sorularını listeler. İkisi de herkese aynıdır ve önbelleğe
   alınır. Doğru şık, kabul edilen cevaplar, açıklama ve sayılar sayfada yoktur (`src/data/quiz.ts` onları okumaz);
@@ -647,7 +649,8 @@ sonunda; aşağıda). Üyelik yoktur; ziyaretçi cihaz çerezinin özetiyle tan�
   italik, altı çizili; Ctrl+B, I, U; `src/client/form-tools.ts`, kuralları `mark-rules.ts`). Betik kapalıyken işaretler
   elle yazılır.
 - **Tarayıcı** (`src/client/quiz.ts`, yalnız bu sayfalarda yüklenir): soruları tek tek gösterir ("Soru 3 / 12",
-  adres `#soru-3`), cevabı sayfa yenilenmeden gönderir ve sonucu kartta açar. Ekrandaki sorunun görseli inince
+  adres `#soru-3`), cevabı sayfa yenilenmeden gönderir ve sonucu kartta açar. Adres ancak ziyaretçi ilerleyince ya da
+  cevap verince değişir: sayfa açılırken değişseydi tarayıcı soruya kayar, başlık ve açıklama görünmezdi. Ekrandaki sorunun görseli inince
   sıradakininkini indirir (yalnız bir sonrakini). Cevaplar yalnız bu tarayıcıda saklanır (`localStorage`; sunucuda
   cevap metni ve kime ait olduğu durmaz): dönen ziyaretçi kaldığı sorudan devam eder, son sorudan sonra sonuç gelir;
   kategoriler sayfasında düğme "Devam et" ya da "Sonucu gör" olur. Betik kapalıyken sorular alt alta görünür, cevap

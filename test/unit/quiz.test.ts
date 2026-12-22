@@ -35,6 +35,7 @@ import {
   questionAnchor,
   quizAnsweredLine,
   quizAverage,
+  quizCardText,
   quizClientTexts,
   quizClock,
   quizExamVerdict,
@@ -112,6 +113,15 @@ describe("yazarak verilen cevabın karşılaştırılması", () => {
   it("sayfa ve soru adresleri", () => {
     expect(quizPath("yazim-yanlisi")).toBe("/kendini-dene/yazim-yanlisi");
     expect(questionAnchor(12)).toBe("soru-12");
+  });
+});
+
+describe("kategorinin kısa açıklaması", () => {
+  it("kartta yalnız ilk satır görünür; tek satırlık açıklama olduğu gibi kalır", () => {
+    expect(quizCardText("Tabelalar ve ilanlar.")).toBe("Tabelalar ve ilanlar.");
+    expect(quizCardText("Tabelalar ve ilanlar.\nGörsellerin bir bölümü temsilîdir.")).toBe("Tabelalar ve ilanlar.");
+    expect(quizCardText("\n  Tabelalar.  \r\nNot.")).toBe("Tabelalar.");
+    expect(quizCardText("")).toBe("");
   });
 });
 

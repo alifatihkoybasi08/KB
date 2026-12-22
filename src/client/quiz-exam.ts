@@ -558,8 +558,9 @@ export function initExam(root: HTMLElement): void {
     if (review) review.hidden = false;
     foot.hidden = true;
     if (timer) timer.hidden = true;
-    // Sonuç bağlantısıyla açılan sayfada adres değişmez: bağlantı adres çubuğunda kalır.
-    if (!linked) setHash(SUMMARY_HASH);
+    // Sonuç bağlantısıyla açılan sayfada adres değişmez: bağlantı adres çubuğunda kalır. Bitirilmiş sınavın sayfası
+    // yeniden açılırken de değişmez: adrese eklenen #sonuc sayfayı açılırken kaydırırdı.
+    if (!linked && moveFocus) setHash(SUMMARY_HASH);
     if (!moveFocus) return;
     const heading = summary.querySelector<HTMLElement>("h2");
     if (summary.getBoundingClientRect().top < 0) summary.scrollIntoView();

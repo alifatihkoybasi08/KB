@@ -1283,7 +1283,7 @@ export const RESOURCES: ResourceDef[] = [
         kind: "textarea",
         max: QUIZ_LIMITS.descriptionMax,
         full: true,
-        hint: "Kendini Dene sayfasındaki kategori kartında ve kategorinin sayfasında başlığın altında görünür.",
+        hint: "Kategorinin sayfasında başlığın altında görünür. Kendini Dene sayfasındaki kartta yalnız ilk satırı yer alır; kartta görünmesini istemediğiniz notu alt satıra yazın.",
       },
       {
         name: "default_prompt",
