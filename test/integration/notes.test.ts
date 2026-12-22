@@ -1,5 +1,6 @@
-// Ders notları: menü ve ana sayfa şeridi, İçindekiler ve not sayfaları, taslak ve gizli kategori, "Google'da
-// görünsün" ayarı, site haritası, Sayfa metinleri formu, önbellek ve panel (not kaydı, resim yükleme ve silme).
+// Ders notları: menü ve ana sayfa şeridi, İçindekiler ve not sayfaları, defterin okuduğu kitap metni, taslak ve gizli
+// kategori, "Google'da görünsün" ayarı, site haritası, Sayfa metinleri formu, önbellek ve panel (not kaydı, resim
+// yükleme ve silme).
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
 import { DEFAULT_SETTINGS } from "../../src/lib/settings.ts";
@@ -97,6 +98,9 @@ async function insertQuizQuestion(): Promise<void> {
 
 const pageOf = async (browser: Browser, path: string) => (await browser.get(path)).text();
 
+/** Sayfadaki defterin okuyacağı kitap metninin adresi. */
+const bookPathOf = (html: string) => /data-book="([^"]+)"/.exec(html)?.[1] ?? "";
+
 describe("Ders notları menüde ve ana sayfada", () => {
   it("yayında not yokken menüde ve ana sayfada görünmez; taslak ve gizli kategorideki not sayılmaz", async () => {
     const visitor = new Browser();
@@ -178,13 +182,28 @@ describe("Ders notları sayfaları", () => {
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     // Numaralar kategoriler boyunca sürer: ikinci kategorinin listesi 3'ten başlar.
     expect(html).toContain('start="3"');
+    // Notun sayfa numarasını betik yazar. İçindekiler'de İçindekiler'e dönüş düğmesi gizlidir.
+    expect(html).toContain('<span class="notebook-contents__page" data-page-of="buyuk-harf"></span>');
+    expect(html).toMatch(/<a class="notebook__back" href="\/ders-notlari" data-notebook-contents(?:="[^"]*")? hidden/);
     // Yazdırma ve kopyalama koruması: yazdırma uyarısı ve defter betiği sayfada.
     expect(html).toContain(asHtml(texts.printText));
     expect(html).toContain("data-no-print");
     expect(html).toMatch(/<script type="module" src="\/assets\/js\/notebook-[A-Z0-9]+\.js"><\/script>/);
   });
 
-  it("not sayfası: başlık, kategori, özet, temizlenmiş metin, görsel ve sonraki not", async () => {
+  it("notların kısa açıklaması İçindekiler'de yalnız panelden açılınca görünür", async () => {
+    await insertNote(await insertCategory());
+    const visitor = new Browser();
+    expect(await pageOf(visitor, "/ders-notlari")).toContain('<div class="notebook notebook--brief"');
+    await env.DB.prepare("INSERT INTO settings (key, value) VALUES ('notes', ?)")
+      .bind(JSON.stringify({ ...texts, contentsSummaries: true }))
+      .run();
+    const html = await pageOf(visitor, "/ders-notlari");
+    expect(html).toContain('<div class="notebook"');
+    expect(html).toContain('<span class="notebook-contents__summary"> Yazarın asıl söylemek istediği.</span>');
+  });
+
+  it("not sayfası: başlık, kategori, temizlenmiş metin, görsel; notun sonunda başka bağlantı yok", async () => {
     const categoryId = await insertCategory();
     await insertNote(categoryId, {
       sort_order: 1,
@@ -198,7 +217,9 @@ describe("Ders notları sayfaları", () => {
     expect(html).toContain(`<title>${asHtml("Paragrafta ana düşünce")}`);
     expect(html).toContain('<h1 class="notebook__title">Paragrafta ana düşünce</h1>');
     expect(html).toContain('<p class="notebook__category">Paragraf</p>');
-    expect(html).toContain("Yazarın asıl söylemek istediği.");
+    // Kısa açıklama sayfada değil, arama sonuçlarındaki açıklamadadır.
+    expect(html).toContain('<meta name="description" content="Yazarın asıl söylemek istediği."/>');
+    expect(html).not.toContain("<p>Yazarın asıl söylemek istediği.");
     // Sayfada yalnız temizlenmiş metin vardır; başlık h2'ye iner (sayfanın tek h1'i notun adıdır).
     expect(html).toContain("<h2>Ana düşünce</h2>");
     expect(html).not.toContain("onclick");
@@ -207,8 +228,11 @@ describe("Ders notları sayfaları", () => {
     expect(html).toContain('draggable="false"');
     expect(html).toContain('<meta property="og:type" content="article"/>');
     expect(html).toContain(`/medya/${IMAGE_KEY}`);
-    expect(html).toContain(`href="/ders-notlari/yardimci-dusunce"`);
-    expect(html).toContain(asHtml(texts.nextNoteLabel));
+    // Kitap defterde peş peşe okunur: metnin sonunda İçindekiler ya da sonraki not bağlantısı yoktur. İçindekiler'e
+    // dönüş düğmesi defterin üstündedir.
+    expect(html).not.toContain(`href="/ders-notlari/yardimci-dusunce"`);
+    expect(html).toMatch(/alt="Paragrafın yapısı"[^>]*><\/p><\/div><\/article>/);
+    expect(html).toMatch(/<a class="notebook__back" href="\/ders-notlari" data-notebook-contents(?:="[^"]*")?>/);
     expect(html).not.toContain(NOINDEX);
   });
 
@@ -229,6 +253,110 @@ describe("Ders notları sayfaları", () => {
       expect((await visitor.get(path)).status, path).toBe(404);
     }
     expect((await visitor.get("/ders-notlari/ana-dusunce")).status).toBe(200);
+  });
+});
+
+describe("Kitabın metni (/api/ders-notlari/<sürüm>)", () => {
+  it("İçindekiler ve ana konular sırayla; her ana konunun notları peş peşe, taslaklar ve gizli kategoriler yok", async () => {
+    const second = await insertCategory({ slug: "yazim", name: "Yazım & kurallar", description: "", sort_order: 2 });
+    const first = await insertCategory({ sort_order: 1 });
+    const hidden = await insertCategory({ slug: "gizli", name: "Gizli kategori", is_active: 0 });
+    await insertNote(second, { slug: "buyuk-harf", title: "Büyük harfler", body: "<p>Ankara'ya</p>" });
+    await insertNote(first, {
+      slug: "yardimci-dusunce",
+      title: "Yardımcı düşünce",
+      sort_order: 2,
+      body: `<p>İkinci.</p><img data-gorsel="${IMAGE_KEY}" width="700" height="560" alt="Şema">`,
+    });
+    await insertNote(first, { sort_order: 1, body: "<p>Birinci.</p>" });
+    await insertNote(first, { slug: "taslak", title: "Taslak not", status: "draft" });
+    await insertNote(hidden, { slug: "gizli-not", title: "Gizli not" });
+    const visitor = new Browser();
+    const path = bookPathOf(await pageOf(visitor, "/ders-notlari"));
+    expect(path).toMatch(/^\/api\/ders-notlari\/[a-z0-9-]{1,80}$/);
+    // Not sayfasındaki defter de aynı kitabı okur.
+    expect(bookPathOf(await pageOf(visitor, "/ders-notlari/buyuk-harf"))).toBe(path);
+
+    const response = await visitor.get(path);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("Content-Type")).toBe("text/html; charset=UTF-8");
+    expect(response.headers.get("Cache-Control")).toBe("public, max-age=86400, immutable");
+    expect(response.headers.get("X-Robots-Tag")).toBe("noindex, nofollow");
+    const html = await response.text();
+    const [contents = "", ...chapters] = html.split(/(?=<section(?: data-name="[^"]*")?>)/);
+    expect(contents).toContain('<section class="notebook-contents">');
+    expect(contents.match(/data-page-of="[^"]+"/g)).toEqual([
+      'data-page-of="ana-dusunce"',
+      'data-page-of="yardimci-dusunce"',
+      'data-page-of="buyuk-harf"',
+    ]);
+    expect(chapters).toEqual([
+      '<section data-name="Paragraf"><h2 class="notebook__chapter"><span>Paragraf</span></h2>' +
+        '<article class="notebook__topic" data-topic="ana-dusunce"><h3 class="notebook__title">Paragrafta ana düşünce</h3><p>Birinci.</p></article>' +
+        '<article class="notebook__topic" data-topic="yardimci-dusunce"><h3 class="notebook__title">Yardımcı düşünce</h3><p>İkinci.</p>' +
+        `<p><img src="/medya/${IMAGE_KEY}" data-gorsel="${IMAGE_KEY}" width="700" height="560" alt="Şema" loading="lazy" decoding="async" draggable="false"></p></article></section>`,
+      '<section data-name="Yazım &amp; kurallar"><h2 class="notebook__chapter"><span>Yazım &amp; kurallar</span></h2>' +
+        `<article class="notebook__topic" data-topic="buyuk-harf"><h3 class="notebook__title">Büyük harfler</h3><p>Ankara'ya</p></article></section>`,
+    ]);
+  });
+
+  it("notlardan biri eklenince, değişince, silinince ya da gizlenince adresi değişir; eski adres güncele yönlendirir", async () => {
+    const visitor = new Browser();
+    expect((await visitor.get("/api/ders-notlari/1-eski")).status).toBe(404);
+    const categoryId = await insertCategory();
+    const other = await insertCategory({ slug: "yazim", name: "Yazım kuralları" });
+    const noteId = await insertNote(categoryId);
+    const seen: string[] = [];
+    const current = async () => bookPathOf(await pageOf(visitor, "/ders-notlari"));
+    const record = async () => {
+      const path = await current();
+      expect(seen).not.toContain(path);
+      for (const old of seen) {
+        const redirected = await visitor.get(old);
+        expect(redirected.status, old).toBe(302);
+        expect(redirected.headers.get("Location"), old).toBe(path);
+        expect(redirected.headers.get("Cache-Control"), old).toBe("no-store");
+      }
+      seen.push(path);
+      expect((await visitor.get(path)).status).toBe(200);
+    };
+    await record();
+    // Tarihler bilerek ileri yazılır: testte işlemler aynı milisaniyeye düşebilir.
+    const touch = (table: "notes" | "note_categories", id: number, date: string) =>
+      env.DB.prepare(`UPDATE ${table} SET updated_at = ? WHERE id = ?`).bind(date, id).run();
+    await touch("notes", noteId, "2030-01-01T00:00:00.000Z");
+    await record();
+    await touch("note_categories", categoryId, "2030-01-02T00:00:00.000Z");
+    await record();
+    const added = await insertNote(other, { slug: "buyuk-harf", title: "Büyük harfler" });
+    await record();
+    await env.DB.prepare("UPDATE notes SET status = 'draft', updated_at = '2030-01-03T00:00:00.000Z' WHERE id = ?")
+      .bind(added)
+      .run();
+    // Taslağa alınan not sayıdan düşer. Kitabın metni o not eklenmeden önceki metindir, adresi de aynıdır.
+    expect(await current()).toBe(seen[2]);
+  });
+
+  it("adres çubuğuna yazılınca İçindekiler açılır", async () => {
+    await insertNote(await insertCategory());
+    const visitor = new Browser();
+    const path = bookPathOf(await pageOf(visitor, "/ders-notlari"));
+    const typed = await visitor.fetch(path, { headers: { "Sec-Fetch-Dest": "document" } });
+    expect(typed.status).toBe(302);
+    expect(typed.headers.get("Location")).toBe("/ders-notlari");
+  });
+
+  it("bir kez üretilir, sonra önbellekten sunulur", async () => {
+    const noteId = await insertNote(await insertCategory(), { body: "<p>İlk metin.</p>" });
+    const visitor = new Browser();
+    visitor.envOverride = CACHED;
+    const path = bookPathOf(await pageOf(visitor, "/ders-notlari"));
+    expect(await pageOf(visitor, path)).toContain("İlk metin.");
+    // Sürümü (updated_at) değişmeyen bir düzenleme görünmez: yanıt veritabanından değil, önbellekten gelir.
+    await env.DB.prepare("UPDATE notes SET body_html = '<p>Sonraki metin.</p>' WHERE id = ?").bind(noteId).run();
+    const cached = await visitor.get(path);
+    expect(cached.headers.get("X-Robots-Tag")).toBe("noindex, nofollow");
+    expect(await cached.text()).toContain("İlk metin.");
   });
 });
 
@@ -296,7 +424,7 @@ describe("Ders notları önbelleği", () => {
       if (typeof value === "string") form.set(name, value);
     }
     form.set("indexable", "1");
-    form.set("nextNoteLabel", "Sıradaki not");
+    form.set("contentsSummaries", "1");
     expect((await admin.post("/yonetim/sayfalar/ders-notlari", form)).status).toBe(303);
 
     for (const path of ["/ders-notlari", "/ders-notlari/ana-dusunce", "/sitemap.xml"]) {

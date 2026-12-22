@@ -77,8 +77,8 @@ function groupContents<Row extends ContentsRow, Note extends NoteLink>(
 
 /**
  * Kitabın sürümü: yayındaki notların sayısı ile notların ve kategorilerinin son değişikliği. Notlardan biri eklenince,
- * değişince, silinince ya da gizlenince değişir ve eski bir değerine dönmez (eklemek ve değiştirmek son tarihi
- * büyütür, çıkarmak sayıyı azaltır). Not yokken sayı 0'dır.
+ * değişince, silinince ya da gizlenince değişir. Aynı sürüm hep aynı metindir: eklemek ve değiştirmek son tarihi
+ * büyütür, çıkarmak sayıyı azaltır. Not yokken sayı 0'dır.
  */
 export interface NotesVersion {
   count: number;

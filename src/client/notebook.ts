@@ -871,7 +871,8 @@ function setup(root: HTMLElement): void {
       root.classList.toggle("notebook--plain", plain);
       fontButton.textContent = plain ? labels.hand : labels.plain;
       storePlain(plain);
-      relayout(false);
+      // Yazı hemen değişir; kitabın yeniden ölçülmesi (yavaş telefonda bir iki saniye) ondan sonraya kalır.
+      window.requestAnimationFrame(() => window.setTimeout(() => relayout(false)));
     });
 
     // Yazı tipi geç yüklendiyse sayfalar yeniden ölçülür.

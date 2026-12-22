@@ -102,7 +102,10 @@ notesRoutes.get(`${NOTES_BOOK_API}/:version{[a-z0-9-]{1,80}}`, async (c) => {
   const version = await getNotesVersion(c.env.DB);
   if (version.count === 0) throw new HttpError(404);
   const current = bookPath(version);
-  if (c.req.path !== current) return c.redirect(current, 302);
+  if (c.req.path !== current) {
+    c.header("Cache-Control", "no-store");
+    return c.redirect(current, 302);
+  }
 
   const book = await listBook(c.env.DB);
   const response = await c.html(<BookText config={c.var.config} book={book} />, 200, {
