@@ -1,0 +1,73 @@
+{
+  "_kaynak": "ÖRNEK takvim: kayıtlar yalnız yerel demo içindir, canlıya taşınmaz. Günler demonun kurulduğu güne göre hesaplanır (inDays). Canlı yayın (seed/canli-yayin.json) takvime kendiliğinden yazılır. Kayıt en çok bir içeriğe bağlanır: quiz (Kendini Dene kategorisi) ya da note (ders notu), kısa adıyla.",
+  "entries": [
+    {
+      "type": "Ders notu",
+      "inDays": -12,
+      "title": "Büyük harflerin kullanımı",
+      "description": "Yazım kuralları serisinin ilk notu.",
+      "note": "buyuk-harflerin-kullanimi"
+    },
+    {
+      "type": "Canlı yayın",
+      "inDays": -5,
+      "time": "20:00",
+      "title": "Paragraf soru çözümü"
+    },
+    {
+      "type": "Deneme",
+      "inDays": 1,
+      "time": "19:00",
+      "title": "Türkçe denemesi",
+      "description": "Sonuçlar deneme biter bitmez açılır. Eksik konularını Rehberlik Analizi'nde görebilirsin.",
+      "quiz": "turkce-denemesi"
+    },
+    {
+      "type": "Video",
+      "inDays": 6,
+      "title": "Sözel mantık: tablo kurma",
+      "description": "Serinin yeni dersi."
+    },
+    {
+      "type": "Ders notu",
+      "inDays": 8,
+      "title": "Anlatım bozuklukları"
+    },
+    {
+      "type": "Deneme",
+      "inDays": 8,
+      "time": "19:00",
+      "title": "Paragraf denemesi",
+      "description": "Yalnız paragraf sorularından oluşan kısa deneme."
+    },
+    {
+      "type": "Canlı yayın",
+      "inDays": 12,
+      "time": "21:00",
+      "title": "Denemenin çözümü"
+    },
+    {
+      "type": "Kitap",
+      "inDays": 20,
+      "title": "Yeni baskı kitapçılarda"
+    },
+    {
+      "type": "Deneme",
+      "inDays": 29,
+      "time": "19:00",
+      "title": "Türkçe denemesi 2"
+    },
+    {
+      "type": "Diğer",
+      "inDays": 36,
+      "title": "Soru-Cevap günü",
+      "description": "Gün boyunca gelen soruları cevaplıyorum.",
+      "link": "/soru-sor"
+    },
+    {
+      "type": "Sınav",
+      "inDays": 68,
+      "title": "Sınav günü (örnek)"
+    }
+  ]
+}

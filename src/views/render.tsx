@@ -4,6 +4,7 @@ import type { Context } from "hono";
 import { html } from "hono/html";
 import type { Child } from "hono/jsx";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
+import { calendarReadyQuery } from "../data/calendar.ts";
 import { notesReadyQuery } from "../data/notes.ts";
 import {
   type Announcement,
@@ -15,6 +16,7 @@ import {
 import { quizReadyQuery } from "../data/quiz.ts";
 import { nowIso } from "../lib/db.ts";
 import { settingsFromRows } from "../lib/settings.ts";
+import { istanbulToday } from "../services/calendar.ts";
 import { previewThemeFromUrl } from "../shared/themes.ts";
 import type { AppEnv } from "../types.ts";
 import { type Chrome, type PageMeta, PublicLayout } from "./public/layout.tsx";
@@ -31,14 +33,21 @@ export function sendHtml(
   return c.html(html`<!DOCTYPE html>${node}`, status);
 }
 
+/** Bir bölümde gösterilecek içerik var mı (…ReadyQuery sorgularının tek satırı). */
+function isReady(result: D1Result<unknown> | undefined): boolean {
+  return ((result?.results ?? [])[0] as { ready?: number } | undefined)?.ready === 1;
+}
+
 export async function loadChrome(c: Ctx): Promise<Chrome> {
   const db = c.env.DB;
-  const [settingsRows, announcementRows, socialRows, quizRows, notesRows] = await db.batch<unknown>([
+  const nowMs = Date.now();
+  const [settingsRows, announcementRows, socialRows, quizRows, notesRows, calendarRows] = await db.batch<unknown>([
     settingsQuery(db),
     announcementQuery(db, nowIso()),
     socialLinksQuery(db),
     quizReadyQuery(db),
     notesReadyQuery(db),
+    calendarReadyQuery(db, istanbulToday(nowMs), nowMs),
   ]);
   return {
     config: c.var.config,
@@ -46,8 +55,9 @@ export async function loadChrome(c: Ctx): Promise<Chrome> {
     announcement: ((announcementRows?.results ?? [])[0] as Announcement | undefined) ?? null,
     social: (socialRows?.results ?? []) as SocialLink[],
     previewTheme: previewThemeFromUrl(c.req.url),
-    quizReady: ((quizRows?.results ?? [])[0] as { ready?: number } | undefined)?.ready === 1,
-    notesReady: ((notesRows?.results ?? [])[0] as { ready?: number } | undefined)?.ready === 1,
+    quizReady: isReady(quizRows),
+    notesReady: isReady(notesRows),
+    calendarReady: isReady(calendarRows),
   };
 }
 

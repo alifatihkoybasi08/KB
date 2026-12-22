@@ -3,6 +3,7 @@
 // ayar yüzünden açılmaz hale gelmez). Ayarların yapısı (hangi alanların olduğu) koddadır.
 import { z } from "zod";
 import { DEFAULT_KVKK_MD } from "../content/kvkk.ts";
+import { CALENDAR_LIMITS } from "../shared/calendar.ts";
 import { GUIDANCE_GROUP_ITEMS, GUIDANCE_ORDERS } from "../shared/guidance.ts";
 import { DEFAULT_THEME_ID, THEME_IDS } from "../shared/themes.ts";
 import { MAX_CYCLE_MS } from "./animation.ts";
@@ -312,6 +313,17 @@ export const SETTINGS_SCHEMAS = {
     /** Kapalıyken ders notu sayfaları arama motorlarına kapalıdır ve site haritasında yer almaz. */
     indexable: z.boolean(),
   }),
+  calendar: z.object({
+    /** Takvim sayfasının başlığı, üstündeki yazı ve kayıt olmayan ayda (ve yılda) görünen yazı. */
+    title: text(60).min(1),
+    introMd: text(2000),
+    emptyText: text(200).min(1),
+    /** Ana sayfadaki bölüm: açık mı, yazıları ve listelenen kayıt sayısı. Bugünden sonra kayıt yokken hiç görünmez. */
+    showOnHome: z.boolean(),
+    homeTitle: text(60).min(1),
+    homeText: text(300),
+    homeCount: z.number().int().min(CALENDAR_LIMITS.homeItemsMin).max(CALENDAR_LIMITS.homeItemsMax),
+  }),
 } as const;
 
 export type SettingsKey = keyof typeof SETTINGS_SCHEMAS;
@@ -614,6 +626,15 @@ export const DEFAULT_SETTINGS: Settings = {
     handLabel: "El yazısı",
     printText: "Ders notları yazdırılamaz. Notları sitede okuyabilirsiniz.",
     indexable: true,
+  },
+  calendar: {
+    title: "Takvim",
+    introMd: "Denemeleri, canlı yayınları ve ders notlarını paylaşacağım günler.",
+    emptyText: "Bu tarihler için planlanmış bir şey yok.",
+    showOnHome: true,
+    homeTitle: "Takvim",
+    homeText: "Hangi gün deneme, canlı yayın ya da ders notu var? Planım burada.",
+    homeCount: 4,
   },
 };
 

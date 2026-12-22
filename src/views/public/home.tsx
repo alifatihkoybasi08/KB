@@ -3,9 +3,11 @@ import type { BookSummary, QuestionSummary, Series, SocialLink, VideoSummary } f
 import { formatDuration } from "../../lib/format.ts";
 import { mediaUrl } from "../../lib/media.ts";
 import type { Settings } from "../../lib/settings.ts";
+import type { HomeCalendar } from "../../services/calendar.ts";
 import { NOTES_PATH } from "../../shared/notes.ts";
 import { QUIZ_PATH } from "../../shared/quiz.ts";
 import { Icon } from "../icon.tsx";
+import { HomeCalendarSection } from "./calendar.tsx";
 import {
   BookCard,
   ExternalLabel,
@@ -22,6 +24,8 @@ export interface HomeData {
   videos: VideoSummary[];
   questions: QuestionSummary[];
   series: Series[];
+  /** Takvim bölümü; sıradaki kayıt yokken ya da panelden kapalıyken null. */
+  calendar: HomeCalendar | null;
 }
 
 /** Vurgulu şeridin bir yarısı (Kendini Dene ya da Ders notları). */
@@ -140,6 +144,8 @@ export function HomePage(props: {
           </div>
         </div>
       ) : null}
+
+      {data.calendar ? <HomeCalendarSection texts={settings.calendar} calendar={data.calendar} /> : null}
 
       {featured ? (
         <section class="band band--ink" aria-labelledby="videolar-baslik">

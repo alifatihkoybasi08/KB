@@ -7,6 +7,7 @@ import { canonicalPath } from "../../lib/http.ts";
 import { mediaUrl } from "../../lib/media.ts";
 import type { Settings } from "../../lib/settings.ts";
 import { WEB_MANIFEST_PATH } from "../../lib/web-manifest.ts";
+import { CALENDAR_PATH } from "../../shared/calendar.ts";
 import { NOTES_PATH } from "../../shared/notes.ts";
 import { QUIZ_PATH } from "../../shared/quiz.ts";
 import { type ThemeId, themeOrDefault } from "../../shared/themes.ts";
@@ -26,6 +27,8 @@ export interface Chrome {
   quizReady?: boolean;
   /** Ders notlarında görünür bir kategoride yayında not var mı: menüdeki "Ders Notları" ve ana sayfa şeridi için. */
   notesReady?: boolean;
+  /** Takvimde bugün ya da sonrası için kayıt var mı: ana sayfadaki bölüm ve alt bilgideki bağlantı için. */
+  calendarReady?: boolean;
 }
 
 export type NavKey =
@@ -367,6 +370,11 @@ export function PublicLayout(props: {
               <li>
                 <a href="/sorularim">Sorularım</a>
               </li>
+              {props.chrome.calendarReady ? (
+                <li>
+                  <a href={CALENDAR_PATH}>{settings.calendar.title}</a>
+                </li>
+              ) : null}
               <li>
                 <a href="/kvkk">KVKK Aydınlatma Metni</a>
               </li>

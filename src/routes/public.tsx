@@ -36,6 +36,7 @@ import { markdownToText } from "../lib/markdown.ts";
 import { mediaUrl } from "../lib/media.ts";
 import { purgePages } from "../lib/page-cache.ts";
 import { answerMediaPath } from "../lib/videos.ts";
+import { loadHomeCalendar } from "../services/calendar.ts";
 import {
   commentName,
   countComments,
@@ -151,13 +152,16 @@ publicRoutes.get("/", async (c) => {
   const chrome = await loadChrome(c);
   const db = c.env.DB;
   const nowMs = Date.now();
-  const [books, videos, questions, series, live] = await Promise.all([
+  const calendarTexts = chrome.settings.calendar;
+  const [books, videos, questions, series, live, calendar] = await Promise.all([
     // Yalnız panelde "Ana sayfada göster" işaretli kitaplar; bütün kitaplar Yayınlar sayfasındadır.
     listBooks(db, { featuredOnly: true, limit: 8 }),
     listLatestVideos(db, 4),
     listPublishedQuestions(db, { limit: 3 }),
     listSeries(db),
     getCurrentStream(db, nowMs, { homeOnly: true }),
+    // Takvim bölümü yalnız gösterilecek kayıt varken okunur (Sayfa metinleri → Takvim, "Ana sayfada göster").
+    chrome.calendarReady && calendarTexts.showOnHome ? loadHomeCalendar(db, nowMs, calendarTexts.homeCount) : null,
   ]);
   c.set("csp", { youtube: true });
   const { config, settings } = chrome;
@@ -191,7 +195,7 @@ publicRoutes.get("/", async (c) => {
         config={config}
         settings={settings}
         social={chrome.social}
-        data={{ books, videos, questions: questions.items, series }}
+        data={{ books, videos, questions: questions.items, series, calendar }}
         quizReady={chrome.quizReady === true}
         notesReady={chrome.notesReady === true}
       />

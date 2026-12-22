@@ -1,5 +1,6 @@
 // Herkese açık sayfaların veritabanı sorguları. Yalnız yayında olan kayıtlar döner.
 import { likePattern } from "../lib/db.ts";
+import { calendarSitemapQuery } from "./calendar.ts";
 import { notesSitemapQuery } from "./notes.ts";
 import { quizSitemapQuery } from "./quiz.ts";
 
@@ -457,9 +458,9 @@ export async function getPublishedQuestion(
 /** Site haritasının kayıtlara bağlı adresleri. notes: ders notları dizinlensin mi (Sayfa metinleri → Ders notları). */
 export async function sitemapEntries(
   db: D1Database,
-  options: { notes: boolean } = { notes: true },
+  options: { notes: boolean; today: string; nowMs: number },
 ): Promise<{ path: string; lastmod: string | null }[]> {
-  const [books, videos, questions, quiz, notes] = await db.batch<{ path: string; lastmod: string | null }>([
+  const [books, videos, questions, quiz, notes, calendar] = await db.batch<{ path: string; lastmod: string | null }>([
     db.prepare("SELECT '/yayinlar/' || slug AS path, updated_at AS lastmod FROM books WHERE status = 'published'"),
     db.prepare("SELECT '/videolar/' || slug AS path, updated_at AS lastmod FROM videos WHERE status = 'published'"),
     db.prepare(
@@ -469,6 +470,8 @@ export async function sitemapEntries(
     quizSitemapQuery(db),
     // Ders notları: not varsa İçindekiler ve yayındaki her not.
     notesSitemapQuery(db),
+    // Takvim: bugün ya da sonrası için kayıt varken (öteki aylar takvimin içinden bulunur).
+    calendarSitemapQuery(db, options.today, options.nowMs),
   ]);
   return [
     ...(books?.results ?? []),
@@ -476,5 +479,6 @@ export async function sitemapEntries(
     ...(questions?.results ?? []),
     ...(quiz?.results ?? []),
     ...(options.notes ? (notes?.results ?? []) : []),
+    ...(calendar?.results ?? []),
   ];
 }

@@ -21,6 +21,7 @@ import {
   verifyMediaSignature,
 } from "../lib/videos.ts";
 import { WEB_MANIFEST_PATH, WEB_MANIFEST_TYPE, webManifest } from "../lib/web-manifest.ts";
+import { istanbulToday } from "../services/calendar.ts";
 import { commentStatusesForTokens } from "../services/comments.ts";
 import { statusesForTokens } from "../services/questions.ts";
 import { LIVE_PATH } from "../shared/live.ts";
@@ -214,7 +215,11 @@ siteRoutes.get("/sitemap.xml", async (c) => {
   }));
   // Ders notları "Google'da görünsün" kapalıyken site haritasında yer almaz (Sayfa metinleri → Ders notları).
   const settings = await loadSettings(c.env.DB);
-  const entries = [...fixed, ...(await sitemapEntries(c.env.DB, { notes: settings.notes.indexable }))];
+  const nowMs = Date.now();
+  const entries = [
+    ...fixed,
+    ...(await sitemapEntries(c.env.DB, { notes: settings.notes.indexable, today: istanbulToday(nowMs), nowMs })),
+  ];
   const body = [
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',

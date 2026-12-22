@@ -7,8 +7,9 @@
 //   5. src/generated/guide.ts: docs/KULLANIM-KILAVUZU.md (yönetim panelinde gösterilir)
 //   6. public/_headers: statik dosyaların önbellek ve güvenlik başlıkları
 //   7. src/generated/themes.css: renk temalarının CSS değişkenleri (src/shared/themes.ts'ten; site.css
-//      içe aktarır) ve her tema için sekme simgesi -> public/assets/img/favicon-<tema>-<özet>.svg, simgenin
-//      PNG kopyaları (sharp ile) ve alt bilgideki kalem ucu işareti
+//      içe aktarır). site-colors.css: aynı değişkenler, paneldeki takvim için (admin.css içe aktarır)
+//   8. Her tema için sekme simgesi -> public/assets/img/favicon-<tema>-<özet>.svg, simgenin PNG kopyaları
+//      (sharp ile) ve alt bilgideki kalem ucu işareti
 import { createHash } from "node:crypto";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { relative } from "node:path";
@@ -16,7 +17,14 @@ import { fileURLToPath } from "node:url";
 import * as esbuild from "esbuild";
 import sharp from "sharp";
 import { prepareAnimation } from "../src/lib/animation.ts";
-import { faviconMarkSymbol, squareFavicon, THEMES, themedFavicon, themesCss } from "../src/shared/themes.ts";
+import {
+  faviconMarkSymbol,
+  scopedThemesCss,
+  squareFavicon,
+  THEMES,
+  themedFavicon,
+  themesCss,
+} from "../src/shared/themes.ts";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 process.chdir(root);
@@ -34,8 +42,9 @@ await Promise.all(["js", "css", "fonts", "img"].map((dir) => rm(`${outdir}/${dir
 await mkdir("src/generated", { recursive: true });
 await mkdir(`${outdir}/img`, { recursive: true });
 
-// Tema değişkenleri CSS derlemesinden önce yazılmalı: site.css bu dosyayı içe aktarır.
+// Tema değişkenleri CSS derlemesinden önce yazılmalı: site.css ve admin.css bu dosyaları içe aktarır.
 await writeIfChanged("src/generated/themes.css", themesCss());
+await writeIfChanged("src/generated/site-colors.css", scopedThemesCss());
 
 const common = { bundle: true, minify: true, metafile: true, logLevel: "warning", legalComments: "none" };
 

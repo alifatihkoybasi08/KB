@@ -18,6 +18,7 @@ import { applySecurityHeaders } from "./lib/security-headers.ts";
 import { DEFAULT_SETTINGS } from "./lib/settings.ts";
 import { renderAdmin } from "./routes/admin/support.tsx";
 import { adminRoutes } from "./routes/admin.tsx";
+import { calendarRoutes } from "./routes/calendar.tsx";
 import { chatRoutes } from "./routes/chat.ts";
 import { liveRoutes } from "./routes/live.tsx";
 import { notesRoutes } from "./routes/notes.tsx";
@@ -185,6 +186,7 @@ export function createApp() {
   app.route("/", chatRoutes);
   app.route("/", quizRoutes);
   app.route("/", notesRoutes);
+  app.route("/", calendarRoutes);
   app.route("/yonetim", adminRoutes);
   app.route("/", publicRoutes);
 

@@ -2,8 +2,8 @@
 // ziyaretçinin ve hocanın gördüğü kayıtlara çevrilir.
 //
 // Gün ve saat Türkiye saatine göredir (calendar_entries.day ve start_time); canlı yayının başlangıcı ISO zamandır.
-import type { LiveStatus } from "../shared/live.ts";
-import { LIVE_MAX_MS } from "../shared/live.ts";
+import { CALENDAR_PATH } from "../shared/calendar.ts";
+import { LIVE_MAX_MS, type LiveStatus } from "../shared/live.ts";
 import type { QuizMode } from "../shared/quiz.ts";
 import { CONTENT_VISIBLE_SQL, type ContentKind } from "./content.ts";
 
@@ -117,17 +117,28 @@ export function liveTypeQuery(db: D1Database): D1PreparedStatement {
 }
 
 /**
- * Takvimde bugün ya da sonrası için bir şey var mı: ana sayfadaki bölüm ve alt bilgideki bağlantı buna göre çizilir.
- * Bitmiş ya da başlangıcından 12 saat geçmiş yayın sayılmaz (sitede de görünmez).
+ * Takvimde bugün ya da sonrası için bir şey var mı: ana sayfadaki bölüm, alt bilgideki bağlantı ve site haritası buna
+ * göre çizilir. Bitmiş ya da başlangıcından 12 saat geçmiş yayın sayılmaz (sitede de görünmez).
  */
+const READY_SQL = `(
+  EXISTS (SELECT 1 FROM calendar_entries WHERE status = 'published' AND day >= ?1)
+  OR EXISTS (SELECT 1 FROM live_streams WHERE show_on_calendar = 1 AND status <> 'ended' AND starts_at > ?2))`;
+
+const readyParams = (today: string, nowMs: number) => [today, new Date(nowMs - LIVE_MAX_MS).toISOString()];
+
 export function calendarReadyQuery(db: D1Database, today: string, nowMs: number): D1PreparedStatement {
+  return db.prepare(`SELECT ${READY_SQL} AS ready`).bind(...readyParams(today, nowMs));
+}
+
+/** Site haritasındaki satır: gösterilecek kayıt varken takvimin kendisi, son değişikliğin tarihiyle. */
+export function calendarSitemapQuery(db: D1Database, today: string, nowMs: number): D1PreparedStatement {
   return db
     .prepare(
-      `SELECT EXISTS (SELECT 1 FROM calendar_entries WHERE status = 'published' AND day >= ?1)
-           OR EXISTS (SELECT 1 FROM live_streams WHERE show_on_calendar = 1 AND status <> 'ended' AND starts_at > ?2)
-           AS ready`,
+      `SELECT '${CALENDAR_PATH}' AS path,
+              (SELECT MAX(updated_at) FROM calendar_entries WHERE status = 'published') AS lastmod
+        WHERE ${READY_SQL}`,
     )
-    .bind(today, new Date(nowMs - LIVE_MAX_MS).toISOString());
+    .bind(...readyParams(today, nowMs));
 }
 
 /** Takvimdeki en eski gün ya da (daha eskisi yoksa) bugün: "önceki ay" bağlantısı bu günün ayında biter. */

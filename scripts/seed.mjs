@@ -12,6 +12,7 @@
 //   * Ders notları: ÖRNEK kategoriler ve notlar (seed/ders-notlari.json). Notlar bu demo için yazıldı, şema
 //     (seed/media/ders-notlari) da demo için çizildi
 //   * Rehberlik: gizli kategorilerin önerileri (seed/rehberlik.json: taslak); gizli kategorilerin kendisi göçle gelir
+//   * Takvim: ÖRNEK kayıtlar (seed/takvim.json), günleri demonun kurulduğu güne göre; kayıt türleri göçle gelir
 //   * ÖRNEK soru-cevaplar ve bir ÖRNEK iletişim mesajı: yalnız demo içindir, canlıya taşınmaz
 //
 // Veritabanında zaten içerik varsa hiçbir şey yapmaz. Baştan kurmak için: npm run db:reset
@@ -703,6 +704,38 @@ async function seedGuidance(env, stamp) {
   return { items };
 }
 
+// Takvim: ÖRNEK kayıtlar. Kayıt türleri göçle gelir, adıyla bulunur.
+async function seedCalendar(db, now, stamp) {
+  const data = await readJson("seed/takvim.json");
+  const { results } = await db.prepare("SELECT id, name FROM calendar_types").all();
+  const types = new Map(results.map((row) => [row.name, row.id]));
+  const quizzes = await idsBySlug(db, "quiz_categories");
+  const notes = await idsBySlug(db, "notes");
+  await db.batch(
+    data.entries.map((entry) =>
+      db
+        .prepare(
+          `INSERT INTO calendar_entries (type_id, day, start_time, title, description, quiz_id, note_id, link_url,
+             status, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'published', ?, ?)`,
+        )
+        .bind(
+          required(types, entry.type, "Takvim türü"),
+          toIstanbulDate(iso(now + entry.inDays * DAY)),
+          entry.time ?? "",
+          entry.title,
+          entry.description ?? "",
+          entry.quiz ? required(quizzes, entry.quiz, "Kendini Dene kategorisi") : null,
+          entry.note ? required(notes, entry.note, "Ders notu") : null,
+          entry.link ?? "",
+          stamp,
+          stamp,
+        ),
+    ),
+  );
+  return { entries: data.entries.length };
+}
+
 async function seedQuestions(env, ids, now) {
   const db = env.DB;
   const hashSecret = env.HASH_SECRET;
@@ -831,6 +864,7 @@ async function main(env) {
   const quiz = await seedQuiz(env, stamp);
   const notes = await seedNotes(env, stamp);
   const guidance = await seedGuidance(env, stamp);
+  const calendar = await seedCalendar(env.DB, now, stamp);
   const questions = await seedQuestions(env, ids, now);
 
   console.log("✔ Örnek veriler yüklendi:");
@@ -845,6 +879,7 @@ async function main(env) {
   );
   console.log(`  Ders notları: ${notes.categories} kategori, ${notes.notes} örnek not (şema demo için çizildi)`);
   console.log(`  Rehberlik: ${guidance.items} öneri (taslak)`);
+  console.log(`  Takvim: ${calendar.entries} örnek kayıt (günleri bugüne göre)`);
   console.log(`  ${questions.published} yayında ve ${questions.pending} bekleyen örnek soru, 1 örnek iletişim mesajı`);
   console.log("  Bekleyen örnek soruların takip bağlantıları (öğrencinin göreceği sayfa):");
   for (const link of questions.pendingLinks) console.log(`    ${link}`);
