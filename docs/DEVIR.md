@@ -410,13 +410,19 @@ işletme adları kapatıldı.
   ikinci soru çıktı), 136 soru üretilen görselle. Bir bölümde 6–7 gerçek fotoğraf var, arada iki üretilen görsel
   gelir. Şıklar, açıklamalar ve alternatif metinler sitenin kendi kurallarından geçti; sözcükler TDK'nin sözlüğüyle
   karşılaştırıldı. Birkaç görselde yazım bilerek doğrudur.
-- **Görseller:** önerilen tarzda (fotoğraf gibi) 66'sı hazır, 70'i kaldı. Modelin bozduğu harfler yeni istekle değil,
-  doğru yazı gerçek yazı tipiyle tabelanın perspektifinde basılarak düzeltilir. Günlük ücretsiz hak Türkiye saatiyle
-  03.00'te yenilenir; kalanlar bir günün hakkına sığar. 1., 3. ve 4. bölüm yerel kopyada masaüstü ve telefonda baştan
-  sona çözüldü.
-- **Beklenen:** depo sahibi iki tarzdan birini seçecek ve 10 soruluk örneği onaylayacak (görüntüler 74, 77–80; biten
-  bölümler 81–83). Onaydan önce canlıya yazılmaz. Siyasi slogan içeren bir fotoğraf (slayt 30) dışarıda, karar onun.
-- **Onaydan sonra:** 1. bölüm canlıdaki `yazim-yanlislari` kategorisinin yerine geçer (adresi değişmez), öbür dokuz
+- **Tarz seçildi (22 Aralık gecesi):** fotoğraf gibi olan. Depo sahibinin şartı: her görsel gerçekten incelensin, saçma
+  yapay zekâ hataları olmasın, sahneler tamamlansın; acele yok. Görseller bu yüzden küçük tabloda değil tam boyutta tek
+  tek incelenir; kusurlu olan geçmez.
+- **Görseller:** 66'sı üretilmişti, 70'i kaldı. 66'sının tam boyutta incelemesi: 23'ü olduğu gibi kalır, 25'i kırpma,
+  silme ya da bulanıklaştırmayla düzeltilir, 18'i baştan üretilir (örnek: iki başlı martı, dizilişi yanlış piyano
+  tuşları, bedensiz kollar, bozuk makas, arka planda anlamsız yazılar). Sahneler sadeleştirilir: tek ana nesne, düz ya
+  da bulanık arka plan, insan ve ikinci yazı yok. Modelin bozduğu harfler yeni istekle değil, doğru yazı gerçek yazı
+  tipiyle tabelanın perspektifinde basılarak düzeltilir. Günlük ücretsiz hak (yaklaşık 93 görsel) Türkiye saatiyle
+  03.00'te yenilenir; 88 görsel ve tekrarları iki geceye sığar. 1., 3. ve 4. bölüm yerel kopyada masaüstü ve telefonda
+  baştan sona çözülmüştü; görselleri değişince yeniden bakılır.
+- **Canlıya alma:** onay var (tarz ve yöntem onaylandı); bütün görseller geçmeden canlıya hiçbir şey yazılmaz. Siyasi
+  slogan içeren bir fotoğraf (slayt 30) dışarıda, karar depo sahibinin.
+- **Canlıya alınınca:** 1. bölüm canlıdaki `yazim-yanlislari` kategorisinin yerine geçer (adresi değişmez), öbür dokuz
   bölüm yeni kategori olur; örnek iki deneme ve R2'deki slayt silinir, bağlı öneriler (13, 14, 38) düzeltilir.
 
 Çalışma dosyaları (sorular, betikler, görseller) bu oturumun geçici klasöründedir, depoda değil.
@@ -464,8 +470,8 @@ yüzler kapatılır. Doğru cevaplar yayından önce denetlenir.
 **Cevaplar (22 Aralık):**
 
 1. Yirmişer soruluk bölümler: "Yazım yanlışları 1, 2, 3…".
-2. Görsel tarzı: ikisinden de (fotoğraf gibi üretilmiş; elle çizilmiş) örnek hazırlanır, depo sahibi seçer. Aynı üç
-   sözcük iki tarzda gösterildi (22 Aralık akşamı); seçim bekleniyor.
+2. Görsel tarzı: ikisinden de (fotoğraf gibi üretilmiş; elle çizilmiş) örnek hazırlandı; depo sahibi aynı akşam
+   fotoğraf gibi olanı seçti.
 3. Doğru cevapta TDK esas alınır; hoca sonra panelden düzeltebilir (**Kendini Dene → Sorular**, hazır).
 4. Şık sayısı 2, 3 ya da 4: soruya göre, uydurma şık eklenmez.
 5. Fotoğrafların hepsi kendilerinin, hepsi kullanılır (Instagram ekran görüntüsü dahil).
@@ -473,6 +479,30 @@ yüzler kapatılır. Doğru cevaplar yayından önce denetlenir.
 7. Sonda doğru ve yanlış sayısı, yüzde, öteki öğrencilerin ortalaması ve yanlış yapılan soruların doğruları görünür.
 8. Yayından önce 10 soruluk örnek gösterilir; onaylanınca kalanı doğrudan canlıya alınır.
 9. Örnek iki deneme, yenisi yayınlanınca silinir (taslak rehberlik önerileri 13, 14 ve 38 onlara bağlı).
+
+## Çıkmış soruların kalıbından özgün sorular (22 Aralık'ta soruldu, karar bekliyor)
+
+Depo sahibinin sorusu: Kendini Dene'yi doldurmak için ÖSYM'nin son yirmi yılda bütün sınavlarda sorduğu Türkçe
+sorularını bulup küçük dokunuşlarla yeni soru üretmek; hata yapma ve telif sorunu yaşama lüksü yok.
+
+**Claude'un cevabı:** küçük dokunuş telif sorununu çözmez. ÖSYM kitapçıklarında soruların tamamının ya da bir kısmının
+yazılı izinsiz çoğaltılması, yayımlanması ve kullanılması yasaktır; soruların eser olduğu ve hakkının ÖSYM'de olduğu
+yazar. Var olan bir eseri değiştirerek yenisini yapmak (işleme, 5846 sayılı Kanun md. 21) da hak sahibinin iznine
+bağlıdır. Paragraf sorularındaki metinlerin ayrıca yazarları olabilir. Bir sözcüğü değiştirmek ikinci bir şıkkı doğru
+yapabildiği için hataya karşı da güvenli değildir. Önerilen yol: sınavlardan yalnız kalıp (konu, soru tipi, sayı,
+zorluk) alınır; cümle, metin ve şıklar sıfırdan yazılır, kurallar hocanın ders notlarına ve TDK'ye dayanır.
+
+- **Denetim:** her soru cevap anahtarına bakılmadan ikinci kez çözülür; her yanlış şıkkın neden yanlış olduğu yazılır;
+  iki şıkkı savunulabilen soru atılır; sözcükler TDK'den, mantık soruları bütün olasılıkları deneyen betikle, özgünlük
+  internet aramasıyla denetlenir. Sorular panele taslak girer, hoca onaylamadan yayınlanmaz.
+- **Örnek:** 12 özgün soru (sözcükte ve cümlede anlam, paragraf, yazım, noktalama, anlatım bozukluğu, ortak metinli üç
+  sözel mantık sorusu) cevapları ve açıklamalarıyla PDF olarak depo sahibine gönderildi. Soruların metni depoya girmez.
+- **Kaynak durumu:** ÖSYM; ALES, DGS ve KPSS kitapçıklarının son yıllarda yalnız %10'unu herkese açıyor, YKS
+  kitapçıkları açık. `osym.gov.tr` bu ortamın ağ izinlerinde yok; dağılım kitapçıklardan çıkarılacaksa depo sahibinin
+  onayı gerekir ("ortamı değiştirme" kuralı), ya da dağılımı hoca verir.
+- **Bekleyen kararlar:** yol onayı, hangi sınavla başlanacağı (önerilen: ALES–DGS), ilk partinin boyu (önerilen: 50
+  soruluk bir deneme sınavı; rehberlik analizi de böylece canlıda görünür), hocanın kendi yazdığı ve hakkı kendisinde
+  olan testleri varsa onların eklenmesi.
 
 ## Nerede kalındı
 
