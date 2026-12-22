@@ -5,6 +5,7 @@ import { z } from "zod";
 import { DEFAULT_KVKK_MD } from "../content/kvkk.ts";
 import { CALENDAR_LIMITS } from "../shared/calendar.ts";
 import { GUIDANCE_GROUP_ITEMS, GUIDANCE_ORDERS } from "../shared/guidance.ts";
+import { LIMITS } from "../shared/limits.ts";
 import { DEFAULT_THEME_ID, THEME_IDS } from "../shared/themes.ts";
 import { MAX_CYCLE_MS } from "./animation.ts";
 
@@ -78,6 +79,11 @@ export const SETTINGS_SCHEMAS = {
     open: z.boolean(),
     perIpPerDay: z.number().int().min(1).max(100),
     notifyTeacher: z.boolean(),
+  }),
+  /** Canlı sohbetin çalışması (Ayarlar → Canlı sohbet). Yazıları "chat", modu yayının kaydındadır. */
+  chatRoom: z.object({
+    /** Aynı ağdan (IP) bir yayının sohbetine açılabilecek en çok bağlantı. */
+    connectionsPerIp: z.number().int().min(LIMITS.chat.connectionsPerIpMin).max(LIMITS.chat.connectionsPerIpMax),
   }),
   moderation: z.object({
     /** Satır başına bir kelime; "+kök" ekli halleri de yakalar, "!kelime" yanlış alarmı düzeltir. */
@@ -329,6 +335,9 @@ export const SETTINGS_SCHEMAS = {
 export type SettingsKey = keyof typeof SETTINGS_SCHEMAS;
 export type Settings = { [K in SettingsKey]: z.infer<(typeof SETTINGS_SCHEMAS)[K]> };
 
+/** Sohbet odasının okuduğu ayarlar (src/chat/room.ts). Panelde değişince açık odalar uyarılır, yenisini hemen okur. */
+export const CHAT_ROOM_SETTINGS: readonly SettingsKey[] = ["moderation", "liveQuestion", "chatRoom"];
+
 export const DEFAULT_SETTINGS: Settings = {
   site: {
     name: "Kadir Başar",
@@ -409,6 +418,9 @@ export const DEFAULT_SETTINGS: Settings = {
     open: true,
     perIpPerDay: 5,
     notifyTeacher: true,
+  },
+  chatRoom: {
+    connectionsPerIp: LIMITS.chat.connectionsPerIp,
   },
   moderation: {
     extraWords: [],

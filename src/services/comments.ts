@@ -26,7 +26,9 @@ import {
   type StoredObject,
 } from "../lib/storage.ts";
 import {
+  COOKIELESS_LIMIT_MESSAGE,
   exceededLimit,
+  type FilledLimit,
   logSubmissionStatement,
   readRecentSubmissions,
   recentSubmissions,
@@ -157,16 +159,13 @@ async function existingByKey(db: D1Database, idempotencyKey: string) {
 }
 
 /** Günlük yorum sınırı dolunca gösterilen uyarı. */
-function commentLimitResult(which: "device" | "ip", settings: Settings): CommentResult {
-  return which === "device"
-    ? {
-        kind: "limited",
-        message: `Bir günde en çok ${settings.comments.perDevicePerDay} yorum yazabilirsin. Yarın yeniden yazabilirsin.`,
-      }
-    : {
-        kind: "limited",
-        message: "Bu internet bağlantısından bugün çok sayıda yorum yazıldı. Lütfen yarın tekrar dene.",
-      };
+function commentLimitResult(which: FilledLimit, settings: Settings): CommentResult {
+  const messages: Record<FilledLimit, string> = {
+    device: `Bir günde en çok ${settings.comments.perDevicePerDay} yorum yazabilirsin. Yarın yeniden yazabilirsin.`,
+    cookieless: COOKIELESS_LIMIT_MESSAGE,
+    ip: "Bu internet bağlantısından bugün çok sayıda yorum yazıldı. Lütfen yarın tekrar dene.",
+  };
+  return { kind: "limited", message: messages[which] };
 }
 
 /** Yorumun yazılabilmesi için soru (ve cevap yazılıyorsa yorum) yayında olmalı. */
@@ -204,7 +203,7 @@ export async function submitComment(input: CommentInput, ctx: CommentContext): P
   // Sınır gönderim kaydından sayılır: yazan kişi yorumunu silse de gönderimi o gün sayılır (src/lib/submission-log.ts).
   // Burada fotoğraf yüklenmeden uyarmak için bakılır; asıl denetim yorumu yazan toplu işlemdedir.
   const recent = await recentSubmissions(db, "comment", ctx.deviceHash, ctx.ipHash, nowMs);
-  const exceeded = exceededLimit(recent, ctx.deviceHash, ctx.ipHash, settings.comments);
+  const exceeded = exceededLimit(recent, ctx.deviceHash, settings.comments);
   if (exceeded) return commentLimitResult(exceeded, settings);
 
   const processed = await processImages(ctx.files);
@@ -335,7 +334,7 @@ export async function submitComment(input: CommentInput, ctx: CommentContext): P
     await purge(env, stored);
     const row = (index: number) => results[index]?.results[0] as Record<string, unknown> | undefined;
     if (Number(row(0)?.shown ?? 0) !== 1) return { kind: "gone" };
-    const filled = exceededLimit(readRecentSubmissions(row(1)), ctx.deviceHash, ctx.ipHash, settings.comments);
+    const filled = exceededLimit(readRecentSubmissions(row(1)), ctx.deviceHash, settings.comments);
     if (filled) return commentLimitResult(filled, settings);
     const photoError = photoLimitError(readVisitorPhotoBytes(row(2)), adding, settings.questions);
     if (photoError) return { kind: "invalid", errors: { fotograf: photoError } };

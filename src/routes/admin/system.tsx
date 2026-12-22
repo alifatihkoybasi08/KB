@@ -22,7 +22,7 @@ import { addDays, nowIso, pagination } from "../../lib/db.ts";
 import { readStoredEmail } from "../../lib/email.ts";
 import { HttpError } from "../../lib/http.ts";
 import { purgePages } from "../../lib/page-cache.ts";
-import { loadSettings, type Settings } from "../../lib/settings.ts";
+import { CHAT_ROOM_SETTINGS, loadSettings, type Settings } from "../../lib/settings.ts";
 import { loadPanelCalendar } from "../../services/calendar.ts";
 import { refreshOpenChatRooms } from "../../services/chat.ts";
 import type { AppEnv } from "../../types.ts";
@@ -299,7 +299,7 @@ async function renderSettingsPage(c: AdminCtx, override?: { form: SettingsForm; 
     c,
     {
       title: "Ayarlar",
-      lead: "Sitenin renk teması, soru ve iletişim formlarının çalışması, yasaklı kelimeler ve kişisel verilerin saklama süreleri.",
+      lead: "Sitenin renk teması, soru, yorum ve iletişim formlarının çalışması, canlı sohbetin bağlantı sınırı, yasaklı kelimeler ve kişisel verilerin saklama süreleri.",
       ...(override ? { status: override.status, flash: null } : {}),
     },
     SETTING_FORMS.map((form, index) => {
@@ -355,8 +355,8 @@ async function saveForm(c: AdminCtx, form: SettingsForm, kind: "page" | "setting
   if (!result.ok) return fail(result.errors, result.errors._ ? 409 : 422);
   const dynamic = form.purgeSql ? (await db.prepare(form.purgeSql).all<{ path: string }>()).results : [];
   purge(c, [...form.purge, ...dynamic.map((row) => row.path)]);
-  // Yasaklı kelimeler ve canlı soru ayarları sohbet odalarında da kullanılır: açık odalar yenisini hemen okur.
-  if (form.key === "moderation" || form.key === "liveQuestion") await refreshOpenChatRooms(c.env);
+  // Sohbet odalarının da kullandığı ayarlar (yasaklı kelimeler, canlı soru, ağ sınırı): açık odalar yenisini hemen okur.
+  if (CHAT_ROOM_SETTINGS.includes(form.key)) await refreshOpenChatRooms(c.env);
   const location = kind === "page" ? `/yonetim/sayfalar/${form.slug}` : `/yonetim/ayarlar#form-${form.slug}`;
   return redirectWith(c, location, { kind: "success", message: `“${form.title}” kaydedildi.` });
 }

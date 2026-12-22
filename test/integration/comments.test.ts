@@ -646,6 +646,50 @@ describe("yorum formunun denetimleri ve ayarlar", () => {
     expect(await trashCount()).toBe(0);
   });
 
+  it("çerezsiz yorumlar bağlantı başına tek cihaz sayılır; çerezsiz sorular yorum sınırını doldurmaz", async () => {
+    const admin = await signedInAdmin();
+    const questionId = await publishedQuestion(admin);
+    await env.DB.prepare("INSERT INTO settings (key, value) VALUES ('comments', ?)")
+      .bind(JSON.stringify({ perDevicePerDay: 2 }))
+      .run();
+    const cookieless = async (n: number, ip = "203.0.113.90") => {
+      const browser = new Browser(ip);
+      const form = await commentForm({ yorum: `${COMMENT} (${n})` }, { photos: [jpeg()] });
+      return { browser, response: await browser.post(`/sorular/${questionId}/yorum`, form) };
+    };
+    expect((await cookieless(1)).response.status).toBe(201);
+    const row = await env.DB.prepare("SELECT device_hash, ip_hash FROM submission_log WHERE kind = 'comment'").first<{
+      device_hash: string | null;
+      ip_hash: string;
+    }>();
+    expect(row?.device_hash).toBeNull();
+    expect(row?.ip_hash).toMatch(/^[0-9a-f]{64}$/);
+    // Aynı ağdan gelen çerezsiz sorular ayrı sayılır: yorumun sınırını doldurmaz.
+    await env.DB.prepare(
+      "INSERT INTO submission_log (kind, device_hash, ip_hash, created_at) VALUES ('question', NULL, ?1, ?2), ('question', NULL, ?1, ?2)",
+    )
+      .bind(row?.ip_hash ?? "", new Date().toISOString())
+      .run();
+    expect((await cookieless(2)).response.status).toBe(201);
+
+    const refused = await cookieless(3);
+    expect(refused.response.status).toBe(429);
+    const html = await refused.response.text();
+    expect(html).toContain("Günlük yorum sınırına ulaştın");
+    expect(html).toContain("Tarayıcında çerezler kapalı görünüyor");
+    expect(await comments()).toHaveLength(2);
+    // Reddedilen yorumun fotoğrafı depoda kalmaz.
+    expect(await listKeys(env.UPLOADS, "yorumlar/")).toHaveLength(2);
+    // Uyarıyla birlikte çerez de yazılır; aynı yorum yeniden gönderilebilir.
+    expect(refused.browser.cookies.has("kb_cihaz")).toBe(true);
+    const retried = await refused.browser.post(
+      `/sorular/${questionId}/yorum`,
+      await commentForm({ yorum: `${COMMENT} (3)` }),
+    );
+    expect(retried.status).toBe(201);
+    expect((await cookieless(4, "203.0.113.91")).response.status).toBe(201);
+  });
+
   it("Ayarlar → Yorumlar ve Sayfa metinleri → Soru-Cevap panelden kaydedilir", async () => {
     const admin = await signedInAdmin();
     const settingsPage = await (await admin.get("/yonetim/ayarlar")).text();

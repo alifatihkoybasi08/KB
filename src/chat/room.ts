@@ -8,6 +8,8 @@
 //     cevaplanır (setWebSocketAutoResponse).
 //   * Bağlantıyı Worker açar (src/routes/chat.ts): köken ve yayın denetlenir, cihaz ve IP özetleri başlıkla
 //     gelir. Odaya Worker dışından ulaşılamaz; başlıklara bu yüzden güvenilir.
+//   * Bir cihazdan ve bir ağdan (IP) açılabilecek bağlantı sayısı sınırlıdır; ağın sınırı panelden ayarlanır
+//     (Ayarlar → Canlı sohbet). Dolan sınır yeni bağlantıya nedeniyle bildirilir (refuseConnection).
 //
 // Kurallar (yayının kaydındaki sohbet modu ve yavaş mod; değişince Worker odayı uyarır: refresh)
 //   * closed: kimse yazamaz. admins: yalnız yönetici yazar (panelden). approval: izleyicinin mesajı onay
@@ -56,7 +58,7 @@ import type { Bindings } from "../bindings.ts";
 import { loadConfig } from "../config.ts";
 import { RUN_COLUMNS } from "../data/question-sets.ts";
 import { readChatTicket } from "../lib/chat-ticket.ts";
-import { settingsFromRows } from "../lib/settings.ts";
+import { CHAT_ROOM_SETTINGS, settingsFromRows } from "../lib/settings.ts";
 import { tickRun } from "../services/question-runs.ts";
 import {
   type AnswerFrame,
@@ -108,7 +110,7 @@ export type ChatRole = "viewer" | "admin";
 
 const HASH_RE = /^[0-9a-f]{64}$/;
 const MINUTE = 60 * 1000;
-/** Yayının ayarları (mod, yavaş mod, durum, yasaklı kelimeler) en çok bu kadar eski kullanılır. */
+/** Yayının ayarları (mod, yavaş mod, durum, yasaklı kelimeler, ağ sınırı) en çok bu kadar eski kullanılır. */
 const CONFIG_TTL_MS = MINUTE;
 /** Silme zamanlayıcısı en sık bu aralıkla çalışır. */
 const PURGE_GAP_MS = 5 * MINUTE;
@@ -179,6 +181,8 @@ interface RoomConfig {
   version: string;
   words: string;
   filter: ContentFilter;
+  /** Aynı ağdan açılabilecek en çok bağlantı (Ayarlar → Canlı sohbet); yalnız yeni bağlantılara uygulanır. */
+  connectionsPerIp: number;
   question: RoomQuestion | null;
   unsettled: UnsettledQuestion[];
   /** Canlı soru ayarları (Sayfa metinleri → Canlı soru). */
@@ -372,7 +376,7 @@ export class ChatRoom extends DurableObject<Bindings> {
     const now = Date.now();
     if (role === "viewer") {
       if (this.isEnded(config, now)) return new Response("Yayın sona erdi.", { status: 410 });
-      if (ip && this.ctx.getWebSockets(`i:${ip}`).length >= LIMITS.chat.connectionsPerIp) {
+      if (ip && this.ctx.getWebSockets(`i:${ip}`).length >= config.connectionsPerIp) {
         return refuseConnection(streamId, CHAT_CLOSE_NETWORK_FULL, "Bu ağdan çok fazla bağlantı var");
       }
       if (device && this.ctx.getWebSockets(`d:${device}`).length >= LIMITS.chat.connectionsPerDevice) {
@@ -1189,7 +1193,9 @@ export class ChatRoom extends DurableObject<Bindings> {
       db
         .prepare("SELECT status, starts_at, chat_mode, slow_mode_seconds, updated_at FROM live_streams WHERE id = ?")
         .bind(streamId),
-      db.prepare("SELECT key, value FROM settings WHERE key IN ('moderation', 'liveQuestion')"),
+      db
+        .prepare(`SELECT key, value FROM settings WHERE key IN (${CHAT_ROOM_SETTINGS.map(() => "?").join(", ")})`)
+        .bind(...CHAT_ROOM_SETTINGS),
       // Güncel soru: yayındaki, yoksa en son yayınlanıp kapanan.
       db
         .prepare(
@@ -1222,6 +1228,7 @@ export class ChatRoom extends DurableObject<Bindings> {
       words: wordsKey,
       filter:
         previous && previous.words === wordsKey ? previous.filter : createContentFilter(CONTENT_FILTER_DATA, words),
+      connectionsPerIp: loaded.chatRoom.connectionsPerIp,
       question: toRoomQuestion(questions?.results[0]),
       unsettled: (unsettled?.results ?? []).flatMap((item) => {
         if (!isQuestionKind(item.kind)) return [];

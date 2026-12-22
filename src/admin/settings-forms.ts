@@ -18,6 +18,7 @@ import {
   GUIDANCE_ORDERS,
   GUIDANCE_PATH,
 } from "../shared/guidance.ts";
+import { LIMITS } from "../shared/limits.ts";
 import { LIVE_PATH } from "../shared/live.ts";
 import { NOTES_PATH } from "../shared/notes.ts";
 import { QUIZ_PATH } from "../shared/quiz.ts";
@@ -429,7 +430,7 @@ export const PAGE_FORMS: SettingsForm[] = [
     key: "chat",
     slug: "canli-sohbet",
     title: "Canlı sohbet",
-    lead: "Yayın sayfasındaki sohbetin yazıları ve kuralları. Sohbetin modu (kapalı, yalnız yönetici, onaylı, herkese açık) ve yavaş mod her yayının kaydında ya da Canlı sohbet ekranında seçilir; yasaklı kelimeler Ayarlar → Yasaklı kelimeler bölümündedir.",
+    lead: "Yayın sayfasındaki sohbetin yazıları ve kuralları. Sohbetin modu (kapalı, yalnız yönetici, onaylı, herkese açık) ve yavaş mod her yayının kaydında ya da Canlı sohbet ekranında seçilir. Yasaklı kelimeler Ayarlar → Yasaklı kelimeler, aynı internet bağlantısından kaç kişinin bağlanabileceği Ayarlar → Canlı sohbet bölümündedir.",
     publicPath: LIVE_PATH,
     purge: [LIVE_PATH],
     fields: [
@@ -1395,7 +1396,7 @@ export const SETTING_FORMS: SettingsForm[] = [
         kind: "int",
         min: 1,
         max: 50,
-        hint: "Aynı cihazdan son 24 saatte gönderilen soru sayısı.",
+        hint: "Aynı cihazdan son 24 saatte gönderilen soru sayısı. Tarayıcısında çerezleri kapalı olanlar, aynı internet bağlantısında tek öğrenci sayılır.",
       },
       {
         name: "perIpPerDay",
@@ -1457,7 +1458,7 @@ export const SETTING_FORMS: SettingsForm[] = [
         kind: "int",
         min: 1,
         max: 50,
-        hint: "Aynı cihazdan son 24 saatte yazılan yorum ve cevap sayısı.",
+        hint: "Aynı cihazdan son 24 saatte yazılan yorum ve cevap sayısı. Tarayıcısında çerezleri kapalı olanlar, aynı internet bağlantısında tek kişi sayılır.",
       },
       {
         name: "perIpPerDay",
@@ -1480,6 +1481,23 @@ export const SETTING_FORMS: SettingsForm[] = [
       { name: "open", label: "İletişim formu açık", kind: "bool" },
       { name: "perIpPerDay", label: "Aynı bağlantıdan günde en çok mesaj", kind: "int", min: 1, max: 100 },
       { name: "notifyTeacher", label: "Yeni mesaj gelince bana e-posta gönder", kind: "bool" },
+    ],
+  },
+  {
+    key: "chatRoom",
+    slug: "sohbet",
+    title: "Canlı sohbet",
+    lead: "Okulda, yurtta ya da kursta öğrenciler aynı internet bağlantısını kullanır. Kalabalık bir grup yayını birlikte izleyecekse sayıyı artırın; değişiklik açık sohbetlere hemen yansır. Sohbetin yazıları Sayfa metinleri → Canlı sohbet bölümünde, modu ve yavaş mod her yayının kaydında ya da Canlı sohbet ekranında değişir.",
+    purge: [],
+    fields: [
+      {
+        name: "connectionsPerIp",
+        label: "Aynı bağlantıdan sohbete en çok kaç kişi bağlanır",
+        kind: "int",
+        min: LIMITS.chat.connectionsPerIpMin,
+        max: LIMITS.chat.connectionsPerIpMax,
+        hint: "20 ile 500 arasında. Sınır dolunca yeni gelenler yayını izler ama sohbete ve canlı sorulara bağlanamaz; yer açılınca kendiliğinden bağlanır. Açık her sekme bir kişi sayılır.",
+      },
     ],
   },
   {

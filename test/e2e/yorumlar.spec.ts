@@ -2,7 +2,15 @@
 // görür; hoca panelde onaylar, yazıyla ve bir ses kaydıyla cevap verir; başka bir ziyaretçi yoruma cevap yazar.
 // Masaüstünde ve telefonda.
 import { expect, type Page, test } from "@playwright/test";
-import { AUDIO_M4A, addButton, chooseFile, inspectMedia, mediaField, openNewQuestion } from "./media-support.ts";
+import {
+  AUDIO_M4A,
+  addButton,
+  chooseFile,
+  inspectMedia,
+  mediaField,
+  mediaFieldReady,
+  openNewQuestion,
+} from "./media-support.ts";
 import { expectNoHorizontalOverflow, PHOTO, signInAdmin, waitForFormDelay, watchErrors } from "./support.ts";
 
 /** Soru sayfasından yorum formunu açar, doldurur ve gönderir; takip bağlantısını döner. */
@@ -42,6 +50,7 @@ async function publishComment(
   if (reply) await page.locator("#alan-reply_md").fill(reply);
   if (options.audio) {
     // Dosya, ekrandaki yorumun cevabına eklenir; yüklenince düğme pasifleşir (bir yoruma bir dosya).
+    await mediaFieldReady(page);
     await chooseFile(page, "Ses kaydı", AUDIO_M4A);
     await expect(mediaField(page).locator("[data-media-done]")).toHaveText("Ses kaydı yüklendi.", { timeout: 60_000 });
     await expect(addButton(page)).toHaveAttribute("aria-disabled", "true");

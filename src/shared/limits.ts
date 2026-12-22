@@ -66,9 +66,14 @@ export const LIMITS = {
     perDevicePerMinute: 6,
     /** Bir cihazın aynı yayının sohbetine açabileceği en çok bağlantı (sekme). */
     connectionsPerDevice: 5,
-    /** Aynı ağdan (IP) bir yayının sohbetine açılabilecek en çok bağlantı. Okul, yurt ve mobil operatör ağları
-     * paylaşımlı olduğu için geniş tutuldu; yalnız tek bir makineden açılan bağlantı selini durdurur. */
+    /**
+     * Aynı ağdan (IP) bir yayının sohbetine açılabilecek en çok bağlantı: ilk değer ve panelde yazılabilecek en az ve en
+     * çok (Ayarlar → Canlı sohbet). Okul, yurt ve mobil operatör ağları paylaşımlı olduğu için geniş tutuldu; yalnız tek
+     * bir makineden açılan bağlantı selini durdurur.
+     */
     connectionsPerIp: 100,
+    connectionsPerIpMin: 20,
+    connectionsPerIpMax: 500,
     /** Bir bağlantıdan 10 saniyede gelebilecek en çok çerçeve; aşılırsa bağlantı kapatılır. */
     framesPer10s: 20,
     /** Tarayıcıdan gelen bir çerçevenin en büyük boyutu (karakter). */

@@ -51,15 +51,22 @@ export async function openNewQuestion(
     .filter({ hasText: project })
     .click();
   await expect(page).toHaveURL(/\/yonetim\/sorular\/\d+$/);
-  // Dosya alanının betiği hazır: seçim dinleyicilerini bağladıktan sonra depodaki boş alanı yazar. Beklenmezse betik
-  // yüklenmeden seçilen dosyanın olayı kaçabilir.
-  await expect(mediaField(page).locator("[data-media-space]")).toContainText("Depo:");
+  await mediaFieldReady(page);
   return Number(/\/yonetim\/sorular\/(\d+)$/.exec(page.url())?.[1]);
 }
 
 /** Soru ekranındaki "Cevap dosyası" alanı. */
 export function mediaField(page: Page): Locator {
   return page.locator("[data-media-field]");
+}
+
+/**
+ * "Cevap dosyası" alanının betiği hazır olana kadar bekler: betik, düğmeleri ve seçim dinleyicilerini bağladıktan sonra
+ * "Depo: hesaplanıyor…" yazısının yerine depodaki boş alanı yazar. Sayfa bir bağlantıyla açıldıysa beklenmeli: yoksa betik
+ * yüklenmeden basılan düğme ya da seçilen dosya kaçabilir.
+ */
+export async function mediaFieldReady(page: Page): Promise<void> {
+  await expect(mediaField(page).locator("[data-media-space]")).toHaveText(/^Depo: (?!hesaplanıyor)/);
 }
 
 /** "Ses ya da video ekle" düğmesi. */

@@ -280,6 +280,62 @@ describe("soru sorma", () => {
     expect(await count("SELECT COUNT(*) AS n FROM questions")).toBe(5);
   });
 
+  it("çerez göndermemek cihaz sınırını kaldırmaz: çerezsiz gönderimler bağlantı başına tek cihaz sayılır", async () => {
+    const LIMIT_TEXT = "Tarayıcında çerezler kapalı görünüyor";
+    // Her gönderim yeni bir tarayıcıdan, cihaz çerezi olmadan gelir (çerezleri kapalı tarayıcı ya da bir program).
+    const cookieless = async (soru: string, ip = "203.0.113.10") => {
+      const browser = new Browser(ip);
+      return { browser, response: await browser.post("/soru-sor", await askForm({ soru })) };
+    };
+    for (let i = 0; i < 3; i++) {
+      expect((await cookieless(`${QUESTION} (${i + 1})`)).response.status).toBe(201);
+    }
+    const refused = await cookieless(`${QUESTION} (4)`);
+    expect(refused.response.status).toBe(429);
+    const html = await refused.response.text();
+    expect(html).toContain("Günlük soru sınırına ulaştın");
+    expect(html).toContain(LIMIT_TEXT);
+    // Yazdığı soru formda durur.
+    expect(html).toContain(`${QUESTION} (4)`);
+    const log = await env.DB.prepare(
+      "SELECT COUNT(*) AS n, COUNT(device_hash) AS devices, COUNT(DISTINCT ip_hash) AS networks FROM submission_log",
+    ).first<{ n: number; devices: number; networks: number }>();
+    expect(log).toEqual({ n: 3, devices: 0, networks: 1 });
+
+    // Uyarıyla birlikte çerez de yazılır: çerezleri açık tarayıcı aynı soruyu hemen gönderebilir.
+    expect(refused.browser.cookies.has("kb_cihaz")).toBe(true);
+    const retried = await refused.browser.post("/soru-sor", await askForm({ soru: `${QUESTION} (4)` }));
+    expect(retried.status).toBe(201);
+
+    // Aynı ağdaki çerezli ziyaretçi ve başka ağdaki çerezsiz ziyaretçi etkilenmez.
+    const visitor = new Browser();
+    await visitor.get("/soru-sor");
+    expect((await visitor.post("/soru-sor", await askForm({ soru: `${QUESTION} (çerezli)` }))).status).toBe(201);
+    expect((await cookieless(`${QUESTION} (başka ağ)`, "203.0.113.11")).response.status).toBe(201);
+
+    // Çerezli gönderimler çerezsizlerin sayısını doldurmaz: yalnız çerezsizler sayılır.
+    await env.DB.prepare("DELETE FROM submission_log WHERE device_hash IS NULL").run();
+    expect((await cookieless(`${QUESTION} (yeniden)`)).response.status).toBe(201);
+  });
+
+  it("çerezsiz sorular aynı anda gönderilince de sınırı birlikte aşamaz", async () => {
+    const forms = await Promise.all(
+      Array.from({ length: 5 }, async (_, i) => {
+        const form = await askForm({ soru: `${QUESTION} (${i + 1})` });
+        form.append("fotograf", new File([fromBase64(JPEG_24x16)], "soru.jpg", { type: "image/jpeg" }));
+        return form;
+      }),
+    );
+    const responses = await Promise.all(forms.map((form) => new Browser().post("/soru-sor", form)));
+    expect(responses.map((response) => response.status).sort()).toEqual([201, 201, 201, 429, 429]);
+    for (const response of responses.filter((item) => item.status === 429)) {
+      expect(await response.text()).toContain("Tarayıcında çerezler kapalı görünüyor");
+    }
+    const questions = await env.DB.prepare("SELECT COUNT(*) AS n FROM questions").first<{ n: number }>();
+    expect(questions?.n).toBe(3);
+    expect((await env.UPLOADS.list({ prefix: "sorular/" })).objects).toHaveLength(3);
+  });
+
   it("aynı soru iki kez gönderilip ikincisi sınıra takılsa da tek kayıt ve tek e-posta olur", async () => {
     const browser = new Browser();
     await browser.get("/soru-sor");

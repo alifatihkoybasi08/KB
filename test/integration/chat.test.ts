@@ -150,6 +150,53 @@ describe("sohbet bağlantısı", () => {
     expect(reopened).not.toBeNull();
   });
 
+  it("ağ sınırı panelden değişir (Ayarlar → Canlı sohbet); açık odaya hemen yansır, bağlı izleyici koparılmaz", async () => {
+    const id = await insertStream();
+    const network = new Browser("203.0.113.40");
+    const join = async (count: number) => {
+      const sockets: TestSocket[] = [];
+      for (let i = 0; i < count; i++) sockets.push((await connect(network, id)).socket);
+      return sockets;
+    };
+    const refusedConnection = async () => (await accept(await upgrade(network, socketPath(id))).closed).code;
+    const first = await join(LIMITS.chat.connectionsPerIpMin + 1);
+
+    const admin = await signedInAdmin();
+    const save = async (value: string) => {
+      const page = await (await admin.get("/yonetim/ayarlar")).text();
+      const section = page.slice(page.indexOf('id="form-sohbet"'));
+      const form = new FormData();
+      form.set("_csrf", hiddenValue(page, "_csrf"));
+      form.set("surum", /name="surum" value="([^"]*)"/.exec(section)?.[1] ?? "");
+      form.set("connectionsPerIp", value);
+      return admin.post("/yonetim/ayarlar/sohbet", form);
+    };
+    // İlk değer kutuda durur; sınır dışındaki değer yazılmaz.
+    const page = await (await admin.get("/yonetim/ayarlar")).text();
+    expect(page).toMatch(/<input[^>]*name="connectionsPerIp"[^>]*value="100"/);
+    for (const value of [LIMITS.chat.connectionsPerIpMin - 1, LIMITS.chat.connectionsPerIpMax + 1]) {
+      const invalid = await save(String(value));
+      expect(invalid.status, String(value)).toBe(422);
+      expect(await invalid.text()).toContain("20 ile 500 arasında bir sayı yazın.");
+    }
+    expect(await env.DB.prepare("SELECT value FROM settings WHERE key = 'chatRoom'").first()).toBeNull();
+
+    // 21 kişi bağlıyken sınır 20'ye inince: yeni bağlantı reddedilir, bağlı olanlar kalır.
+    expect((await save("20")).status).toBe(303);
+    expect(await refusedConnection()).toBe(CHAT_CLOSE_NETWORK_FULL);
+    await settle(50);
+    expect(first.filter((socket) => socket.closedWith !== null)).toEqual([]);
+    // Başka ağ etkilenmez.
+    expect((await connect(new Browser("203.0.113.41"), id)).socket.closedWith).toBeNull();
+
+    // Sınır yükselince yeni bağlantılar hemen kabul edilir.
+    expect((await save("23")).status).toBe(303);
+    await join(2);
+    expect(await refusedConnection()).toBe(CHAT_CLOSE_NETWORK_FULL);
+    const saved = await env.DB.prepare("SELECT value FROM settings WHERE key = 'chatRoom'").first<{ value: string }>();
+    expect(JSON.parse(saved?.value ?? "{}")).toEqual({ connectionsPerIp: 23 });
+  });
+
   it("çok büyük ya da çok sık çerçeve gönderen bağlantı kapatılır", async () => {
     const id = await insertStream();
     const big = await connect(new Browser("203.0.113.21"), id);

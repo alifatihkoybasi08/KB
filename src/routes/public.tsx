@@ -642,6 +642,8 @@ async function renderCommentForm(
   state: CommentFormState,
   status: 200 | 400 | 422 | 429 | 503 = 200,
 ) {
+  // Günlük sınır için: gönderimle çerez gelmediyse yanıtta da yazılır (src/lib/submission-log.ts).
+  ensureDeviceCookie(c);
   const { settings } = chrome;
   const { question, parent } = target;
   const title = parent ? settings.qa.replyButton : settings.qa.commentButton;
@@ -690,7 +692,6 @@ publicRoutes.get("/sorular/:id{[0-9]{1,12}}/yorum", async (c) => {
   if (parentId === undefined) throw new HttpError(404);
   const [chrome, target] = await Promise.all([loadChrome(c), loadCommentTarget(c.env.DB, questionId, parentId)]);
   if (!target) return renderCommentGone(c, chrome, questionId);
-  ensureDeviceCookie(c);
   const fresh = await freshForm(c, "yorum");
   return renderCommentForm(c, chrome, target, { values: { ...EMPTY_COMMENT_VALUES }, errors: {}, ...fresh });
 });
@@ -872,6 +873,8 @@ async function askBooks(db: D1Database) {
 }
 
 async function renderAsk(c: Ctx, chrome: Chrome, state: AskFormState, status: 200 | 400 | 422 | 429 | 503 = 200) {
+  // Günlük sınır için: gönderimle çerez gelmediyse yanıtta da yazılır (src/lib/submission-log.ts).
+  ensureDeviceCookie(c);
   const [exams, books] = await Promise.all([listExams(c.env.DB), askBooks(c.env.DB)]);
   const { settings } = chrome;
   return renderPublic(
@@ -900,7 +903,6 @@ async function renderAsk(c: Ctx, chrome: Chrome, state: AskFormState, status: 20
 
 publicRoutes.get("/soru-sor", async (c) => {
   const chrome = await loadChrome(c);
-  ensureDeviceCookie(c);
   const fresh = await freshForm(c, "soru");
   return renderAsk(c, chrome, { values: { ...EMPTY_ASK_VALUES }, errors: {}, ...fresh });
 });

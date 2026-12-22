@@ -589,9 +589,9 @@ node scripts/sohbet-yuk-testi.mjs
 ```
 
 Betik kendi yerel sunucusunu kendi veri klasörüyle (`.wrangler/yuk-testi`, 8799 portu) açar; geliştirme verisine
-dokunmaz. Seçenekler: `--izleyici 2000`, `--yazan 20`, `--mesaj 5`, `--aralik 200` (iki mesaj arası, ms),
-`--json sonuc.json`. 9-10 Aralık 2026 ölçümleri (`wrangler dev`, 4 çekirdekli paylaşımlı bir bulut makinesi; yükü
-üreten betik de aynı makinede çalıştı, bu yüzden gecikmeler gerçekte olduğundan uzundur):
+dokunmaz. Seçenekler: `--izleyici 2000`, `--yazan 20`, `--mesaj 5`, `--aralik 200` (iki mesaj arası, ms), `--ag 500`
+(aynı ağdan kaç izleyici), `--json sonuc.json`. 9-10 Aralık 2026 ölçümleri (`wrangler dev`, 4 çekirdekli paylaşımlı
+bir bulut makinesi; yükü üreten betik de aynı makinede çalıştı, bu yüzden gecikmeler gerçekte olduğundan uzundur):
 
 | Senaryo                            | Teslim (kayıp)        | Gecikme p50 / p95 / en çok | Odada çağrı başına süre p50 / p95 / p99 / en çok |
 | ---------------------------------- | --------------------- | -------------------------- | ------------------------------------------------ |
@@ -611,6 +611,10 @@ bunlardandır; Cloudflare'in saydığı işlemci süresi beklemeyi içermez. San
 makinenin doymasındandır (bin izleyiciye saniyede 20.000 teslim; oda süreci mesaj başına yaklaşık 48 ms işlemci
 harcadı, bunun çoğu ağ yazımıdır). Gönderimi parçalara bölmeden önceki ölçümde 1000 izleyicide çağrı başına süre
 p99 36 ms idi; şimdi izleyici sayısı iki katına çıkınca da değişmiyor.
+
+**Kalabalık ağ:** aynı ağdan (IP) kaç kişinin bağlanabileceği panelden 500'e kadar çıkarılabilir (**Ayarlar → Canlı
+sohbet**). Oda yeni bağlantıyı kabul ederken o ağın bağlantılarını sayar. 22 Aralık 2026'da 1000 izleyici iki ağdan (her
+birinden 500) bağlandı: bağlantı başına süre 0 / 1 / 1 / 3 ms (p50 / p95 / p99 / en çok), yukarıdaki ilk satırla aynı.
 
 **Canlı soru senaryosu:** betik, sunucuyu açmadan önce ilk yayına yayında olan bir şıklı soru yazar; izleyiciler
 bağlanırken bot doğrulamasından geçer ve sohbet ölçümlerinden sonra bin izleyici soruyu aynı anda cevaplar. Betik,

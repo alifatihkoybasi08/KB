@@ -24,7 +24,9 @@ import {
   type StoredObject,
 } from "../lib/storage.ts";
 import {
+  COOKIELESS_LIMIT_MESSAGE,
   exceededLimit,
+  type FilledLimit,
   logSubmissionStatement,
   readRecentSubmissions,
   recentSubmissions,
@@ -166,16 +168,13 @@ function isUniqueViolation(error: unknown): boolean {
 }
 
 /** Günlük soru sınırı dolunca gösterilen uyarı. */
-function questionLimitResult(which: "device" | "ip", settings: Settings): SubmitResult {
-  return which === "device"
-    ? {
-        kind: "limited",
-        message: `Bir günde en çok ${settings.questions.perDevicePerDay} soru gönderebilirsin. Yarın yeni sorularını bekliyorum.`,
-      }
-    : {
-        kind: "limited",
-        message: "Bu internet bağlantısından bugün çok sayıda soru gönderildi. Lütfen yarın tekrar dene.",
-      };
+function questionLimitResult(which: FilledLimit, settings: Settings): SubmitResult {
+  const messages: Record<FilledLimit, string> = {
+    device: `Bir günde en çok ${settings.questions.perDevicePerDay} soru gönderebilirsin. Yarın yeni sorularını bekliyorum.`,
+    cookieless: COOKIELESS_LIMIT_MESSAGE,
+    ip: "Bu internet bağlantısından bugün çok sayıda soru gönderildi. Lütfen yarın tekrar dene.",
+  };
+  return { kind: "limited", message: messages[which] };
 }
 
 export async function submitQuestion(input: QuestionInput, ctx: SubmitContext): Promise<SubmitResult> {
@@ -209,7 +208,7 @@ export async function submitQuestion(input: QuestionInput, ctx: SubmitContext): 
   // Sınır gönderim kaydından sayılır: soran kişi sorusunu silse de gönderimi o gün sayılır (src/lib/submission-log.ts).
   // Burada fotoğraflar yüklenmeden uyarmak için bakılır; asıl denetim soruyu yazan toplu işlemdedir.
   const recent = await recentSubmissions(db, "question", ctx.deviceHash, ctx.ipHash, nowMs);
-  const exceeded = exceededLimit(recent, ctx.deviceHash, ctx.ipHash, settings.questions);
+  const exceeded = exceededLimit(recent, ctx.deviceHash, settings.questions);
   if (exceeded) return questionLimitResult(exceeded, settings);
 
   const processed = await processImages(ctx.files);
@@ -349,7 +348,6 @@ export async function submitQuestion(input: QuestionInput, ctx: SubmitContext): 
     const filled = exceededLimit(
       readRecentSubmissions(results[0]?.results[0] as Record<string, unknown> | undefined),
       ctx.deviceHash,
-      ctx.ipHash,
       settings.questions,
     );
     if (filled) return questionLimitResult(filled, settings);

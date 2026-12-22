@@ -2,6 +2,7 @@
 //
 //   node scripts/sohbet-yuk-testi.mjs                      1000 izleyici, 20 yazan (varsayılan)
 //   node scripts/sohbet-yuk-testi.mjs --izleyici 2000 --json sonuc.json
+//   node scripts/sohbet-yuk-testi.mjs --ag 500             her ağdan (IP) 500 izleyici (okul, yurt; varsayılan 50)
 //   node scripts/sohbet-yuk-testi.mjs --sunucu http://127.0.0.1:8799   açık bir sunucuyu kullanır
 //
 // Kendi yerel sunucusunu kendi veri klasörüyle açar (.wrangler/yuk-testi, 8799 portu): geliştirme verisine
@@ -9,7 +10,8 @@
 // sohbeti "Herkese Açık" moda alınır, yavaş mod kapatılır ve yayına dört şıklı bir canlı soru yayınlanır.
 //
 // Senaryo:
-//   1. İzleyiciler bağlanır. Her 50 bağlantı ayrı bir IP'den gelir (IP başına bağlantı sınırı 100'dür). Yayında
+//   1. İzleyiciler bağlanır. Her 50 bağlantı (--ag) ayrı bir IP'den gelir. IP başına bağlantı sınırı 100'dür; --ag
+//      bundan büyükse betik kendi veritabanında sınırı o sayıya çıkarır (panelde Ayarlar → Canlı sohbet). Yayında
 //      şıklı soru varsa her izleyici önce bot doğrulamasından geçer (yerelde Turnstile kapalı): cihaz çerezi ve
 //      cevapla gönderilecek bilet alınır.
 //   2. Yazanlar takma adla katılır; her biri ayrı bir cihaz ve IP'dir.
@@ -56,6 +58,7 @@ const { values: args } = parseArgs({
     yazan: { type: "string", default: "20" },
     mesaj: { type: "string", default: "5" },
     aralik: { type: "string", default: "50" },
+    ag: { type: "string", default: "50" },
     port: { type: "string", default: "8799" },
     sunucu: { type: "string" },
     json: { type: "string" },
@@ -72,7 +75,10 @@ if (PER_SENDER + 1 > LIMITS.chat.perDevicePerMinute) {
     `--mesaj en çok ${LIMITS.chat.perDevicePerMinute - 1} olabilir (cihaz başına dakikada ${LIMITS.chat.perDevicePerMinute} mesaj).`,
   );
 }
-const PER_IP = 50;
+const PER_IP = positive(args.ag, "--ag");
+if (PER_IP > LIMITS.chat.connectionsPerIpMax) {
+  fail(`--ag en çok ${LIMITS.chat.connectionsPerIpMax} olabilir (panelde yazılabilecek en büyük sınır).`);
+}
 const PERSIST = ".wrangler/yuk-testi";
 const SERVER_LOG = `${PERSIST}/sunucu.log`;
 const WRANGLER = "node_modules/wrangler/bin/wrangler.js";
@@ -121,6 +127,19 @@ async function startServer() {
     ],
     "Sohbet modunun ayarlanması",
   );
+  if (PER_IP > LIMITS.chat.connectionsPerIp) {
+    prepare(
+      [
+        WRANGLER,
+        ...["d1", "execute", "DB", "--local", "--persist-to", PERSIST],
+        ...[
+          "--command",
+          `INSERT OR REPLACE INTO settings (key, value) VALUES ('chatRoom', '${JSON.stringify({ connectionsPerIp: PER_IP })}')`,
+        ],
+      ],
+      "Ağ başına bağlantı sınırının ayarlanması",
+    );
+  }
   const now = "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')";
   prepare(
     [

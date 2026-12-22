@@ -577,7 +577,7 @@ panelden girilmiş gibidir: her biri için **İşlem kaydı**'nda bir "Kayıt ek
 - **Faz 6, sınırların eşzamanlılığı (16 Aralık 2026 21.46, `dfb2b3f`, derleme `55834291`):** ikinci hesabın test
   kampanyasından ([DEVIR.md](DEVIR.md)); dört bulgunun dördü de bugünkü kodda doğrulandı. 1. ve 3. maddeler ile 4.
   maddenin ilk yarısı düzeltildi; 2. madde (çerezsiz gönderimde cihaz sınırı) ve sohbet sınırının panelden
-  ayarlanması depo sahibinin kararını bekliyor.
+  ayarlanması 22 Aralık'ta yapıldı (aşağıda "Faz 6'nın kalanı").
   - **Formlar:** aynı anda gönderilen sorular, yorumlar ve iletişim mesajları günlük sınırları ve ziyaretçi
     fotoğraflarının alanını birlikte aşamaz. Reddedilen gönderim hangi sınıra takıldığını söyler, fotoğrafları hemen
     silinir; e-posta ve gönderim kaydı yalnız yazılan gönderim için oluşur.
@@ -679,6 +679,20 @@ panelden girilmiş gibidir: her biri için **İşlem kaydı**'nda bir "Kayıt ek
     kendiliğinden belirir. Boş takvim sayfası adresiyle açılıyor ve arama motorlarına kapalı.
   - **Canlı içerik ve ayarlar:** değişmedi. KVKK metni değişmedi: takvim kişisel veri toplamaz.
   - **Gönderim:** canlıda süren ya da planlı yayın yoktu.
+- **Örnek takvim kaydı (22 Aralık 2026 12.51):** depo sahibi takvimi masaüstünde ve telefonda görmek için örnek bir kayıt
+  istedi. Canlıya tek kayıt eklendi: "Örnek kayıt", türü Deneme, 30 Aralık 2026 20.00, yayındaki "Yazım kuralları
+  denemesi"ne bağlı. Panelden eklenmiş gibi yazıldı (**İşlem kaydı**'nda "kurulum" adıyla). Ana sayfadaki Takvim bölümü,
+  alt bilgideki bağlantı ve site haritasındaki satır bu kayıtla belirdi; iki boyutta canlıda görüldü. Kayıt 30 Aralık'a
+  kadar ana sayfada durur; silinmesi aşağıda "Sonraya kalanlar"da.
+- **Faz 6'nın kalanı (22 Aralık 2026, göç yok):** depo sahibinin aynı gün onayladığı iki madde.
+  - **Çerezsiz gönderim:** çerezi gelmeyen soru ve yorumlar aynı internet bağlantısında tek cihaz sayılır; günlük cihaz
+    sınırı (soruda 3, yorumda 5) onlara da işler. Aynı ağdaki çerezli ziyaretçiler etkilenmez. Uyarı nedenini söyler,
+    çerezlere izin veren ziyaretçi hemen yeniden gönderebilir. Çerezleri kapalı gerçek bir Chromium'da denendi.
+  - **Sohbetin ağ sınırı:** aynı internet bağlantısından bir yayının sohbetine kaç kişinin bağlanabileceği panelden
+    ayarlanır (**Ayarlar → Canlı sohbet**, 20 ile 500 arasında). Canlıda ilk değerinde: 100. Yük testinde aynı ağdan 500
+    bağlantıda bağlantının kabul süresi değişmedi (YAYINA-ALMA, "Kalabalık ağ").
+  - **Canlı içerik ve ayarlar:** değişmedi. KVKK metni değişmedi: yeni bir veri toplanmıyor.
+  - **Gönderim:** canlıda süren ya da planlı yayın yoktu.
 - **Önizleme güncellenmedi:** aşağıda Kapanışta yapılacaklar.
 
 ## Diğer kayıtlar (gizli değil)
@@ -772,6 +786,9 @@ Depo sahibinin kararıyla (9 Aralık 2026):
     sonra önce **Ders notları → Notlar**'dan örnek notlar, sonra **Ders notları → Kategoriler**'den boş kalan örnek
     kategoriler silinir (notu olan kategori silinemez). Örnek notun şeması, onu kullanan not silinince depodan da silinir.
     Bütün notlar silinirse menüdeki Ders Notları bağlantısı ve ana sayfadaki şerit kendiliğinden kalkar.
+  - Takvimdeki örnek kayıt (22 Aralık 2026'da depo sahibinin isteğiyle eklendi): hoca kendi kayıtlarını ekleyince
+    **Takvim → Kayıtlar → Örnek kayıt**'tan silinir. Takvimde bugün ya da sonrası için kayıt kalmazsa ana sayfadaki
+    bölüm ve alt bilgideki bağlantı kendiliğinden kalkar.
   - Rehberlik (22 Aralık 2026'da canlıya alındı): hoca hazır gelen konu listesine ve taslak önerilere bakar
     (**Rehberlik → Gizli kategoriler**); kullanmayacağı kategorileri işaretleyip siler, önerileri düzeltir. Dil bilgisi,
     noktalama, ses bilgisi ve anlatım bozukluğu konularında sitede önerilecek içerik henüz yok. Analiz, ilk deneme

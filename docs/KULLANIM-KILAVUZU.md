@@ -174,6 +174,8 @@ Yayındaki her sorunun altında **“Bu soru-cevap işine yaradı mı?”** yaz�
 
 Bir öğrenci günde en çok **3** soru sorabilir (Ayarlar’dan değiştirilebilir). Bu sınır, birkaç kişinin siteyi soruyla doldurmasını engeller. Öğrencinin takip bağlantısıyla sildiği sorular da o günün sınırına sayılır: soruyu silip yeniden göndererek sınır aşılamaz.
 
+Site öğrencileri tarayıcılarındaki çerezle ayırt eder. Tarayıcısında çerezleri kapalı olanlar ayırt edilemediği için aynı internet bağlantısında tek öğrenci sayılır. Sınıra takılırlarsa ekranda nedeni yazar; çerezlere izin verip sorularını yeniden gönderebilirler. Aynı bağlantıdaki diğer öğrenciler bundan etkilenmez.
+
 ### İki yönetici aynı anda aynı soruyu cevaplarsa
 
 Biriniz kaydettikten sonra diğeriniz kaydetmeye çalışırsa site “Bu soru siz düzenlerken başka bir oturumda değiştirildi” uyarısı verir ve hiçbir şeyin üzerine yazmaz. Sayfayı yenileyip son hâline bakın.
@@ -183,7 +185,7 @@ Biriniz kaydettikten sonra diğeriniz kaydetmeye çalışırsa site “Bu soru s
 Yayındaki her sorunun sayfasında, cevabın altında **Yorumlar** bölümü vardır. Ziyaretçiler üye olmadan cevaba yorum yazar; her yorumun altındaki **Cevap yaz** bağlantısıyla birbirlerinin yorumlarına da cevap yazabilirler. Yorumlar ve cevaplar siz onaylamadan sitede görünmez.
 
 - **Ne yazılabilir?** En çok 1000 karakterlik bir yazı, isteğe bağlı bir fotoğraf ve bir takma ad (boş bırakılırsa “Bir öğrenci” yazar). Cevaplara cevap yazılmaz: bir yoruma yazılan bütün cevaplar o yorumun altında sırayla görünür.
-- **Sınır:** Bir kişi günde en çok 5 yorum ya da cevap yazabilir; aynı internet bağlantısından günde en çok 30 (**Ayarlar → Yorumlar**). Yazan kişinin sonradan sildiği yorumlar da o günün sınırına sayılır. Yasaklı kelimeler (16. bölüm) yorumlarda da geçerlidir.
+- **Sınır:** Bir kişi günde en çok 5 yorum ya da cevap yazabilir; aynı internet bağlantısından günde en çok 30 (**Ayarlar → Yorumlar**). Yazan kişinin sonradan sildiği yorumlar da o günün sınırına sayılır. Çerezleri kapalı olanlar, sorularda olduğu gibi, aynı internet bağlantısında tek kişi sayılır. Yasaklı kelimeler (16. bölüm) yorumlarda da geçerlidir.
 - **Size bildirim:** Yeni bir yorum ya da cevap gelince size e-posta gelir; e-postadaki bağlantı yorum listesini açar. Paneldeki **Onay bekleyen yorum** kutusu ve sol menüde **Yorumlar**ın yanındaki sayı da bekleyenleri gösterir. E-postayı istemezseniz **Ayarlar → Yorumlar** bölümünden kapatın.
 
 **Yorum listesi:** Sol menüde **Öğrenciler → Yorumlar**. Sekmeler: **Bekleyen** (en eskisi en üstte), **Yayında**, **Yayınlanmayan** ve **Hepsi**. Arama kutusuyla yorum metninde arama yapabilirsiniz. Bir yoruma yazılan cevabın altında “Yorum #12 için cevap” gibi bir not durur. Soru ekranındaki bilgilerde **Yorumlar** satırı (örnek: “3 yorum, 1 onay bekliyor”) yalnız o sorunun yorumlarını açar.
@@ -293,6 +295,8 @@ Silme, engelleme, engeli kaldırma, temizleme ve mod değişikliği **İşlem ka
 **Sohbetin kişisel verileri** (takma adlar, mesajlar, onay kuyruğu, engeller) en çok 24 saat saklanır, sonra kendiliğinden silinir. Yayından sonra sohbete bakmak isterseniz ertesi güne bırakmayın.
 
 **Yasaklı kelimeler:** Site yaygın küfür ve hakaretleri zaten tanır. Kendi eklemek istediğiniz kelimeler **Ayarlar → Yasaklı kelimeler** bölümündedir (16. bölüm); eklediğiniz kelime açık sohbetlerde hemen geçerli olur.
+
+**Okulda ya da kursta toplu izleme:** Aynı internet bağlantısından bir yayının sohbetine başlangıçta en çok 100 kişi bağlanabilir. Daha kalabalık bir grup yayını birlikte izleyecekse sayıyı **Ayarlar → Canlı sohbet** bölümünden artırın (16. bölüm). Yayın sırasında da değiştirebilirsiniz.
 
 ### Canlı soru
 
@@ -803,6 +807,7 @@ Her sayfada **Kaydet**ten sonra **Sitede gör** bağlantısıyla sonucu kontrol 
 - **Soru alma:** Soru formunu geçici olarak kapatabilir (örnek: tatildeyken), kapalıyken gösterilecek mesajı yazabilir, öğrenci başına günlük soru sınırını değiştirebilir, yeni soru gelince e-posta alıp almayacağınızı ve soruların sorulduğu günün sitede görünüp görünmeyeceğini seçebilirsiniz (bkz. 3. bölüm, “Soru kartları”). Burada ziyaretçi fotoğraflarının sınırları da vardır: **Ziyaretçi fotoğraflarına ayrılan alan (MB)** (başlangıçta 2000 MB, yani 2 GB) ve **Bütün ziyaretçilerin günde yükleyebileceği fotoğraf (MB)** (başlangıçta 200 MB; her gece 03.00'te sıfırlanır). İkisi de soru ve yorum fotoğraflarını birlikte sayar. Sınıra gelindiğinde ziyaretçi sorusunu ya da yorumunu fotoğrafsız gönderebilir. 0 yazarsanız fotoğraf alınmaz.
 - **Yorumlar:** Soru-Cevap'taki yorum formunu geçici olarak kapatabilir, kapalıyken gösterilecek mesajı yazabilir, bir kişinin ve aynı internet bağlantısının günde en çok kaç yorum yazabileceğini değiştirebilir, yeni yorum gelince e-posta alıp almayacağınızı seçebilirsiniz (bkz. 3. bölüm, “Yorumlar”). Form kapalıyken yayındaki yorumlar görünmeye devam eder.
 - **İletişim formu:** Aynı seçenekler iletişim formu için.
+- **Canlı sohbet:** Aynı internet bağlantısından (okul, yurt, kurs) bir yayının sohbetine en çok kaç kişinin bağlanabileceği. Başlangıçta 100'dür; 20 ile 500 arasında bir sayı yazabilirsiniz. Öğrencinin açık her sekmesi bir kişi sayılır. Sınır dolunca o bağlantıdan yeni gelenler yayını izler ama sohbete ve canlı sorulara bağlanamaz; yer açılınca kendiliğinden bağlanırlar. Değişiklik açık yayınlara hemen yansır; sayıyı düşürürseniz bağlı olanlar koparılmaz.
 - **Yasaklı kelimeler:** Site yaygın küfür ve hakaretleri zaten tanır ve bu sözcükleri içeren soruları, yorumları, mesajları, canlı sohbet mesajlarını ve takma adlarını kabul etmez. Buraya yalnız ek kelimeler yazın; her satıra bir kelime. Kaydettiğiniz kelime açık sohbetlerde hemen geçerli olur:
   - `kelime`: yalnız bu kelimeyi yakalar.
   - `+kök`: kelimenin ekli hallerini de yakalar (örnek: `+reklam` → reklamlar, reklamcı…). En az 4 harf olmalı.
@@ -906,7 +911,7 @@ Yorumu açıp **Yayınlama** deyin (yayındaysa **Yayından kaldır**); 90 gün 
 Öğrenci, takma adın altında nedenini görür. Sık nedenler: ad başka biri tarafından alınmış ya da kurallara uymuyor (başka bir ad seçmeli); tarayıcı bu sitenin çerez kaydetmesine izin vermiyor (katılmak için gerekir); öğrenci bu yayının sohbetinde engellenmiş (**Canlı sohbet → Engellenenler**). Sohbet modu **Yorum kapalı** ya da **Sadece yönetici** ise öğrenciler katılamaz.
 
 **Öğrenci sohbette “Bu internet bağlantısından sohbete çok kişi bağlı” yazısını görüyor.**
-Aynı internet bağlantısından (okul, yurt ya da bazı mobil operatörlerin ortak bağlantısı) bir yayının sohbetine en çok 100 kişi bağlanabilir; bu, tek bir bilgisayardan açılan bağlantı selini durdurur. Fazlası yayını izlemeye devam eder, sohbete birkaç dakikada bir yeniden bağlanmayı dener ve yer açılınca bağlanır. Aynı öğrenci sohbeti aynı tarayıcıda beşten çok sekmede açarsa da benzer bir yazı görür; sekmelerden birini kapatması yeter.
+Aynı internet bağlantısından (okul, yurt ya da bazı mobil operatörlerin ortak bağlantısı) bir yayının sohbetine başlangıçta en çok 100 kişi bağlanabilir; bu, tek bir bilgisayardan açılan bağlantı selini durdurur. Sayıyı **Ayarlar → Canlı sohbet** bölümünden artırabilirsiniz (en çok 500); bekleyen öğrenci sayfayı yenileyince hemen, yenilemezse birkaç dakika içinde bağlanır. Fazlası yayını izlemeye devam eder, sohbete birkaç dakikada bir yeniden bağlanmayı dener ve yer açılınca bağlanır. Aynı öğrenci sohbeti aynı tarayıcıda beşten çok sekmede açarsa da benzer bir yazı görür; sekmelerden birini kapatması yeter.
 
 **Sohbet “şu an mesaj alamıyor” diyor.**
 Sitenin ücretsiz Cloudflare planında sohbete günde yazılabilecek mesaj sayısının bir sınırı vardır (yaklaşık 14.000 mesaj). Sınır dolunca sohbet o gün Türkiye saatiyle 03.00’e kadar yeni mesaj almaz; mesajlar okunmaya devam eder, yayın etkilenmez. Bu sık oluyorsa site yöneticisine haber verin (ücretli plana geçmek sınırı kaldırır).

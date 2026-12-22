@@ -1,7 +1,7 @@
 // Canlı sohbet odalarıyla Worker arasındaki bağ. Her yayının bir sohbet odası (Durable Object) vardır; odanın
 // adı yayının numarasından türetilir. Yayının kaydı değişince (panelden kayıt ya da silme, sohbet modunun
-// değişmesi, YouTube'dan gelen durum, yayının bitirilmesi) ya da yasaklı kelimeler değişince ilgili odalar
-// uyarılır: oda yeni ayarları okur ve değişeni bağlı herkese hemen bildirir.
+// değişmesi, YouTube'dan gelen durum, yayının bitirilmesi) ya da odanın okuduğu ayarlar (CHAT_ROOM_SETTINGS)
+// değişince ilgili odalar uyarılır: oda yeni ayarları okur ve değişeni bağlı herkese hemen bildirir.
 import type { Bindings } from "../bindings.ts";
 import type { ChatRoom } from "../chat/room.ts";
 import { LIVE_MAX_MS } from "../shared/live.ts";
@@ -28,7 +28,7 @@ export async function refreshChatRooms(env: Bindings, streamIds: readonly number
   });
 }
 
-/** Sitede görünebilecek (bitmemiş) yayınların odaları; yasaklı kelimeler değişince bunlar uyarılır. */
+/** Sitede görünebilecek (bitmemiş) yayınların odaları; odanın okuduğu bir ayar değişince bunlar uyarılır. */
 export async function refreshOpenChatRooms(env: Bindings, nowMs: number = Date.now()): Promise<void> {
   const cutoff = new Date(nowMs - LIVE_MAX_MS).toISOString();
   const { results } = await env.DB.prepare(

@@ -116,6 +116,10 @@ odasında (Durable Object'in kendi SQLite deposunda) en çok 24 saat durur (aşa
   (`submission_log`, `src/lib/submission-log.ts`, göç `0011`): kayıt soruyla aynı toplu işlemde yazılır, soran kişi
   sorusunu silse de gönderim o gün sınıra sayılır. Kayıtta yalnız tür, cihazın ve bağlantının HMAC özeti ve zaman
   vardır; 2 gün sonra silinir. Soru satırına özet yazılmaz (eski satırlardaki özetler 30 gün sonra boşaltılır).
+- **Çerezi gelmeyen gönderim:** Cihaz sınırı cihaz çereziyle sayılır. Çerez gelmediyse aynı bağlantının çerezsiz
+  gönderimleri tek cihazdan gelmiş sayılır (`device_hash` boş, `ip_hash` aynı olan kayıtlar): çerez göndermemek cihaz
+  sınırını kaldırmaz, aynı ağdaki çerezli ziyaretçiler de bu yüzden sınıra takılmaz. Uyarı nedenini söyler ve yanıt
+  çerezi yazar; çerezleri açık tarayıcı aynı soruyu hemen yeniden gönderebilir. Yorumlarda da aynıdır.
 - **Sınırlar ve eşzamanlılık:** Sınırlar iki kez denetlenir: gönderimin başında (fotoğraflar yüklenmeden, hızlı uyarı
   için) ve soruyu yazan toplu işlemin içinde, sorunun yazılma koşulu olarak (`INSERT … SELECT … WHERE`;
   `underDailyLimits`, ziyaretçi fotoğraflarının payı için `photoRoomGuard`). D1 toplu işlemleri sırayla çalıştırdığı
@@ -426,26 +430,28 @@ seçildi: bin izleyicinin birkaç saniyede bir sorması ücretsiz planın günl�
   cihazı denetler, takma adın bu odada başka bir cihaza ait olmadığına bakar. Cihaz, soru oylarındaki rastgele
   cihaz çerezinin özetiyle tanınır: aynı tarayıcının bütün sekmeleri aynı adla yazar.
 - **Modlar** (yayının kaydında; panelde yayının kaydından ya da Canlı sohbet ekranından değişir): `closed` (kimse
-  yazamaz), `admins` (yalnız yönetici, panelden), `approval` (izleyicinin mesajı onay kuyruğuna düşer; yazan
-  "onay bekliyor" görür; onaylanınca herkese görünür, reddedilirse yalnız yazanı "onaylanmadı" görür; kuyrukta en çok
-  300 mesaj, bir cihazın en çok 3 mesajı bekler: `LIMITS.chat.queueMax`, `pendingPerDevice`), `open`
-  (kurallardan geçen mesaj hemen görünür). Mod ya da yavaş mod değişince, yayın bitince ya da silinince, yasaklı
-  kelimeler değişince Worker ilgili odaları uyarır (`src/services/chat.ts`, `refresh`); oda ayarları D1'den
-  yeniden okur ve değişeni bağlı herkese hemen bildirir. Uyarı bir sebeple ulaşmazsa oda ayarları en çok bir
-  dakikada bir kendisi yeniden okur. Mod değişikliği de sürüm koşuluna bağlıdır (409).
+  yazamaz), `admins` (yalnız yönetici, panelden), `approval` (izleyicinin mesajı onay kuyruğuna düşer; yazan "onay
+  bekliyor" görür; onaylanınca herkese görünür, reddedilirse yalnız yazanı "onaylanmadı" görür; kuyrukta en çok 300
+  mesaj, bir cihazın en çok 3 mesajı bekler: `LIMITS.chat.queueMax`, `pendingPerDevice`), `open` (kurallardan geçen
+  mesaj hemen görünür). Mod ya da yavaş mod değişince, yayın bitince ya da silinince, odanın okuduğu bir ayar
+  (`CHAT_ROOM_SETTINGS`, `src/lib/settings.ts`: yasaklı kelimeler, canlı soru, ağ sınırı) panelden değişince Worker
+  ilgili odaları uyarır (`src/services/chat.ts`, `refresh`); oda ayarları D1'den yeniden okur ve değişeni bağlı
+  herkese hemen bildirir. Uyarı bir sebeple ulaşmazsa oda ayarları en çok bir dakikada bir kendisi yeniden okur. Mod
+  değişikliği de sürüm koşuluna bağlıdır (409).
 - **Filtre ve sınırlar** (`LIMITS.chat`, `src/shared/limits.ts`): mesaj en çok 300 karakter; bağlantı, alan adı,
   IP ve e-posta adresi yasak; içerik filtresi (`src/shared/content-filter.ts`) panelden eklenen kelimelerle
   birlikte. Tarayıcı aynı denetimi gönderimden önce yapıp uyarır, kararı oda verir. Yavaş mod (yayın başına,
-  panelden), cihaz başına dakikada 6 mesaj, cihaz başına bir yayına 5, aynı ağdan (IP) 100 bağlantı; onay
-  kuyruğu en çok 300 mesaj. Bir bağlantıdan 10 saniyede 20'den çok ya da 4096 karakterden uzun çerçeve gelirse
-  bağlantı kapatılır.
-- **Bağlantı sınırı dolunca:** Oda bağlantıyı kabul edip hemen nedenini bildiren kodla kapatır (`refuseConnection`:
-  ağ için 4001, tarayıcı için 4002; HTTP 429 tarayıcıya yalnız "bağlantı kurulamadı" diye ulaşırdı). Reddedilen
-  bağlantı odaya kaydedilmez ve sınıra sayılmaz. Tarayıcı nedeni sohbetin durum satırında yazar ("Bu internet
-  bağlantısından … sohbete çok kişi bağlı", "… başka sekmelerinde de açık") ve 1, 2, 4, en çok 5 dakikada bir
-  yeniden dener (`crowdedReconnectDelay`; sekmeye dönülünce hemen). Her deneme bir Worker ve bir oda isteği harcar;
-  sık deneme ücretsiz planın günlük isteklerini tüketirdi. Reddedilen bağlantılar Workers Logs'a
-  `chat_connection_refused` olarak yazılır (yayın ve kod; kişisel veri yok).
+  panelden), cihaz başına dakikada 6 mesaj, cihaz başına bir yayına 5, aynı ağdan (IP) 100 bağlantı (**Ayarlar → Canlı
+  sohbet**'ten 20–500 arasında değişir: `chatRoom.connectionsPerIp`); onay kuyruğu en çok 300 mesaj. Bir bağlantıdan 10
+  saniyede 20'den çok ya da 4096 karakterden uzun çerçeve gelirse bağlantı kapatılır.
+- **Bağlantı sınırı dolunca:** Oda bağlantıyı kabul edip hemen nedenini bildiren kodla kapatır (`refuseConnection`: ağ
+  için 4001, tarayıcı için 4002; HTTP 429 tarayıcıya yalnız "bağlantı kurulamadı" diye ulaşırdı). Reddedilen bağlantı
+  odaya kaydedilmez ve sınıra sayılmaz. Sınır yalnız yeni bağlantıya uygulanır: ağın sınırı panelden düşürülünce bağlı
+  izleyici koparılmaz. Tarayıcı nedeni sohbetin durum satırında yazar ("Bu internet bağlantısından … sohbete çok kişi
+  bağlı", "… başka sekmelerinde de açık") ve 1, 2, 4, en çok 5 dakikada bir yeniden dener (`crowdedReconnectDelay`;
+  sekmeye dönülünce hemen). Her deneme bir Worker ve bir oda isteği harcar; sık deneme ücretsiz planın günlük
+  isteklerini tüketirdi. Reddedilen bağlantılar Workers Logs'a `chat_connection_refused` olarak yazılır (yayın ve kod;
+  kişisel veri yok).
 - **Moderasyon:** silme, engelleme (izleyicinin bütün mesajları silinir; engel yalnız o yayında ve en çok 24
   saat), engeli kaldırma, onay ve ret, sohbeti temizleme, yönetici olarak yazma (panelde seçilen adla ve
   rozetle). İşlem kaydına işlem ve yayın yazılır; takma ad ya da mesaj yazılmaz (24 saat kuralı).
@@ -477,11 +483,11 @@ seçildi: bin izleyicinin birkaç saniyede bir sorması ücretsiz planın günl�
   sonraki çağrılarla (`drain`) gider; her çağrının kendi işlemci süresi vardır. Bekleyen gönderim varken gelen
   yeni çerçeve sıraya girer; her bağlantı çerçeveleri gönderildikleri sırayla alır. Bu ek çağrılar istek sayılır:
   1000 izleyicide mesaj başına 2 ek istek.
-- **Yük testi** (`scripts/sohbet-yuk-testi.mjs`, CI'da çalışmaz): kendi yerel sunucusunu kendi veri klasörüyle
-  açar, 1000 (ya da `--izleyici` ile verilen sayıda) WebSocket istemcisi bağlar, yazanları katıştırır ve sürekli
-  akışta ve patlamada gecikmeyi, sohbet odasının çağrı başına süresini (`CHAT_TIMING=1` iken oda her çağrının
-  süresini günlüğe yazar) ve sunucu süreçlerinin işlemci süresini ölçer. Kullanım ve son ölçümler
-  [YAYINA-ALMA.md](YAYINA-ALMA.md) belgesinin "İzleme ve sınırlar" bölümündedir.
+- **Yük testi** (`scripts/sohbet-yuk-testi.mjs`, CI'da çalışmaz): kendi yerel sunucusunu kendi veri klasörüyle açar,
+  1000 (ya da `--izleyici` ile verilen sayıda) WebSocket istemcisi bağlar (ağ başına 50, `--ag` ile değişir),
+  yazanları katıştırır ve sürekli akışta ve patlamada gecikmeyi, sohbet odasının çağrı başına süresini
+  (`CHAT_TIMING=1` iken oda her çağrının süresini günlüğe yazar) ve sunucu süreçlerinin işlemci süresini ölçer.
+  Kullanım ve son ölçümler [YAYINA-ALMA.md](YAYINA-ALMA.md) belgesinin "İzleme ve sınırlar" bölümündedir.
 - **Önizleme:** statik önizleme kopyasında sohbet çalışmaz; sohbet bölümünün yerinde bunu söyleyen bir not
   görünür (`scripts/onizleme/`).
 

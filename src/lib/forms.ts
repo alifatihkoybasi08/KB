@@ -112,7 +112,7 @@ export async function ipHash(c: Ctx): Promise<string | null> {
 }
 
 /**
- * Cihaz çerezi (rastgele kimlik): günlük soru sınırı ve bir soruya cihaz başına tek oy için kullanılır, kişiyi
+ * Cihaz çerezi (rastgele kimlik): günlük soru ve yorum sınırı ve bir soruya cihaz başına tek oy için kullanılır, kişiyi
  * tanımlamaz. Çerez yoksa yenisi yazılır; çerezin değeri döner.
  */
 export function ensureDeviceCookie(c: Ctx): string {

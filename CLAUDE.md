@@ -99,11 +99,12 @@ Bu durumda ya `npm install -g npm@11` ile npm'i güncelleyin ya da araçları do
   (`src/lib/page-cache.ts`). Yayından kalkabilen görseller (soru ve çözüm fotoğrafları) kenar önbelleğine yazılmaz
   (`src/lib/media.ts`): kenardaki kopya yalnız bir veri merkezinden silinebilir.
 - **İstek gövdeleri ve sınırlar.** Gövde yalnız `readForm` (site), `adminForm` (panel) ya da `readBounded` (JSON) ile
-  okunur; `c.req.formData()`, `c.req.parseBody()` ve `c.req.json()` kullanılmaz: boyut sınırı Content-Length gelmese de
-  uygulanmalı, panelde gövdeyi ara katman zaten okumuştur. Ham yüklemeler (panelde `PUT`) Content-Length ister. Soru ve
-  yorum sınırları gönderim kaydından sayılır (`src/lib/submission-log.ts`); kayıt gönderimle aynı `batch` içinde
-  yazılır. İki adımlı doğrulamanın deneme hakkı kod denetlenmeden önce ayrılır (`reserveAttempt`). Kullanıcının yolundan
-  kurulan yönlendirme adresi `canonicalPath` ile kurulur (`//ornek.com` başka siteye götürmemeli).
+  okunur; `c.req.formData()`, `c.req.parseBody()` ve `c.req.json()` kullanılmaz: boyut sınırı Content-Length gelmese
+  de uygulanmalı, panelde gövdeyi ara katman zaten okumuştur. Ham yüklemeler (panelde `PUT`) Content-Length ister.
+  Soru ve yorum sınırları gönderim kaydından sayılır (`src/lib/submission-log.ts`); kayıt gönderimle aynı `batch`
+  içinde yazılır. Çerezi gelmeyen gönderimler aynı bağlantıda tek cihaz sayılır. İki adımlı doğrulamanın deneme hakkı
+  kod denetlenmeden önce ayrılır (`reserveAttempt`). Kullanıcının yolundan kurulan yönlendirme adresi `canonicalPath`
+  ile kurulur (`//ornek.com` başka siteye götürmemeli).
 - **Kişisel veri.** Veri en az tutulur: sitenin veritabanında IP ve cihaz bilgisi yalnız özet olarak ve 30 gün
   saklanır. Canlı sohbetteki kişisel veriler (takma ad, mesaj, onay kuyruğu, cihaz özeti, engel, soru cevapları) 24 saat
   dolmadan silinir; IP özeti hiç yazılmaz. Cloudflare'in istek günlükleri (Workers Logs) IP adresini açık hâliyle en çok
@@ -129,15 +130,16 @@ Bu durumda ya `npm install -g npm@11` ile npm'i güncelleyin ya da araçları do
   71 gizli kategori ile Claude'un taslak önerileri hocanın düzeltmesini bekler; dil bilgisi, noktalama, ses bilgisi ve
   anlatım bozukluğu konularında sitede önerilecek içerik henüz yok. Canlıda deneme sınavı türünde kategori olmadığı için
   analiz, hoca bir deneme yayınlayınca görünür.
-- **Takvim yapıldı.** Depo sahibinin isteği (21 Aralık gecesi, hocanın fikri): menüde olmayan, sitenin bir yerinde duran,
-  panelden yönetilen, denemenin, canlı yayının, notun paylaşılacağı günün aylık ve yıllık görüldüğü takvim. Ana sayfada
-  kendi bölümü ve alt bilgide bir bağlantısı vardır; ikisi de yalnız bugün ya da sonrası için kayıt varken görünür.
-  Sayfalar `/takvim`, `/takvim/2027-01`, `/takvim/2027`. Panelde **Takvim** (Takvim, Kayıtlar, Türler ve renkler,
-  Yazılar): hoca boş güne basıp kayıt ekler, planlanan canlı yayınlar kendiliğinden yazılır, içerik sitede açılınca
-  bağlantısı kendiliğinden çıkar. Depo sahibi uyuduğu için ayrıntıları Claude seçti; listesi ve yapılmayan öneriler
-  [docs/DEVIR.md](docs/DEVIR.md) "Takvim", kurallar [docs/MIMARI.md](docs/MIMARI.md) "Takvim" bölümünde. 22 Aralık'ta
-  canlıya alındı (göç `0016` koddan önce; kurulum kaydında "Takvim"). Canlıda kayıt yoktur: canlı içerik onaysız
-  eklenmez, ilk kaydı hoca girer.
+- **Takvim yapıldı.** Depo sahibinin isteği (21 Aralık gecesi, hocanın fikri): menüde olmayan, sitenin bir yerinde
+  duran, panelden yönetilen, denemenin, canlı yayının, notun paylaşılacağı günün aylık ve yıllık görüldüğü takvim. Ana
+  sayfada kendi bölümü ve alt bilgide bir bağlantısı vardır; ikisi de yalnız bugün ya da sonrası için kayıt varken
+  görünür. Sayfalar `/takvim`, `/takvim/2027-01`, `/takvim/2027`. Panelde **Takvim** (Takvim, Kayıtlar, Türler ve
+  renkler, Yazılar): hoca boş güne basıp kayıt ekler, planlanan canlı yayınlar kendiliğinden yazılır, içerik sitede
+  açılınca bağlantısı kendiliğinden çıkar. Depo sahibi uyuduğu için ayrıntıları Claude seçti; listesi ve yapılmayan
+  öneriler [docs/DEVIR.md](docs/DEVIR.md) "Takvim", kurallar [docs/MIMARI.md](docs/MIMARI.md) "Takvim" bölümünde. 22
+  Aralık'ta canlıya alındı (göç `0016` koddan önce; kurulum kaydında "Takvim"). Depo sahibi takvimi görmek için
+  canlıda bir örnek kayıt istedi ("Örnek kayıt", 30 Aralık); hoca kendi kayıtlarını girince silinecek, onaysız
+  silinmez (kurulum kaydında "Sonraya kalanlar").
 - **Ders notları yapıldı.** Depo sahibinin isteği (10 Aralık): hocanın ders notları sitede spiral defter görünümünde,
   el yazısıyla okunur; indirme, kopyalama ve yazdırma kapalıdır (ekran görüntüsü engellenemez). Bölüm menüde ve ana
   sayfada (Kendini Dene şeridinin yarısında) yer alır; görünür bir kategoride yayında not yokken ikisi de çıkmaz.
@@ -220,18 +222,19 @@ Bu durumda ya `npm install -g npm@11` ile npm'i güncelleyin ya da araçları do
   [docs/DEVIR.md](docs/DEVIR.md) dosyasında: Faz 1 küçük sağlamlaştırmalar (canlıda), Faz 2 deneme sınavında sonucun
   zamanı (canlıda, göç `0012`), Faz 3 kaynak tüketimi sınırları (oy işlemlerinin günlük sayaçları, ziyaretçi
   fotoğraflarının alanı ve günlük sınırı; canlıda, göç `0013`), Faz 4 işletim (olay müdahale listeleri, tedarik
-  zinciri testi, Workers Logs ve derleme ortamının denetimi; `main`'de). Depo sahibinin on kararı DEVIR'de
-  Faz 4'ün altında. 14 Aralık'ta test kapısı, günlüklerin KVKK metnine eklenmesi, CAA kaydı ve DMARC izleme
-  onaylandı (şartı: ücretsiz olmalı, başka yeri bozmamalı). CAA kaydı, test kapısı ve KVKK cümlesi 17 Aralık'ta
-  uygulandı (kurulum kaydında "Site ayarları"); DMARC izlemeyi depo sahibi panelden açar (DEVIR, "Onaylanan kararlar").
-  Kalan kararlar gelmedikçe uygulanmaz. İnceleyenin son raporu gelince yeni bulgular aynı yolla ele alınır.
-  İkinci hesabın 13 Aralık'taki test kampanyası (748 vaka) değerlendirildi: Faz 5–8, DEVIR'de. Depo sahibinin 16
-  Aralık'taki sırası: Faz 5, Faz 6, Faz 8, Faz 7, en sonda onaylanan site ayarları. Faz 5 16 Aralık'ta canlıya alındı
-  (göç yok; kurulum kaydında "Faz 5"). Faz 6'nın 1. ve 3. maddeleri ile 4. maddenin ilk yarısı aynı gün canlıya alındı
-  (göç yok; oy sayaçları da; kurulum kaydında "Faz 6"). Çerezsiz gönderimde cihaz sınırı ve sohbet sınırının panelden
-  ayarlanması depo sahibinin kararında. Faz 8 17 Aralık'ta canlıya alındı (göç yok; kurulum kaydında "Faz 8"). Faz 7
-  17 Aralık'ta ölçüldü (DEVIR'de); isteğe bağlı iki öneri (soğuk başlangıcın kısaltılması, kapakların WebP ve
-  `srcset` ile hafifletilmesi) depo sahibinin kararında.
+  zinciri testi, Workers Logs ve derleme ortamının denetimi; `main`'de). Depo sahibinin on kararı DEVIR'de Faz 4'ün
+  altında. 14 Aralık'ta test kapısı, günlüklerin KVKK metnine eklenmesi, CAA kaydı ve DMARC izleme onaylandı (şartı:
+  ücretsiz olmalı, başka yeri bozmamalı). CAA kaydı, test kapısı ve KVKK cümlesi 17 Aralık'ta uygulandı (kurulum
+  kaydında "Site ayarları"); DMARC izlemeyi depo sahibi panelden açar (DEVIR, "Onaylanan kararlar"). Kalan kararlar
+  gelmedikçe uygulanmaz. İnceleyenin son raporu gelince yeni bulgular aynı yolla ele alınır. İkinci hesabın 13
+  Aralık'taki test kampanyası (748 vaka) değerlendirildi: Faz 5–8, DEVIR'de. Depo sahibinin 16 Aralık'taki sırası: Faz
+  5, Faz 6, Faz 8, Faz 7, en sonda onaylanan site ayarları. Faz 5 16 Aralık'ta canlıya alındı (göç yok; kurulum
+  kaydında "Faz 5"). Faz 6'nın 1. ve 3. maddeleri ile 4. maddenin ilk yarısı aynı gün canlıya alındı (göç yok; oy
+  sayaçları da; kurulum kaydında "Faz 6"). Kalan iki maddeyi depo sahibi 22 Aralık'ta onayladı, ikisi de yapıldı (göç
+  yok; kurulum kaydında "Faz 6'nın kalanı"): çerezi gelmeyen gönderimler bağlantı başına tek cihaz sayılır, sohbetin
+  ağ sınırı **Ayarlar → Canlı sohbet**'ten değişir. Faz 8 17 Aralık'ta canlıya alındı (göç yok; kurulum kaydında "Faz
+  8"). Faz 7 17 Aralık'ta ölçüldü (DEVIR'de); isteğe bağlı iki öneri (soğuk başlangıcın kısaltılması, kapakların WebP
+  ve `srcset` ile hafifletilmesi) depo sahibinin kararında.
 - **Kendini Dene.** 4. aşama 10 Aralık'ta, deneme sınavı türü 12 Aralık'ta canlıya alındı (kurulum kaydında "Yayından
   sonraki değişiklikler"). Canlıdaki örnek soruları depo sahibi kendi soruları gelince silecek; onaysız silinmez.
   Deneme sınavı süreli olabilir; doğru cevaplar ve puan sınav bitince görünür. Kurallar [docs/MIMARI.md](docs/MIMARI.md)

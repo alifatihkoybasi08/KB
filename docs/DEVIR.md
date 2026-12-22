@@ -238,13 +238,16 @@ Göç gerekirse sıradaki boş numara alınır (bugün `0017`; `0016` takvimin).
    için risk sınırlı.
 2. **Cihaz çerezi gelmezse cihaz sınırı sayılmıyor (11).** Cihaz özeti yoksa sayı 0 dönüyor, yalnız bağlantı (IP)
    sınırı kalıyor. Karar: çerezsiz gönderimde cihaz sınırı bağlantı özetine uygulanır ya da gönderim reddedilir.
+   **Yapıldı (22 Aralık, depo sahibinin onayıyla):** çerezi gelmeyen gönderimler aynı bağlantıda tek cihaz sayılır;
+   aynı ağdaki çerezli ziyaretçiler etkilenmez (MIMARI, "Soru-cevap").
 3. **Depo doluluğu (15).** Yükleme başında boş alan okunup kayıt sonra yazılıyor (`src/services/videos.ts` ~195); aynı
    anda başlayan iki yükleme sınırı birlikte aşabilir. Yükleyen yalnız hoca, olasılık düşük; R2 aşımı ücretli olduğu
    için aynı yolla düzeltilir.
 4. **Sohbette ağ başına 100 bağlantı (21).** 101. bağlantı 429 alıyor; tarayıcı sebebini söylemeden durmadan yeniden
    deniyor, her deneme Worker ve Durable Object isteği harcıyor. Okul, yurt ve operatörün ortak IP'si arkasındaki
    öğrenciler takılabilir. 429'da yeniden deneme seyrekleşir ve "bu ağdan çok kişi bağlı" denir; sınırın panelden
-   ayarlanması karar.
+   ayarlanması karar. **Yapıldı (22 Aralık, depo sahibinin onayıyla):** **Ayarlar → Canlı sohbet**, başlangıçta 100,
+   20 ile 500 arasında. Ağ başına 500 bağlantı yük testiyle ölçüldü (YAYINA-ALMA, "Kalabalık ağ").
 
 ### Faz 7: Ücretsiz planın kapasitesi (izleme ve karar)
 
@@ -360,9 +363,10 @@ Durum: canlıda (göç `0016` 22 Aralık 11.31'de, `3a385f6`, derleme `ced6e6bc`
    kayıtlar ve yayın kaydı girilmemiş bugünkü yayınlar panelde hatırlatılır.
 7. **Panel:** **Takvim** bölümü: ay ve yıl görünümü (güne tıklayınca kayıt formu o günle açılır), aranabilir kayıt listesi,
    türler, yazılar.
-8. **Canlıda örnek kayıt yok:** canlı içerik onaysız eklenmez. Takvim, hoca ilk kaydı girince (ya da bir canlı yayın
-   planlayınca) ana sayfada ve alt bilgide kendiliğinden belirir. Örnek kayıtlar yalnız yerel demodadır
-   (`seed/takvim.json`).
+8. **Canlıda tek örnek kayıt var:** takvim örnek kayıt olmadan yayınlandı (canlı içerik onaysız eklenmez). Depo sahibi 22
+   Aralık'ta takvimi görmek için bir örnek kayıt istedi: "Örnek kayıt", 30 Aralık 20.00, "Yazım kuralları denemesi"ne
+   bağlı. Hoca kendi kayıtlarını girince **Takvim → Kayıtlar**'dan silinir; onaysız silinmez. Öteki örnek kayıtlar yalnız
+   yerel demodadır (`seed/takvim.json`).
 
 **Yapılmayanlar (öneri olarak raporda):** telefon takvimine abonelik (.ics), içeriği gününde kendiliğinden yayınlama, her
 hafta yineleme, birkaç gün süren kayıt, ÖSYM'nin sınav günlerinin hazır girilmesi.
@@ -396,6 +400,10 @@ hafta yineleme, birkaç gün süren kayıt, ÖSYM'nin sınav günlerinin hazır 
   (çerezsiz gönderimde cihaz sınırı), sohbet sınırının panelden ayarlanması, Faz 7'nin iki önerisi.
 - 21–22 Aralık: hocanın Rehberlik modülü yapıldı ve canlıya alındı (yukarıda "Rehberlik modülü"). Aynı gece istenen
   takvim de yapıldı (yukarıda "Takvim"); sırada depo sahibinin ve hocanın değerlendirmesi var.
+- 22 Aralık: depo sahibi kalan iki kararı onayladı ("Evet ekle"): çerezsiz gönderimde cihaz sınırı (Faz 6, 2. madde) ve
+  sohbetin ağ sınırının panelden ayarlanması (Faz 6, 4. madde). İkisi de yapıldı (göç yok; kurulum kaydında "Faz 6'nın
+  kalanı"). Takvimi görebilmek için istediği örnek kayıt canlıya eklendi. Açık kararlar: Faz 7'nin iki önerisi, Faz 4'ün
+  kalanları.
 - İnceleyen hesabın raporu bir ara rapordu: ikinci dalga (nesne düzeyinde yetki envanteri, kapsam eleştirmeni, ikinci
   doğrulayıcı) sürüyordu. Son rapor gelince yeni bulgular aynı yolla değerlendirilir: kaynakta doğrula, fazla, tek tek
   teslim et.
