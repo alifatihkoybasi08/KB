@@ -136,14 +136,17 @@ export function calendarSitemapQuery(db: D1Database, today: string, nowMs: numbe
     .bind(...readyParams(today, nowMs));
 }
 
-/** Takvimdeki en eski gün ya da (daha eskisi yoksa) bugün: "önceki ay" bağlantısı bu günün ayında biter. */
+/**
+ * Takvimdeki en eski gün ya da (daha eskisi yoksa) bugün: "önceki ay" bağlantısı bu günün ayında biter. Yayının anı
+ * Türkiye saatine (UTC+3) çevrilir.
+ */
 export function firstDayQuery(db: D1Database, today: string): D1PreparedStatement {
   return db
     .prepare(
       `SELECT MIN(day) AS day FROM (
          SELECT ?1 AS day
          UNION ALL SELECT MIN(day) FROM calendar_entries WHERE status = 'published'
-         UNION ALL SELECT substr(MIN(starts_at), 1, 10) FROM live_streams WHERE show_on_calendar = 1
+         UNION ALL SELECT date(MIN(starts_at), '+3 hours') FROM live_streams WHERE show_on_calendar = 1
        )`,
     )
     .bind(today);

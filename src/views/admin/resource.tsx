@@ -24,7 +24,8 @@ import { ASSETS } from "../../generated/assets.ts";
 import { formatClock, formatDate, formatShortDateTime } from "../../lib/format.ts";
 import { LIVE_SOURCE } from "../../lib/live-source.ts";
 import { mediaUrl } from "../../lib/media.ts";
-import { CALENDAR_TONES, longDayTitle, TONE_LABELS, toneOrDefault } from "../../shared/calendar.ts";
+import { istanbulToday } from "../../services/calendar.ts";
+import { CALENDAR_TONES, calendarYears, longDayTitle, TONE_LABELS, toneOrDefault } from "../../shared/calendar.ts";
 import { NOTE_LIMITS } from "../../shared/notes.ts";
 import { excerpt } from "../../shared/text.ts";
 import {
@@ -691,8 +692,20 @@ function FieldInput(props: {
       return <TextField {...common} type="date" value={value} required={field.required} />;
     case "datetime":
       return <TextField {...common} type="datetime-local" value={value} required={field.required} />;
-    case "day":
-      return <TextField {...common} type="date" value={value} required={field.required} />;
+    case "day": {
+      // Tarayıcının takvimi de panelin takvimiyle aynı yılları gösterir.
+      const { first, last } = calendarYears(istanbulToday(Date.now()));
+      return (
+        <TextField
+          {...common}
+          type="date"
+          value={value}
+          required={field.required}
+          min={`${first}-01-01`}
+          max={`${last}-12-31`}
+        />
+      );
+    }
     case "time":
       return <TextField {...common} type="time" value={value} required={field.required} />;
     case "content":

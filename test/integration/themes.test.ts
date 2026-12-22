@@ -101,8 +101,10 @@ describe("renk teması", () => {
     const after = await (await admin.get("/yonetim/ayarlar")).text();
     expect(after).toMatch(/value="lavanta" checked=""/);
     expect(after).not.toMatch(/value="lacivert" checked=""/);
-    // Yönetim paneli kendi renklerini korur.
-    expect(after).not.toContain("data-theme=");
+    // Panel temanın adını taşır ama kendi renklerini korur: temayı yalnız panelin içindeki takvim kullanır
+    // (scopedThemesCss, test/unit/themes.test.ts; ölçümü test/e2e/takvim.spec.ts).
+    expect(themeOf(after)).toBe("lavanta");
+    expect(after).not.toContain("site-colors");
   });
 
   it("listede olmayan ya da boş tema kaydedilmez", async () => {

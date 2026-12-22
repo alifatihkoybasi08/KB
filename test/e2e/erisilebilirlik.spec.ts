@@ -85,10 +85,18 @@ test("sitenin sayfalarında başlık sırası atlanmaz, alanların adı vardır;
 test("panelin sayfalarında başlık sırası atlanmaz ve alanların adı vardır", async ({ page }, testInfo) => {
   test.setTimeout(240_000);
   await signInAdmin(page, testInfo);
+  // Takvimin her günü, ayı ve yılı ayrı bağlantıdır (yüzlerce): biri örnek olarak gezilir, ötekiler izlenmez.
+  const year = new Date().getFullYear() + 1;
   const { visited, problems } = await crawl(
     page,
-    ["/yonetim", "/yonetim/kilavuz"],
-    (path) => path.startsWith("/yonetim") && !/cikis|indir|disa-aktar|\.csv|\.json/.test(path),
+    [
+      "/yonetim",
+      "/yonetim/kilavuz",
+      `/yonetim/takvim?yil=${year}`,
+      `/yonetim/takvim?gun=${year}-01-15`,
+      `/yonetim/icerik/takvim/yeni?gun=${year}-01-15`,
+    ],
+    (path) => path.startsWith("/yonetim") && !/cikis|indir|disa-aktar|\.csv|\.json|[?&](?:gun|ay|yil)=/.test(path),
     500,
   );
   expect(visited).toBeGreaterThan(50);

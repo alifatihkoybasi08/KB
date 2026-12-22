@@ -7,6 +7,7 @@ import {
   hexToRgbTriplet,
   isThemeId,
   previewThemeFromUrl,
+  scopedThemesCss,
   squareFavicon,
   THEME_IDS,
   THEMES,
@@ -86,6 +87,9 @@ function pairs(c: ThemeColors): [string, string, string, number][] {
     ["soluk yazı / sonuç kutusu", c.muted, blend(c.ink, 0.05, WHITE), 4.5],
     ["doğru sayısı / sonuç kutusu", SUCCESS, blend(c.ink, 0.05, WHITE), 4.5],
     ["yanlış sayısı / sonuç kutusu", DANGER, blend(c.ink, 0.05, WHITE), 4.5],
+    // Takvim: hafta sonu sütunlarının zemini (kartta %3 mürekkep).
+    ["yazı / hafta sonu", c.ink, blend(c.ink, 0.03, WHITE), 4.5],
+    ["soluk yazı / hafta sonu", c.muted, blend(c.ink, 0.03, WHITE), 4.5],
     // İmza logosu ince çizgilidir: yazı kadar okunaklı olmalı.
     ["imza logosu / zemin", c.ink, c.bg, 4.5],
     ["imza logosu üzeri / zemin", c.ink600, c.bg, 4.5],
@@ -174,6 +178,16 @@ describe("renk temaları", () => {
     }
     expect(hexToRgbTriplet("#003f72")).toBe("0 63 114");
     expect(() => hexToRgbTriplet("#03f")).toThrow();
+  });
+
+  it("panelde takvim sitenin temasıyla görünür: aynı değişkenler yalnız .site-colors öğesine yazılır", () => {
+    const css = scopedThemesCss();
+    const blocks = [...css.matchAll(/^((?::root\[data-theme="([a-z]+)"\] )?\.site-colors) \{([^}]*)\}/gm)];
+    expect(blocks.map((block) => block[2] ?? DEFAULT_THEME_ID)).toEqual(THEME_IDS);
+    const siteBlocks = [...themesCss().matchAll(/:root[^{]* \{([^}]*)\}/g)];
+    expect(blocks.map((block) => block[3])).toEqual(siteBlocks.map((block) => block[1]));
+    // Panelin kendi renkleri değişmez: kök öğeye yazılan kural yok.
+    expect(css).not.toMatch(/:root(\[[^\]]*\])? \{/);
   });
 
   it("önizleme parametresi yalnız tanınan temayı kabul eder", () => {

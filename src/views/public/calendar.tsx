@@ -70,8 +70,9 @@ function Entry(props: { item: CalendarItem; brief: boolean }) {
           target={item.link.external ? "_blank" : undefined}
           rel={item.link.external ? "noopener noreferrer" : undefined}
         >
-          {item.link.label} <Icon name={item.link.external ? "external" : "arrow-right"} />
-          <span class="visually-hidden">{`: ${item.title}`}</span>
+          {item.link.label}
+          <span class="visually-hidden">{`: ${item.title}`}</span>{" "}
+          <Icon name={item.link.external ? "external" : "arrow-right"} />
           {item.link.external ? <ExternalLabel /> : null}
         </a>
       ) : null}

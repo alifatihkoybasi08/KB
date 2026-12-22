@@ -596,8 +596,9 @@ export function TextField(
     required?: boolean;
     minLength?: number;
     maxLength?: number;
-    min?: number;
-    max?: number;
+    /** En küçük ve en büyük değer: sayıda sayı, günde "2027-01-05". */
+    min?: number | string;
+    max?: number | string;
     autocomplete?: string;
     inputmode?: "text" | "email" | "tel" | "numeric" | "url" | "search";
     placeholder?: string;
