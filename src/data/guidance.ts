@@ -4,6 +4,7 @@
 // Gizli kategori soru sayfasına hiç yazılmaz: buradaki veriler yalnız sınav bittikten sonra, analizin yanıtında çıkar.
 import type { GuidanceKind } from "../shared/guidance.ts";
 import type { QuizMode } from "../shared/quiz.ts";
+import { CONTENT_VISIBLE_SQL } from "./content.ts";
 
 /** Bir öneri, gösterdiği içeriğin bugünkü başlığı ve adresiyle. */
 export interface GuidanceItemRow {
@@ -30,7 +31,7 @@ export interface GuidanceItemRow {
 
 /**
  * Önerilerin gösterdiği içerik. Panel ve analiz aynı sorguyu kullanır; "visible" ziyaretçinin o sayfayı açıp
- * açamayacağını söyler (sitedeki sorgularla aynı koşullar: src/data/notes.ts, public.ts, quiz.ts).
+ * açamayacağını söyler (src/data/content.ts).
  */
 export const GUIDANCE_ITEM_SQL = `
   SELECT i.id, i.topic_id, i.group_id, i.kind, COALESCE(i.note_id, i.video_id, i.quiz_id, i.book_id, i.id) AS target_id,
@@ -38,11 +39,10 @@ export const GUIDANCE_ITEM_SQL = `
          COALESCE(n.slug, v.slug, qc.slug, b.slug, '') AS slug,
          i.url, i.note, i.sort_order, v.duration_seconds, qc.mode AS quiz_mode,
          CASE i.kind
-           WHEN 'note' THEN n.status = 'published' AND nc.is_active = 1
-           WHEN 'video' THEN v.status = 'published'
-           WHEN 'book' THEN b.status = 'published'
-           WHEN 'quiz' THEN qc.is_active = 1
-             AND EXISTS (SELECT 1 FROM quiz_questions qq WHERE qq.category_id = qc.id AND qq.status = 'published')
+           WHEN 'note' THEN ${CONTENT_VISIBLE_SQL.note}
+           WHEN 'video' THEN ${CONTENT_VISIBLE_SQL.video}
+           WHEN 'book' THEN ${CONTENT_VISIBLE_SQL.book}
+           WHEN 'quiz' THEN ${CONTENT_VISIBLE_SQL.quiz}
            ELSE 1
          END AS visible
     FROM guidance_items i

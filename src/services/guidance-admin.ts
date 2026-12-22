@@ -3,7 +3,8 @@
 //
 // Her değişiklik işlem kaydıyla aynı toplu işlemde (batch) yazılır. Koşullar (kategori hâlâ var mı, öneri sınırı,
 // soruda kullanılıyor mu) yazma anında, sorgunun içinde denetlenir: arada değişen kayıt yanlış silinmez.
-import { GUIDANCE_TARGET_COLUMNS, type GuidanceOwner } from "../data/guidance-admin.ts";
+import { CONTENT_COLUMNS } from "../data/content.ts";
+import type { GuidanceOwner } from "../data/guidance-admin.ts";
 import { auditStatement, PREVIOUS_CHANGED } from "../lib/audit.ts";
 import { errorText, nowIso } from "../lib/db.ts";
 import { GUIDANCE_LIMITS, type GuidanceKind } from "../shared/guidance.ts";
@@ -34,7 +35,7 @@ export async function addGuidanceItem(
   labels: GuidanceItemLabels,
 ): Promise<AddItemOutcome> {
   const now = nowIso();
-  const column = target.kind === "link" ? "url" : GUIDANCE_TARGET_COLUMNS[target.kind];
+  const column = target.kind === "link" ? "url" : CONTENT_COLUMNS[target.kind];
   const value = target.kind === "link" ? target.url : target.id;
   const names = [owner.column, "kind", column, ...(target.kind === "link" ? ["title"] : []), "note"];
   const values = [owner.id, target.kind, value, ...(target.kind === "link" ? [target.title] : []), note];

@@ -2,14 +2,14 @@
 // öneriler; Kendini Dene'de bir denemenin, ortak metnin ya da gizli kategorinin soruları ve sorunun kaydındaki
 // bağlantılar. Kurallar ve yazılar ayar formudur (src/admin/settings-forms.ts, "guidance").
 import type { Child } from "hono/jsx";
+import { contentOption, contentPath, contentValue } from "../../admin/content-paths.ts";
 import { LINK_MESSAGE, quizQuestionLabel } from "../../admin/resources.ts";
+import type { ContentKind, ContentTarget } from "../../data/content.ts";
 import type { GuidanceItemRow } from "../../data/guidance.ts";
 import type {
   ContentPlaceRow,
   GroupListRow,
-  GuidanceContentKind,
   GuidanceOverviewData,
-  GuidanceTarget,
   PanelQuestionRow,
   TopicListRow,
 } from "../../data/guidance-admin.ts";
@@ -240,26 +240,10 @@ export function GuidanceTopicsView(props: {
 // Öneriler: gizli kategorinin ve ana konunun kaydı
 
 /** Seçilebilecek içerikler, açılır liste biçiminde; zaten önerilenler çıkarılır. */
-function targetOptions(targets: readonly GuidanceTarget[], items: readonly GuidanceItemRow[]): SelectOption[] {
-  const used = new Set(items.map((item) => `${item.kind}:${item.target_id}`));
-  return targets
-    .filter((target) => !used.has(`${target.kind}:${target.id}`))
-    .map((target) => ({
-      value: `${target.kind}:${target.id}`,
-      label: target.visible === 1 ? target.title : `${target.title} (sitede görünmüyor)`,
-      group: target.group,
-    }));
+function targetOptions(targets: readonly ContentTarget[], items: readonly GuidanceItemRow[]): SelectOption[] {
+  const used = new Set(items.map((item) => (item.kind === "link" ? "" : contentValue(item.kind, item.target_id))));
+  return targets.map(contentOption).filter((option) => !used.has(option.value));
 }
-
-const CONTENT_PATHS: Record<GuidanceContentKind, string> = {
-  note: "/yonetim/icerik/ders-notlari",
-  video: "/yonetim/icerik/videolar",
-  quiz: CATEGORIES_PATH,
-  book: "/yonetim/icerik/kitaplar",
-};
-
-/** İçeriğin paneldeki kaydı. */
-export const contentPath = (kind: GuidanceContentKind, id: number) => `${CONTENT_PATHS[kind]}/${id}`;
 
 /** Önerinin gösterdiği içeriğin paneldeki kaydı; bağlantıda adresin kendisi. */
 const itemAdminPath = (item: GuidanceItemRow) =>
@@ -382,7 +366,7 @@ export function GuidanceItemsSection(props: {
   /** Öneri işlemlerinin taban adresi: "<kaydın adresi>/oneriler". */
   base: string;
   items: GuidanceItemRow[];
-  targets: GuidanceTarget[];
+  targets: ContentTarget[];
   settings: Settings["guidance"];
   /** Gizli kategorinin ana konusu ve önerilerinin sayısı; ana konunun kaydında yok. */
   group?: { id: number; name: string; items: number };
@@ -504,7 +488,7 @@ function placeOptions(tree: readonly GroupListRow[], places: readonly ContentPla
 /** Ders notunun, videonun, kitabın ve Kendini Dene kategorisinin kaydında: önerildiği konular ve yenisini ekleme. */
 export function ContentGuidanceSection(props: {
   csrf: string;
-  kind: GuidanceContentKind;
+  kind: ContentKind;
   id: number;
   places: ContentPlaceRow[];
   tree: GroupListRow[];

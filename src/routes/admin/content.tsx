@@ -23,14 +23,8 @@ import {
   rowToValues,
   saveResource,
 } from "../../admin/resources.ts";
-import {
-  type GuidanceContentKind,
-  listContentPlaces,
-  listGuidanceTargets,
-  listGuidanceTree,
-  listOwnerItems,
-  listPanelQuestions,
-} from "../../data/guidance-admin.ts";
+import { type ContentKind, listContentTargets } from "../../data/content.ts";
+import { listContentPlaces, listGuidanceTree, listOwnerItems, listPanelQuestions } from "../../data/guidance-admin.ts";
 import { listStreamQuestions } from "../../data/live-questions.ts";
 import { announcementQuery } from "../../data/public.ts";
 import { getRun, listSetItems } from "../../data/question-sets.ts";
@@ -282,7 +276,7 @@ contentRoutes.get("/:resource", async (c) => {
 });
 
 /** Rehberlikte önerilebilen içerikler: kendi kayıtlarında önerildikleri konular gösterilir. */
-const GUIDANCE_CONTENT: Record<string, GuidanceContentKind> = {
+const GUIDANCE_CONTENT: Record<string, ContentKind> = {
   notes: "note",
   videos: "video",
   books: "book",
@@ -397,7 +391,7 @@ async function ownSections(
       const groupId = topic ? Number(row.group_id) : id;
       const [items, targets, settings, groupItems, questions, tree] = await Promise.all([
         listOwnerItems(db, { column: topic ? "topic_id" : "group_id", id }),
-        listGuidanceTargets(db),
+        listContentTargets(db),
         loadSettings(db),
         topic ? listOwnerItems(db, { column: "group_id", id: groupId }) : [],
         topic ? listPanelQuestions(db, "guidance_topic_id", id) : [],

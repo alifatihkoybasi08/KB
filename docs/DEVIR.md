@@ -333,12 +333,34 @@ bölümünde, hocanın anlatımı kılavuzun 7. bölümünde.
 Türkçe öğretiminin yerleşik konu dağılımından derlendi; sayfaların kendisi bu ortamdan açılamadı. ÖSYM konu listesi
 yayımlamaz. Son söz hocanındır.
 
-## Takvim (21 Aralık gecesi istendi; Rehberlik'ten sonra yapılacak)
+## Takvim (21 Aralık gecesi istendi; göç `0016`)
 
 Depo sahibinin isteği, kendi sözleriyle: "Hoca yeni bir fikirle geldi. Takvim yapısı. Menü olarak değil ama. Sitenin bir
 yerinde duran, panelden yönetilen, denemenin, canlı yayının, notun paylaşılacağı günü aylık yıllık takvimde planladığı ve
 ziyaretçilerin gördüğü bir yapı. […] Sen bu geliştirme bitince bunu da yap. Hoca panelden takvime log girsin, kullanıcı
-görsün özetle."
+görsün özetle." Uyuyacağı için soru sorulmadı: aşağıdaki kararları Claude verdi, raporda depo sahibine yazılır.
+
+**Claude'un seçtikleri:**
+
+1. **Yer:** menüde bağlantı yok. Ana sayfada kendi bölümü (Kendini Dene ve Ders notları şeridinin altında): solda ayın
+   küçük takvimi, sağda sıradaki kayıtlar. Alt bilgide küçük bir "Takvim" bağlantısı. Bugün ve sonrası için kayıt yokken
+   ikisi de görünmez.
+2. **Sayfalar:** `/takvim` (bu ay), `/takvim/2027-01` (ay), `/takvim/2027` (yıl). Betik gerekmez; sunucu çizer,
+   önbelleğe alınır.
+3. **Kayıt:** gün, isteğe bağlı saat, tür, başlık, kısa açıklama, isteğe bağlı bağlantı; tek günlüktür. Taslak kayıt yalnız
+   panelde görünür.
+4. **Türler panelden:** Deneme, Canlı yayın, Ders notu, Video, Kitap, Sınav, Diğer hazır gelir; adı ve rengi değişir,
+   kullanılmayan silinir. Renkler temadan gelir (yedi görünüm).
+5. **Canlı yayınlar kendiliğinden yazılır:** panelde planlanan yayın takvimde de görünür ("Takvimde göster" kapatılabilir).
+   Hoca aynı güne "Canlı yayın" kaydı girdiyse ikisi tek kayıt olur.
+6. **İçeriğe bağlanma:** kayıt bir denemeye, nota, videoya ya da kitaba bağlanır; içerik yayına girince bağlantısı
+   kendiliğinden çıkar. İçeriği o gün yayına hoca alır (kendiliğinden yayınlama yapılmadı); günü gelip içeriği açılmamış
+   kayıtlar panelde hatırlatılır.
+7. **Panel:** **Takvim** bölümü: ay ve yıl görünümü (güne tıklayınca kayıt formu o günle açılır), aranabilir kayıt listesi,
+   türler, yazılar.
+
+**Yapılmayanlar (öneri olarak raporda):** telefon takvimine abonelik (.ics), içeriği gününde kendiliğinden yayınlama, her
+hafta yineleme, birkaç gün süren kayıt.
 
 ## Nerede kalındı
 

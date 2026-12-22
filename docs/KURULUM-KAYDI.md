@@ -656,10 +656,11 @@ panelden girilmiş gibidir: her biri için **İşlem kaydı**'nda bir "Kayıt ek
   - **Taslak öneriler (02.07):** hocanın isteğiyle ilk önerileri Claude sitedeki içerikten hazırladı: 5 ana konuya ve 19
     gizli kategoriye 38 öneri (31 video, 4 ders notu, 3 Kendini Dene kategorisi). Panelden eklenmiş gibi yazıldı
     (**İşlem kaydı**'nda "kurulum" adıyla 24 kayıt). Hoca **Rehberlik → Gizli kategoriler**'den düzeltir.
-  - **KVKK (02.07):** canlıdaki metne iki cümle eklendi: çözülen denemelerin listesi ve sonuçları yalnız öğrencinin
-    tarayıcısında durur, toplam analiz için sunucuya gönderilir ama saklanmaz. Canlı metin başvuru adresi dışında eski
-    varsayılanla aynıydı, şimdi yeni varsayılanla aynı. Son güncelleme tarihi 22 Aralık 2026. Panelden kaydedilmiş gibi
-    yazıldı: sürüm koşullu ve **İşlem kaydı**'nda "kurulum" adıyla.
+  - **KVKK (02.07):** canlıdaki metne üç cümle eklendi: analizin bilgileri (konu başına doğru, yanlış, boş; tamamlanan
+    öneriler) yalnız öğrencinin tarayıcısında saklanır; toplam analiz için ad ve cihaz kimliği olmadan siteye
+    gönderilir, sitede saklanmaz; öğrenci bunları nasıl siler. Canlı metin başvuru adresi dışında eski varsayılanla
+    aynıydı, şimdi yeni varsayılanla aynı. Son güncelleme tarihi 22 Aralık 2026. Panelden kaydedilmiş gibi yazıldı:
+    sürüm koşullu ve **İşlem kaydı**'nda "kurulum" adıyla. 02.08'de canlı sayfada görüldü.
   - **Görünürlük:** canlıda deneme sınavı türünde kategori yok; analiz, hoca bir deneme yayınlayınca görünür.
   - **Gönderim:** canlıda süren ya da planlı yayın yoktu.
 - **Önizleme güncellenmedi:** aşağıda Kapanışta yapılacaklar.

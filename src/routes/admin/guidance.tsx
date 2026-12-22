@@ -7,13 +7,13 @@
 // Analiz önbelleğe alınmaz (öğrencinin her sınavında yeniden kurulur): buradaki değişikliklerden sonra silinecek sayfa
 // yoktur.
 import { Hono } from "hono";
+import { contentPath } from "../../admin/content-paths.ts";
 import { isLinkAddress, LINK_MESSAGE } from "../../admin/resources.ts";
+import { type ContentTarget, listContentTargets } from "../../data/content.ts";
 import type { GuidanceItemRow } from "../../data/guidance.ts";
 import {
   type GuidanceOwner,
-  type GuidanceTarget,
   listContentPlaces,
-  listGuidanceTargets,
   listGuidanceTree,
   listOwnerItems,
   loadGuidanceOverview,
@@ -33,7 +33,6 @@ import {
 import { GUIDANCE_LIMITS } from "../../shared/guidance.ts";
 import type { AppEnv } from "../../types.ts";
 import {
-  contentPath,
   filterTree,
   GROUPS_PATH,
   GuidanceOverviewView,
@@ -228,9 +227,9 @@ function linkFields(form: FormData): { url: string; title: string } | string {
 const noteField = (form: FormData) => text(form, "not").replace(/\s+/g, " ").slice(0, GUIDANCE_LIMITS.itemNoteMax);
 
 /** Formdaki içerik ("video:12"); böyle bir içerik yoksa undefined. */
-async function contentField(c: AdminCtx, form: FormData): Promise<GuidanceTarget | undefined> {
+async function contentField(c: AdminCtx, form: FormData): Promise<ContentTarget | undefined> {
   const [kind, id] = text(form, "icerik").split(":");
-  return (await listGuidanceTargets(c.env.DB)).find((item) => item.kind === kind && item.id === Number(id));
+  return (await listContentTargets(c.env.DB)).find((item) => item.kind === kind && item.id === Number(id));
 }
 
 guidanceRoutes.post(OWNERS, async (c) => {

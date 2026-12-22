@@ -1,7 +1,7 @@
 // Rehberliğin panel sorguları: gizli kategorilerin listesi, önerilerin düzenlenmesi, genel bakış ve bir denemenin
 // (ya da ortak metnin, gizli kategorinin) soruları. Öğrencinin analizi src/data/guidance.ts dosyasındadır.
-import type { GuidanceKind } from "../shared/guidance.ts";
 import { OPTION_COLUMNS, passageGroups, type QuizCountsRow } from "../shared/quiz.ts";
+import { CONTENT_COLUMNS, type ContentKind } from "./content.ts";
 import { GUIDANCE_ITEM_SQL, type GuidanceItemRow } from "./guidance.ts";
 
 /** Önerinin bağlı olduğu yer: gizli kategori ya da ana konu. */
@@ -65,15 +65,6 @@ export async function listOwnerItems(db: D1Database, owner: GuidanceOwner): Prom
   return result.results;
 }
 
-/** Önerilebilen içerik türleri (bağlantı dışında) ve öneri tablosundaki sütunları. */
-export type GuidanceContentKind = Exclude<GuidanceKind, "link">;
-export const GUIDANCE_TARGET_COLUMNS: Record<GuidanceContentKind, string> = {
-  note: "note_id",
-  video: "video_id",
-  quiz: "quiz_id",
-  book: "book_id",
-};
-
 /** Bir içeriğin önerildiği yer: gizli kategori ya da (topic_id yoksa) ana konu. */
 export interface ContentPlaceRow {
   item_id: number;
@@ -84,64 +75,19 @@ export interface ContentPlaceRow {
 }
 
 /** İçeriğin (ders notu, video, alıştırma, kitap) önerildiği gizli kategoriler ve ana konular, listenin sırasıyla. */
-export async function listContentPlaces(
-  db: D1Database,
-  kind: GuidanceContentKind,
-  id: number,
-): Promise<ContentPlaceRow[]> {
+export async function listContentPlaces(db: D1Database, kind: ContentKind, id: number): Promise<ContentPlaceRow[]> {
   const result = await db
     .prepare(
       `SELECT i.id AS item_id, i.topic_id, g.id AS group_id, t.name AS topic_name, g.name AS group_name
          FROM guidance_items i
          LEFT JOIN guidance_topics t ON t.id = i.topic_id
          JOIN guidance_groups g ON g.id = COALESCE(i.group_id, t.group_id)
-        WHERE i.${GUIDANCE_TARGET_COLUMNS[kind]} = ?
+        WHERE i.${CONTENT_COLUMNS[kind]} = ?
         ORDER BY g.sort_order, g.id, i.topic_id IS NOT NULL, t.sort_order, t.id`,
     )
     .bind(id)
     .all<ContentPlaceRow>();
   return result.results;
-}
-
-/** Öneri olarak seçilebilecek bir içerik. */
-export interface GuidanceTarget {
-  kind: GuidanceContentKind;
-  id: number;
-  title: string;
-  /** Listedeki başlığı: "Ders notları", "Videolar: 2026 serisi", "Deneme sınavları". */
-  group: string;
-  /** İçerik sitede açık mı (1/0). */
-  visible: number;
-}
-
-/** Öneri eklerken seçilebilecek bütün içerikler: ders notları, videolar (serilerine göre), alıştırma ve denemeler, kitaplar. */
-export async function listGuidanceTargets(db: D1Database): Promise<GuidanceTarget[]> {
-  const results = await db.batch<GuidanceTarget>([
-    db.prepare(
-      `SELECT 'note' AS kind, n.id, n.title, 'Ders notları: ' || c.name AS "group",
-              n.status = 'published' AND c.is_active = 1 AS visible
-         FROM notes n JOIN note_categories c ON c.id = n.category_id
-        ORDER BY c.sort_order, c.id, n.sort_order, n.id`,
-    ),
-    db.prepare(
-      `SELECT 'video' AS kind, v.id, v.title, CASE WHEN s.id IS NULL THEN 'Videolar' ELSE 'Videolar: ' || s.name END AS "group",
-              v.status = 'published' AS visible
-         FROM videos v LEFT JOIN video_series s ON s.id = v.series_id
-        ORDER BY s.id IS NULL, s.sort_order, s.id, v.series_position IS NULL, v.series_position, v.published_at, v.id`,
-    ),
-    db.prepare(
-      `SELECT 'quiz' AS kind, c.id, c.name AS title,
-              CASE c.mode WHEN 'exam' THEN 'Deneme sınavları' ELSE 'Alıştırmalar' END AS "group",
-              c.is_active = 1
-                AND EXISTS (SELECT 1 FROM quiz_questions q WHERE q.category_id = c.id AND q.status = 'published') AS visible
-         FROM quiz_categories c ORDER BY c.mode = 'exam', c.sort_order, c.id`,
-    ),
-    db.prepare(
-      `SELECT 'book' AS kind, b.id, b.title, 'Kitaplar' AS "group", b.status = 'published' AS visible
-         FROM books b ORDER BY b.sort_order, b.edition_year DESC, b.id`,
-    ),
-  ]);
-  return results.flatMap((result) => result.results);
 }
 
 // ---------------------------------------------------------------------------------------------------
