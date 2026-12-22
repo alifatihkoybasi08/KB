@@ -826,10 +826,20 @@ toplanmaz (KVKK metni değişmedi).
     kalır ama görünmezdir: ekran okuyucular onu okur, defterdeki kopyalar `aria-hidden`'dır.
   - Satır aralığı (`--nb-line`) her yerde aynıdır; başlık, liste ve tablo boşlukları çizgi katıdır, tablo kenarları
     gölgeyle çizilir (yer kaplamaz). Görselin yüksekliğini betik çizgi katına yuvarlar (`data-satir`, en çok yarım
-    sayfa); sığmayan geniş tabloyu sıkıştırır (`data-sik`). Satır içi stil yoktur.
+    sayfa); sığmayan geniş tabloyu kademe kademe sıkıştırır (`data-sik` 1–3: önce yazı ve hücre boşluğu küçülür, en
+    sonda sözcükler de bölünür). Satır içi stil yoktur.
+  - Sayfa sonları: uzun tablo satırların arasından bölünür ve başlık satırı her sayfada yinelenir (destekleyen
+    tarayıcıda); hücresinde liste olan satırın kendisi de bölünür. Başlık iki sayfaya bölünmez, ardından gelen satırdan
+    ayrılmaz; İçindekiler'de notun adı ile açıklaması da ayrılmaz. Notun sonundaki bağlantılar metnin son satırlarıyla
+    aynı sayfadadır; bunun için metnin kutusu ve sondaki madde imli listenin kutusu yok sayılır (`display: contents`):
+    Chromium, önceki sayfada başlayan bir listenin içinden bölme yeri seçemiyor. Not uzun bir tabloyla ya da numaralı
+    listeyle bitiyorsa ve son sayfa tam doluyorsa bağlantılar yine kendi sayfasına geçebilir. Eklerin başındaki çizgi
+    ("-lar") satır sonunda ekinden ayrılmaz: `noteHtmlForDisplay` çizginin ardına görünmez birleştirici (U+2060) koyar;
+    kayıtlı metne yazılmaz.
   - 880 pikselden geniş defter iki yana açılır, daha darı tek sayfadır. Sayfa düğmelerle, klavyede ← ve → ile,
-    telefonda parmakla kaydırarak çevrilir; adresteki `#sayfa-N` o sayfayı açar, çevirdikçe adres güncellenir (geçmişe
-    kayıt eklenmez). Çevirme Web Animations ile 3B bir yapraktır; hareketi azaltma ayarında animasyon yoktur.
+    telefonda parmakla kaydırarak çevrilir (iki parmakla büyütülmüşken kaydırmak görüntüyü gezdirir, sayfayı çevirmez);
+    adresteki `#sayfa-N` o sayfayı açar, çevirdikçe adres güncellenir (geçmişe kayıt eklenmez). Çevirme Web Animations
+    ile 3B bir yapraktır; hareketi azaltma ayarında animasyon yoktur.
   - Yazı tipi Kalam'dır (`@fontsource/kalam`, 400 ve 700, latin ve latin-ext, yaklaşık 68 KB; OFL); yalnız bu
     sayfalarda yüklenir. **Düz yazı** sitenin yazı tipine geçer; tercih tarayıcıda saklanır (`localStorage`).
   - Koruma: defterde `user-select: none`; `copy` ve `cut` (seçim defterdeyse), `contextmenu`, `dragstart` ve

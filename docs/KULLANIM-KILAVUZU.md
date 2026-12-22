@@ -622,6 +622,8 @@ Yazı tipi, yazı boyutu ve satır aralığı alınmaz: sitede bütün notlar de
 
 Yapıştırdıktan sonra metni düzenleyebilirsiniz. Üstteki araç çubuğunda yazı türü (**Normal yazı**, **Büyük başlık**, **Orta başlık**, **Küçük başlık**), **Kalın**, **İtalik**, **Altı çizili**, **Üstü çizili**, **Alt simge**, **Üst simge**, **Fosforlu kalem**, **Kırmızı kalem**, listeler ve girinti, **Ortala**, **Alıntı**, **Ayırma çizgisi**, **Resim ekle**, **Tablo ekle**, **Geri al**, **Yinele** ve **Biçimi temizle** vardır. Ctrl+B (kalın), Ctrl+I (italik), Ctrl+U (altı çizili) ve Ctrl+Z (geri al) da çalışır. Telefonda araç çubuğu tek satırdır: öteki düğmeler için çubuğu parmağınızla sola kaydırın. Bir tablonun içine tıklayınca araç çubuğunun altında **Satır ekle**, **Sütun ekle**, **Satırı sil**, **Sütunu sil** ve **Tabloyu sil** düğmeleri çıkar.
 
+Uzun tablo defterde sayfadan sayfaya geçer; başlık satırı her sayfanın başında yinelenir. Sayfaya sığmayan geniş tablonun yazısı küçülür: telefonda rahat okunsun diye tabloyu iki ya da üç sütunda tutun.
+
 Alanın altında notun uzunluğu ve resim sayısı yazar. Bir not en çok 100.000 karakter (defterde yaklaşık 60–100 sayfa) ve 200 resim olabilir; daha uzun notu iki ayrı nota bölün.
 
 ### Resimler
@@ -629,6 +631,7 @@ Alanın altında notun uzunluğu ve resim sayısı yazar. Bir not en çok 100.00
 - Word'den kopyaladığınız metindeki resimler kendiliğinden alınır ve yüklenir. Yüklenirken soluk görünür ve yavaşça yanıp söner; yüklenince normale döner.
 - Resmi **Resim ekle** düğmesiyle bilgisayarınızdan ya da telefonunuzdan da seçebilir, alana sürükleyip bırakabilir ya da kopyaladığınız ekran görüntüsünü doğrudan yapıştırabilirsiniz. JPEG, PNG ve WebP resimler alınır; resim yüklenmeden önce küçültülür (uzun kenarı en çok 1600 piksel).
 - Resme tıklayınca araç çubuğunun altında **Açıklama** kutusu ve **Resmi kaldır** düğmesi çıkar. Açıklamaya görme engelli ziyaretçiler için resimde ne olduğunu yazın (ör. “Paragrafın yapısı: alt alta üç kutu.”).
+- İçinde yazı olan resim (slayt, ekran görüntüsü) telefonda küçük görünür. Ziyaretçi sayfayı iki parmakla büyütebilir; büyütülmüşken parmağını kaydırınca sayfa çevrilmez, resim gezilir. Yazısı çok olan resmin yerine metni yazarsanız telefonda daha rahat okunur.
 - Word'deki grafikler, SmartArt ve çizilmiş şekiller alınamaz. O zaman alanın üstünde “… resim alınamadı” uyarısı çıkar: bu resimleri Word'de tek tek kopyalayıp yapıştırın ya da ekran görüntüsünü alıp **Resim ekle** ile ekleyin.
 - Yüklenemeyen resim kırmızı çerçeveli görünür: resme tıklayıp **Tekrar dene**ye basın ya da resmi kaldırın. Resimler yüklenirken **Not ekle**ye basarsanız not, yüklemeler bitince kaydedilir.
 - Resimler sitenin deposunda durur ve videolar ile ses kayıtlarıyla aynı alanı paylaşır (**Öğrenciler → Cevap dosyaları**). Depo doluysa resim yüklenmez; eski videoları ve ses kayıtlarını silerek yer açabilirsiniz.

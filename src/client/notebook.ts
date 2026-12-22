@@ -20,6 +20,8 @@ const FONT_KEY = "kb-ders-notlari:yazi";
 const FLIP_MS = 650;
 const TURN_MS = 450;
 const FONT_WAIT_MS = 3000;
+/** Bundan büyükse sayfa iki parmakla büyütülmüştür (küçük yuvarlama farkları sayılmaz). */
+const ZOOMED_SCALE = 1.05;
 const EASING = "cubic-bezier(0.45, 0.05, 0.3, 1)";
 
 type Mode = "spread" | "single";
@@ -209,17 +211,26 @@ function setup(root: HTMLElement): void {
     }
   }
 
-  /** Sayfanın genişliğine sığmayan tablolar sıkıştırılır (data-sik). */
+  /**
+   * Sayfanın genişliğine sığmayan tablolar kademe kademe sıkıştırılır (data-sik): 1 ve 2 yazıyı ve hücre boşluğunu
+   * küçültür, 3 sözcükleri de böler; tablo sığdığı ilk kademede kalır. Sayfalara bölünen tablonun parçaları tek tek
+   * ölçülür: getBoundingClientRect() parçaların hepsini saran kutuyu verir ve sığan tabloyu da geniş gösterir.
+   */
   function fitTables(columnWidth: number): void {
     const lists = [...slots, ...faces].map((slot) => Array.from(slot.flow.querySelectorAll<HTMLElement>("table")));
     const reference = lists[0] ?? [];
     if (reference.length === 0) return;
     for (const list of lists) for (const table of list) delete table.dataset.sik;
-    const wide = reference.map((table) => table.getBoundingClientRect().width > columnWidth + 1);
-    for (const list of lists) {
-      list.forEach((table, index) => {
-        if (wide[index]) table.dataset.sik = "";
-      });
+    for (const level of ["1", "2", "3"]) {
+      const wide = reference.map((table) =>
+        Array.from(table.getClientRects()).some((part) => part.width > columnWidth + 1),
+      );
+      if (!wide.includes(true)) return;
+      for (const list of lists) {
+        list.forEach((table, index) => {
+          if (wide[index]) table.dataset.sik = level;
+        });
+      }
     }
   }
 
@@ -433,7 +444,10 @@ function setup(root: HTMLElement): void {
       (event) => {
         const point = event.touches[0];
         const inside = event.target instanceof Node && book?.contains(event.target);
-        touch = inside && event.touches.length === 1 && point ? { x: point.clientX, y: point.clientY } : null;
+        // Sayfa iki parmakla büyütülmüşken parmak görüntüyü gezdirir (küçük bir görseli okumak gibi); sayfa çevrilmez.
+        const zoomed = (window.visualViewport?.scale ?? 1) > ZOOMED_SCALE;
+        const alone = event.touches.length === 1 && !zoomed;
+        touch = inside && alone && point ? { x: point.clientX, y: point.clientY } : null;
       },
       { passive: true },
     );

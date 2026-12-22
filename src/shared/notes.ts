@@ -426,9 +426,25 @@ export function noteImageKeys(html: string): string[] {
   return keys;
 }
 
-/** Kayıtlı (temizlenmiş) metni sayfaya hazırlar: görsellerin adresi eklenir. Adresi olmayan görsel atılır. */
+/** Ekin ya da konuşmanın başındaki çizgi: önünde harf ve rakam yok, ardında harf var ("-lar", "/-makta"). */
+const LEADING_DASH = /(^|[^\p{L}\p{N}])([-–])(?=\p{L})/gu;
+
+/**
+ * Baştaki kısa çizgi satır sonunda ekinden ayrılmaz: ardına görünmez birleştirici (U+2060) konur, yoksa tarayıcı "-lar"
+ * ekini "-" ve "lar" diye iki satıra bölebilir. Sözcük içindeki çizgi ("gel-di") bölünebilir kalır.
+ */
+function keepSuffixesWhole(html: string): string {
+  return html.replace(/<[^>]*>|[^<]+/g, (part) =>
+    part.startsWith("<") ? part : part.replace(LEADING_DASH, "$1$2\u2060"),
+  );
+}
+
+/**
+ * Kayıtlı (temizlenmiş) metni sayfaya hazırlar: görsellerin adresi eklenir (adresi olmayan görsel atılır), ekler satır
+ * sonunda çizgisinden ayrılmaz.
+ */
 export function noteHtmlForDisplay(html: string, imageUrl: (key: string) => string | null, lazy = true): string {
-  return html.replace(/<img data-gorsel="([^"]+)"([^>]*)>/g, (_whole, key: string, rest: string) => {
+  return keepSuffixesWhole(html).replace(/<img data-gorsel="([^"]+)"([^>]*)>/g, (_whole, key: string, rest: string) => {
     const url = imageUrl(key);
     if (!url) return "";
     const loading = lazy ? ' loading="lazy" decoding="async"' : "";

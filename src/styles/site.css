@@ -4706,6 +4706,7 @@ p {
   letter-spacing: 0.01em;
   text-wrap: pretty;
   break-after: avoid;
+  break-inside: avoid;
 }
 
 .notebook__text h1,
@@ -4823,13 +4824,37 @@ p {
   break-inside: avoid;
 }
 
-/* Sayfaya sığmayan geniş tablo (betik işaretler): yazı küçülür, uzun sözcükler bölünür. */
+/* Hücresinde liste olan satır (tek satırlık uzun tablolar) sayfadan sayfaya bölünür; yoksa bütün tablo sonraki sayfaya
+   geçer, sayfanın altı boş kalır. */
+.notebook__text tr:has(li) {
+  break-inside: auto;
+}
+
+/* Başlık satırı tablonun ilk satırından ayrılmaz (sayfanın altında tek başına kalmaz); bölünmediği için, destekleyen
+   tarayıcı onu tablonun geçtiği her sayfanın başında yineler. */
+.notebook__text thead {
+  break-after: avoid;
+  break-inside: avoid;
+}
+
+/* Sayfaya sığmayan geniş tablo (betik işaretler): yazı ve boşluklar küçülür; yine sığmazsa uzun sözcükler bölünür. */
 .notebook__text table[data-sik] {
   font-size: 0.78em;
 }
 
 .notebook__text table[data-sik] :is(th, td) {
   padding: 0 4px;
+}
+
+.notebook__text table:is([data-sik="2"], [data-sik="3"]) {
+  font-size: 0.7em;
+}
+
+.notebook__text table:is([data-sik="2"], [data-sik="3"]) :is(th, td) {
+  padding: 0 3px;
+}
+
+.notebook__text table[data-sik="3"] :is(th, td) {
   overflow-wrap: anywhere;
 }
 
@@ -4993,13 +5018,37 @@ p {
   outline-offset: 2px;
 }
 
-.notebook__end {
-  margin-top: var(--nb-line);
+/* Notun sonundaki bağlantılar birbirinden ve metnin son satırlarından ayrılmaz: son sayfada tek başına kalmaz. Metnin
+   kutusu yok sayılır; yoksa tarayıcı sayfayı metnin içindeki önceki bir yerden bölemez. Not madde imli bir listeyle
+   bitiyorsa defterdeki kopyalarda onun kutusu da yok sayılır (girintiyi maddeler taşır): Chromium, önceki sayfada
+   başlayan bir listenin içinden bölme yeri seçemiyor. Numaralı listeye dokunulmaz: numaralar şaşabilir. */
+.notebook__body,
+.notebook__flow .notebook__body > ul:last-child {
+  display: contents;
 }
 
-/* İçindekiler. */
+.notebook__flow .notebook__body > ul:last-child > li {
+  margin-left: 1.5em;
+}
+
+.notebook__end {
+  margin-top: var(--nb-line);
+  break-before: avoid;
+  break-inside: avoid;
+}
+
+/* İçindekiler. Notun adı ile kısa açıklaması, kategorinin adı ile açıklaması ve ilk notu ayrı sayfalara düşmez. */
 .notebook-contents h3 {
   color: var(--accent);
+}
+
+.notebook-contents .notebook__aside {
+  break-after: avoid;
+  break-inside: avoid;
+}
+
+.notebook-contents__list > li {
+  break-inside: avoid;
 }
 
 .notebook-contents__list {

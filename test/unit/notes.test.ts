@@ -197,6 +197,20 @@ describe("gösterim ve düz yazı", () => {
     expect(noteHtmlForDisplay(html, (key) => `/medya/${key}`, false)).not.toContain("loading=");
   });
 
+  it("ekin başındaki çizgi satır sonunda ekinden ayrılmaz; sözcük içindeki, sayı ve ara çizgilere dokunulmaz", () => {
+    // Görünmez birleştirici (U+2060) burada "|" ile gösterilir.
+    const shown = (html: string) => noteHtmlForDisplay(html, () => null).replaceAll("\u2060", "|");
+    expect(shown("<p>-lar, -ler</p>")).toBe("<p>-|lar, -|ler</p>");
+    expect(shown("<td>-yor/-makta</td>")).toBe("<td>-|yor/-|makta</td>");
+    expect(shown("<p>“-ın, –İN” (-de) &amp;-ki</p>")).toBe("<p>“-|ın, –|İN” (-|de) &amp;-|ki</p>");
+    expect(shown("<li>Kök: <strong>-cı</strong></li>")).toBe("<li>Kök: <strong>-|cı</strong></li>");
+    const untouched = '<ol type="a" start="2"><li>gel-di, 5-6, -5, a – b, sev- - </li></ol>';
+    expect(shown(untouched)).toBe(untouched);
+    // Etiketlerin içine (görselin açıklaması gibi) karışmaz.
+    const image = clean(`<img data-gorsel="${KEY}" alt="-lar eki">`);
+    expect(noteHtmlForDisplay(image, (key) => `/medya/${key}`)).toContain('alt="-lar eki"');
+  });
+
   it("düz yazıyı çıkarır", () => {
     expect(noteHtmlToText("<h2>Ek</h2><p>a&amp;b&nbsp;c</p><ul><li>d</li><li>e</li></ul>")).toBe("Ek a&b c d e");
     expect(noteHtmlToText(clean(`<img data-gorsel="${KEY}">`))).toBe("");
