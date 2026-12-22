@@ -129,6 +129,15 @@ Bu durumda ya `npm install -g npm@11` ile npm'i güncelleyin ya da araçları do
   71 gizli kategori ile Claude'un taslak önerileri hocanın düzeltmesini bekler; dil bilgisi, noktalama, ses bilgisi ve
   anlatım bozukluğu konularında sitede önerilecek içerik henüz yok. Canlıda deneme sınavı türünde kategori olmadığı için
   analiz, hoca bir deneme yayınlayınca görünür.
+- **Takvim yapıldı.** Depo sahibinin isteği (21 Aralık gecesi, hocanın fikri): menüde olmayan, sitenin bir yerinde duran,
+  panelden yönetilen, denemenin, canlı yayının, notun paylaşılacağı günün aylık ve yıllık görüldüğü takvim. Ana sayfada
+  kendi bölümü ve alt bilgide bir bağlantısı vardır; ikisi de yalnız bugün ya da sonrası için kayıt varken görünür.
+  Sayfalar `/takvim`, `/takvim/2027-01`, `/takvim/2027`. Panelde **Takvim** (Takvim, Kayıtlar, Türler ve renkler,
+  Yazılar): hoca boş güne basıp kayıt ekler, planlanan canlı yayınlar kendiliğinden yazılır, içerik sitede açılınca
+  bağlantısı kendiliğinden çıkar. Depo sahibi uyuduğu için ayrıntıları Claude seçti; listesi ve yapılmayan öneriler
+  [docs/DEVIR.md](docs/DEVIR.md) "Takvim", kurallar [docs/MIMARI.md](docs/MIMARI.md) "Takvim" bölümünde. 22 Aralık'ta
+  canlıya alındı (göç `0016` koddan önce; kurulum kaydında "Takvim"). Canlıda kayıt yoktur: canlı içerik onaysız
+  eklenmez, ilk kaydı hoca girer.
 - **Ders notları yapıldı.** Depo sahibinin isteği (10 Aralık): hocanın ders notları sitede spiral defter görünümünde,
   el yazısıyla okunur; indirme, kopyalama ve yazdırma kapalıdır (ekran görüntüsü engellenemez). Bölüm menüde ve ana
   sayfada (Kendini Dene şeridinin yarısında) yer alır; görünür bir kategoride yayında not yokken ikisi de çıkmaz.

@@ -83,6 +83,7 @@ Bu belge sitenin nasıl çalıştığını ve hangi kurallara göre yazıldığ�
 | `guidance_groups`, `guidance_topics`                    | Rehberlik: ana konular ve soruların gizli kategorileri, hocanın kısa notu     |
 | `guidance_items`                                        | Rehberlik önerileri: not, video, alıştırma, kitap ya da bağlantı              |
 | `note_categories`, `notes`                              | Ders notları: kategoriler ve notlar (temizlenmiş HTML; resimler MEDIA'da)     |
+| `calendar_types`, `calendar_entries`                    | Takvim: kayıt türleri (ad, renk) ve kayıtlar (gün, saat, başlık, bağlantı)    |
 | `contact_messages`                                      | İletişim formu mesajları                                                      |
 | `email_outbox`                                          | Giden e-posta kuyruğu (alıcı ve içerik şifreli)                               |
 | `storage_trash`                                         | Depodan silinecek dosyalar (aşağıda: "Depo ile veritabanının tutarlılığı")    |
@@ -858,6 +859,49 @@ toplanmaz (KVKK metni değişmedi).
   bekleme payı dolunca bakım görevi siler. Resimler `/medya` adresinden, öteki içerik görselleri gibi kenar önbelleğiyle
   sunulur.
 
+## Takvim
+
+Hocanın hangi gün ne paylaşacağını yazdığı, ziyaretçinin aylık ve yıllık gördüğü takvim (`calendar_types`,
+`calendar_entries`, göç `0016`). Kişisel veri toplamaz. Ortak kurallar `src/shared/calendar.ts`, sorgular
+`src/data/calendar.ts`, kayıtların ekrana hazırlanması `src/services/calendar.ts` dosyasındadır.
+
+- **Sayfalar** (`src/routes/calendar.tsx`): `/takvim` (içinde bulunulan ay), `/takvim/2027-01` (ay), `/takvim/2027` (yıl).
+  Ay adresin yolundadır, çünkü önbellek anahtarı sorgu parametrelerini atar. Betik gerekmez: "bugün" sunucuda işaretlenir,
+  aylar arasında bağlantıyla gezilir, tablodaki gün ve kayıt alttaki listede kendi yerine götürür (`#gun-…`, `#kayit-…`,
+  `:target`). Gezilebilen yıllar 2026'dan bugünün yılından iki yıl sonrasına kadardır; ötesi 404 döner. "Önceki" en eski
+  kaydın ayında biter. Kaydı olmayan ay ve yıl arama motorlarına kapalıdır.
+- **Yeri.** Menüde bağlantısı yoktur. Ana sayfadaki bölüm (solda ayın küçük takvimi, sağda sıradaki kayıtlar), alt
+  bilgideki bağlantı ve site haritasındaki satır yalnız takvimde bugün ya da sonrası için bir kayıt varken görünür
+  (`calendarReadyQuery`). Bu ayın kayıtları bitmişse küçük takvim sıradaki kaydın ayını gösterir.
+- **Gün**, Türkiye takvimindeki gündür ve `'2027-01-05'` biçiminde yazıdır; saat isteğe bağlıdır. Böylece kayıt saat
+  dilimiyle kaymaz, sorgular ve sıralama yazı karşılaştırmasıyla yapılır. Olmayan gün (30 Şubat) veritabanında da
+  reddedilir.
+- **Bağlantı.** Kayıt en çok bir yere bağlanır: sitedeki bir içerik (deneme ya da alıştırma, ders notu, video, kitap) ya da
+  bir adres (`CHECK`). İçerik sitede açık değilken (`CONTENT_VISIBLE_SQL`, rehberlik önerileriyle aynı koşul) ziyaretçi
+  yalnız başlığı görür; açılınca bağlantı kendiliğinden çıkar. İçerik silinirse kayıt bağlantısız kalır
+  (`ON DELETE SET NULL`). Takvim içeriği kendisi yayınlamaz: günü gelen (son 14 gün) ama sitede açılmamış kayıt ve yayın
+  kaydı olmayan bugünkü "Canlı yayın" kaydı panelde hatırlatılır (`calendarReminders`).
+- **Canlı yayınlar** takvime kendiliğinden yazılır (`live_streams.show_on_calendar`), tabloya kopyalanmaz: okurken
+  birleştirilir (`calendarItems`). Aynı güne "Canlı yayın" türünde yayında bir kayıt girildiyse ikisi tek kayıt olur:
+  yazılar kayıttan, saat ve bağlantı yayından gelir. Bir günün birden çok yayını ve kaydı saat sırasıyla eşleşir. Biten
+  yayın takvimde bağlantısız kalır, "sıradakiler"de yer almaz.
+- **Türler ve renkler.** Göç yedi tür getirir. Türün rengi (`tone`) temanın renklerinden kurulan yedi görünümden biridir
+  (dolu, açık, çerçeveli); renk kodu saklanmaz, tema değişince takvim de değişir. Tür adı her yerde yazıyla da görünür:
+  bilgi yalnız renkle verilmez. `content_kind` türün karşıladığı içeriktir; `live` türü silinemez. Kaydı olan tür de
+  silinemez.
+- **Panel** (`src/routes/admin/calendar.tsx`): ay (`?ay=`), yıl (`?yil=`) ve işaretli gün (`?gun=`) görünümü. Boş güne
+  basınca kayıt formu o günle açılır; kaydedince ve silince o günün ayına dönülür. Kayıtlar, türler ve yazılar panelin
+  ortak formlarındadır (`src/admin/resources.ts`: `takvim`, `takvim-turleri`; `settings` → `calendar`). Başlık boşsa
+  seçilen içeriğin adı yazılır (`src/admin/calendar-checks.ts`). Denemenin, notun, videonun ve kitabın kaydında takvimdeki
+  günleri ve "Takvime ekle" vardır.
+- **Görünüm.** Ay tablosu, gezinme çubuğu ve tür etiketi site ile panelde ortaktır (`src/views/calendar.tsx`,
+  `src/styles/calendar.css`). Geniş ekranda kayıtların adı hücrede yazar (`calendar-wide.css`; sitede 900, yan menüsü olan
+  panelde 1080 pikselden); dar ekranda günün kutusu listeye götürür. Telefonda yıl görünümü iki sütundur ve ayın kartının
+  tamamı o ayı açar.
+- **Önbellek.** Kayıt değişince eski ve yeni gününün ayı ve yılı, takvimin kendisi, ana sayfalar ve site haritası silinir.
+  Bağlanabilen bir içerik açılınca, kapanınca ya da silinince kayıtların bulunduğu ay sayfaları da silinir
+  (`calendarMonthPages`); çünkü takvimdeki bağlantısı da değişir.
+
 ## Tutarlılık kuralları
 
 **Toplu işlemler.** Birbirine bağlı yazmalar tek bir D1 toplu işleminde (`batch`) yapılır; toplu işlem tek bir
@@ -923,7 +967,8 @@ stillerde sabit renk yoktur.
   veritabanındaki bozuk ya da artık olmayan bir değer varsayılan temaya düşer. Sayfa sunucuda
   `<html data-theme="…">` ile üretilir: betik gerekmez, sayfa ilk boyamada doğru renkle gelir. Kaydedince ana
   sayfalar önbellekten silinir; kitap, video ve soru sayfaları önbellek süresi dolunca yenilenir. Yönetim paneli
-  ve e-postalar sabit renklerindedir.
+  ve e-postalar sabit renklerindedir. Yalnız paneldeki takvim sitenin temasıyla görünür: derleme aynı değişkenleri
+  `.site-colors` sınıfına yazılmış olarak da üretir (`src/generated/site-colors.css`, `scopedThemesCss`).
 - **Önizleme:** Herkese açık bir sayfa `?tema=<kimlik>` ile açılınca o temayla çizilir; hiçbir şey kaydedilmez.
   Böyle bir yanıt önbellekten okunmaz, önbelleğe yazılmaz (`no-store`), arama motorlarına kapalıdır (`noindex`)
   ve sayfanın üstünde önizleme şeridi görünür. Şeritteki "Önizlemeyi kapat" bağlantısı yolu `canonicalPath` ile
@@ -1034,7 +1079,8 @@ kalır. YouTube eşitlemesi 50 videoluk her sayfa için iki sorgu yapar ve bir t
   öneriler, çubuk, tarayıcıdaki kayıtlar ve panelin genel bakışı, altı çizili yazı ve biçim düğmelerinin kuralları, cevap
   videosunun parçalara yazılması ve bölünmesi, hedef boyutu, `Range` başlığı, depo göstergesi, hareketli WebP ve APNG dosyasının çözümlenmesi, tur sayısının yazılması ve
   ilk karenin çıkarılması, ders notunun HTML temizleyicisi, Word'den yapıştırmanın RTF'teki resimleri, stil sayfası,
-  renkleri ve liste imleri…).
+  renkleri ve liste imleri, takvimin günleri, haftaları, adresleri, renkleri, yayınla kaydın birleşmesi ve
+  hatırlatmaları…).
 - `test/integration`: gerçek Workers çalışma ortamında (Miniflare) uçtan uca istekler: soru gönderme, cevaplama, çakışma
   (409), güvenlik (sonu eğik çizgili adresin aynı sitede kalması, bozuk yüzde kodlaması, aynı anda gönderilen yanlış
   TOTP kodları, Content-Length'siz ve sınırı aşan gövdeler, silinen soru ve yorumun günlük sınıra sayılması), depo
@@ -1067,7 +1113,9 @@ kalır. YouTube eşitlemesi 50 videoluk her sayfa için iki sorgu yapar ve bir t
   saklama süresi dolunca yorumların silinmesi); ders notları (menü ve ana sayfa şeridi, İçindekiler ve not sayfaları,
   taslak ve gizli kategori, Google ayarı ve site haritası, önbellek; panelde resim yükleme, depo sınırı, kayıtta
   resmin işaretinin kalkması ve metinden çıkan, silinen notun resminin silinmesi, sunucuda olmayan resim, zorunlu
-  metin ve sınırlar, notu olan kategorinin silinememesi).
+  metin ve sınırlar, notu olan kategorinin silinememesi); takvim (ay ve yıl sayfaları, gezinme sınırları, taslak ve
+  sitede açılmamış içerik, kendiliğinden yazılan yayınlar, ana sayfa bölümü, alt bilgi ve site haritası; panelde kayıt
+  formu, taşıma ve sürüm koşulu, ay ve yıl görünümü, hatırlatmalar, türler, yazılar ve önbellek).
 - `test/e2e`: Playwright ile gerçek tarayıcıda masaüstü ve telefon boyutunda: menüler, kitap bağlantıları, video
   oynatıcı, fotoğraflı soru, takip ve silme, yönetici girişi (TOTP kurulumu dahil), cevaplama ve yayınlama, tema
   önizlemesi ve seçimi, canlı yayın penceresi (cihaz saati yanlışken geri sayım, küçültme, düzen kayması, betik
@@ -1101,8 +1149,11 @@ kalır. YouTube eşitlemesi 50 videoluk her sayfa için iki sorgu yapar ve bir t
   ölçülmesi, masaüstünde yedi bağlantılı menü, İçindekiler'den açılan notun deftere bölünmesi, düğmeyle, klavyeyle ve
   adresle çevrilmesi, kopyalama, sağ tık, sürükleme, kaydetme ve yazdırmanın kapalı olması, "Düz yazı" tercihi;
   panelde Word'den yapıştırılan notun biçimleri ve resmiyle kaydedilip defterde görünmesi, araç çubuğu, başlık, kalın
-  yazı, resim ve tablo, boş notun kaydedilmemesi, telefonda araç çubuğunun yana kaymasıyla sayfanın taşmaması),
-  erişilebilirlik (sitenin ve panelin bütün sayfaları gezilerek: tek `h1`, başlık düzeyinin atlanmaması, her form
+  yazı, resim ve tablo, boş notun kaydedilmemesi, telefonda araç çubuğunun yana kaymasıyla sayfanın taşmaması), takvim
+  (ana sayfadan takvime ve günden listeye geçiş, aylar arasında gezinme okunun yerinde durması, betik kapalıyken gezinme,
+  hocanın boş güne basıp kayıt eklemesi, ziyaretçinin görmesi ve silinince kalkması, yedi rengin farklı olması, temanın
+  yalnız takvimin renklerini değiştirmesi),
+  erişilebilirlik (sitenin ve panelin sayfaları gezilerek; paneldeki takvimin gün, ay ve yıl bağlantılarından birer örnek: tek `h1`, başlık düzeyinin atlanmaması, her form
   alanının adı, tuzak alanın ekran okuyucuya görünmemesi), panelin canlı bağlantısı kurulamayınca yazdığı neden
   (internet yok, bağlantı engelli, oturum bitti), Turnstile yüklenmeyince formdaki not, takip sayfasında adresteki
   `#` değişince sorunun açılması, zaten küçük olan videonun çevrilmeden yüklenmesi.

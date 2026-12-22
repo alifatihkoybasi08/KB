@@ -38,6 +38,10 @@ Türkçe öğretmeni Kadir Başar'ın kişisel sitesi. ALES ve DGS'ye hazırlana
   tablolar ve resimlerle). Sitede notlar kategorilere ayrılmış bir İçindekiler'de listelenir; her not spiral bir
   defterde, el yazısıyla okunur: sayfalara bölünür, düğmeyle, klavyeyle ya da parmakla çevrilir. İndirme yoktur;
   metin seçilemez, kopyalanamaz ve yazdırılamaz. Notların Google'da görünüp görünmeyeceği panelden seçilir.
+- **Takvim:** hoca denemeyi, canlı yayını, ders notunu ya da videoyu hangi gün paylaşacağını panelde takvime yazar.
+  Ziyaretçi ana sayfada ayın küçük takvimini ve sıradaki kayıtları, takvim sayfasında ayları ve yılın tamamını görür.
+  Planlanan canlı yayınlar takvime kendiliğinden yazılır; içerik sitede açılınca takvimdeki bağlantısı kendiliğinden
+  çıkar. Kayıt türleri, renkleri ve yazılar panelden düzenlenir.
 - **İletişim:** mesaj formu.
 - **Yönetim paneli:** hoca ve site yöneticisi Google hesabı + iki adımlı doğrulama ile girer. Sitenin yapısı
   dışında her şey panelden düzenlenir; sitenin renkleri de sekiz hazır pastel temadan biriyle değiştirilir.
@@ -122,7 +126,7 @@ src/
   routes/           Herkese açık sayfalar ve yönetim paneli rotaları
   services/         İş kuralları: soru gönderme, cevaplama, oylar, yorumlar ve onayları, Kendini Dene cevabı,
                     rehberlik analizi, canlı yayının durumu, soru setlerinin sırayla verilmesi, sohbet odalarının
-                    uyarılması, ders notlarının resimleri, bakım
+                    uyarılması, ders notlarının resimleri, takvim, bakım
   chat/             Canlı sohbet odası (Durable Object, WebSocket); canlı sorunun cevapları, sonucu ve süreli soru
                     setinin zamanlayıcısı da burada
   lib/              Altyapı: veritabanı, depo, e-posta, şifreleme, CSRF, Turnstile, Access, TOTP, görseller

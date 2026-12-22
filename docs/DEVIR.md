@@ -229,7 +229,7 @@ Kesinlik:
 
 ### Faz 6: Sınırların eşzamanlılığı
 
-Göç gerekirse sıradaki boş numara alınır (bugün `0015`; `0014` ders notlarının).
+Göç gerekirse sıradaki boş numara alınır (bugün `0017`; `0016` takvimin).
 
 1. **Aynı anda gönderilen formlar günlük sınırı aşıyor (10).** Sayım (`src/lib/submission-log.ts`) ayrı bir sorgu,
    gönderim sonra `batch` ile yazılıyor; arada başka istek girebiliyor (soru, yorum, iletişim). Denetim gönderimle aynı
@@ -338,9 +338,11 @@ yayımlamaz. Son söz hocanındır.
 Depo sahibinin isteği, kendi sözleriyle: "Hoca yeni bir fikirle geldi. Takvim yapısı. Menü olarak değil ama. Sitenin bir
 yerinde duran, panelden yönetilen, denemenin, canlı yayının, notun paylaşılacağı günü aylık yıllık takvimde planladığı ve
 ziyaretçilerin gördüğü bir yapı. […] Sen bu geliştirme bitince bunu da yap. Hoca panelden takvime log girsin, kullanıcı
-görsün özetle." Uyuyacağı için soru sorulmadı: aşağıdaki kararları Claude verdi, raporda depo sahibine yazılır.
+görsün özetle." Uyuyacağı için soru sorulmadı: aşağıdaki kararları Claude verdi, raporda depo sahibine yazılır. Yapıldı
+(22 Aralık; teslimin ayrıntısı kurulum kaydında "Takvim"). Kurallar MIMARI "Takvim" bölümünde, hocanın anlatımı kılavuzun
+9. bölümünde.
 
-**Claude'un seçtikleri:**
+**Claude'un seçtikleri** (depo sahibi ya da hoca başka bir şey isterse değişir):
 
 1. **Yer:** menüde bağlantı yok. Ana sayfada kendi bölümü (Kendini Dene ve Ders notları şeridinin altında): solda ayın
    küçük takvimi, sağda sıradaki kayıtlar. Alt bilgide küçük bir "Takvim" bağlantısı. Bugün ve sonrası için kayıt yokken
@@ -355,12 +357,15 @@ görsün özetle." Uyuyacağı için soru sorulmadı: aşağıdaki kararları Cl
    Hoca aynı güne "Canlı yayın" kaydı girdiyse ikisi tek kayıt olur.
 6. **İçeriğe bağlanma:** kayıt bir denemeye, nota, videoya ya da kitaba bağlanır; içerik yayına girince bağlantısı
    kendiliğinden çıkar. İçeriği o gün yayına hoca alır (kendiliğinden yayınlama yapılmadı); günü gelip içeriği açılmamış
-   kayıtlar panelde hatırlatılır.
+   kayıtlar ve yayın kaydı girilmemiş bugünkü yayınlar panelde hatırlatılır.
 7. **Panel:** **Takvim** bölümü: ay ve yıl görünümü (güne tıklayınca kayıt formu o günle açılır), aranabilir kayıt listesi,
    türler, yazılar.
+8. **Canlıda örnek kayıt yok:** canlı içerik onaysız eklenmez. Takvim, hoca ilk kaydı girince (ya da bir canlı yayın
+   planlayınca) ana sayfada ve alt bilgide kendiliğinden belirir. Örnek kayıtlar yalnız yerel demodadır
+   (`seed/takvim.json`).
 
 **Yapılmayanlar (öneri olarak raporda):** telefon takvimine abonelik (.ics), içeriği gününde kendiliğinden yayınlama, her
-hafta yineleme, birkaç gün süren kayıt.
+hafta yineleme, birkaç gün süren kayıt, ÖSYM'nin sınav günlerinin hazır girilmesi.
 
 ## Nerede kalındı
 
@@ -390,7 +395,7 @@ hafta yineleme, birkaç gün süren kayıt.
   izlemeyi depo sahibi panelden açar; açınca Claude kaydı dns.google ile denetler. Açık kararlar: Faz 6'nın 2. maddesi
   (çerezsiz gönderimde cihaz sınırı), sohbet sınırının panelden ayarlanması, Faz 7'nin iki önerisi.
 - 21–22 Aralık: hocanın Rehberlik modülü yapıldı ve canlıya alındı (yukarıda "Rehberlik modülü"). Aynı gece istenen
-  takvim sırada (yukarıda "Takvim").
+  takvim de yapıldı (yukarıda "Takvim"); sırada depo sahibinin ve hocanın değerlendirmesi var.
 - İnceleyen hesabın raporu bir ara rapordu: ikinci dalga (nesne düzeyinde yetki envanteri, kapsam eleştirmeni, ikinci
   doğrulayıcı) sürüyordu. Son rapor gelince yeni bulgular aynı yolla değerlendirilir: kaynakta doğrula, fazla, tek tek
   teslim et.
