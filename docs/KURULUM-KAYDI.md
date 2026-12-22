@@ -684,13 +684,18 @@ panelden girilmiş gibidir: her biri için **İşlem kaydı**'nda bir "Kayıt ek
   denemesi"ne bağlı. Panelden eklenmiş gibi yazıldı (**İşlem kaydı**'nda "kurulum" adıyla). Ana sayfadaki Takvim bölümü,
   alt bilgideki bağlantı ve site haritasındaki satır bu kayıtla belirdi; iki boyutta canlıda görüldü. Kayıt 30 Aralık'a
   kadar ana sayfada durur; silinmesi aşağıda "Sonraya kalanlar"da.
-- **Faz 6'nın kalanı (22 Aralık 2026, göç yok):** depo sahibinin aynı gün onayladığı iki madde.
+- **Faz 6'nın kalanı (22 Aralık 2026 13.17, `4334971`, derleme `c313be6a`, 13.22'de yayında, göç yok):** depo
+  sahibinin aynı gün onayladığı iki madde.
   - **Çerezsiz gönderim:** çerezi gelmeyen soru ve yorumlar aynı internet bağlantısında tek cihaz sayılır; günlük cihaz
     sınırı (soruda 3, yorumda 5) onlara da işler. Aynı ağdaki çerezli ziyaretçiler etkilenmez. Uyarı nedenini söyler,
     çerezlere izin veren ziyaretçi hemen yeniden gönderebilir. Çerezleri kapalı gerçek bir Chromium'da denendi.
   - **Sohbetin ağ sınırı:** aynı internet bağlantısından bir yayının sohbetine kaç kişinin bağlanabileceği panelden
     ayarlanır (**Ayarlar → Canlı sohbet**, 20 ile 500 arasında). Canlıda ilk değerinde: 100. Yük testinde aynı ağdan 500
     bağlantıda bağlantının kabul süresi değişmedi (YAYINA-ALMA, "Kalabalık ağ").
+  - **Denetim (13.22):** on iki sayfa gerçek tarayıcıda masaüstü ve telefon boyutunda açıldı: hepsi 200, yatay taşma
+    ve sayfa hatası yok; örnek takvim kaydı yerinde. Canlı formlara gönderim yapılmadı (gerçek kayıt ve e-posta
+    oluşturur), panel bu oturumdan açılamaz: iki değişiklik testlerle ve yerelde gerçek tarayıcıda denendi. Konsol
+    hatası yalnız Claude'un bulut ortamının engellediği Turnstile adresi.
   - **Canlı içerik ve ayarlar:** değişmedi. KVKK metni değişmedi: yeni bir veri toplanmıyor.
   - **Gönderim:** canlıda süren ya da planlı yayın yoktu.
 - **Önizleme güncellenmedi:** aşağıda Kapanışta yapılacaklar.
