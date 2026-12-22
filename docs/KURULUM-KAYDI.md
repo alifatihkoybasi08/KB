@@ -553,8 +553,8 @@ panelden girilmiş gibidir: her biri için **İşlem kaydı**'nda bir "Kayıt ek
     şema) ve "Yazım kuralları" (1 not) kategorileri. Notlar panelin temizleyicisinden geçti; şema `kadirbasar-media`
     kovasında `ders-notlari/` altında. Kayıtlar panelden girilmiş gibidir: **İşlem kaydı**'nda "kurulum" adıyla 7 satır.
     Aktarım önce boş bir yerel kopyada denendi. Canlıda menüde yedi bağlantı var, ana sayfadaki şerit ikiye bölündü
-    (Kendini Dene ve Ders notları), dört not ve site haritası açılıyor (sitenin kendi dosyalarında hata yok). Depo
-    sahibi ya da hoca kendi notlarını ekleyince örnekleri panelden silecek (aşağıda "Sonraya kalanlar").
+    (Kendini Dene ve Ders notları), dört not ve site haritası açılıyor (sitenin kendi dosyalarında hata yok). Bu
+    örnekler 22 Aralık'ta depo sahibinin onayıyla silindi (aşağıda "Örneklerin silinmesi").
   - **Denenmeyen:** Word'den yapıştırma yalnız Chromium'da, Word'ün panoya yazdığı örnek bir içerikle denendi. Hoca
     gerçek bir notu Word'den (Windows ya da Mac) bir kez yapıştırıp sitede görmeli (aşağıda Sonraya kalanlar).
 - **Faz 5, kesin hatalar (16 Aralık 2026 21.07, `4c88df6`, derleme `ea2a09db`):** ikinci hesabın test kampanyasından
@@ -683,7 +683,7 @@ panelden girilmiş gibidir: her biri için **İşlem kaydı**'nda bir "Kayıt ek
   istedi. Canlıya tek kayıt eklendi: "Örnek kayıt", türü Deneme, 30 Aralık 2026 20.00, yayındaki "Yazım kuralları
   denemesi"ne bağlı. Panelden eklenmiş gibi yazıldı (**İşlem kaydı**'nda "kurulum" adıyla). Ana sayfadaki Takvim bölümü,
   alt bilgideki bağlantı ve site haritasındaki satır bu kayıtla belirdi; iki boyutta canlıda görüldü. Kayıt 30 Aralık'a
-  kadar ana sayfada durur; silinmesi aşağıda "Sonraya kalanlar"da.
+  kadar kalacaktı; depo sahibinin onayıyla aynı akşam silindi (aşağıda "Örneklerin silinmesi").
 - **Faz 6'nın kalanı (22 Aralık 2026 13.17, `4334971`, derleme `c313be6a`, 13.22'de yayında, göç yok):** depo
   sahibinin aynı gün onayladığı iki madde.
   - **Çerezsiz gönderim:** çerezi gelmeyen soru ve yorumlar aynı internet bağlantısında tek cihaz sayılır; günlük cihaz
@@ -717,10 +717,27 @@ panelden girilmiş gibidir: her biri için **İşlem kaydı**'nda bir "Kayıt ek
     dışında); İçindekiler'de 64 bağlantı doğru sırada, site haritasında 65 ders notu adresi var. 60 not canlıda gerçek
     Chromium'da masaüstü (1280) ve telefon (390) boyutunda açıldı: taşan yazı ya da sayfa sonunda tek kalan başlık
     yok. Safari, Firefox ve gerçek telefon denenmedi.
-  - **Örnek notlar** (3 kategori, 4 not) duruyor. Bu yüzden İçindekiler'de "Sözcükte anlam" ve "Yazım kuralları" iki
-    kez görünür. Silinmeleri aşağıda "Sonraya kalanlar"da.
+  - **Örnek notlar** (3 kategori, 4 not) o gün durdu; aynı akşam silindi (aşağıda "Örneklerin silinmesi").
   - **Canlı ayarlar:** değişmedi. KVKK metni değişmedi: yeni bir veri toplanmıyor.
   - **Gönderim:** canlıda süren ya da planlı yayın yoktu.
+- **Ders notları tek kitap (22 Aralık 2026, `65bff85`, derleme `b59c2788`, 18.58'de yayında, göç yok):** depo sahibinin
+  düzeltmesi: notlar ayrı parçalar değil, peş peşe akan tek bir kitaptır.
+  - **Davranış:** bir konunun son sayfası çevrilince sıradaki konu gelir; sayfa numarası kitap boyunca artar. Konuların
+    listesi ve sayfa numaraları İçindekiler'dedir, kitabın her yerinden **İçindekiler** düğmesiyle dönülür. Konu
+    sonundaki bağlantılar kalktı. Notların adresleri ve paneldeki kayıtlar değişmedi.
+  - **Yeni ayar:** **Sayfa metinleri → Ders notları**nda konuların kısa açıklamasını İçindekiler'de göstermek; kapalı
+    gelir.
+  - **Denetim (canlıda, gerçek Chromium):** masaüstünde (1280) 343, telefonda (390) 456 sayfa; konudan konuya geçiş,
+    İçindekiler'e dönüş, geri düğmesi ve kitabın sonu doğru, sayfa hatası yok. Kitabın metni tek istekte gelir (109 kB),
+    kenarda 24 saat saklanır; günlükte işlemci süresi yeni açılan Worker'da 18–26 ms, hata yok. Safari, Firefox ve
+    gerçek telefon denenmedi.
+  - **Canlı içerik ve ayarlar:** değişmedi. KVKK metni değişmedi: yeni bir veri toplanmıyor.
+  - **Gönderim:** canlıda süren ya da planlı yayın yoktu.
+- **Örneklerin silinmesi (22 Aralık 2026 20.49):** depo sahibinin onayıyla canlıdaki örnekler tek işlemde silindi: 4
+  ders notu, 3 not kategorisi ve takvimdeki "Örnek kayıt" (**İşlem kaydı**'nda "kurulum" adıyla 12 satır). Önce onlara
+  bağlı dört taslak rehberlik önerisi karşılığı olan yeni notlara bağlandı; 38 önerinin hepsi yerinde. Örnek notun
+  şeması `MEDIA` kovasından da silindi. Geriye 60 not ve 9 kategori kaldı. Takvimde kayıt kalmadığı için ana sayfadaki
+  bölüm, alt bilgideki bağlantı ve site haritasındaki satır kendiliğinden kalktı; hoca ilk kaydını girince geri gelir.
 - **Önizleme güncellenmedi:** aşağıda Kapanışta yapılacaklar.
 
 ## Diğer kayıtlar (gizli değil)
@@ -804,22 +821,14 @@ Depo sahibinin kararıyla (9 Aralık 2026):
     silinir; cevapları ve dosyası da silinir. Claude'un ortamında yalnız Linux'ta Chromium var: telefon fotoğrafının
     küçültülmesi ve telefondan dosya yükleme orada denenemedi.
   - Ders notları (16 Aralık 2026'da canlıya alındı): hoca gerçek bir notu Word'den (Windows ya da Mac) bir kez
-    yapıştırıp sitede görmeli: **Ders notları → Notlar → Yeni not** (kategori olarak örneklerden biri seçilebilir ya da
+    yapıştırıp sitede görmeli: **Ders notları → Notlar → Yeni not** (var olan bir kategori seçilir ya da
     **Ders notları → Kategoriler → Yeni kategori** ile yenisi açılır); Word'deki not **Notun metni** alanına
     yapıştırılır. Başlıklar, kalın ve renkli yazılar, listeler, tablolar ve resimler gelmeli. **Not ekle** ile
     kaydedilir, **Sitede gör** ile defterde bakılır. Taslak not sitede açılmaz. Deneme bitince not silinir ya da
     **Taslak** yapılır. Claude'un ortamında Word yok: yapıştırma yalnız Chromium'da, Word'ün panoya yazdığı örnek bir
     içerikle denendi.
-  - Ders notlarındaki örnekler (16 Aralık 2026'da depo sahibinin isteğiyle eklendi): gerçek notlar 22 Aralık'ta geldi;
-    örneklerin silinmesi depo sahibinin onayını bekliyor. Örnekler: "Sözcükte anlam" (Gerçek, yan ve mecaz anlam; Eş ve
-    zıt anlamlı sözcükler), "Paragraf" (Paragrafta ana düşünce) ve "Yazım kuralları" (Büyük harflerin kullanımı);
-    İçindekiler'in sonunda dururlar. Rehberlikteki dört taslak öneri bu notlara bağlıdır ve notla birlikte silinir: önce
-    yeni notlara bağlanır (**Rehberlik → Gizli kategoriler**). Sonra **Ders notları → Notlar**'dan örnek notlar, en son
-    **Ders notları → Kategoriler**'den boş kalan örnek kategoriler silinir (notu olan kategori silinemez). Örnek notun
-    şeması, onu kullanan not silinince depodan da silinir.
-  - Takvimdeki örnek kayıt (22 Aralık 2026'da depo sahibinin isteğiyle eklendi): hoca kendi kayıtlarını ekleyince
-    **Takvim → Kayıtlar → Örnek kayıt**'tan silinir. Takvimde bugün ya da sonrası için kayıt kalmazsa ana sayfadaki
-    bölüm ve alt bilgideki bağlantı kendiliğinden kalkar.
+  - Ders notları kitabı (22 Aralık 2026'da canlıya alındı): depo sahibi iPhone'da Safari ile, mümkünse Firefox'la da
+    birkaç konu açıp sayfa çevirmeli; Claude'un ortamında yalnız Chromium var.
   - Rehberlik (22 Aralık 2026'da canlıya alındı): hoca hazır gelen konu listesine ve taslak önerilere bakar
     (**Rehberlik → Gizli kategoriler**); kullanmayacağı kategorileri işaretleyip siler, önerileri düzeltir. 22
     Aralık'ta eklenen ders notları (dil bilgisi, ses bilgisi, noktalama ve ötekiler) gizli kategorilere henüz

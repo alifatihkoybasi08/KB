@@ -123,8 +123,8 @@ Bu durumda ya `npm install -g npm@11` ile npm'i güncelleyin ya da araçları do
   sonundaki "İçindekiler" ve sonraki not bağlantıları kalktı. Yazı ekrana uyar, sayfa sayısı cihaza göre değişir.
   Notların kısa açıklaması İçindekiler'de kapalı gelir (**Sayfa metinleri → Ders notları**ndan açılır). Kendi sözleri ve
   ölçümler [docs/DEVIR.md](docs/DEVIR.md) "Ders notları kitap gibi", kurallar [docs/MIMARI.md](docs/MIMARI.md) "Ders
-  notları" bölümünde. Göç gerekmedi. Yalnız Chromium'da denendi: Safari'de (iPhone) ve Firefox'ta sayfaların bölünüşüne
-  depo sahibi bir kez bakmalı.
+  notları" bölümünde. 22 Aralık'ta canlıya alındı (göç yok; kurulum kaydında "Ders notları tek kitap"). Yalnız
+  Chromium'da denendi: Safari'de (iPhone) ve Firefox'ta sayfaların bölünüşüne depo sahibi bir kez bakmalı.
 - **Yazım yanlışları slaytından deneme (yapılıyor).** Depo sahibinin isteği (22 Aralık): hocanın slaytındaki gerçek
   fotoğraflar ve metinler Kendini Dene'ye deneme olacak; metinler, yapay zekâ işi gibi durmayan görsellere çevrilecek;
   canlıdaki iki örnek deneme yenisi hazır olunca silinecek. Sorular cevaplandı (yirmişer soruluk bölümler, TDK esas,
@@ -150,8 +150,8 @@ Bu durumda ya `npm install -g npm@11` ile npm'i güncelleyin ya da araçları do
   açılınca bağlantısı kendiliğinden çıkar. Depo sahibi uyuduğu için ayrıntıları Claude seçti; listesi ve yapılmayan
   öneriler [docs/DEVIR.md](docs/DEVIR.md) "Takvim", kurallar [docs/MIMARI.md](docs/MIMARI.md) "Takvim" bölümünde. 22
   Aralık'ta canlıya alındı (göç `0016` koddan önce; kurulum kaydında "Takvim"). Depo sahibi takvimi görmek için
-  canlıda bir örnek kayıt istedi ("Örnek kayıt", 30 Aralık); hoca kendi kayıtlarını girince silinecek, onaysız
-  silinmez (kurulum kaydında "Sonraya kalanlar").
+  canlıda bir örnek kayıt istemişti; 22 Aralık akşamı onayıyla silindi. Takvimde kayıt olmadığı için ana sayfadaki bölüm
+  ve alt bilgideki bağlantı şimdi görünmez; hoca ilk kaydını girince geri gelir.
 - **Ders notları yapıldı.** Depo sahibinin isteği (10 Aralık): hocanın ders notları sitede spiral defter görünümünde,
   el yazısıyla okunur; indirme, kopyalama ve yazdırma kapalıdır (ekran görüntüsü engellenemez). Bölüm menüde ve ana
   sayfada (Kendini Dene şeridinin yarısında) yer alır; görünür bir kategoride yayında not yokken ikisi de çıkmaz.
@@ -162,12 +162,11 @@ Bu durumda ya `npm install -g npm@11` ile npm'i güncelleyin ya da araçları do
   alındı (göç `0014` koddan önce; kurulum kaydında "Yayından sonraki değişiklikler"). **Gerçek notlar 22 Aralık'ta
   eklendi:** depo sahibinin verdiği konu anlatımı PDF'i (142 sayfa) metni değiştirilmeden 9 kategori ve 60 not olarak
   canlıya aktarıldı (kurulum kaydında "Gerçek ders notları"). PDF ve notların metni depoya girmez. Görülen yazım ve
-  bilgi hataları düzeltilmedi, listesi depo sahibinde; hoca karar vermeden not metni değiştirilmez. Yerel demodaki
-  örnek notlar (3 kategori, 4 not) canlıda hâlâ duruyor; silinmeleri depo sahibinin onayını bekliyor, önce rehberlikteki
-  dört taslak öneri yeni notlara bağlanır (kurulum kaydında "Sonraya kalanlar"). Word'den yapıştırma yalnız Chromium'da,
-  Word'ün panoya yazdığı örnek bir içerikle denendi: hoca gerçek bir notu Word'den (Windows ya da Mac) bir kez
-  yapıştırıp sitede görmeli. "Word dosyasından al" (.docx yükleme) istenmedi; Claude'un önerisidir, karar
-  depo sahibinin.
+  bilgi hataları düzeltilmedi, listesi depo sahibinde; hoca karar vermeden not metni değiştirilmez. Canlıdaki örnek
+  notlar (3 kategori, 4 not) depo sahibinin onayıyla aynı akşam silindi; onlara bağlı dört taslak rehberlik önerisi yeni
+  notlara bağlandı. Word'den yapıştırma yalnız Chromium'da, Word'ün panoya yazdığı örnek bir içerikle denendi: hoca
+  gerçek bir notu Word'den (Windows ya da Mac) bir kez yapıştırıp sitede görmeli. "Word dosyasından al" (.docx yükleme)
+  istenmedi; Claude'un önerisidir, karar depo sahibinin.
 - **Soru setleri (canlı yayın) yapıldı.** Depo sahibinin isteği (10 Aralık): hoca yayından önce panelde soru setleri
   hazırlar (**Canlı yayın → Soru setleri**, **Set soruları**). Yayında Canlı sohbet ekranında seti seçip "Sırayla ver"
   der, sorular sırayla gelir: sette süre varsa kendiliğinden (izleyici kalan süreyi görür), yoksa "Sıradaki soru"

@@ -365,7 +365,7 @@ Durum: canlıda (göç `0016` 22 Aralık 11.31'de, `3a385f6`, derleme `ced6e6bc`
    türler, yazılar.
 8. **Canlıda tek örnek kayıt var:** takvim örnek kayıt olmadan yayınlandı (canlı içerik onaysız eklenmez). Depo sahibi 22
    Aralık'ta takvimi görmek için bir örnek kayıt istedi: "Örnek kayıt", 30 Aralık 20.00, "Yazım kuralları denemesi"ne
-   bağlı. Hoca kendi kayıtlarını girince **Takvim → Kayıtlar**'dan silinir; onaysız silinmez. Öteki örnek kayıtlar yalnız
+   bağlı. Aynı akşam onayıyla silindi. Öteki örnek kayıtlar yalnız
    yerel demodadır (`seed/takvim.json`).
 
 **Yapılmayanlar (öneri olarak raporda):** telefon takvimine abonelik (.ics), içeriği gününde kendiliğinden yayınlama, her
@@ -373,7 +373,8 @@ hafta yineleme, birkaç gün süren kayıt, ÖSYM'nin sınav günlerinin hazır 
 
 ## Ders notları kitap gibi (22 Aralık'ta istendi)
 
-Durum: yapıldı (göç yok). Kurallar [MIMARI.md](MIMARI.md) "Ders notları" bölümünde.
+Durum: yapıldı, 22 Aralık'ta canlıya alındı (`65bff85`, göç yok; kurulum kaydında "Ders notları tek kitap"). Kurallar
+[MIMARI.md](MIMARI.md) "Ders notları" bölümünde.
 
 Depo sahibinin isteği, kendi sözleriyle: "Notları bölmüşsün, ben peş peşe devam etsin istiyorum. 500 sayfaysa 500 sayfa.
 Her içeriğin zaten başlığı var, alt başlığı var. Bu yapı içindekilerde dursun. İçindekiler butonu ile geri gidilsin
@@ -396,7 +397,7 @@ tek denetlendi: kenardan taşan yazı ve boş sayfa yok. Ekran boyu ve yazı tip
 hiçbirinde kaymadı.
 
 **Cevaplar (22 Aralık):** yazı ekrana uyar, sayfa sayısı cihaza göre değişir. Canlıdaki örnekler (dört not, üç kategori ve
-takvimdeki "Örnek kayıt") silinir; silmeden önce onlara bağlı dört taslak rehberlik önerisi yeni notlara bağlanır.
+takvimdeki "Örnek kayıt") aynı akşam silindi; onlara bağlı dört taslak rehberlik önerisi önce yeni notlara bağlandı.
 
 ## Yazım yanlışları slaytından deneme (22 Aralık'ta istendi)
 
@@ -429,8 +430,10 @@ doğru yazımın alt alta durduğu metin) Kendini Dene'ye deneme olacak. Depo sa
   sınavındaki gibi toplu yazmak değerlendirilir.
 - Bu ortamda görsel üreten bir araç yok; Cloudflare Workers AI'nin günlük ücretsiz hakkı kullanılır (hak dolunca istek
   reddedilir, ücret yazılmaz). Kurulum token'ına izni depo sahibi 22 Aralık'ta ekledi (Workers AI / Read ve Edit; token
-  yenilenmedi). Görseldeki yazı üreticiye bırakılmaz, gerçek yazı tipiyle sonradan yerleştirilir: harfler kesin doğru
-  olur.
+  yenilenmedi). Kullanılan model `@cf/black-forest-labs/flux-2-klein-4b`: 1024×768 bir görsel yaklaşık 107 neuron, günde
+  yaklaşık 90 görsel. Görseldeki yazı modele bırakılmaz (Türkçe harfleri bozar): yazı gerçek bir yazı tipiyle küçük bir
+  örnek görsele basılır, model onu harf harf sahnedeki tabelaya, etikete ya da karta yerleştirir (`input_image_0`). Her
+  görselin yazısı harf harf okunur.
 - Sözcükler TDK'den denetlenir: `https://sozluk.gov.tr/gts?ara=<sözcük>` (ortamın izinli adreslerine depo sahibinin
   onayıyla eklendi). `/yazim` adresi JSON dönmez; Ç ve İ ile başlayan sözcükler küçük harfle aranır (yoksa bulunmaz).
   Metin slaytlarındaki 136 çiftin hepsi arandı: hocanın doğrusu bugünkü sözlükle aynı. Slaytta koyu yazılan biçim her
@@ -444,7 +447,8 @@ yüzler kapatılır. Doğru cevaplar yayından önce denetlenir.
 **Cevaplar (22 Aralık):**
 
 1. Yirmişer soruluk bölümler: "Yazım yanlışları 1, 2, 3…".
-2. Görsel tarzı: ikisinden de (fotoğraf gibi üretilmiş; elle çizilmiş) örnek hazırlanır, depo sahibi seçer.
+2. Görsel tarzı: ikisinden de (fotoğraf gibi üretilmiş; elle çizilmiş) örnek hazırlanır, depo sahibi seçer. Aynı üç
+   sözcük iki tarzda gösterildi (22 Aralık akşamı); seçim bekleniyor.
 3. Doğru cevapta TDK esas alınır; hoca sonra panelden düzeltebilir (**Kendini Dene → Sorular**, hazır).
 4. Şık sayısı 2, 3 ya da 4: soruya göre, uydurma şık eklenmez.
 5. Fotoğrafların hepsi kendilerinin, hepsi kullanılır (Instagram ekran görüntüsü dahil).
@@ -491,7 +495,8 @@ yüzler kapatılır. Doğru cevaplar yayından önce denetlenir.
   kategorilere bağlanması, hocanın düzeltme listesi.
 - 22 Aralık (akşamüstü): depo sahibi iki iş verdi ve önce soru sorulmasını istedi: ders notları tek kitap gibi aksın,
   hocanın yazım yanlışları slaytından deneme hazırlansın (yukarıdaki iki bölüm). Sorular cevaplandı, slayt ve görsel
-  üretme izni geldi. Kitap yapıldı; sırada canlıdaki örneklerin silinmesi (onaylı) ve deneme var.
+  üretme izni geldi. Kitap canlıya alındı, canlıdaki örnekler silindi. Görsel tarzından iki örnek gösterildi; seçim
+  bekleniyor. Tarzdan bağımsız işler sürüyor: fotoğrafların kırpılması, sorular ve denemenin sonundaki istatistik.
 - İnceleyen hesabın raporu bir ara rapordu: ikinci dalga (nesne düzeyinde yetki envanteri, kapsam eleştirmeni, ikinci
   doğrulayıcı) sürüyordu. Son rapor gelince yeni bulgular aynı yolla değerlendirilir: kaynakta doğrula, fazla, tek tek
   teslim et.
