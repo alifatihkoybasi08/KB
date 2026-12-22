@@ -311,7 +311,7 @@ test("soru-cevapta arama yapılır ve cevap okunur", async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test("yazı tipleri sayfa başında istenir ve birer kez iner; inmeden önceki yedek onlarla aynı genişliktedir", async ({
+test("metnin yazı tipi sayfa başında istenir ve bir kez iner; inmeden önceki yedek onunla aynı genişliktedir", async ({
   page,
 }) => {
   const errors = watchErrors(page);
@@ -324,9 +324,10 @@ test("yazı tipleri sayfa başında istenir ve birer kez iner; inmeden önceki y
   const preloaded = await page
     .locator('link[rel="preload"][as="font"]')
     .evaluateAll((links) => links.map((link) => link.getAttribute("href") ?? ""));
-  expect(preloaded.length).toBeGreaterThanOrEqual(2);
-  // Önceden istenen dosya stilin çağırdığıyla aynıdır: yeniden istenmez, boşuna inen dosya da yoktur.
-  for (const href of preloaded) expect(fonts.filter((path) => path === href)).toEqual([href]);
+  expect(preloaded).toHaveLength(1);
+  // Önceden istenen dosya stilin çağırdığıyla aynıdır: yeniden istenmez. Hiçbir yazı tipi iki kez inmez.
+  expect(fonts).toContain(preloaded[0]);
+  expect(new Set(fonts).size).toBe(fonts.length);
 
   // Yedek (cihazdaki Arial, burada ölçüleri aynı olan Liberation Sans): gövde ve başlık yazısında en çok yüzde 4 fark.
   const ratios = await page.evaluate(() => {

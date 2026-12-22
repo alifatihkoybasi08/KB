@@ -1066,12 +1066,13 @@ stillerde sabit renk yoktur.
   paylaşılınca görünen `og:image`. Sıra: sayfanın kendi görseli (kitap ve video kapağı, notun ya da sorunun görseli),
   panelden yüklenen görsel (**Ayarlar → Görünüm**, `shareImageKey`), ana sayfadaki fotoğraf. Fotoğraf dikey ya da kare
   olduğu için küçük kartla (`twitter:card` `summary`), ötekiler geniş kartla gösterilir.
-- **Yazı tipleri** (`src/styles/fonts.css`): Hanken Grotesk ve Fraunces siteden iner (`font-display: swap`), sayfa
-  başında `preload` ile istenir (`ASSETS.fonts`; logo imzayla görünüyorsa Fraunces istenmez). İnene kadar görünen yedek,
-  cihazdaki Arial, Georgia, Roboto ya da Noto Serif'tir; `size-adjust` ile sitenin yazı tipinin genişliğine ölçeklenir.
-  Böylece yazı tipi inince satırlar yeniden bölünmez, sayfa kaymaz (yavaş ağda ölçülen kayma Hakkımda'da 0,078'den 0'a
-  indi). Sıra önemlidir: önce metnin latin dosyası, sonra ğ, ş ve İ'nin bulunduğu latin-ext; tersi ölçülür bir kayma
-  yapar. Yazı tipi değişirse oranlar yeniden ölçülür (`test/e2e/public.spec.ts` yüzde 4'ten büyük farkta durur).
+- **Yazı tipleri** (`src/styles/fonts.css`): Hanken Grotesk ve Fraunces siteden iner (`font-display: swap`). İnene
+  kadar görünen yedek, cihazdaki Arial, Georgia, Roboto ya da Noto Serif'tir; `size-adjust` ile sitenin yazı tipinin
+  genişliğine ölçeklenir. Böylece yazı tipi inince satırlar yeniden bölünmez, sayfa kaymaz (canlıda yavaş ağda ölçülen
+  kayma Hakkımda'da 0,196'dan 0,001'e, KVKK metninde 0,131'den 0,001'e indi). Sayfa başında `preload` ile yalnız metnin
+  ana dosyası istenir (`ASSETS.bodyFont`). ğ, ş ve İ'nin dosyası (latin-ext) daha küçüktür; o da önceden istenirse ana
+  dosyadan önce iner ve KVKK metninde 0,076 kayma yapar. Yazı tipi değişirse oranlar yeniden ölçülür
+  (`test/e2e/public.spec.ts` yüzde 4'ten büyük farkta durur).
 - **Okunabilirlik:** `test/unit/themes.test.ts`, her temada sitede birlikte kullanılan yazı/zemin çiftlerinin
   WCAG AA kontrastını (yazı 4,5:1, arayüz öğeleri 3:1) denetler.
 - **Yeni tema:** `THEMES` listesine bir kayıt eklemek yeter; panel listesi, ayarın izinli değerleri, stiller ve

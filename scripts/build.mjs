@@ -186,10 +186,7 @@ const manifest = {
   videoJs: outputFor(videoJs, "src/client/video-upload.ts"),
   siteCss: outputFor(css, "src/styles/site.css"),
   adminCss: outputFor(css, "src/styles/admin.css"),
-  fonts: {
-    body: ["hanken-grotesk-latin-wght-normal", "hanken-grotesk-latin-ext-wght-normal"].map(fontFile),
-    display: ["fraunces-latin-wght-normal", "fraunces-latin-ext-wght-normal"].map(fontFile),
-  },
+  bodyFont: fontFile("hanken-grotesk-latin-wght-normal"),
   icons: `/assets/img/${iconsName}`,
   signature: `/assets/img/${signatureName}`,
   mascot: mascotAssets,

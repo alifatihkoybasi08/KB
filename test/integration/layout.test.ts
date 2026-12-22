@@ -281,18 +281,19 @@ describe("paylaşım görseli", () => {
 });
 
 describe("yazı tipleri ve ekran okuyucu bölgeleri", () => {
-  it("sayfanın yazı tipleri stil dosyasından önce istenir; logonunki yalnız logo yazıyla görünüyorsa", async () => {
+  it("yalnız metnin ana yazı tipi önceden istenir, stil dosyasından önce", async () => {
     const preloads = (html: string) =>
       [
         ...html.matchAll(/<link rel="preload" href="([^"]+)" as="font" type="font\/woff2" crossorigin="anonymous"\/>/g),
       ].map((match) => match[1]);
-    const signature = await page("/hakkimda");
-    expect(preloads(signature)).toEqual([...ASSETS.fonts.body]);
-    expect(signature.indexOf('rel="preload"')).toBeLessThan(signature.indexOf('rel="stylesheet"'));
+    // Ek dosya (ğ, ş, İ) ana dosyadan önce inerse satırlar kısa süre başka yerden bölünür: o önceden istenmez.
+    expect(ASSETS.bodyFont).toContain("hanken-grotesk-latin-wght");
+    const html = await page("/hakkimda");
+    expect(preloads(html)).toEqual([ASSETS.bodyFont]);
+    expect(html.indexOf('rel="preload"')).toBeLessThan(html.indexOf('rel="stylesheet"'));
+    // Logo yazıyla görünürken de onun yazı tipi önceden istenmez.
     await saveSetting("appearance", { signatureLogo: false });
-    // Önce metnin latin dosyası: ötekiler (ğ, ş, İ) ondan sonra inince satırlar yeniden bölünmez.
-    expect(preloads(await page("/hakkimda"))).toEqual([...ASSETS.fonts.body, ...ASSETS.fonts.display]);
-    expect(ASSETS.fonts.body[0]).toContain("hanken-grotesk-latin-wght");
+    expect(preloads(await page("/hakkimda"))).toEqual([ASSETS.bodyFont]);
   });
 
   it("duyuru şeridi adı olan bir bölgedir", async () => {

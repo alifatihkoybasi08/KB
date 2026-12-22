@@ -262,10 +262,9 @@ export function PublicLayout(props: {
         <link rel="icon" href={ASSETS.appIcons[theme.id].png32} sizes="32x32" type="image/png" />
         <link rel="apple-touch-icon" href={ASSETS.appIcons[theme.id].apple} />
         <link rel="manifest" href={WEB_MANIFEST_PATH} />
-        {/* Yazı tipleri stil dosyası beklenmeden istenir: yazı, inmeden önceki yedekle daha kısa süre görünür. */}
-        {[...ASSETS.fonts.body, ...(signature ? [] : ASSETS.fonts.display)].map((href) => (
-          <link rel="preload" href={href} as="font" type="font/woff2" crossorigin="anonymous" />
-        ))}
+        {/* Metnin ana yazı tipi stil dosyası beklenmeden istenir. ğ, ş ve İ'nin dosyası ile logonunki bilerek burada
+            değildir: ana dosyadan önce inerlerse satırlar kısa süre başka yerden bölünür, sayfa kayar. */}
+        <link rel="preload" href={ASSETS.bodyFont} as="font" type="font/woff2" crossorigin="anonymous" />
         <link rel="stylesheet" href={ASSETS.siteCss} />
         <script type="module" src={ASSETS.siteJs} />
         {meta.chat ? <script type="module" src={ASSETS.chatJs} /> : null}
