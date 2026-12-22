@@ -22,8 +22,11 @@
   --radius-lg: 28px;
   --radius: 20px;
   --radius-sm: 12px;
-  --font: "Hanken Grotesk", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
-  --font-display: "Fraunces", Georgia, "Times New Roman", serif;
+  /* "… Yedek": yazı tipi inene kadar görünen, genişliği ona ölçeklenmiş sistem yazı tipleri (fonts.css). */
+  --font:
+    "Hanken Grotesk", "Hanken Yedek", "Hanken Yedek Android", system-ui, -apple-system, "Segoe UI", Roboto, Arial,
+    sans-serif;
+  --font-display: "Fraunces", "Fraunces Yedek", "Fraunces Yedek Android", Georgia, "Times New Roman", serif;
   --container: 1200px;
   --gutter: clamp(20px, 4vw, 44px);
   --section: clamp(56px, 7vw, 96px);

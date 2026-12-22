@@ -44,6 +44,7 @@ import {
   monthOf,
 } from "../shared/calendar.ts";
 import { GUIDANCE_LIMITS } from "../shared/guidance.ts";
+import { LIMITS } from "../shared/limits.ts";
 import { CHAT_MODE_LABELS, CHAT_MODES, LIVE_MAX_MS, LIVE_PATH } from "../shared/live.ts";
 import {
   OPTION_LETTERS,
@@ -147,6 +148,8 @@ export interface FieldDef {
     wide?: boolean;
     /** Panel görseli yüklemeden önce tarayıcıda küçültür: uzun kenar en çok bu kadar piksel (JPEG). */
     maxEdge?: number;
+    /** Küçültürken saydam arka plan korunur (WebP ya da PNG); verilmezse saydam yerler beyaz olur. */
+    keepAlpha?: boolean;
   };
   pattern?: RegExp;
   patternMessage?: string;
@@ -395,7 +398,13 @@ export const RESOURCES: ResourceDef[] = [
         name: "cover_key",
         label: "Kapak görseli",
         kind: "image",
-        image: { prefix: "kapaklar", widthColumn: "cover_width", heightColumn: "cover_height" },
+        image: {
+          prefix: "kapaklar",
+          widthColumn: "cover_width",
+          heightColumn: "cover_height",
+          maxEdge: LIMITS.panelImageMaxEdge,
+          keepAlpha: true,
+        },
         full: true,
         hint: "JPEG, PNG veya WebP; en çok 10 MB. Dikey kapak (yaklaşık 3:4) en iyi sonucu verir.",
       },
@@ -528,7 +537,7 @@ export const RESOURCES: ResourceDef[] = [
         name: "thumbnail_key",
         label: "Kapak görseli",
         kind: "image",
-        image: { prefix: "videolar", wide: true },
+        image: { prefix: "videolar", wide: true, maxEdge: LIMITS.panelImageMaxEdge, keepAlpha: true },
         full: true,
         hint: "Boş bırakırsanız YouTube'daki kapak kullanılır. Yatay (16:9) bir görsel yükleyin.",
       },

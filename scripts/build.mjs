@@ -111,6 +111,15 @@ function outputFor(result, entry) {
   throw new Error(`Derleme çıktısı bulunamadı: ${entry}`);
 }
 
+/** Stil dosyasının çağırdığı yazı tipinin yayınlanan adresi (sayfa başında önceden istenir). */
+function fontFile(name) {
+  for (const [file, meta] of Object.entries(css.metafile.outputs)) {
+    if (file.endsWith(".woff2") && Object.keys(meta.inputs).some((input) => input.endsWith(`/${name}.woff2`)))
+      return `/${relative("public", file).split("\\").join("/")}`;
+  }
+  throw new Error(`Yazı tipi derlemede yok: ${name}`);
+}
+
 const hash = (content) => createHash("sha256").update(content).digest("hex").slice(0, 10);
 
 const icons = await readFile("src/assets/icons.svg");
@@ -177,6 +186,10 @@ const manifest = {
   videoJs: outputFor(videoJs, "src/client/video-upload.ts"),
   siteCss: outputFor(css, "src/styles/site.css"),
   adminCss: outputFor(css, "src/styles/admin.css"),
+  fonts: {
+    body: ["hanken-grotesk-latin-wght-normal", "hanken-grotesk-latin-ext-wght-normal"].map(fontFile),
+    display: ["fraunces-latin-wght-normal", "fraunces-latin-ext-wght-normal"].map(fontFile),
+  },
   icons: `/assets/img/${iconsName}`,
   signature: `/assets/img/${signatureName}`,
   mascot: mascotAssets,

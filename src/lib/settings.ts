@@ -106,6 +106,8 @@ export const SETTINGS_SCHEMAS = {
     mascotStillKey: text(200),
     /** Yüklenen animasyonun sayfa açılınca oynama süresi (ms; src/lib/animation.ts); hareketsiz görselde 0. */
     mascotPlayMs: z.number().int().min(0).max(MAX_CYCLE_MS),
+    /** Sitenin bağlantısı paylaşılınca görünen görsel (MEDIA anahtarı); boşsa ana sayfadaki fotoğraf kullanılır. */
+    shareImageKey: text(200),
   }),
   live: z.object({
     /** Yayın sayfasının üst başlığı; yayın yokken sayfanın başlığı. */
@@ -442,6 +444,7 @@ export const DEFAULT_SETTINGS: Settings = {
     mascotKey: "",
     mascotStillKey: "",
     mascotPlayMs: 0,
+    shareImageKey: "",
   },
   live: {
     title: "Canlı yayın",

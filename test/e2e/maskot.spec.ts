@@ -251,7 +251,11 @@ test("panelden animasyon değiştirilir, uygunsuz dosya reddedilir, sitenin kend
   await signInAdmin(page, testInfo);
   await page.goto("/yonetim/ayarlar");
   const form = page.locator("#form-gorunum");
-  const preview = form.locator(".image-field__preview");
+  // Formda bir de paylaşım görselinin dosya alanı var: animasyonunki etiketinden bulunur.
+  const preview = form
+    .locator(".image-field")
+    .filter({ has: page.getByLabel("Yeni animasyon seç") })
+    .locator(".image-field__preview");
   await expect(preview).toHaveAttribute("src", ASSETS.mascot.src);
   await expect(form).toContainText("Şu an sitenin kendi animasyonu kullanılıyor.");
   await expect(form.getByLabel("Logonun solunda animasyonu göster")).toBeChecked();
@@ -272,7 +276,7 @@ test("panelden animasyon değiştirilir, uygunsuz dosya reddedilir, sitenin kend
     mimeType: "image/webp",
     buffer: Buffer.from(WEBP_ANIM_24x16, "base64"),
   });
-  await expect(form.locator(".image-field__preview")).toHaveAttribute("src", /^blob:/);
+  await expect(preview).toHaveAttribute("src", /^blob:/);
   await form.getByRole("button", { name: "Kaydet" }).click();
   await expect(page.locator(".flash")).toContainText("“Görünüm” kaydedildi.");
   const site = await page.context().newPage();
@@ -285,7 +289,7 @@ test("panelden animasyon değiştirilir, uygunsuz dosya reddedilir, sitenin kend
 
   // Varsayılana dönüş.
   await page.goto("/yonetim/ayarlar");
-  await expect(form.locator(".image-field__preview")).toHaveAttribute("alt", "Yüklediğiniz animasyon");
+  await expect(preview).toHaveAttribute("alt", "Yüklediğiniz animasyon");
   await form.getByLabel("Sitenin kendi animasyonuna dön").check();
   await form.getByRole("button", { name: "Kaydet" }).click();
   await expect(page.locator(".flash")).toContainText("“Görünüm” kaydedildi.");

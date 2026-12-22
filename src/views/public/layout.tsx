@@ -97,6 +97,22 @@ export function absoluteUrl(config: AppConfig, path: string): string {
   return /^https?:\/\//.test(path) ? path : `${config.origin}${path.startsWith("/") ? path : `/${path}`}`;
 }
 
+/**
+ * Sayfanın bağlantısı WhatsApp, Instagram ya da X'te paylaşılınca görünen görsel. Sayfanın kendi görseli (kitap kapağı,
+ * video kapağı…) önce gelir; yoksa panelden yüklenen paylaşım görseli (Ayarlar → Görünüm), o da yoksa ana sayfadaki
+ * fotoğraf. Fotoğraf dikey ya da karedir: geniş karta kırpılmasın diye küçük kartla gösterilir (wide: false).
+ */
+function shareImage(
+  config: AppConfig,
+  settings: Settings,
+  own: string | null | undefined,
+): { url: string; wide: boolean } | null {
+  const wide = own || mediaUrl(config, settings.appearance.shareImageKey);
+  if (wide) return { url: absoluteUrl(config, wide), wide: true };
+  const portrait = mediaUrl(config, settings.home.heroImageKey);
+  return portrait ? { url: absoluteUrl(config, portrait), wide: false } : null;
+}
+
 /** JSON-LD'yi <script> içine güvenle yazar: "</script>" kaçışı engellenir. */
 function jsonLdScript(data: unknown): string {
   return JSON.stringify(data)
@@ -143,7 +159,7 @@ function Logo(props: { name: string; tagline: string; signature: boolean }) {
   const fit =
     tagline.length * ARC_CHAR_WIDTH > ARC_ROOM ? { textLength: ARC_ROOM, lengthAdjust: "spacingAndGlyphs" } : {};
   return (
-    <a class="logo" href="/" aria-label={`${props.name}, ana sayfa`}>
+    <a class="logo" href="/">
       {tagline ? (
         <svg class="logo__arc" viewBox="0 0 224 32" aria-hidden="true">
           <path id="logo-arc" d="M12 32 Q112 -6 212 32" fill="none" />
@@ -155,6 +171,7 @@ function Logo(props: { name: string; tagline: string; signature: boolean }) {
         </svg>
       ) : null}
       <span class="logo__name">{props.name}</span>
+      <span class="visually-hidden"> (ana sayfa)</span>
     </a>
   );
 }
@@ -212,7 +229,7 @@ export function PublicLayout(props: {
   const fullTitle = meta.path === "/" ? homeTitle : `${meta.title} | ${site.name}`;
   const description = meta.description || site.description;
   const canonical = absoluteUrl(config, meta.path);
-  const image = meta.image ? absoluteUrl(config, meta.image) : null;
+  const share = shareImage(config, settings, meta.image);
   const current = meta.nav ?? "none";
   const nav = NAV.filter(
     (item) => (item.key !== "quiz" || props.chrome.quizReady) && (item.key !== "notes" || props.chrome.notesReady),
@@ -238,13 +255,17 @@ export function PublicLayout(props: {
         <meta property="og:title" content={meta.path === "/" ? site.name : meta.title} />
         <meta property="og:description" content={description} />
         <meta property="og:url" content={canonical} />
-        {image ? <meta property="og:image" content={image} /> : null}
-        <meta name="twitter:card" content={image ? "summary_large_image" : "summary"} />
+        {share ? <meta property="og:image" content={share.url} /> : null}
+        <meta name="twitter:card" content={share?.wide ? "summary_large_image" : "summary"} />
         <meta name="theme-color" content={theme.colors.bg} />
         <link rel="icon" href={ASSETS.favicons[theme.id]} type="image/svg+xml" />
         <link rel="icon" href={ASSETS.appIcons[theme.id].png32} sizes="32x32" type="image/png" />
         <link rel="apple-touch-icon" href={ASSETS.appIcons[theme.id].apple} />
         <link rel="manifest" href={WEB_MANIFEST_PATH} />
+        {/* Yazı tipleri stil dosyası beklenmeden istenir: yazı, inmeden önceki yedekle daha kısa süre görünür. */}
+        {[...ASSETS.fonts.body, ...(signature ? [] : ASSETS.fonts.display)].map((href) => (
+          <link rel="preload" href={href} as="font" type="font/woff2" crossorigin="anonymous" />
+        ))}
         <link rel="stylesheet" href={ASSETS.siteCss} />
         <script type="module" src={ASSETS.siteJs} />
         {meta.chat ? <script type="module" src={ASSETS.chatJs} /> : null}
@@ -286,7 +307,7 @@ export function PublicLayout(props: {
           </div>
         ) : null}
         {announcement ? (
-          <div class="announcement" data-announcement={String(announcement.id)}>
+          <section class="announcement" aria-label="Duyuru" data-announcement={String(announcement.id)}>
             <div class="announcement__inner">
               {announcement.message}{" "}
               {announcement.link_url ? (
@@ -296,7 +317,7 @@ export function PublicLayout(props: {
             <button class="announcement__close" type="button" hidden aria-label="Duyuruyu kapat">
               <Icon name="close" />
             </button>
-          </div>
+          </section>
         ) : null}
         <header class={crowded ? "site-header site-header--crowded" : "site-header"}>
           <div class="container site-header__inner">

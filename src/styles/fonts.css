@@ -93,3 +93,95 @@
     U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC,
     U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
+
+/* Yedekler: sitenin yazı tipleri inene kadar ziyaretçinin cihazındaki yazı tipi görünür. Genişliği sitenin yazı tipine
+   ölçeklenir (Türkçe metinde ortalama harf genişliği; başlıklar kalın ve büyük harflidir): yazı tipi inince satırlar
+   yeniden bölünmez, sayfa kaymaz. Arial ve Georgia Windows, macOS ve iOS'ta, Roboto ve Noto Serif Android'de vardır.
+   Yalnız harfler, rakamlar ve noktalama buradan gelir; öteki işaretler cihazın kendi yazı tipinde kalır. */
+@font-face {
+  font-family: "Hanken Yedek";
+  font-weight: 100 550;
+  src: local("Arial"), local("ArialMT"), local("Liberation Sans");
+  size-adjust: 100.4%;
+  ascent-override: 99.6%;
+  descent-override: 30.2%;
+  line-gap-override: 0%;
+  unicode-range: U+0020-007E, U+00A0-024F, U+2010-2027, U+2030-203A, U+20AC, U+20BA;
+}
+
+@font-face {
+  font-family: "Hanken Yedek";
+  font-weight: 551 750;
+  src: local("Arial Bold"), local("Arial-BoldMT"), local("Liberation Sans Bold");
+  size-adjust: 94.5%;
+  ascent-override: 105.8%;
+  descent-override: 32.1%;
+  line-gap-override: 0%;
+  unicode-range: U+0020-007E, U+00A0-024F, U+2010-2027, U+2030-203A, U+20AC, U+20BA;
+}
+
+@font-face {
+  font-family: "Hanken Yedek";
+  font-weight: 751 900;
+  src: local("Arial Bold"), local("Arial-BoldMT"), local("Liberation Sans Bold");
+  size-adjust: 93%;
+  ascent-override: 107.5%;
+  descent-override: 32.6%;
+  line-gap-override: 0%;
+  unicode-range: U+0020-007E, U+00A0-024F, U+2010-2027, U+2030-203A, U+20AC, U+20BA;
+}
+
+@font-face {
+  font-family: "Hanken Yedek Android";
+  font-weight: 100 550;
+  src: local("Roboto"), local("Roboto-Regular");
+  size-adjust: 101.4%;
+  ascent-override: 98.6%;
+  descent-override: 29.9%;
+  line-gap-override: 0%;
+  unicode-range: U+0020-007E, U+00A0-024F, U+2010-2027, U+2030-203A, U+20AC, U+20BA;
+}
+
+@font-face {
+  font-family: "Hanken Yedek Android";
+  font-weight: 551 900;
+  src: local("Roboto Bold"), local("Roboto-Bold");
+  size-adjust: 100%;
+  ascent-override: 100%;
+  descent-override: 30.3%;
+  line-gap-override: 0%;
+  unicode-range: U+0020-007E, U+00A0-024F, U+2010-2027, U+2030-203A, U+20AC, U+20BA;
+}
+
+@font-face {
+  font-family: "Fraunces Yedek";
+  font-weight: 100 550;
+  src: local("Georgia");
+  size-adjust: 107.4%;
+  ascent-override: 91.1%;
+  descent-override: 23.7%;
+  line-gap-override: 0%;
+  unicode-range: U+0020-007E, U+00A0-024F, U+2010-2027, U+2030-203A, U+20AC, U+20BA;
+}
+
+@font-face {
+  font-family: "Fraunces Yedek";
+  font-weight: 551 900;
+  src: local("Georgia Bold"), local("Georgia-Bold");
+  size-adjust: 94.5%;
+  ascent-override: 103.5%;
+  descent-override: 27%;
+  line-gap-override: 0%;
+  unicode-range: U+0020-007E, U+00A0-024F, U+2010-2027, U+2030-203A, U+20AC, U+20BA;
+}
+
+@font-face {
+  font-family: "Fraunces Yedek Android";
+  font-weight: 100 900;
+  src: local("Noto Serif"), local("NotoSerif");
+  size-adjust: 99%;
+  ascent-override: 98.8%;
+  descent-override: 25.8%;
+  line-gap-override: 0%;
+  unicode-range: U+0020-007E, U+00A0-024F, U+2010-2027, U+2030-203A, U+20AC, U+20BA;
+}

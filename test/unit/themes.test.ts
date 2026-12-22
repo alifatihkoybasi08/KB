@@ -252,6 +252,8 @@ describe("görünüm ayarı", () => {
       mascotKey: "",
       mascotStillKey: "",
       mascotPlayMs: 0,
+      // Paylaşım görseli yüklenmemiş: ana sayfadaki fotoğraf kullanılır (src/views/public/layout.tsx).
+      shareImageKey: "",
     });
     const off = settingsFromRows([
       { key: "appearance", value: JSON.stringify({ theme: "adacayi", signatureLogo: false, mascot: false }) },

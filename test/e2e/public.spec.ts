@@ -310,3 +310,55 @@ test("soru-cevapta arama yapılır ve cevap okunur", async ({ page }) => {
   await expectNoHorizontalOverflow(page);
   expect(errors).toEqual([]);
 });
+
+test("yazı tipleri sayfa başında istenir ve birer kez iner; inmeden önceki yedek onlarla aynı genişliktedir", async ({
+  page,
+}) => {
+  const errors = watchErrors(page);
+  const fonts: string[] = [];
+  page.on("request", (request) => {
+    if (request.resourceType() === "font") fonts.push(new URL(request.url()).pathname);
+  });
+  await page.goto("/hakkimda");
+  await page.evaluate(() => document.fonts.ready);
+  const preloaded = await page
+    .locator('link[rel="preload"][as="font"]')
+    .evaluateAll((links) => links.map((link) => link.getAttribute("href") ?? ""));
+  expect(preloaded.length).toBeGreaterThanOrEqual(2);
+  // Önceden istenen dosya stilin çağırdığıyla aynıdır: yeniden istenmez, boşuna inen dosya da yoktur.
+  for (const href of preloaded) expect(fonts.filter((path) => path === href)).toEqual([href]);
+
+  // Yedek (cihazdaki Arial, burada ölçüleri aynı olan Liberation Sans): gövde ve başlık yazısında en çok yüzde 4 fark.
+  const ratios = await page.evaluate(() => {
+    const width = (text: string, family: string, weight: number, upper: boolean) => {
+      const span = document.createElement("span");
+      span.textContent = text;
+      span.lang = "tr";
+      Object.assign(span.style, {
+        position: "absolute",
+        whiteSpace: "nowrap",
+        fontFamily: family,
+        fontWeight: String(weight),
+        fontSize: "20px",
+        textTransform: upper ? "uppercase" : "none",
+      });
+      document.body.append(span);
+      const measured = span.getBoundingClientRect().width;
+      span.remove();
+      return measured;
+    };
+    const body =
+      "Öğrencilerimin sorularını buradan cevaplıyorum; paragraf, sözcükte anlam ve yazım kuralları için kitaplarıma bakabilirsiniz.";
+    const heading = "Yazım yanlışları, ders videoları ve kitaplar";
+    return {
+      govde: width(body, '"Hanken Yedek"', 500, false) / width(body, '"Hanken Grotesk"', 500, false),
+      kalin: width(body, '"Hanken Yedek"', 700, false) / width(body, '"Hanken Grotesk"', 700, false),
+      baslik: width(heading, '"Hanken Yedek"', 800, true) / width(heading, '"Hanken Grotesk"', 800, true),
+    };
+  });
+  for (const [name, ratio] of Object.entries(ratios)) {
+    expect(ratio, name).toBeGreaterThan(0.96);
+    expect(ratio, name).toBeLessThan(1.04);
+  }
+  expect(errors).toEqual([]);
+});

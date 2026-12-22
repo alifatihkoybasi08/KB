@@ -375,12 +375,14 @@ publicRoutes.get("/videolar/:slug{[a-z0-9-]+}", async (c) => {
   const { video } = found;
   const { config } = chrome;
   const thumb = mediaUrl(config, video.thumbnail_key);
+  // Aynı ders birkaç yılın serisinde olabilir ("Cümlede Anlam 1"): sekme başlığı ve arama sonuçları seriyle ayrılır.
+  const fullName = video.series_name ? `${video.title} · ${video.series_name}` : video.title;
   c.set("csp", { youtube: true });
   return renderPublic(
     c,
     chrome,
     {
-      title: video.title,
+      title: fullName,
       description: excerpt(
         markdownToText(video.description_md) || `${video.series_name ?? "Ders videosu"}: ${video.title}`,
         160,
@@ -393,7 +395,7 @@ publicRoutes.get("/videolar/:slug{[a-z0-9-]+}", async (c) => {
         {
           "@context": "https://schema.org",
           "@type": "VideoObject",
-          name: video.title,
+          name: fullName,
           description: markdownToText(video.description_md) || video.youtube_title || video.title,
           ...(thumb ? { thumbnailUrl: [absoluteUrl(config, thumb)] } : {}),
           ...(video.published_at ? { uploadDate: video.published_at } : {}),

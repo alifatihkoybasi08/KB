@@ -218,8 +218,11 @@ describe("üst bölümdeki logo", () => {
     const text = await (await new Browser().get("/")).text();
     expect(text).not.toContain("logo--signature");
     expect(text).not.toContain(ASSETS.signature);
-    expect(text).toContain('<a class="logo" href="/" aria-label="Kadir Başar, ana sayfa">');
-    expect(text).toContain('<span class="logo__name">Kadir Başar</span>');
+    // Bağlantının adı görünen yazıdır ve gideceği yer eklenir: sesle kumanda edenler gördüğünü söyler.
+    expect(text).toContain('<a class="logo" href="/">');
+    expect(text).toContain(
+      '<span class="logo__name">Kadir Başar</span><span class="visually-hidden"> (ana sayfa)</span></a>',
+    );
     expect(text).toContain(">TÜRKÇE · ALES · DGS</textPath>");
     expect(await (await admin.get("/yonetim/ayarlar")).text()).not.toContain(checkedBox);
 

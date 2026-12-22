@@ -175,3 +175,79 @@ test("yan yana alanların kutuları aynı çizgide; şıklar tek kutuda; set ba�
   // Bilerek eksik gönderilen kayıt 422 ile döner; tarayıcı bunu konsola yazar. Başka hata olmamalı.
   expect(errors).toEqual(["Failed to load resource: the server responded with a status of 422 (Unprocessable Entity)"]);
 });
+
+/** Ağır bir PNG: fotoğraf gibi her pikseli farklı. clear: ortadaki daire dışında kalan yer saydamdır (kesilmiş portre). */
+async function heavyPng(page: Page, edge: number, clear: boolean): Promise<Buffer> {
+  const dataUrl = await page.evaluate(
+    ({ size, cut }) => {
+      const canvas = document.createElement("canvas");
+      canvas.width = size;
+      canvas.height = size;
+      const context = canvas.getContext("2d");
+      if (!context) return "";
+      const pixels = context.createImageData(size, size);
+      for (let index = 0; index < size * size; index += 1) {
+        const x = (index % size) / size;
+        const y = Math.floor(index / size) / size;
+        const noise = (index * 7919) % 23;
+        pixels.data[index * 4] = 90 + x * 120 + noise;
+        pixels.data[index * 4 + 1] = 80 + y * 110 + noise;
+        pixels.data[index * 4 + 2] = 70 + (x + y) * 50 + noise;
+        pixels.data[index * 4 + 3] = !cut || Math.hypot(x - 0.5, y - 0.5) < 0.4 ? 255 : 0;
+      }
+      context.putImageData(pixels, 0, 0);
+      return canvas.toDataURL("image/png");
+    },
+    { size: edge, cut: clear },
+  );
+  return Buffer.from(dataUrl.split(",")[1] ?? "", "base64");
+}
+
+test("sayfa fotoğrafı ve kapaklar yüklenmeden küçültülür; saydam arka plan saydam kalır", async ({
+  page,
+}, testInfo) => {
+  const errors = watchErrors(page);
+  await signInAdmin(page, testInfo);
+  const photo = await heavyPng(page, 1800, false);
+  const cutout = await heavyPng(page, 1800, true);
+  expect(photo.length).toBeGreaterThan(500 * 1024);
+  for (const [path, name] of [
+    ["/yonetim/sayfalar/ana-sayfa", "heroImageKey"],
+    ["/yonetim/ayarlar", "shareImageKey"],
+    ["/yonetim/icerik/kitaplar/yeni", "cover_key"],
+  ] as const) {
+    await page.goto(path);
+    const input = page.locator(`input[name="${name}"]`);
+    await expect(input).toHaveAttribute("data-max-edge", "1400");
+    const chosen = () =>
+      input.evaluate(async (field: HTMLInputElement) => {
+        const file = field.files?.[0];
+        if (!file) return null;
+        const bitmap = await createImageBitmap(file);
+        const canvas = document.createElement("canvas");
+        canvas.width = bitmap.width;
+        canvas.height = bitmap.height;
+        const context = canvas.getContext("2d");
+        context?.drawImage(bitmap, 0, 0);
+        const corner = context?.getImageData(2, 2, 1, 1).data[3] ?? -1;
+        return {
+          type: file.type,
+          name: file.name,
+          edge: Math.max(bitmap.width, bitmap.height),
+          size: file.size,
+          corner,
+        };
+      });
+
+    await input.setInputFiles({ name: "portre.png", mimeType: "image/png", buffer: photo });
+    await expect.poll(async () => (await chosen())?.type, { message: path }).toBe("image/jpeg");
+    const small = await chosen();
+    expect(small).toMatchObject({ name: "portre.jpg", edge: 1400, corner: 255 });
+    expect(small?.size).toBeLessThan(photo.length / 3);
+
+    await input.setInputFiles({ name: "kesik.png", mimeType: "image/png", buffer: cutout });
+    await expect.poll(async () => (await chosen())?.type, { message: path }).toBe("image/webp");
+    expect(await chosen()).toMatchObject({ name: "kesik.webp", edge: 1400, corner: 0 });
+  }
+  expect(errors).toEqual([]);
+});

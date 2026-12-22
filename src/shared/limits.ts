@@ -16,6 +16,12 @@ export const LIMITS = {
     /** Tarayıcıda yeniden kodlanan fotoğrafın uzun kenarı (piksel). */
     clientMaxEdge: 2000,
   },
+  /**
+   * Panelden yüklenen fotoğraf ve kapakların uzun kenarı (piksel): görsel yüklenmeden önce tarayıcıda küçültülür. Ana
+   * sayfadaki fotoğraf en çok 402 piksel yüksekliğinde (telefon, 3 kat yoğunluk: 1206) ya da 529 (bilgisayar, 2 kat: 1058)
+   * çizilir.
+   */
+  panelImageMaxEdge: 1400,
   answer: {
     bodyMax: 10_000,
     imagesMax: 3,

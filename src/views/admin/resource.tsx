@@ -353,6 +353,7 @@ function ImageInput(props: {
             accept="image/jpeg,image/png,image/webp"
             data-image-input
             data-max-edge={field.image?.maxEdge ? String(field.image.maxEdge) : undefined}
+            data-keep-alpha={field.image?.keepAlpha ? "" : undefined}
             aria-invalid={props.error ? "true" : undefined}
             aria-describedby={
               [props.error ? `${id}-hata` : "", field.hint ? `${id}-ipucu` : ""].filter(Boolean).join(" ") || undefined

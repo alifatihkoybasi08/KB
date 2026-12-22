@@ -233,3 +233,106 @@ describe("sayfalardan kaldırılan yazılar ve düğmeler", () => {
     expect(questions).not.toContain("Üye olmadan sor, fotoğrafını ekle.");
   });
 });
+
+/** Ayarı panelden kaydedilmiş gibi yazar. */
+async function saveSetting(key: string, value: Record<string, unknown>): Promise<void> {
+  await env.DB.prepare(
+    "INSERT INTO settings (key, value, updated_at, updated_by) VALUES (?, ?, '2026-12-23T00:00:00.000Z', 'test') ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+  )
+    .bind(key, JSON.stringify(value))
+    .run();
+}
+
+describe("paylaşım görseli", () => {
+  const ogImage = (html: string) => /<meta property="og:image" content="([^"]*)"/.exec(html)?.[1] ?? null;
+  const card = (html: string) => /<meta name="twitter:card" content="([^"]*)"/.exec(html)?.[1] ?? null;
+
+  it("panelden yüklenen görsel, o yoksa ana sayfadaki fotoğraf kullanılır; hiçbiri yoksa etiket yazılmaz", async () => {
+    for (const path of ["/", "/hakkimda", "/yayinlar", "/videolar", "/sorular"]) {
+      const html = await page(path);
+      expect(ogImage(html), path).toBeNull();
+      expect(card(html), path).toBe("summary");
+    }
+
+    // Portre dikey ya da karedir: geniş karta kırpılmaz, küçük kartla gösterilir.
+    await saveSetting("home", { heroImageKey: "sayfalar/0123456789ab/portre.jpg" });
+    for (const path of ["/", "/hakkimda", "/yayinlar", "/videolar", "/sorular"]) {
+      const html = await page(path);
+      expect(ogImage(html), path).toMatch(/^https?:\/\/[^/]+\/medya\/sayfalar\/0123456789ab\/portre\.jpg$/);
+      expect(card(html), path).toBe("summary");
+    }
+
+    await saveSetting("appearance", { shareImageKey: "sayfalar/ba9876543210/paylasim.jpg" });
+    for (const path of ["/", "/yayinlar", "/kvkk"]) {
+      const html = await page(path);
+      expect(ogImage(html), path).toMatch(/\/medya\/sayfalar\/ba9876543210\/paylasim\.jpg$/);
+      expect(card(html), path).toBe("summary_large_image");
+    }
+  });
+
+  it("sayfanın kendi görseli önce gelir", async () => {
+    await saveSetting("appearance", { shareImageKey: "sayfalar/ba9876543210/paylasim.jpg" });
+    const id = await insertBook("kapakli-kitap", "Kapaklı Kitap", []);
+    await env.DB.prepare("UPDATE books SET cover_key = 'kapaklar/0123456789ab/kapak.jpg' WHERE id = ?").bind(id).run();
+    const html = await page("/yayinlar/kapakli-kitap");
+    expect(ogImage(html)).toMatch(/\/medya\/kapaklar\/0123456789ab\/kapak\.jpg$/);
+    expect(card(html)).toBe("summary_large_image");
+  });
+});
+
+describe("yazı tipleri ve ekran okuyucu bölgeleri", () => {
+  it("sayfanın yazı tipleri stil dosyasından önce istenir; logonunki yalnız logo yazıyla görünüyorsa", async () => {
+    const preloads = (html: string) =>
+      [
+        ...html.matchAll(/<link rel="preload" href="([^"]+)" as="font" type="font\/woff2" crossorigin="anonymous"\/>/g),
+      ].map((match) => match[1]);
+    const signature = await page("/hakkimda");
+    expect(preloads(signature)).toEqual([...ASSETS.fonts.body]);
+    expect(signature.indexOf('rel="preload"')).toBeLessThan(signature.indexOf('rel="stylesheet"'));
+    await saveSetting("appearance", { signatureLogo: false });
+    // Önce metnin latin dosyası: ötekiler (ğ, ş, İ) ondan sonra inince satırlar yeniden bölünmez.
+    expect(preloads(await page("/hakkimda"))).toEqual([...ASSETS.fonts.body, ...ASSETS.fonts.display]);
+    expect(ASSETS.fonts.body[0]).toContain("hanken-grotesk-latin-wght");
+  });
+
+  it("duyuru şeridi adı olan bir bölgedir", async () => {
+    await env.DB.prepare("INSERT INTO announcements (message, is_active) VALUES ('Yeni kitap çıktı', 1)").run();
+    const html = await page("/");
+    const bar = part(html, '<section class="announcement"', "</section>");
+    expect(bar).toContain('aria-label="Duyuru"');
+    expect(bar).toContain("Yeni kitap çıktı");
+  });
+});
+
+describe("video sayfasının başlığı", () => {
+  it("aynı adlı dersler seriyle ayrılır; serisi olmayan videoda yalnız kendi adı görünür", async () => {
+    for (const [id, year] of [
+      [901, 2024],
+      [902, 2026],
+    ]) {
+      await env.DB.prepare("INSERT INTO video_series (id, slug, name) VALUES (?, ?, ?)")
+        .bind(id, `seri-${year}`, `${year} ALES/DGS Türkçe`)
+        .run();
+      await env.DB.prepare(
+        "INSERT INTO videos (youtube_id, slug, title, series_id, status) VALUES (?, ?, 'Cümlede Anlam 1', ?, 'published')",
+      )
+        .bind(`baslik-${year}`.padEnd(11, "x").slice(0, 11), `cumlede-anlam-1-${year}`, id)
+        .run();
+    }
+    await env.DB.prepare(
+      "INSERT INTO videos (youtube_id, slug, title, status) VALUES ('serisizders', 'serisiz-ders', 'Serisiz ders', 'published')",
+    ).run();
+    for (const year of [2024, 2026]) {
+      const html = await page(`/videolar/cumlede-anlam-1-${year}`);
+      const name = `Cümlede Anlam 1 · ${year} ALES/DGS Türkçe`;
+      expect(html).toContain(`<title>${name} | ${DEFAULT_SETTINGS.site.name}</title>`);
+      expect(html).toContain(`<meta property="og:title" content="${name}"`);
+      expect(html).toContain(`"@type":"VideoObject","name":"${name}"`);
+      // Sayfanın kendi başlığı değişmez: seri hemen üstünde ve altında zaten yazar.
+      expect(html).toMatch(/<h1[^>]*>Cümlede Anlam 1<\/h1>/);
+    }
+    expect(await page("/videolar/serisiz-ders")).toContain(
+      `<title>Serisiz ders | ${DEFAULT_SETTINGS.site.name}</title>`,
+    );
+  });
+});

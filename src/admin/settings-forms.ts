@@ -1369,7 +1369,7 @@ export const SETTING_FORMS: SettingsForm[] = [
     key: "appearance",
     slug: "gorunum",
     title: "Görünüm",
-    lead: "Sitenin renk teması, üst bölümdeki logo ve logonun solundaki animasyon. Kaydettiğinizde bütün sayfalara uygulanır; yönetim paneli kendi renklerini korur.",
+    lead: "Sitenin renk teması, üst bölümdeki logo, logonun solundaki animasyon ve paylaşım görseli. Kaydettiğinizde bütün sayfalara uygulanır; yönetim paneli kendi renklerini korur.",
     purge: ALL_PAGES,
     fields: [
       {
@@ -1393,6 +1393,13 @@ export const SETTING_FORMS: SettingsForm[] = [
         stillField: "mascotStillKey",
         playMsField: "mascotPlayMs",
         hint: "Saydam arka planlı, hareketli WebP ya da PNG (APNG); kare biçimli olması en iyisi. En çok 400 KB, bir turu en çok 5 saniye. Sayfa açılınca iki tur oynayıp son karede durur (bir turu 2,5 saniyeden uzunsa bir tur); üstüne gelince ya da dokununca yeniden oynar.",
+      },
+      {
+        name: "shareImageKey",
+        label: "Paylaşım görseli",
+        kind: "image",
+        full: true,
+        hint: "Sitenin bağlantısı WhatsApp, Instagram ya da X'te paylaşılınca görünür. Yatay bir görsel (1200 × 630 piksel) en iyi sonucu verir. Yüklenmezse ana sayfadaki fotoğrafınız kullanılır. Kitap, video ve ders notu gibi kendi görseli olan sayfalar onu gösterir.",
       },
     ],
   },

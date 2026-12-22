@@ -750,6 +750,30 @@ panelden girilmiş gibidir: her biri için **İşlem kaydı**'nda bir "Kayıt ek
     değişmedi. Günlükte işlemci süresi 7–16 ms.
   - **Canlı içerik:** değişmedi. KVKK metni değişmedi: yeni bir veri toplanmıyor.
   - **Gönderim:** canlıda süren ya da planlı yayın yoktu.
+- **Alıştırma baştan açılır (23 Aralık 2026, `87c72ff` ve `bad1f8a`, derleme `c1967ed5`, 01.53'te yayında, göç yok):**
+  çok bölümlü "Yazım yanlışları" denemesine hazırlık.
+  - **Davranış:** alıştırma ilk açılınca sayfa kendiliğinden soruya kaymaz, bölümün adı ve açıklaması görünür; bitirilmiş
+    deneme sınavının sayfası da baştan açılır. Kendini Dene sayfasındaki kartta kategorinin kısa açıklamasının yalnız
+    ilk satırı görünür, tamamı kategorinin sayfasındadır.
+  - **Denetim (canlıda, gerçek Chromium, masaüstü ve telefon):** liste ve iki alıştırma sayfası en baştan açılıyor,
+    başlık görünüyor, taşma ve sayfa hatası yok.
+  - **Canlı içerik ve ayarlar:** değişmedi. KVKK metni değişmedi: yeni bir veri toplanmıyor.
+  - **Gönderim:** canlıda süren ya da planlı yayın yoktu.
+- **Site taramasından kalanlar (23 Aralık 2026, `HASH`, derleme `DERLEME`, SAAT'te yayında, göç yok):** depo sahibinin 9
+  Aralık'ta istediği taramanın onayladığı küçük düzeltmeleri.
+  - **Yazı tipleri:** sayfa başında istenir; inene kadar görünen yedek, sitenin yazı tipiyle aynı genişliğe
+    ölçeklenir. Yavaş ağda sayfa kaymaz (Hakkımda'da ölçülen kayma 0,078'den 0'a indi).
+  - **Paylaşım görseli:** bağlantı WhatsApp, Instagram ya da X'te paylaşılınca görsel görünür. Kendi görseli olmayan
+    sayfalarda ana sayfadaki fotoğraf kullanılır; başka bir görsel **Ayarlar → Görünüm → Paylaşım görseli**nden
+    yüklenir. Canlıda yüklenmiş paylaşım görseli yok.
+  - **Video başlıkları:** aynı adlı dersler sekmede ve arama sonuçlarında seriyle ayrılır ("Cümlede Anlam 1 · 2026
+    ALES/DGS Türkçe"); sayfadaki başlık değişmedi.
+  - **Erişilebilirlik:** duyuru şeridi ekran okuyucuda adı olan bir bölgedir; yazı logosunun adı görünen yazıdır.
+  - **Panel:** kapaklar, ana sayfa ile Hakkımda fotoğrafı ve paylaşım görseli yüklenmeden önce tarayıcıda küçültülür (uzun
+    kenar en çok 1400 piksel); saydam arka plan saydam kalır. Eskiden yüklenmiş görseller değişmedi: ana sayfadaki
+    fotoğraf 2 MB'lık bir PNG'dir, sayfanın en ağır parçasıdır.
+  - **Canlı içerik ve ayarlar:** değişmedi. KVKK metni değişmedi: yeni bir veri toplanmıyor.
+  - **Gönderim:** canlıda süren ya da planlı yayın yoktu.
 - **Önizleme güncellenmedi:** aşağıda Kapanışta yapılacaklar.
 
 ## Diğer kayıtlar (gizli değil)

@@ -102,8 +102,9 @@ function initImagePreview(): void {
 }
 
 /**
- * Görsel alanında data-max-edge varsa seçilen görsel yüklenmeden önce tarayıcıda küçültülür (Kendini Dene). Küçültme
- * bitmeden form gönderilirse gönderim küçültmenin sonunu bekler. Betik yoksa görsel olduğu gibi yüklenir.
+ * Görsel alanında data-max-edge varsa seçilen görsel yüklenmeden önce tarayıcıda küçültülür (Kendini Dene, kapaklar,
+ * sayfa fotoğrafları); data-keep-alpha varsa saydam arka plan korunur. Küçültme bitmeden form gönderilirse gönderim
+ * küçültmenin sonunu bekler. Betik yoksa görsel olduğu gibi yüklenir.
  */
 function initImageShrink(): void {
   if (typeof DataTransfer !== "function") return;
@@ -115,7 +116,7 @@ function initImageShrink(): void {
     input.addEventListener("change", () => {
       const file = input.files?.[0];
       if (!file) return;
-      const job = shrinkImage(file, maxEdge)
+      const job = shrinkImage(file, maxEdge, { keepAlpha: input.dataset.keepAlpha !== undefined })
         .then((smaller) => {
           // Bu arada başka bir dosya seçildiyse onunki geçerlidir.
           if (smaller === file || input.files?.[0] !== file) return;

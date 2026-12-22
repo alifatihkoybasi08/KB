@@ -17,6 +17,7 @@ import { AUDIT_ENTITY_LABELS, AUDIT_LABELS } from "../../lib/audit.ts";
 import { formatDateTime, formatShortDateTime } from "../../lib/format.ts";
 import { mediaUrl } from "../../lib/media.ts";
 import type { CalendarItem, CalendarReminder } from "../../services/calendar.ts";
+import { LIMITS } from "../../shared/limits.ts";
 import { excerpt } from "../../shared/text.ts";
 import { DEFAULT_THEME_ID, THEME_PREVIEW_PARAM, THEMES, type ThemeColors } from "../../shared/themes.ts";
 import {
@@ -563,6 +564,8 @@ function SettingInput(props: {
                 type="file"
                 accept="image/jpeg,image/png,image/webp"
                 data-image-input
+                data-max-edge={String(LIMITS.panelImageMaxEdge)}
+                data-keep-alpha=""
               />
               {src ? (
                 <label class="check" for={`${id}-kaldir`}>
