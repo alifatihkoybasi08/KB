@@ -1,12 +1,14 @@
 // /yonetim/icerik/*: kitap, yayınevi, video, seri, sınav, konu, duyuru, sosyal medya, canlı yayın, soru seti (set ve
-// soruları), Kendini Dene (soru, ortak metin ve kategori), rehberlik (gizli kategori ve ana konu) ve ders notu (not ve
-// kategori) kayıtları. Rehberliğin önerileri ve gizli kategorilerin listesi src/routes/admin/guidance.tsx dosyasındadır.
+// soruları), Kendini Dene (soru, ortak metin ve kategori), rehberlik (gizli kategori ve ana konu), ders notu (not ve
+// kategori) ve takvim (kayıt ve tür) kayıtları. Rehberliğin önerileri ve gizli kategorilerin listesi
+// src/routes/admin/guidance.tsx, takvimin ay ve yıl görünümü src/routes/admin/calendar.tsx dosyasındadır.
 import { Hono } from "hono";
 import type { Child } from "hono/jsx";
 import { hasGuidance } from "../../admin/quiz-checks.ts";
 import {
   deleteResource,
   FILTER_NONE,
+  type FieldDef,
   type FormValues,
   findResource,
   initialValues,
@@ -23,6 +25,7 @@ import {
   rowToValues,
   saveResource,
 } from "../../admin/resources.ts";
+import { calendarMonthPages } from "../../data/calendar.ts";
 import { type ContentKind, listContentTargets } from "../../data/content.ts";
 import { listContentPlaces, listGuidanceTree, listOwnerItems, listPanelQuestions } from "../../data/guidance-admin.ts";
 import { listStreamQuestions } from "../../data/live-questions.ts";
@@ -36,13 +39,16 @@ import { mediaUrl } from "../../lib/media.ts";
 import { purgePages } from "../../lib/page-cache.ts";
 import { loadSettings } from "../../lib/settings.ts";
 import { syncYouTube } from "../../lib/youtube.ts";
+import { istanbulToday, loadContentCalendar } from "../../services/calendar.ts";
 import { refreshChatRooms } from "../../services/chat.ts";
 import { endLiveStream, LIVE_PAGES } from "../../services/live.ts";
 import { storeNoteImage } from "../../services/notes.ts";
 import { resetQuizStats } from "../../services/quiz.ts";
+import { isCalendarDay } from "../../shared/calendar.ts";
 import { effectiveStatus, isLiveStatus } from "../../shared/live.ts";
 import { questionAnchor, quizPath } from "../../shared/quiz.ts";
 import type { AppEnv } from "../../types.ts";
+import { ContentCalendarSection } from "../../views/admin/calendar.tsx";
 import {
   CategoryQuestionActions,
   ContentGuidanceSection,
@@ -57,7 +63,7 @@ import { LiveStreamActions } from "../../views/admin/live.tsx";
 import { StreamQuestionsSection } from "../../views/admin/live-questions.tsx";
 import { SetItemLinks, SetItemsSection } from "../../views/admin/question-sets.tsx";
 import { QuizStatsSection } from "../../views/admin/quiz.tsx";
-import { ResourceFormView, ResourceListView, resourcePath } from "../../views/admin/resource.tsx";
+import { ResourceFormView, ResourceListView, resourceHome, resourcePath } from "../../views/admin/resource.tsx";
 import { type AdminCtx, adminForm, idParam, redirectWith, renderAdmin, requireAdmin, text } from "./support.tsx";
 
 export const contentRoutes = new Hono<AppEnv>();
@@ -73,9 +79,17 @@ function purge(c: AdminCtx, paths: string[]): void {
   c.executionCtx.waitUntil(purgePages(c.var.config.origin, unique).catch(() => undefined));
 }
 
+/** Açılıp kapanınca takvimdeki bağlantıları da değişen kayıtlar: içerikler ve görünürlüklerini belirleyenler. */
+const CALENDAR_CONTENT = new Set(["quiz_categories", "quiz_questions", "notes", "note_categories", "videos", "books"]);
+/** İçerik değişince önbellekten silinen en çok ay sayfası (bir istekte silinen adresler sınırlıdır, page-cache.ts). */
+const CALENDAR_MONTHS = 6;
+
 /** Kayıt (ve varsa önceki hâli) değişince önbellekten silinecek sayfalar; adresi başka kayıtlara bağlı olanlar dahil. */
 async function purgeResource(c: AdminCtx, resource: ResourceDef, rows: Record<string, unknown>[]): Promise<void> {
   const paths = rows.flatMap((row) => resource.purgePaths(row));
+  if (CALENDAR_CONTENT.has(resource.table)) {
+    paths.push("/", ...(await calendarMonthPages(c.env.DB, istanbulToday(Date.now()), CALENDAR_MONTHS)));
+  }
   if (resource.purgeSql) {
     const extra = await c.env.DB.prepare(resource.purgeSql).all<{ path: string }>();
     paths.push(...extra.results.map((row) => row.path));
@@ -275,15 +289,15 @@ contentRoutes.get("/:resource", async (c) => {
   );
 });
 
-/** Rehberlikte önerilebilen içerikler: kendi kayıtlarında önerildikleri konular gösterilir. */
-const GUIDANCE_CONTENT: Record<string, ContentKind> = {
+/** Rehberlikte önerilebilen, takvime yazılabilen içerikler: kayıtlarında önerildikleri konular ve günleri gösterilir. */
+const CONTENT_TABLES: Record<string, ContentKind> = {
   notes: "note",
   videos: "video",
   books: "book",
   quiz_categories: "quiz",
 };
 
-/** Kaydın formundan sonraki bölümler: türe göre sorular, istatistik, bağlantılar; önerilebilen içerikte konular. */
+/** Kaydın formundan sonraki bölümler: türe göre sorular, istatistik, bağlantılar; içerikte takvim günleri ve konular. */
 async function recordSections(
   c: AdminCtx,
   resource: ResourceDef,
@@ -291,13 +305,18 @@ async function recordSections(
   options: LoadedOptions,
 ): Promise<Child> {
   const own = await ownSections(c, resource, row, options);
-  const kind = GUIDANCE_CONTENT[resource.table];
+  const kind = CONTENT_TABLES[resource.table];
   if (!kind) return own;
   const id = Number(row.id);
-  const [places, tree] = await Promise.all([listContentPlaces(c.env.DB, kind, id), listGuidanceTree(c.env.DB)]);
+  const [places, tree, calendar] = await Promise.all([
+    listContentPlaces(c.env.DB, kind, id),
+    listGuidanceTree(c.env.DB),
+    loadContentCalendar(c.env.DB, kind, id),
+  ]);
   return (
     <>
       {own}
+      <ContentCalendarSection kind={kind} id={id} items={calendar.items} typeId={calendar.typeId} />
       <ContentGuidanceSection csrf={requireAdmin(c).csrf} kind={kind} id={id} places={places} tree={tree} />
     </>
   );
@@ -447,13 +466,14 @@ async function renderForm(
   const admin = requireAdmin(c);
   const title = state.row ? rowLabel(resource, state.row) : `Yeni ${resource.singular.toLocaleLowerCase("tr")}`;
   const after = state.row ? await recordSections(c, resource, state.row, state.options) : null;
+  const home = resourceHome(resource, state.row ?? state.values);
   return renderAdmin(
     c,
     {
       title,
       lead: (
-        <a href={resourcePath(resource)} class="preview-link">
-          ← {resource.title}
+        <a href={home.href} class="preview-link">
+          ← {home.label}
         </a>
       ),
       // Kategorinin formu uzundur: sorularına ve yeni soruya sayfanın başından gidilir.
@@ -487,16 +507,21 @@ async function renderForm(
   );
 }
 
+/** Adresten hazır gelen değer forma yazılabilir mi: seçim alanında listede (ve açık), günde takvimde olmalı. */
+function validPreset(field: FieldDef | undefined, value: string, options: LoadedOptions): boolean {
+  if (field?.kind === "day") return isCalendarDay(value, istanbulToday(Date.now()));
+  return (options[field?.name ?? ""] ?? []).some((option) => option.value === value && !option.closed);
+}
+
 contentRoutes.get("/:resource/yeni", async (c) => {
   const resource = resourceParam(c);
   const options = await loadOptions(c.env.DB, resource);
   const values = initialValues(resource);
-  // Bir kayıttan gelindiyse (ör. "Bu sete soru ekle": ?set=3) o seçimler hazır gelir; listede yoksa yok sayılır.
+  // Bir kayıttan gelindiyse (ör. "Bu sete soru ekle": ?set=3) o seçimler hazır gelir; geçersiz değer yok sayılır.
   for (const { param, field } of presetParams(resource)) {
     const preset = c.req.query(param);
-    if (preset && (options[field] ?? []).some((option) => option.value === preset && !option.closed)) {
-      values[field] = preset;
-    }
+    const target = resource.fields.find((item) => item.name === field);
+    if (preset && validPreset(target, preset, options)) values[field] = preset;
   }
   return renderForm(c, resource, { row: null, values, errors: {}, options });
 });
@@ -564,7 +589,9 @@ async function save(c: AdminCtx, resource: ResourceDef, id: number | null): Prom
     c,
     again
       ? newRecordPath(resource, Object.fromEntries(again.carry.map((name) => [name, result.row[name]])))
-      : resourcePath(resource, `/${result.id}`),
+      : resource.home
+        ? resource.home.path(result.row)
+        : resourcePath(resource, `/${result.id}`),
     {
       kind: result.warnings.length > 0 ? "warning" : "success",
       message: [message, ...result.warnings, ...(again ? [again.message] : [])].join(" "),
@@ -594,9 +621,10 @@ contentRoutes.post("/:resource/:id{[0-9]+}/sil", async (c) => {
       message: "Bu kayıt başka kayıtlarda kullanıldığı için silinemedi. Sayfayı yenileyip tekrar deneyin.",
     });
   }
-  if (!row) return redirectWith(c, resourcePath(resource), { kind: "warning", message: "Kayıt zaten silinmiş." });
+  const home = resourceHome(resource, row ?? {}).href;
+  if (!row) return redirectWith(c, home, { kind: "warning", message: "Kayıt zaten silinmiş." });
   await purgeResource(c, resource, [row]);
   // Silinen yayının sohbeti kapanır ve odadaki bütün veriler silinir.
   if (resource.table === "live_streams") await refreshChatRooms(c.env, [id]);
-  return redirectWith(c, resourcePath(resource), { kind: "success", message: `“${rowLabel(resource, row)}” silindi.` });
+  return redirectWith(c, home, { kind: "success", message: `“${rowLabel(resource, row)}” silindi.` });
 });

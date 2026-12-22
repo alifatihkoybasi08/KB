@@ -3,6 +3,7 @@
 import type { Child } from "hono/jsx";
 import { pairedFields } from "../../admin/form-layout.ts";
 import {
+  contentValueOf,
   FILTER_NONE,
   type FieldDef,
   type FormValues,
@@ -23,6 +24,7 @@ import { ASSETS } from "../../generated/assets.ts";
 import { formatClock, formatDate, formatShortDateTime } from "../../lib/format.ts";
 import { LIVE_SOURCE } from "../../lib/live-source.ts";
 import { mediaUrl } from "../../lib/media.ts";
+import { CALENDAR_TONES, longDayTitle, TONE_LABELS, toneOrDefault } from "../../shared/calendar.ts";
 import { NOTE_LIMITS } from "../../shared/notes.ts";
 import { excerpt } from "../../shared/text.ts";
 import {
@@ -37,6 +39,13 @@ import { AdminPagination, CsrfField, EmptyRow, StatusBadge } from "./layout.tsx"
 
 export function resourcePath(resource: ResourceDef, suffix = ""): string {
   return `/yonetim/icerik/${resource.key}${suffix}`;
+}
+
+/** Kayıttan geri dönülen ekran: kaydın kendi ekranı (ör. takvimde kaydın ayı) ya da türünün listesi. */
+export function resourceHome(resource: ResourceDef, record: Record<string, unknown>): { href: string; label: string } {
+  return resource.home
+    ? { href: resource.home.path(record), label: resource.home.label }
+    : { href: resourcePath(resource), label: resource.title };
 }
 
 // ---------------------------------------------------------------------------------------------------
@@ -76,6 +85,14 @@ function displayValue(field: FieldDef, value: unknown, options: LoadedOptions): 
       return formatDate(String(value));
     case "datetime":
       return formatShortDateTime(String(value));
+    case "day":
+      return longDayTitle(String(value));
+    case "content":
+      return options[field.name]?.find((option) => option.value === value)?.label ?? "—";
+    case "tone": {
+      const tone = toneOrDefault(value);
+      return <span class={`site-colors cal-tag tone-${tone}`}>{TONE_LABELS[tone]}</span>;
+    }
     case "url": {
       try {
         const url = new URL(String(value));
@@ -248,7 +265,11 @@ export function ResourceListView(props: {
                         </td>
                       ) : (
                         <td data-label={field.listLabel ?? field.label}>
-                          {displayValue(field, row[field.name], props.options)}
+                          {displayValue(
+                            field,
+                            field.kind === "content" ? contentValueOf(row) : row[field.name],
+                            props.options,
+                          )}
                         </td>
                       ),
                     )}
@@ -433,6 +454,37 @@ function RelationInput(props: { field: FieldDef; options: LoadedOptions; selecte
           ))}
         </div>
       )}
+    </fieldset>
+  );
+}
+
+/** Takvim türünün rengi: her seçenek, sitenin temasıyla kendi görünümünde (src/styles/calendar.css). */
+function ToneInput(props: { field: FieldDef; value: string; error?: string | undefined }) {
+  const { field, error } = props;
+  const id = `alan-${field.name}`;
+  return (
+    <fieldset class="field field--full field-group" id={id} aria-describedby={error ? `${id}-hata` : undefined}>
+      <legend>{field.label}</legend>
+      <div class="tone-options site-colors">
+        {CALENDAR_TONES.map((tone) => (
+          <label class="tone-option" for={`${id}-${tone}`}>
+            <input
+              type="radio"
+              id={`${id}-${tone}`}
+              name={field.name}
+              value={tone}
+              checked={props.value === tone}
+              required
+            />
+            <span class={`cal-tag tone-${tone}`}>{TONE_LABELS[tone]}</span>
+          </label>
+        ))}
+      </div>
+      {error ? (
+        <p class="field__error" id={`${id}-hata`}>
+          {error}
+        </p>
+      ) : null}
     </fieldset>
   );
 }
@@ -639,6 +691,22 @@ function FieldInput(props: {
       return <TextField {...common} type="date" value={value} required={field.required} />;
     case "datetime":
       return <TextField {...common} type="datetime-local" value={value} required={field.required} />;
+    case "day":
+      return <TextField {...common} type="date" value={value} required={field.required} />;
+    case "time":
+      return <TextField {...common} type="time" value={value} required={field.required} />;
+    case "content":
+      return (
+        <SelectField
+          {...common}
+          options={props.options[field.name] ?? []}
+          value={value}
+          placeholder="— Seçilmedi —"
+          required={field.required}
+        />
+      );
+    case "tone":
+      return <ToneInput field={field} value={value} error={error} />;
     case "bool":
       return (
         <CheckField name={field.name} label={field.label} checked={value === "1"} hint={field.hint} error={error} />
@@ -750,7 +818,7 @@ export function ResourceFormView(props: {
               {resource.saveAndNew.label}
             </button>
           ) : null}
-          <a class="button button--outline" href={resourcePath(resource)}>
+          <a class="button button--outline" href={resourceHome(resource, row ?? props.values).href}>
             Vazgeç
           </a>
           {publicPath ? (
@@ -770,7 +838,8 @@ export function ResourceFormView(props: {
           </h2>
           {blocked ? (
             <p>
-              Bu {singular}: {blocked.count} {blocked.label}. {blocked.blocking}
+              {blocked.label ? `Bu ${singular}: ${blocked.count} ${blocked.label}. ` : null}
+              {blocked.blocking}
             </p>
           ) : (
             <>

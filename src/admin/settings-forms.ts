@@ -10,6 +10,7 @@ import { ImageError, type SanitizedImage, sanitizeImage } from "../lib/images.ts
 import { putPublicImage } from "../lib/media.ts";
 import { SETTINGS_SCHEMAS, type Settings, type SettingsKey, saveSettingStatement } from "../lib/settings.ts";
 import { WEB_MANIFEST_PATH } from "../lib/web-manifest.ts";
+import { CALENDAR_LIMITS, CALENDAR_PATH } from "../shared/calendar.ts";
 import {
   GUIDANCE_GROUP_ITEMS,
   GUIDANCE_GROUP_ITEMS_LABELS,
@@ -112,6 +113,7 @@ const ALL_PAGES = [
   LIVE_PATH,
   QUIZ_PATH,
   NOTES_PATH,
+  CALENDAR_PATH,
   // Ana ekran bilgisi: site adını, açıklamayı ve temanın renklerini taşır.
   WEB_MANIFEST_PATH,
 ];
@@ -1251,6 +1253,61 @@ export const PAGE_FORMS: SettingsForm[] = [
         kind: "bool",
         hint: "Kapalıyken ders notu sayfaları arama motorlarında çıkmaz ve site haritasında yer almaz; sitede yine okunur.",
       },
+    ],
+  },
+  {
+    key: "calendar",
+    slug: "takvim",
+    title: "Takvim",
+    lead: "Takvim sayfasının ve ana sayfadaki bölümünün yazıları. Kayıtları Takvim bölümünde eklersiniz.",
+    publicPath: CALENDAR_PATH,
+    // Takvimin adı alt bilgideki bağlantıda da yazar.
+    purge: ALL_PAGES,
+    purgeSql: `SELECT DISTINCT '${CALENDAR_PATH}/' || substr(day, 1, 7) AS path FROM calendar_entries ORDER BY path DESC`,
+    fields: [
+      {
+        name: "title",
+        label: "Sayfanın başlığı",
+        kind: "text",
+        max: 60,
+        required: true,
+        full: true,
+        hint: "Alt bilgideki bağlantının yazısı da budur. Bağlantı, bugün ya da sonrası için kayıt varken görünür.",
+      },
+      {
+        name: "introMd",
+        label: "Giriş yazısı",
+        kind: "markdown",
+        max: 2000,
+        full: true,
+        rows: 4,
+        hint: "Sayfanın başlığının altında görünür. Boş bırakılabilir.",
+      },
+      {
+        name: "emptyText",
+        label: "Boş ayda ve yılda gösterilen yazı",
+        kind: "text",
+        max: 200,
+        required: true,
+        full: true,
+        hint: "Altında, varsa sıradaki kaydın bağlantısı da görünür.",
+      },
+      {
+        name: "showOnHome",
+        label: "Ana sayfada göster",
+        kind: "bool",
+        section: { title: "Ana sayfadaki bölüm" },
+        hint: "Solda ayın küçük takvimi, sağda sıradaki kayıtlar görünür. Bugün ya da sonrası için kayıt yoksa bölüm kendiliğinden gizlenir.",
+      },
+      { name: "homeTitle", label: "Bölümün başlığı", kind: "text", max: 60, required: true },
+      {
+        name: "homeCount",
+        label: "Listelenen kayıt sayısı",
+        kind: "int",
+        min: CALENDAR_LIMITS.homeItemsMin,
+        max: CALENDAR_LIMITS.homeItemsMax,
+      },
+      { name: "homeText", label: "Başlığın altındaki yazı", kind: "text", max: 300, full: true },
     ],
   },
   {

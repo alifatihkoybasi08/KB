@@ -2,6 +2,7 @@
 import type { Child } from "hono/jsx";
 import type { AppConfig } from "../../config.ts";
 import { ASSETS } from "../../generated/assets.ts";
+import type { ThemeId } from "../../shared/themes.ts";
 import { Icon } from "../icon.tsx";
 
 export interface AdminChrome {
@@ -11,6 +12,8 @@ export interface AdminChrome {
   path: string;
   counts: { pendingQuestions: number; pendingComments: number; newMessages: number; failedEmails: number };
   siteName: string;
+  /** Sitenin teması: panelde sitenin renkleriyle görünen bölümler için (.site-colors, src/shared/themes.ts). */
+  theme: ThemeId;
 }
 
 export interface Flash {
@@ -27,6 +30,15 @@ const NAV: { group?: string; items: { href: string; label: string; count?: keyof
       { href: "/yonetim/yorumlar", label: "Yorumlar", count: "pendingComments" },
       { href: "/yonetim/mesajlar", label: "Mesajlar", count: "newMessages" },
       { href: "/yonetim/videolar", label: "Cevap dosyaları" },
+    ],
+  },
+  {
+    group: "Takvim",
+    items: [
+      { href: "/yonetim/takvim", label: "Takvim" },
+      { href: "/yonetim/icerik/takvim", label: "Kayıtlar" },
+      { href: "/yonetim/icerik/takvim-turleri", label: "Türler ve renkler" },
+      { href: "/yonetim/sayfalar/takvim", label: "Yazılar" },
     ],
   },
   {
@@ -150,7 +162,7 @@ export function AdminLayout(props: {
   const { chrome } = props;
   const current = currentNavHref(chrome.path);
   return (
-    <html lang="tr">
+    <html lang="tr" data-theme={chrome.theme}>
       <Head title={props.title} />
       <body>
         <div class="topbar">

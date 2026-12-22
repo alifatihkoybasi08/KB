@@ -1,4 +1,7 @@
 @import "./fonts.css";
+@import "../generated/site-colors.css";
+@import "./calendar.css";
+@import "./calendar-wide.css" (min-width: 1080px);
 
 /* Yönetim paneli: sitenin renkleri, sade ve okunaklı bir çalışma ekranı. */
 
@@ -1870,6 +1873,13 @@ p {
   margin-top: 0;
 }
 
+/* Panelin ana sayfasındaki dört kart: geniş ekranda ikişerli iki sıra. */
+@media (min-width: 1080px) {
+  .card-grid--pairs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 .list-plain {
   display: grid;
   gap: 10px;
@@ -2363,6 +2373,69 @@ p {
   .table .overview__rate {
     flex-basis: 100%;
   }
+}
+
+/* ---------- Takvim (src/views/admin/calendar.tsx) ---------- */
+
+/* Takvimin kendisi sitenin temasıyla görünür (src/generated/site-colors.css, calendar.css); köşeler ve çizgiler panelin
+   kartlarına uyar. */
+.site-colors {
+  --line: rgb(var(--ink-rgb) / 0.16);
+  --radius-lg: 18px;
+  --radius: 16px;
+  --radius-sm: 10px;
+}
+
+.calendar-list {
+  margin-top: 26px;
+}
+
+.calendar-table td {
+  vertical-align: middle;
+}
+
+.calendar-table__day {
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* Geniş ekranda kayıt takvimin kendisinden eklenir. */
+@media (min-width: 1080px) {
+  .calendar-table__add {
+    display: none;
+  }
+}
+
+/* Dar ekranda takvimdeki güne basılınca gidilen satır. */
+.calendar-table tr:target {
+  background: var(--lime-soft);
+}
+
+.calendar-note {
+  margin-top: 18px;
+}
+
+/* Takvim türünün rengi: seçenekler kendi görünümlerinde. */
+.tone-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 26px;
+}
+
+.tone-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 32px;
+  cursor: pointer;
+}
+
+.tone-option input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--navy);
 }
 
 /* ---------- Ayarlar > Görünüm: tema seçimi ---------- */

@@ -1,6 +1,7 @@
 @import "./fonts.css";
 @import "../generated/themes.css";
 @import "./calendar.css";
+@import "./calendar-wide.css" (min-width: 900px);
 
 /* ==========================================================================================
    Kadir Başar — site stilleri

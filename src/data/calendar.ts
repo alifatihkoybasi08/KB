@@ -5,7 +5,7 @@
 import { CALENDAR_PATH } from "../shared/calendar.ts";
 import { LIVE_MAX_MS, type LiveStatus } from "../shared/live.ts";
 import type { QuizMode } from "../shared/quiz.ts";
-import { CONTENT_VISIBLE_SQL, type ContentKind } from "./content.ts";
+import { CONTENT_COLUMNS, CONTENT_VISIBLE_SQL, type ContentKind } from "./content.ts";
 
 export interface CalendarEntryRow {
   id: number;
@@ -83,19 +83,14 @@ export function entriesQuery(
     .bind(range.from, range.to, options.limit);
 }
 
-/** Bir sitedeki içeriğe bağlı kayıtlar (taslaklar da), gün sırasıyla: içeriğin paneldeki kaydında görünür. */
-export function contentEntriesQuery(db: D1Database, column: string, id: number): D1PreparedStatement {
-  return db.prepare(`${ENTRY_SQL} WHERE e.${column} = ?1 ${ENTRY_ORDER} LIMIT 50`).bind(id);
+/** Bir içeriğe bağlı kayıtlar (taslaklar da), gün sırasıyla: içeriğin paneldeki kaydında görünür. */
+export function contentEntriesQuery(db: D1Database, kind: ContentKind, id: number): D1PreparedStatement {
+  return db.prepare(`${ENTRY_SQL} WHERE e.${CONTENT_COLUMNS[kind]} = ?1 ${ENTRY_ORDER} LIMIT 50`).bind(id);
 }
 
-/** Günü gelmiş ama içeriği sitede görünmeyen yayındaki kayıtlar: hocaya hatırlatılır. */
-export function overdueEntriesQuery(db: D1Database, range: { from: string; to: string }): D1PreparedStatement {
-  return db
-    .prepare(
-      `SELECT * FROM (${ENTRY_SQL} WHERE e.day BETWEEN ?1 AND ?2 AND e.status = 'published')
-        WHERE content_visible = 0 ORDER BY day, start_time, id LIMIT 20`,
-    )
-    .bind(range.from, range.to);
+/** İçerikten eklenen kaydın türü (ör. ders notundan "Ders notu"); hoca o türü sildiyse boş. */
+export function contentTypeQuery(db: D1Database, kind: ContentKind): D1PreparedStatement {
+  return db.prepare("SELECT id FROM calendar_types WHERE content_kind = ?1").bind(kind);
 }
 
 /** Takvime kendiliğinden yazılan canlı yayınlar: "Takvimde göster" işaretli olanlar, iki an arasında (ikisi de dahil). */
@@ -152,4 +147,19 @@ export function firstDayQuery(db: D1Database, today: string): D1PreparedStatemen
        )`,
     )
     .bind(today);
+}
+
+/**
+ * Kayıtların bulunduğu ay sayfaları: bir içerik açılınca, kapanınca ya da silinince takvimdeki bağlantısı
+ * da değişir, sayfalar önbellekten silinir. Geçmiş aylardan yalnız bir önceki alınır.
+ */
+export async function calendarMonthPages(db: D1Database, today: string, limit: number): Promise<string[]> {
+  const rows = await db
+    .prepare(
+      `SELECT DISTINCT substr(day, 1, 7) AS month FROM calendar_entries
+        WHERE status = 'published' AND day >= date(?1, 'start of month', '-1 month') ORDER BY month LIMIT ?2`,
+    )
+    .bind(today, limit)
+    .all<{ month: string }>();
+  return [CALENDAR_PATH, ...rows.results.map((row) => `${CALENDAR_PATH}/${row.month}`)];
 }

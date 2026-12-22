@@ -154,7 +154,7 @@ export async function fillSortOrder(
   db: D1Database,
   columns: Columns,
   id: number | null,
-  table: "quiz_questions" | "guidance_topics" | "guidance_groups",
+  table: "quiz_questions" | "guidance_topics" | "guidance_groups" | "calendar_types",
   scope?: "category_id" | "group_id",
 ): Promise<void> {
   if (columns.sort_order !== null && columns.sort_order !== undefined) return;

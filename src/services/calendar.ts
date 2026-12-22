@@ -7,17 +7,18 @@ import {
   type CalendarLiveType,
   type CalendarStreamRow,
   contentEntriesQuery,
+  contentTypeQuery,
   entriesQuery,
   firstDayQuery,
   liveTypeQuery,
-  overdueEntriesQuery,
   streamsQuery,
 } from "../data/calendar.ts";
-import { CONTENT_COLUMNS, type ContentKind } from "../data/content.ts";
+import type { ContentKind } from "../data/content.ts";
 import { formatTime, fromIstanbulInput, toIstanbulDate } from "../lib/format.ts";
 import {
   CALENDAR_LIMITS,
   type CalendarTone,
+  calendarEntryAnchor,
   calendarYears,
   isDay,
   monthOf,
@@ -53,6 +54,10 @@ export interface CalendarItem {
   entryId: number | null;
   /** Kaydın karşılığı olan canlı yayın. */
   streamId: number | null;
+  /** "Canlı yayın" türünde. */
+  live: boolean;
+  /** Kaydın bağlandığı içerik (panelde görünür). */
+  content: { kind: ContentKind; id: number; title: string } | null;
   /** Yayın bitmiş: "sıradakiler" listesinde yer almaz. */
   ended: boolean;
   draft: boolean;
@@ -100,7 +105,7 @@ const LIVE_LINK: CalendarLink = { href: LIVE_PATH, label: "Yayın sayfası", ext
 
 function entryItem(row: CalendarEntryRow): CalendarItem {
   return {
-    key: `kayit-${row.id}`,
+    key: calendarEntryAnchor(row.id),
     day: row.day,
     time: row.start_time,
     title: row.title,
@@ -110,6 +115,11 @@ function entryItem(row: CalendarEntryRow): CalendarItem {
     link: entryLink(row),
     entryId: row.id,
     streamId: null,
+    live: row.type_kind === "live",
+    content:
+      row.content_kind && row.content_id !== null
+        ? { kind: row.content_kind, id: row.content_id, title: row.content_title ?? "" }
+        : null,
     ended: false,
     draft: row.status !== "published",
     pending: row.content_visible === 0,
@@ -139,7 +149,7 @@ export function calendarItems(
   const waiting = new Map<string, CalendarItem[]>();
   entries.forEach((row, index) => {
     const item = items[index];
-    if (!item || row.type_kind !== "live" || item.draft) return;
+    if (!item?.live || item.draft) return;
     waiting.set(row.day, [...(waiting.get(row.day) ?? []), item]);
   });
   // Saati yazılmamış kayıt en sona: saati yazılmış olan, kendi yayınıyla eşleşsin.
@@ -171,6 +181,8 @@ export function calendarItems(
       link: ended ? null : LIVE_LINK,
       entryId: null,
       streamId: stream.id,
+      live: true,
+      content: null,
       ended,
       draft: false,
       pending: false,
@@ -207,6 +219,8 @@ const MONTH_LIMIT = 500;
 const YEAR_LIMIT = 2000;
 /** Ana sayfa: içinde bulunulan ayın kayıtları ve sonrakilerin ilkleri. */
 const HOME_LIMIT = 120;
+/** Sıradaki tek kayıt aranırken: bugünün bitmiş yayınları da sayıldığı için birden çok satır okunur. */
+const NEXT_LIMIT = 20;
 
 /** Gün aralığındaki kayıtlar ve yayınlar; drafts: panelde taslaklar da. */
 export async function loadCalendarItems(
@@ -246,7 +260,7 @@ export async function firstCalendarMonth(db: D1Database, today: string): Promise
 export async function nextCalendarItem(db: D1Database, nowMs: number): Promise<CalendarItem | null> {
   const today = istanbulToday(nowMs);
   const range = { from: today, to: yearRange(calendarYears(today).last).to };
-  return upcomingItems(await loadCalendarItems(db, range, nowMs, { limit: 5 }), today)[0] ?? null;
+  return upcomingItems(await loadCalendarItems(db, range, nowMs, { limit: NEXT_LIMIT }), today)[0] ?? null;
 }
 
 export interface HomeCalendar {
@@ -274,18 +288,52 @@ export async function loadHomeCalendar(db: D1Database, nowMs: number, count: num
 // ---------------------------------------------------------------------------------------------------------------
 // Panel
 
-/** Günü bu kadar gün önceye kadar gelmiş, içeriği hâlâ açılmamış kayıtlar hatırlatılır; daha eskisi unutulmuş sayılır. */
-const OVERDUE_DAYS = 14;
-
-/** Günü gelmiş ama seçilen içeriği sitede görünmeyen kayıtlar (deneme yayınlanmamış, not taslakta kalmış). */
-export async function overdueItems(db: D1Database, nowMs: number): Promise<CalendarItem[]> {
-  const range = { from: istanbulToday(nowMs - OVERDUE_DAYS * 24 * 60 * 60 * 1000), to: istanbulToday(nowMs) };
-  const rows = await overdueEntriesQuery(db, range).all<CalendarEntryRow>();
-  return rows.results.map(entryItem);
+export interface CalendarReminder {
+  item: CalendarItem;
+  /** "content": seçilen içerik sitede açılmamış. "stream": bugünkü yayının Canlı yayınlar bölümünde kaydı yok. */
+  reason: "content" | "stream";
 }
 
-/** Bir içeriğin takvimdeki kayıtları (taslaklar da), gün sırasıyla. */
-export async function contentCalendarItems(db: D1Database, kind: ContentKind, id: number): Promise<CalendarItem[]> {
-  const rows = await contentEntriesQuery(db, CONTENT_COLUMNS[kind], id).all<CalendarEntryRow>();
-  return rows.results.map(entryItem);
+/** Günü bu kadar gün önceye kadar gelmiş, içeriği hâlâ açılmamış kayıtlar hatırlatılır; daha eskisi unutulmuş sayılır. */
+const REMINDER_DAYS = 14;
+
+/**
+ * Hocaya hatırlatılacak kayıtlar: ziyaretçi günü gelen denemeyi, notu ya da yayını takvimde görür ama sitede bulamaz.
+ * Başka bir adrese bağlanan yayın kaydı (ör. başka bir kanaldaki yayın) sayılmaz.
+ */
+export function calendarReminders(items: readonly CalendarItem[], today: string): CalendarReminder[] {
+  return items.flatMap((item): CalendarReminder[] => {
+    if (item.draft || item.day > today) return [];
+    if (item.pending) return [{ item, reason: "content" }];
+    if (item.live && item.day === today && item.streamId === null && item.link === null && item.content === null) {
+      return [{ item, reason: "stream" }];
+    }
+    return [];
+  });
+}
+
+/** Panelin ana sayfası: hatırlatmalar ve sıradaki kayıtlar (taslaklar da). */
+export async function loadPanelCalendar(
+  db: D1Database,
+  nowMs: number,
+  count: number,
+): Promise<{ today: string; reminders: CalendarReminder[]; upcoming: CalendarItem[] }> {
+  const today = istanbulToday(nowMs);
+  const from = istanbulToday(nowMs - REMINDER_DAYS * 24 * 60 * 60 * 1000);
+  const range = { from, to: yearRange(calendarYears(today).last).to };
+  const items = await loadCalendarItems(db, range, nowMs, { drafts: true, limit: HOME_LIMIT });
+  return { today, reminders: calendarReminders(items, today), upcoming: upcomingItems(items, today).slice(0, count) };
+}
+
+/** Bir içeriğin takvimdeki kayıtları (taslaklar da), gün sırasıyla; typeId: içerikten eklenen yeni kaydın türü. */
+export async function loadContentCalendar(
+  db: D1Database,
+  kind: ContentKind,
+  id: number,
+): Promise<{ items: CalendarItem[]; typeId: number | undefined }> {
+  const [entries, types] = await db.batch<unknown>([contentEntriesQuery(db, kind, id), contentTypeQuery(db, kind)]);
+  return {
+    items: ((entries?.results ?? []) as CalendarEntryRow[]).map(entryItem),
+    typeId: ((types?.results ?? [])[0] as { id: number } | undefined)?.id,
+  };
 }

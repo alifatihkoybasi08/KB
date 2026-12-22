@@ -1,5 +1,6 @@
 // Yönetim panelinin genel ekranları: pano, mesajlar, sayfa metinleri ve ayarlar, giden posta,
 // işlem kaydı, hesap güvenliği ve kullanım kılavuzu.
+import { newCalendarEntryPath } from "../../admin/calendar-paths.ts";
 import { pairedFields } from "../../admin/form-layout.ts";
 import {
   MARKDOWN_HINT,
@@ -15,6 +16,7 @@ import { ASSETS } from "../../generated/assets.ts";
 import { AUDIT_ENTITY_LABELS, AUDIT_LABELS } from "../../lib/audit.ts";
 import { formatDateTime, formatShortDateTime } from "../../lib/format.ts";
 import { mediaUrl } from "../../lib/media.ts";
+import type { CalendarItem, CalendarReminder } from "../../services/calendar.ts";
 import { excerpt } from "../../shared/text.ts";
 import { DEFAULT_THEME_ID, THEME_PREVIEW_PARAM, THEMES, type ThemeColors } from "../../shared/themes.ts";
 import {
@@ -26,6 +28,7 @@ import {
   TextAreaField,
   TextField,
 } from "../public/components.tsx";
+import { CalendarCard, CalendarReminders } from "./calendar.tsx";
 import { AdminPagination, CsrfField, EmptyRow, StatusBadge } from "./layout.tsx";
 
 // ---------------------------------------------------------------------------------------------------
@@ -45,6 +48,8 @@ export interface DashboardData {
   };
   pending: { id: number; body: string; created_at: string; exam_name: string | null }[];
   messages: { id: number; name: string; message: string; created_at: string }[];
+  /** Takvimin hatırlatmaları ve sıradaki kayıtları (src/services/calendar.ts). */
+  calendar: { reminders: CalendarReminder[]; upcoming: CalendarItem[] };
 }
 
 export function Stat(props: { href: string; value: number; label: string; alert?: boolean }) {
@@ -100,7 +105,9 @@ export function DashboardView(props: { config: AppConfig; data: DashboardData })
         </div>
       ) : null}
 
-      <div class="card-grid">
+      <CalendarReminders reminders={props.data.calendar.reminders} />
+
+      <div class="card-grid card-grid--pairs">
         <section class="card" aria-labelledby="bekleyen-sorular">
           <h2 class="card__title" id="bekleyen-sorular">
             Cevap bekleyen sorular
@@ -149,6 +156,8 @@ export function DashboardView(props: { config: AppConfig; data: DashboardData })
           )}
         </section>
 
+        <CalendarCard upcoming={props.data.calendar.upcoming} />
+
         <section class="card" aria-labelledby="hizli-islemler">
           <h2 class="card__title" id="hizli-islemler">
             Hızlı işlemler
@@ -162,6 +171,9 @@ export function DashboardView(props: { config: AppConfig; data: DashboardData })
             </li>
             <li>
               <a href="/yonetim/icerik/canli-yayinlar/yeni">Canlı yayın planla</a>
+            </li>
+            <li>
+              <a href={newCalendarEntryPath()}>Takvime kayıt ekle</a>
             </li>
             <li>
               <a href="/yonetim/icerik/duyurular/yeni">Sitenin üstüne duyuru koy</a>

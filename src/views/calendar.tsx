@@ -94,9 +94,10 @@ export function CalendarBar(props: {
   );
 }
 
-/** Günün ekran okuyucuya söylenen adı: "5 Ocak Salı: Deneme, Türkçe denemesi; Canlı yayın, Soru çözümü". */
+/** Günün ekran okuyucuya söylenen adı: "5 Ocak: Deneme, Türkçe denemesi; Canlı yayın, Soru çözümü". */
 function dayLabel(day: string, items: readonly CalendarItem[]): string {
-  return `${dayTitle(day)}: ${items.map((item) => `${item.type}, ${item.title}`).join("; ")}`;
+  const names = items.map((item) => `${item.type}, ${item.title}${item.draft ? " (taslak)" : ""}`);
+  return `${dayTitle(day)}: ${names.join("; ")}`;
 }
 
 export interface MonthTableProps {
@@ -109,8 +110,8 @@ export interface MonthTableProps {
   dayHref: (day: string) => string;
   /** Hücredeki kaydın bağlantısı ("full"). */
   itemHref?: (item: CalendarItem) => string;
-  /** Panelde: o güne kayıt ekleme bağlantısı. */
-  addHref?: ((day: string) => string) | undefined;
+  /** Panelde: o güne kayıt ekleme bağlantısı; eklenmeyen günde (geçmiş) null. */
+  addHref?: ((day: string) => string | null) | undefined;
   /** Panelde az önce kaydedilen gün. */
   marked?: string | undefined;
 }
@@ -142,17 +143,27 @@ function DayCell(props: MonthTableProps & { day: string }) {
     first ? "cal__cell--on" : "",
     day === props.marked ? "cal__cell--marked" : "",
   ].filter(Boolean);
-  const add = props.addHref ? (
-    <a class="cal__add" href={props.addHref(day)} aria-label={`${dayTitle(day)} gününe kayıt ekle`} title="Kayıt ekle">
+  const addTo = props.addHref?.(day) ?? null;
+  const add = addTo ? (
+    <a
+      class="cal__add"
+      href={addTo}
+      aria-label={`${dayTitle(day)} gününe kayıt ekle`}
+      title="Kayıt ekle"
+      // Yıl görünümünde yüzlerce boş gün vardır: klavyeyle gezinirken atlanırlar, kayıt ay görünümünden de eklenir.
+      tabindex={size === "mini" ? -1 : undefined}
+    >
       +
     </a>
   ) : null;
   // Kaydı olan gün: dar ekranda ve küçük takvimde türün renginde bir kutu, listedeki yerine götürür.
+  const label = `${dayLabel(day, items)}${isToday ? " (bugün)" : ""}`;
   const tile = first ? (
     <a
-      class={`cal__day tone-${first.tone}`}
+      class={`cal__day tone-${first.tone}${items.every((item) => item.draft) ? " cal__day--draft" : ""}`}
       href={props.dayHref(day)}
-      aria-label={`${dayLabel(day, items)}${isToday ? " (bugün)" : ""}`}
+      aria-label={label}
+      title={label}
     >
       {number}
       {items.length > 1 ? (

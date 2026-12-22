@@ -23,6 +23,7 @@ import { readStoredEmail } from "../../lib/email.ts";
 import { HttpError } from "../../lib/http.ts";
 import { purgePages } from "../../lib/page-cache.ts";
 import { loadSettings, type Settings } from "../../lib/settings.ts";
+import { loadPanelCalendar } from "../../services/calendar.ts";
 import { refreshOpenChatRooms } from "../../services/chat.ts";
 import type { AppEnv } from "../../types.ts";
 import {
@@ -57,8 +58,12 @@ function purge(c: AdminCtx, paths: string[]): void {
 // ---------------------------------------------------------------------------------------------------
 // Pano
 
+/** Panelin ana sayfasındaki "Takvimde sıradakiler" kartında en çok kayıt. */
+const DASHBOARD_CALENDAR_ITEMS = 5;
+
 systemRoutes.get("/", async (c) => {
   const db = c.env.DB;
+  const calendar = await loadPanelCalendar(db, Date.now(), DASHBOARD_CALENDAR_ITEMS);
   const [counts, pending, messages] = await db.batch([
     db
       .prepare(
@@ -96,6 +101,7 @@ systemRoutes.get("/", async (c) => {
     },
     pending: (pending?.results ?? []) as DashboardData["pending"],
     messages: (messages?.results ?? []) as DashboardData["messages"],
+    calendar,
   };
   const admin = requireAdmin(c);
   return renderAdmin(

@@ -203,6 +203,11 @@ export function dayAnchor(day: string): string {
   return `gun-${day}`;
 }
 
+/** Kaydın, ay sayfasındaki listede yeri. */
+export function calendarEntryAnchor(id: number): string {
+  return `kayit-${id}`;
+}
+
 /**
  * Bir günün kaydı değişince önbellekten silinecek takvim sayfaları: takvimin kendisi, günün ayı ve yılı. Ayın kendi
  * adresi de silinir: içinde bulunulan ay iki adresten de açılabilir.

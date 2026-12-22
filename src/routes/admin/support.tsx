@@ -82,6 +82,7 @@ export async function adminChrome(c: AdminCtx): Promise<AdminChrome> {
     path: new URL(c.req.url).pathname.replace(/\/+$/, "") || "/yonetim",
     counts: counts ?? { pendingQuestions: 0, pendingComments: 0, newMessages: 0, failedEmails: 0 },
     siteName: settings.site.name,
+    theme: settings.appearance.theme,
   };
 }
 

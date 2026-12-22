@@ -5,6 +5,8 @@
 /** Bağlanabilen içerik türleri. */
 export type ContentKind = "note" | "video" | "quiz" | "book";
 
+export const CONTENT_KINDS: readonly ContentKind[] = ["quiz", "note", "video", "book"];
+
 /** İçeriğe bağlanan kayıtların (rehberlik önerisi, takvim kaydı) sütunları. */
 export const CONTENT_COLUMNS: Record<ContentKind, string> = {
   note: "note_id",

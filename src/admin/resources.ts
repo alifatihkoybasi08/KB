@@ -13,6 +13,7 @@
 //     olursa eskisi (başka kayıt kullanmıyorsa) silinir. Böylece sahipsiz dosya ya da kırık görsel kalmaz.
 import type { Bindings } from "../bindings.ts";
 import type { AppConfig } from "../config.ts";
+import { CONTENT_COLUMNS, CONTENT_KINDS, type ContentKind, listContentTargets } from "../data/content.ts";
 import { randomBytes, toHex } from "../lib/crypto.ts";
 import { errorText, likePattern, nowIso } from "../lib/db.ts";
 import {
@@ -31,6 +32,17 @@ import { putPublicImage } from "../lib/media.ts";
 import { discardUnusedNoteImagesStatements, purge, returnedObjects, type StoredObject } from "../lib/storage.ts";
 import { parseYouTubeId, storeThumbnail } from "../lib/youtube.ts";
 import { addedNoteImages, missingNoteImages, noteImageStatements } from "../services/notes.ts";
+import {
+  CALENDAR_LIMITS,
+  CALENDAR_PATH,
+  calendarEntryAnchor,
+  calendarPagesOf,
+  calendarYears,
+  isCalendarDay,
+  isCalendarTone,
+  isTime,
+  monthOf,
+} from "../shared/calendar.ts";
 import { GUIDANCE_LIMITS } from "../shared/guidance.ts";
 import { CHAT_MODE_LABELS, CHAT_MODES, LIVE_MAX_MS, LIVE_PATH } from "../shared/live.ts";
 import {
@@ -58,6 +70,9 @@ import {
   validateQuizQuestion,
 } from "../shared/quiz.ts";
 import { cleanInput, excerpt, slugify } from "../shared/text.ts";
+import { checkCalendarEntry, fillCalendarTitle } from "./calendar-checks.ts";
+import { adminDayPath } from "./calendar-paths.ts";
+import { contentOption, contentValue } from "./content-paths.ts";
 import { checkQuizCategory, checkQuizPassage, checkQuizQuestion, fillSortOrder } from "./quiz-checks.ts";
 
 export type FieldKind =
@@ -79,7 +94,15 @@ export type FieldKind =
   | "relation"
   | "links"
   /** Ders notunun metni: yapıştırılan Word metnini biçimiyle gösteren düzenleyici; sınırlı HTML olarak saklanır. */
-  | "richtext";
+  | "richtext"
+  /** Takvim günü: "2027-01-05" olarak saklanır, saat dilimiyle kaymaz ("date" ise bir andır). */
+  | "day"
+  /** Günün saati: "20:00" ya da boş. */
+  | "time"
+  /** Sitedeki bir içerik ("video:12"): quiz_id, note_id, video_id ve book_id sütunlarından birine yazılır. */
+  | "content"
+  /** Takvim türünün rengi (src/shared/calendar.ts): örnekleriyle seçilir. */
+  | "tone";
 
 export interface Option {
   value: string;
@@ -167,6 +190,7 @@ export type ListFilters = Record<string, string>;
 export interface UsageCheck {
   /** Tek parametreli ("?" kaydın kimliği) sayım sorgusu: "SELECT COUNT(*) AS n ...". */
   sql: string;
+  /** Sayıdan sonra gelen ad ("3 soru"); boşsa yalnız `blocking` açıklaması görünür. */
   label: string;
   /** Sayı sıfırdan büyükse kayıt silinemez; silme bölümünde bu açıklama görünür. */
   blocking?: string;
@@ -194,6 +218,11 @@ export interface ResourceDef {
   deleteHint?: string;
   /** Kaydın sitedeki sayfası (yayında değilse null). */
   publicPath?: (row: Record<string, unknown>) => string | null;
+  /**
+   * Kaydın liste yerine göründüğü ekran (ör. takvimde kaydın ayı): formun geri bağlantısı ve "Vazgeç" oraya gider,
+   * kaydedince ve silince orası açılır. Verilen kayıt, yeni formda formun değerleridir.
+   */
+  home?: { label: string; path: (record: Record<string, unknown>) => string };
   /** Kayıt değişince önbellekten silinecek sayfalar. */
   purgePaths: (row: Record<string, unknown>) => string[];
   /** Kayıt değişince önbellekten silinecek, adresi başka kayıtlara bağlı sayfaları getiren sabit sorgu ("... AS path"). */
@@ -247,6 +276,7 @@ const ALL_PAGES = [
   LIVE_PATH,
   QUIZ_PATH,
   NOTES_PATH,
+  CALENDAR_PATH,
 ];
 
 const QUIZ_CATEGORY_OPTIONS_SQL = "SELECT id AS value, name AS label FROM quiz_categories ORDER BY sort_order, id";
@@ -270,6 +300,10 @@ const NOTE_CATEGORY_OPTIONS_SQL = "SELECT id AS value, name AS label FROM note_c
  * ve sıradaki notun adı yazar. Son değişenler önce gelir (bir istekte en çok 30 sayfa silinir, lib/page-cache.ts).
  */
 const NOTES_PURGE_SQL = `SELECT '${NOTES_PATH}/' || slug AS path FROM notes WHERE status = 'published' ORDER BY updated_at DESC`;
+
+/** Takvim türünün adı, rengi ya da sırası değişince: kaydı olan ayların ve yılların sayfaları, yenisi önce. */
+const CALENDAR_PURGE_SQL = `SELECT '${CALENDAR_PATH}/' || substr(day, 1, 7) AS path FROM calendar_entries
+ UNION SELECT '${CALENDAR_PATH}/' || substr(day, 1, 4) FROM calendar_entries ORDER BY path DESC LIMIT 26`;
 
 export const LIVE_ENDED_LOCKED =
   "Biten yayın yeniden açılamaz: bitişte sohbeti kapandı, canlı sorusu ve soru seti bitti. Yeniden yayın yapacaksanız yeni bir yayın ekleyin.";
@@ -303,6 +337,7 @@ export const RESOURCES: ResourceDef[] = [
     usage: [
       { sql: "SELECT COUNT(*) AS n FROM questions WHERE book_id = ?", label: "soruda kaynak kitap olarak seçili" },
       { sql: "SELECT COUNT(*) AS n FROM guidance_items WHERE book_id = ?", label: "rehberlik önerisi" },
+      { sql: "SELECT COUNT(*) AS n FROM calendar_entries WHERE book_id = ?", label: "takvim kaydı" },
     ],
     deleteHint: "Kitabı geçici olarak gizlemek için silmek yerine durumunu “Taslak” yapabilirsiniz.",
     publicPath: (row) => (row.status === "published" ? `/yayinlar/${String(row.slug)}` : null),
@@ -432,6 +467,7 @@ export const RESOURCES: ResourceDef[] = [
         label: "soru cevabında çözüm videosu olarak kullanılıyor",
       },
       { sql: "SELECT COUNT(*) AS n FROM guidance_items WHERE video_id = ?", label: "rehberlik önerisi" },
+      { sql: "SELECT COUNT(*) AS n FROM calendar_entries WHERE video_id = ?", label: "takvim kaydı" },
     ],
     deleteHint:
       "Videoyu sitede gizlemek için silmek yerine durumunu “Taslak” yapabilirsiniz. Oynatma listesi eşitlenen bir seriden silinen video, sonraki eşitlemede yeniden eklenir.",
@@ -705,7 +741,11 @@ export const RESOURCES: ResourceDef[] = [
     deleteHint:
       "Silinen yayın siteden hemen kalkar. Biten bir yayını silmeniz gerekmez: bitmiş yayınlar sitede görünmez, burada kayıt olarak kalır.",
     publicPath: (row) => (row.status === "ended" ? null : LIVE_PATH),
-    purgePaths: () => ["/", LIVE_PATH],
+    purgePaths: (row) => [
+      "/",
+      LIVE_PATH,
+      ...calendarPagesOf(typeof row.starts_at === "string" ? toIstanbulDate(row.starts_at) : null),
+    ],
     // Biten yayın yeniden açılamaz: bitişte sohbeti kapanır, canlı sorusu ve soru seti biter (src/chat/room.ts).
     // Form açıkken yayın biterse kayıt sürüm koşuluna takılır; yayın form açılmadan bittiyse bu denetim reddeder.
     check: async (db, parsed, id): Promise<Record<string, string>> => {
@@ -779,6 +819,13 @@ export const RESOURCES: ResourceDef[] = [
         listLabel: "Ana sayfada",
         kind: "bool",
         initial: "1",
+      },
+      {
+        name: "show_on_calendar",
+        label: "Takvimde göster",
+        kind: "bool",
+        initial: "1",
+        hint: "Yayın, takvimde kendi gününde ve saatinde görünür; ayrıca takvim kaydı girmeniz gerekmez.",
       },
     ],
   },
@@ -1206,6 +1253,7 @@ export const RESOURCES: ResourceDef[] = [
           "Ortak metni olan kategori silinemez: önce Kendini Dene → Ortak metinler bölümünde metinlerini silin ya da başka bir kategoriye taşıyın.",
       },
       { sql: "SELECT COUNT(*) AS n FROM guidance_items WHERE quiz_id = ?", label: "rehberlik önerisi" },
+      { sql: "SELECT COUNT(*) AS n FROM calendar_entries WHERE quiz_id = ?", label: "takvim kaydı" },
     ],
     deleteHint: "Kategoriyi geçici olarak gizlemek için silmek yerine “Sitede göster” kutusunu kaldırabilirsiniz.",
     publicPath: (row) => (row.is_active === 1 ? `${QUIZ_PATH}/${String(row.slug)}` : null),
@@ -1445,7 +1493,10 @@ export const RESOURCES: ResourceDef[] = [
     searchPlaceholder: "Notlarda ara",
     listFields: ["title", "category_id", "status", "sort_order"],
     listFilters: [{ param: "kategori", field: "category_id", label: "Kategori", allLabel: "Bütün kategoriler" }],
-    usage: [{ sql: "SELECT COUNT(*) AS n FROM guidance_items WHERE note_id = ?", label: "rehberlik önerisi" }],
+    usage: [
+      { sql: "SELECT COUNT(*) AS n FROM guidance_items WHERE note_id = ?", label: "rehberlik önerisi" },
+      { sql: "SELECT COUNT(*) AS n FROM calendar_entries WHERE note_id = ?", label: "takvim kaydı" },
+    ],
     deleteHint:
       "Notu geçici olarak gizlemek için silmek yerine durumunu “Taslak” yapabilirsiniz. Silinen notun resimleri de silinir (başka bir notta da kullanılıyorsa kalır).",
     publicPath: (row) => (row.status === "published" ? notePath(String(row.slug)) : null),
@@ -1586,6 +1637,126 @@ export const RESOURCES: ResourceDef[] = [
       { name: "is_active", label: "Sitede göster", kind: "bool", initial: "1" },
     ],
   },
+  {
+    key: "takvim",
+    table: "calendar_entries",
+    title: "Takvim kayıtları",
+    singular: "Takvim kaydı",
+    lead: "Takvime yazdığınız bütün kayıtlar: önce sıradakiler, sonra geçmiş günler. Ay ve yıl görünümü Takvim bölümündedir. Canlı yayınlar burada listelenmez; takvime Canlı yayınlar bölümünden kendiliğinden yazılır.",
+    // Türkiye saatiyle bugün ve sonrası gün sırasıyla, ardından geçmiş günler yeniden eskiye.
+    orderBy: `day < date('now', '+3 hours'),
+      CASE WHEN day >= date('now', '+3 hours') THEN day || ' ' || start_time END, day DESC, start_time DESC, id`,
+    perPage: 50,
+    searchColumns: ["title", "description"],
+    listFields: ["title", "day", "start_time", "type_id", "content", "status"],
+    listFilters: [{ param: "tur", field: "type_id", label: "Tür", allLabel: "Bütün türler" }],
+    deleteHint: "Kaydı silmeden gizlemek için durumunu “Taslak” yapabilirsiniz.",
+    home: { label: "Takvim", path: (record) => adminDayPath(record.day) },
+    publicPath: (row) =>
+      row.status === "published"
+        ? `${CALENDAR_PATH}/${monthOf(String(row.day))}#${calendarEntryAnchor(Number(row.id))}`
+        : null,
+    // İlk kayıtla birlikte ana sayfadaki bölüm ve alt bilgideki bağlantı da belirir, son kayıtla kalkar.
+    purgePaths: (row) => [...ALL_PAGES, "/sitemap.xml", ...calendarPagesOf(row.day)],
+    prepare: (db, parsed) => fillCalendarTitle(db, parsed.columns),
+    check: async (_db, parsed) => checkCalendarEntry(parsed.columns),
+    saveAndNew: {
+      label: "Kaydet ve yeni kayıt ekle",
+      message: "Aynı türde yeni bir kayıt ekleyebilirsiniz.",
+      carry: ["type_id", "day"],
+    },
+    fields: [
+      {
+        name: "type_id",
+        label: "Tür",
+        kind: "select",
+        required: true,
+        optionsSql: "SELECT id AS value, name AS label FROM calendar_types ORDER BY sort_order, id",
+      },
+      { name: "day", label: "Gün", kind: "day", required: true, preset: "gun" },
+      { name: "start_time", label: "Saat", kind: "time" },
+      { name: "status", label: "Durum", kind: "select", required: true, initial: "published", options: STATUS_OPTIONS },
+      {
+        name: "title",
+        label: "Başlık",
+        kind: "text",
+        max: CALENDAR_LIMITS.titleMax,
+        full: true,
+        hint: "Örnek: Türkçe denemesi 3. Aşağıdan bir içerik seçerseniz boş bırakabilirsiniz; içeriğin adı yazılır.",
+      },
+      {
+        name: "content",
+        label: "Sitedeki içerik",
+        kind: "content",
+        full: true,
+        preset: "icerik",
+        hint: "O gün paylaşacağınız deneme, ders notu, video ya da kitap. Taslağını şimdiden seçebilirsiniz: içerik sitede açılana kadar takvimde yalnız başlık görünür, açılınca bağlantısı kendiliğinden çıkar.",
+      },
+      {
+        name: "link_url",
+        label: "Bağlantı",
+        kind: "link",
+        max: CALENDAR_LIMITS.linkMax,
+        full: true,
+        hint: "İçerik sitede değilse adresini yazın. Örnek: sınavın duyurusu, başka bir sitedeki etkinlik.",
+      },
+      {
+        name: "description",
+        label: "Açıklama",
+        kind: "textarea",
+        max: CALENDAR_LIMITS.descriptionMax,
+        full: true,
+        hint: "Takvim sayfasında başlığın altında görünür. Örnek: 40 soru, 50 dakika.",
+      },
+    ],
+  },
+  {
+    key: "takvim-turleri",
+    table: "calendar_types",
+    title: "Takvim türleri ve renkleri",
+    singular: "Tür",
+    lead: "Takvimdeki kayıtların türleri (ör. Deneme, Canlı yayın, Ders notu) ve renkleri. Renkler sitenin temasından gelir: temayı değiştirince takvimin renkleri de değişir.",
+    orderBy: "sort_order, id",
+    perPage: 50,
+    listFields: ["name", "tone", "sort_order"],
+    listSelect: "(SELECT COUNT(*) FROM calendar_entries e WHERE e.type_id = calendar_types.id) AS entry_count",
+    listColumns: [{ label: "Kayıt", value: (row) => String(Number(row.entry_count ?? 0)) }],
+    usage: [
+      {
+        sql: "SELECT COUNT(*) AS n FROM calendar_types WHERE id = ? AND content_kind = 'live'",
+        label: "",
+        blocking:
+          "Canlı yayınlar takvime bu türle yazılır, bu yüzden silinemez. Adını ve rengini değiştirebilirsiniz; bir yayını takvimde göstermek istemezseniz yayının kaydında “Takvimde göster” kutusunu kaldırın.",
+      },
+      {
+        sql: "SELECT COUNT(*) AS n FROM calendar_entries WHERE type_id = ?",
+        label: "kayıt",
+        blocking: "Kaydı olan tür silinemez: önce kayıtlarını silin ya da başka bir türe taşıyın.",
+      },
+    ],
+    purgePaths: () => ["/", CALENDAR_PATH],
+    purgeSql: CALENDAR_PURGE_SQL,
+    prepare: (db, parsed, id) => fillSortOrder(db, parsed.columns, id, "calendar_types"),
+    fields: [
+      {
+        name: "name",
+        label: "Türün adı",
+        kind: "text",
+        required: true,
+        max: CALENDAR_LIMITS.typeNameMax,
+        hint: "Takvimde kaydın yanında yazar. Örnek: Deneme.",
+      },
+      {
+        name: "sort_order",
+        label: "Sıra",
+        kind: "int",
+        min: -1000,
+        max: 1000,
+        hint: "Aynı saatteki kayıtlarda küçük sayı önce gelir. Boş bırakırsanız sona eklenir.",
+      },
+      { name: "tone", label: "Renk", kind: "tone", required: true, initial: "ink" },
+    ],
+  },
 ];
 
 /** Listenin üstündeki açıklama (bkz. ResourceDef.lead). */
@@ -1626,8 +1797,26 @@ export async function loadOptions(db: D1Database, resource: ResourceDef): Promis
       }));
     });
   }
-  for (const field of resource.fields) if (field.options) options[field.name] = field.options;
+  for (const field of resource.fields) {
+    if (field.options) options[field.name] = field.options;
+    if (field.kind === "content") options[field.name] = await contentOptions(db);
+  }
   return options;
+}
+
+/** Sitedeki içeriklerin seçim listesi: takvimde en çok seçilen türler önce (denemeler, ders notları, videolar, kitaplar). */
+async function contentOptions(db: D1Database): Promise<Option[]> {
+  const targets = await listContentTargets(db);
+  return CONTENT_KINDS.flatMap((kind) => targets.filter((target) => target.kind === kind)).map(contentOption);
+}
+
+/** Kaydın bağlandığı içerik, seçim listesindeki değeriyle ("video:12"); bağlı değilse boş. */
+export function contentValueOf(row: Record<string, unknown>): string {
+  for (const kind of CONTENT_KINDS) {
+    const id = row[CONTENT_COLUMNS[kind]];
+    if (typeof id === "number") return contentValue(kind, id);
+  }
+  return "";
 }
 
 export interface ListResult {
@@ -1758,6 +1947,9 @@ export async function rowToValues(
         break;
       case "bool":
         values[field.name] = raw === 1 ? "1" : "";
+        break;
+      case "content":
+        values[field.name] = contentValueOf(row);
         break;
       default:
         values[field.name] = raw === null || raw === undefined ? "" : String(raw);
@@ -1980,6 +2172,40 @@ export function parseForm(
           if (field.required) fail("Bu alan zorunlu.");
         } else if (!iso) fail("Geçerli bir tarih ve saat seçin.");
         parsed.columns[field.name] = iso;
+        break;
+      }
+      case "day": {
+        values[field.name] = raw;
+        const today = toIstanbulDate(new Date(nowMs).toISOString());
+        if (!raw) {
+          if (field.required) fail("Bir gün seçin.");
+        } else if (!isCalendarDay(raw, today)) {
+          const { first, last } = calendarYears(today);
+          fail(`Geçerli bir gün seçin (${first} ile ${last} yılları arasında).`);
+        }
+        parsed.columns[field.name] = raw;
+        break;
+      }
+      case "time": {
+        values[field.name] = raw;
+        if (raw && !isTime(raw)) fail("Saati 20:00 biçiminde yazın.");
+        parsed.columns[field.name] = raw;
+        break;
+      }
+      case "content": {
+        values[field.name] = raw;
+        const known = (options[field.name] ?? []).some((option) => option.value === raw);
+        if (raw && !known) fail("Listeden bir seçim yapın.");
+        const [kind, id] = raw.split(":");
+        for (const name of CONTENT_KINDS) {
+          parsed.columns[CONTENT_COLUMNS[name]] = known && name === (kind as ContentKind) ? Number(id) : null;
+        }
+        break;
+      }
+      case "tone": {
+        values[field.name] = raw;
+        if (!isCalendarTone(raw)) fail("Bir renk seçin.");
+        parsed.columns[field.name] = raw;
         break;
       }
       case "relation": {
@@ -2346,7 +2572,7 @@ export async function saveResource(
       return {
         ok: false,
         errors: {
-          _: "Seçtiğiniz bağlantılı kayıtlardan biri (yayınevi, seri, sınav, konu, kategori) bu arada silinmiş. Sayfayı yenileyip tekrar deneyin.",
+          _: "Seçtiğiniz bağlantılı kayıtlardan biri (yayınevi, seri, sınav, konu, kategori, tür, içerik) bu arada silinmiş. Sayfayı yenileyip tekrar deneyin.",
         },
       };
     }

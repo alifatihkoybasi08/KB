@@ -31,6 +31,8 @@ export const AUDIT_ENTITY_LABELS = {
   answer_videos: "Cevap videosu",
   answer_audios: "Cevap ses kaydı",
   question_comments: "Yorum",
+  calendar_entries: "Takvim kaydı",
+  calendar_types: "Takvim türü",
 } as const;
 
 export type AuditEntity = keyof typeof AUDIT_ENTITY_LABELS;

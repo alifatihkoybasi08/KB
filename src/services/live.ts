@@ -10,6 +10,7 @@ import { auditStatement, PREVIOUS_CHANGED } from "../lib/audit.ts";
 import { nextVersion } from "../lib/db.ts";
 import { LIVE_SOURCE, type LiveSource, type SourceStatus } from "../lib/live-source.ts";
 import { purgePages } from "../lib/page-cache.ts";
+import { CALENDAR_PATH } from "../shared/calendar.ts";
 import { LIVE_CHECK_LEAD_MS, LIVE_MAX_MS, LIVE_PATH, type LiveStatus } from "../shared/live.ts";
 import { refreshChatRooms } from "./chat.ts";
 
@@ -17,7 +18,7 @@ import { refreshChatRooms } from "./chat.ts";
 const POLL_LIMIT = 50;
 
 /** Yayın durumu değişince önbellekten silinen sayfalar. */
-export const LIVE_PAGES = ["/", LIVE_PATH];
+export const LIVE_PAGES = ["/", LIVE_PATH, CALENDAR_PATH];
 
 export interface LivePollSummary {
   /** Penceresi açık ya da süresi dolmuş, bitmemiş yayın sayısı. */

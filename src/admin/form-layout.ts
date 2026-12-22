@@ -17,10 +17,13 @@ const SIMPLE_KINDS: ReadonlySet<string> = new Set([
   "date",
   "datetime",
   "clock",
+  "day",
+  "time",
+  "content",
 ]);
 
-/** Her zaman bütün satırı kaplayan alan türleri (onay kutusu, görsel, bağlantı listesi, tema seçimi). */
-const FULL_KINDS: ReadonlySet<string> = new Set(["bool", "image", "links", "theme"]);
+/** Her zaman bütün satırı kaplayan alan türleri (onay kutusu, görsel, bağlantı listesi, tema ve renk seçimi). */
+const FULL_KINDS: ReadonlySet<string> = new Set(["bool", "image", "links", "theme", "tone"]);
 
 export interface LayoutField {
   name: string;

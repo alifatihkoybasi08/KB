@@ -591,7 +591,7 @@ export function dataAttributes(data: Record<string, string> | undefined): Record
 
 export function TextField(
   props: FieldBase & {
-    type?: "text" | "email" | "tel" | "search" | "url" | "number" | "date" | "datetime-local";
+    type?: "text" | "email" | "tel" | "search" | "url" | "number" | "date" | "time" | "datetime-local";
     value?: string | undefined;
     required?: boolean;
     minLength?: number;

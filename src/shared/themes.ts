@@ -259,12 +259,12 @@ export function themesCss(): string {
 
 /**
  * Aynı değişkenler panelde yalnız .site-colors öğesinin içinde (scripts/build.mjs src/generated/site-colors.css olarak
- * yazar): takvim panelde sitenin renkleriyle görünür, panelin kendi renkleri değişmez.
+ * yazar): takvim panelde sitenin renkleriyle görünür, panelin kendi renkleri değişmez. Tema <html data-theme> değeridir.
  */
 export function scopedThemesCss(): string {
   const blocks = THEMES.map(
     (theme, index) =>
-      `.site-colors${index === 0 ? "" : `[data-theme="${theme.id}"]`} {\n${themeDeclarations(theme.colors)}\n}`,
+      `${index === 0 ? "" : `:root[data-theme="${theme.id}"] `}.site-colors {\n${themeDeclarations(theme.colors)}\n}`,
   );
   return `/* scripts/build.mjs tarafından src/shared/themes.ts'ten üretilir, elle düzenlenmez. */\n\n${blocks.join("\n\n")}\n`;
 }
