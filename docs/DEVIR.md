@@ -373,7 +373,7 @@ hafta yineleme, birkaç gün süren kayıt, ÖSYM'nin sınav günlerinin hazır 
 
 ## Ders notları kitap gibi (22 Aralık'ta istendi)
 
-Durum: istendi, yapılmadı; sorulara cevap bekleniyor. Bugünkü düzen (her not ayrı defter) depo sahibinin istediği değil.
+Durum: istendi, sorular cevaplandı, yapılıyor. Bugünkü düzen (her not ayrı defter) depo sahibinin istediği değil.
 
 Depo sahibinin isteği, kendi sözleriyle: "Notları bölmüşsün, ben peş peşe devam etsin istiyorum. 500 sayfaysa 500 sayfa.
 Her içeriğin zaten başlığı var, alt başlığı var. Bu yapı içindekilerde dursun. İçindekiler butonu ile geri gidilsin
@@ -398,12 +398,13 @@ içindekilere. Sayfa sonlarındaki içindekiler ve sonraki nota gerek yok. Bu bi
   bugün her sayfa yuvasına metnin tam kopyasını koyuyor (dört yuva): kitapta kopyalar azaltılmalı ya da sonradan
   kurulmalı.
 
-**Sorulanlar:** sayfaların cihaza göre mi değişeceği (yazı ekrana uyar) yoksa her cihazda aynı mı olacağı; canlıdaki
-örnek notların silinmesi.
+**Cevaplar (22 Aralık):** yazı ekrana uyar, sayfa sayısı cihaza göre değişir. Canlıdaki örnekler (dört not, üç kategori ve
+takvimdeki "Örnek kayıt") silinir; silmeden önce onlara bağlı dört taslak rehberlik önerisi yeni notlara bağlanır.
 
 ## Yazım yanlışları slaytından deneme (22 Aralık'ta istendi)
 
-Durum: istendi, yapılmadı; slayt dosyası ve sorulara cevap bekleniyor.
+Durum: istendi, sorular cevaplandı; slayt dosyası bekleniyor (34 MB; depo sahibi kapalı `kadirbasar-uploads` kovasına
+yükler, işlenince oradan silinir).
 
 Hocanın yazım yanlışları slaytı (yaklaşık 200 slayt: bir bölümü gerçek tabela ve ilan fotoğrafı, bir bölümü yanlış ve
 doğru yazımın alt alta durduğu metin) Kendini Dene'ye deneme olacak. Depo sahibinin istedikleri:
@@ -427,15 +428,26 @@ doğru yazımın alt alta durduğu metin) Kendini Dene'ye deneme olacak. Depo sa
   başına yaklaşık 400 Worker isteğidir (ücretsiz planda günde 100.000). Bölümlere ayırmak ve cevapları deneme
   sınavındaki gibi toplu yazmak değerlendirilir.
 - Bu ortamda görsel üreten bir araç yok. Cloudflare Workers AI'nin günlük ücretsiz hakkı kullanılabilir; kurulum
-  token'ında izni yok, depo sahibi isterse ekler. Görseldeki yazı üreticiye bırakılmaz, gerçek yazı tipiyle sonradan
-  yerleştirilir: harfler kesin doğru olur.
-- `sozluk.gov.tr` bu ortamın ağ ayarına kapalı; sözcükler şimdilik yalnız web aramasıyla denetlenebiliyor.
+  token'ında izni yok, depo sahibinden istendi (Workers AI / Edit; token yenilenmez). Görseldeki yazı üreticiye
+  bırakılmaz, gerçek yazı tipiyle sonradan yerleştirilir: harfler kesin doğru olur.
+- Sözcükler TDK'den denetlenir: `https://sozluk.gov.tr/gts?ara=<sözcük>` (ortamın izinli adreslerine depo sahibinin
+  onayıyla eklendi). `/yazim` adresi JSON dönmez. İlk bakılanlar: TDK'de "çıyan" ve "çalı kuşu" var; slaytların ikisinde
+  koyu yazılan biçim ("çiyan", "çalıkuşu") yok.
 
 **Kurallar:** slayt, fotoğraflar ve soruların metni depoya girmez. Fotoğraflardaki plaka, telefon, kullanıcı adı ve
 yüzler kapatılır. Doğru cevaplar yayından önce denetlenir; slaytla sözlüğün uyuşmadığı sözcükler hocaya sorulur.
 
-**Sorulanlar:** tek deneme mi bölümler mi; görsellerin tarzı; doğru cevapta TDK mi slayt mı; şık sayısı; internetten
-alınmış fotoğraflar; işletme adları; sondaki istatistiğin içeriği; yayından önce kontrol; örneklerin silinmesi.
+**Cevaplar (22 Aralık):**
+
+1. Yirmişer soruluk bölümler: "Yazım yanlışları 1, 2, 3…".
+2. Görsel tarzı: ikisinden de (fotoğraf gibi üretilmiş; elle çizilmiş) örnek hazırlanır, depo sahibi seçer.
+3. Doğru cevapta TDK esas alınır; hoca sonra panelden düzeltebilir (**Kendini Dene → Sorular**, hazır).
+4. Şık sayısı 2, 3 ya da 4: soruya göre, uydurma şık eklenmez.
+5. Fotoğrafların hepsi kendilerinin, hepsi kullanılır (Instagram ekran görüntüsü dahil).
+6. İşletme adı görünen fotoğraflar kullanılmaz.
+7. Sonda doğru ve yanlış sayısı, yüzde, öteki öğrencilerin ortalaması ve yanlış yapılan soruların doğruları görünür.
+8. Yayından önce 10 soruluk örnek gösterilir; onaylanınca kalanı doğrudan canlıya alınır.
+9. Örnek iki deneme, yenisi yayınlanınca silinir (taslak rehberlik önerileri 13, 14 ve 38 onlara bağlı).
 
 ## Nerede kalındı
 

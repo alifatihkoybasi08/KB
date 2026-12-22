@@ -118,13 +118,15 @@ Bu durumda ya `npm install -g npm@11` ile npm'i güncelleyin ya da araçları do
 
 ## Açık işler
 
-- **Ders notları kitap gibi olacak (istendi, yapılmadı).** Depo sahibinin düzeltmesi (22 Aralık): notlar ayrı ayrı
+- **Ders notları kitap gibi olacak (istendi, yapılıyor).** Depo sahibinin düzeltmesi (22 Aralık): notlar ayrı ayrı
   açılan parçalar değil, peş peşe akan tek bir kitap olacak. Başlıklar İçindekiler'de durur, düğmesiyle geri dönülür;
-  konu sonundaki "İçindekiler" ve sonraki not bağlantıları kalkar. Kendi sözleri, tasarım notları ve sorulanlar
-  [docs/DEVIR.md](docs/DEVIR.md) "Ders notları kitap gibi" bölümünde.
+  konu sonundaki "İçindekiler" ve sonraki not bağlantıları kalkar. Yazı ekrana uyar, sayfa sayısı cihaza göre değişir.
+  Canlıdaki örnek notların, üç kategorinin ve takvimdeki örnek kaydın silinmesi onaylandı. Kendi sözleri ve tasarım
+  notları [docs/DEVIR.md](docs/DEVIR.md) "Ders notları kitap gibi" bölümünde.
 - **Yazım yanlışları slaytından deneme (istendi, yapılmadı).** Depo sahibinin isteği (22 Aralık): hocanın slaytındaki
   gerçek fotoğraflar ve metinler Kendini Dene'ye deneme olacak; metinler, yapay zekâ işi gibi durmayan görsellere
-  çevrilecek; canlıdaki iki örnek deneme yenisi hazır olunca silinecek. Dosya ve sorulara cevap bekleniyor
+  çevrilecek; canlıdaki iki örnek deneme yenisi hazır olunca silinecek. Sorular cevaplandı (yirmişer soruluk bölümler,
+  TDK esas, işletme adı görünen fotoğraf kullanılmaz, önce 10 soruluk örnek); slayt dosyası bekleniyor
   ([docs/DEVIR.md](docs/DEVIR.md) "Yazım yanlışları slaytından deneme"). Slaytın içeriği depoya girmez.
 - **Rehberlik modülü yapıldı.** Depo sahibinin ve hocanın isteği (21 Aralık): deneme sınavını bitiren öğrenciye hangi
   konularda eksiği olduğunu ve o konular için hocanın seçtiği içeriği (ders notu, video, alıştırma, kitap, bağlantı)
