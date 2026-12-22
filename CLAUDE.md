@@ -130,9 +130,9 @@ Bu durumda ya `npm install -g npm@11` ile npm'i güncelleyin ya da araçları do
   canlıdaki iki örnek deneme yenisi hazır olunca silinecek. Sorular cevaplandı (yirmişer soruluk bölümler, TDK esas,
   işletme adı görünen fotoğraf kullanılmaz, önce 10 soruluk örnek), slayt ve Workers AI izni geldi
   ([docs/DEVIR.md](docs/DEVIR.md) "Yazım yanlışları slaytından deneme"). Slaytın içeriği depoya girmez. İstediği sonuç
-  ekranı bütün alıştırmalara eklendi (göç yok): doğru, yanlış, boş, başarı yüzdesi, herkesin ortalaması ve yanlışların
-  doğruları; yazıları **Sayfa metinleri → Kendini Dene**'de, kurallar [docs/MIMARI.md](docs/MIMARI.md) "Kendini Dene"
-  bölümünde ("Alıştırmanın sonu").
+  ekranı bütün alıştırmalara eklendi ve 22 Aralık'ta canlıya alındı (göç yok): doğru, yanlış, boş, başarı yüzdesi,
+  herkesin ortalaması ve yanlışların doğruları; yazıları **Sayfa metinleri → Kendini Dene**'de, kurallar
+  [docs/MIMARI.md](docs/MIMARI.md) "Kendini Dene" bölümünde ("Alıştırmanın sonu").
 - **Rehberlik modülü yapıldı.** Depo sahibinin ve hocanın isteği (21 Aralık): deneme sınavını bitiren öğrenciye hangi
   konularda eksiği olduğunu ve o konular için hocanın seçtiği içeriği (ders notu, video, alıştırma, kitap, bağlantı)
   gösteren analiz; ayrıca bütün denemelerin toplamı (`/kendini-dene/rehberlik`, yalnız öğrencinin tarayıcısında

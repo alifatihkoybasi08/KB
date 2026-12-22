@@ -738,6 +738,18 @@ panelden girilmiş gibidir: her biri için **İşlem kaydı**'nda bir "Kayıt ek
   bağlı dört taslak rehberlik önerisi karşılığı olan yeni notlara bağlandı; 38 önerinin hepsi yerinde. Örnek notun
   şeması `MEDIA` kovasından da silindi. Geriye 60 not ve 9 kategori kaldı. Takvimde kayıt kalmadığı için ana sayfadaki
   bölüm, alt bilgideki bağlantı ve site haritasındaki satır kendiliğinden kalktı; hoca ilk kaydını girince geri gelir.
+- **Alıştırmanın sonuç ekranı (22 Aralık 2026, `4e6b88a`, derleme `2726feea`, 21.19'da yayında, göç yok):** depo
+  sahibinin isteği: denemeyi bitiren öğrenci istatistiğini görsün.
+  - **Davranış:** son sorudan sonra doğru, yanlış ve boş sayısı, başarı yüzdesi, herkesin ortalaması ve yanlışların
+    doğruları görünür. Bütün alıştırmalarda geçerlidir; ortalama yalnız istatistiği açık, doğrular yalnız doğru cevabı
+    gösteren kategoride çıkar. Deneme sınavının sonucu değişmedi. Sonraki sorunun görseli önceden iner.
+  - **Yeni yazılar:** **Sayfa metinleri → Kendini Dene**'de "Senin başarın", "Herkesin ortalaması", ortalamanın notu ve
+    "Yanlışlarının doğruları"; canlıda varsayılan hâlleriyle.
+  - **Denetim (canlıda, gerçek Chromium, masaüstü ve telefon):** sonuç, tarayıcıya konan cevaplarla açıldı; sayılar,
+    yüzdeler ve doğrular doğru, taşma ve sayfa hatası yok. İstek hiçbir şey yazmaz: canlıdaki cevap sayısı (14)
+    değişmedi. Günlükte işlemci süresi 7–16 ms.
+  - **Canlı içerik:** değişmedi. KVKK metni değişmedi: yeni bir veri toplanmıyor.
+  - **Gönderim:** canlıda süren ya da planlı yayın yoktu.
 - **Önizleme güncellenmedi:** aşağıda Kapanışta yapılacaklar.
 
 ## Diğer kayıtlar (gizli değil)

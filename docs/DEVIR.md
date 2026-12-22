@@ -404,8 +404,9 @@ takvimdeki "Örnek kayıt") aynı akşam silindi; onlara bağlı dört taslak re
 Durum: yapılıyor. Slayt dosyası geldi (kapalı `kadirbasar-uploads` kovasında, `Slayt/` altında; deneme bitince oradan
 silinir) ve okundu: 207 slaytın 71'i fotoğraf, 136'sı iki yazımın alt alta durduğu metin. İşletme adı görünenler
 kırpılınca ya da çıkarılınca yaklaşık 58 fotoğraf kalır. Plan: yirmişer soruluk 10 bölüm; bir bölümde 6–7 gerçek
-fotoğraf, 13–14 üretilmiş görsel. Birden çok yanlışı olan birkaç fotoğraftan ikinci bir soru çıkar. Sıradaki iş: iki
-görsel tarzından örnek, sonra 10 soruluk örnek.
+fotoğraf, 13–14 üretilmiş görsel. Birden çok yanlışı olan birkaç fotoğraftan ikinci bir soru çıkar. Fotoğraflar 22
+Aralık akşamı kırpıldı; plaka, telefon, kişi ve işletme adları kapatıldı (bu oturumun geçici klasöründe, depoda değil).
+Sıradaki iş: soru metinleri, seçilen tarzda 10 soruluk örnek, onaydan sonra kalanı.
 
 Hocanın yazım yanlışları slaytı (yaklaşık 200 slayt: bir bölümü gerçek tabela ve ilan fotoğrafı, bir bölümü yanlış ve
 doğru yazımın alt alta durduğu metin) Kendini Dene'ye deneme olacak. Depo sahibinin istedikleri:
@@ -420,9 +421,10 @@ doğru yazımın alt alta durduğu metin) Kendini Dene'ye deneme olacak. Depo sa
 
 - İstenen akış alıştırma türünde hazırdır (**Cevaptan sonra**: doğru cevap ve açıklama; her şıkkı kaç kişinin seçtiği).
   Sondaki özet yalnız doğru sayısını ve soruların işaretlerini gösteriyordu; 7. cevapta istenenler (yanlış sayısı, yüzde,
-  herkesin ortalaması, yanlışların doğruları) 22 Aralık'ta bütün alıştırmalara eklendi. Görselli denemede beklenmesin
-  diye sıradaki sorunun görseli de önceden iner. Kurallar [MIMARI.md](MIMARI.md) "Kendini Dene" bölümünde ("Alıştırmanın
-  sonu"). Deneme sınavının sonucu değişmedi; orada herkesin ortalaması yoktur.
+  herkesin ortalaması, yanlışların doğruları) 22 Aralık'ta bütün alıştırmalara eklendi (canlıda; kurulum kaydında
+  "Alıştırmanın sonuç ekranı"). Görselli denemede beklenmesin diye sıradaki sorunun görseli de önceden iner. Kurallar
+  [MIMARI.md](MIMARI.md) "Kendini Dene" bölümünde ("Alıştırmanın sonu"). Deneme sınavının sonucu değişmedi; orada
+  herkesin ortalaması yoktur.
 - Örnek denemelerde 6 ve 3 soru, üç cihazdan 14 cevap var. Bağlı kayıtlar: rehberlikte üç taslak öneri (13, 14, 38) ve
   takvimdeki örnek kayıt (ikinci denemeye). Birinci kategori ve adresi (`yazim-yanlislari`) korunup soruları değişirse
   13 ve 38 bozulmaz.
