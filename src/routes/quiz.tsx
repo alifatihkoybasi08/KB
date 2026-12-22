@@ -2,7 +2,8 @@
 //
 // Sayfalar herkese aynıdır ve önbelleğe alınır; doğru şık, açıklama ve sayılar sayfada yoktur, cevabın yanıtıyla gelir.
 // Cevap, betik çalışıyorsa sayfa yenilenmeden (JSON) gönderilir; çalışmıyorsa form gönderilir ve sonuç ayrı bir
-// sayfada gelir. Sonuç sayfası ziyaretçiye özeldir (cihaz çerezi), önbelleğe alınmaz. Deneme sınavında bütün
+// sayfada gelir. Sonuç sayfası ziyaretçiye özeldir (cihaz çerezi), önbelleğe alınmaz. Alıştırmanın sonunda betik,
+// tarayıcıda saklı cevaplarla yanlışların doğrularını ve herkesin ortalamasını ister (…/sonuc). Deneme sınavında bütün
 // cevaplar sınavın sonunda birlikte gönderilir (…/sinav); kategoride sonucun zamanı ileride ise yanıtta yalnız
 // "Cevapların kaydedildi" ve zaman vardır.
 //
@@ -18,7 +19,7 @@ import { HttpError } from "../lib/http.ts";
 import { markdownToText } from "../lib/markdown.ts";
 import { mediaUrl } from "../lib/media.ts";
 import { analyze, analyzeExam } from "../services/guidance.ts";
-import { answerQuiz, type QuizExamAnswer, submitExam } from "../services/quiz.ts";
+import { answerQuiz, practiceSummary, type QuizGivenAnswer, submitExam } from "../services/quiz.ts";
 import { type ExamGuidance, GUIDANCE_PATH, parseGuidanceTotalRequest } from "../shared/guidance.ts";
 import {
   EXAM_FIELD_RE,
@@ -41,11 +42,12 @@ const ANSWER_BODY_LIMIT = 4 * 1024;
 const MISSING_MESSAGE = "Bu soru yayından kaldırılmış olabilir. Sayfayı yenileyip tekrar dene.";
 
 /**
- * Deneme sınavının cevapları: soru başına seçilen şık ya da en çok 200 karakterlik cevap. Yazarak cevaplanan yüz
- * soruluk bir sınavın formu bile bu sınırın epey altında kalır.
+ * Birlikte gönderilen cevaplar (alıştırmanın sonu, deneme sınavı): soru başına seçilen şık ya da en çok 200 karakterlik
+ * cevap. Yazarak cevaplanan yüz soruluk bir sınavın formu bile bu sınırın epey altında kalır.
  */
-const EXAM_BODY_LIMIT = 256 * 1024;
+const ANSWERS_BODY_LIMIT = 256 * 1024;
 
+const PRACTICE_MISSING_MESSAGE = "Bu alıştırma şu an yayında değil. Sayfayı yenileyip tekrar dene.";
 const EXAM_MISSING_MESSAGE = "Bu sınav şu an yayında değil. Sayfayı yenileyip tekrar dene.";
 
 /** Toplam analizin isteği: en çok yüz denemenin kısa adı ve dört yüz kategorinin sayıları birkaç kilobayttır. */
@@ -64,9 +66,9 @@ async function readJson(c: Context<AppEnv>, maxBytes: number): Promise<unknown> 
   });
 }
 
-/** Formdaki deneme sınavı cevapları (secim-<kimlik>, cevap-<kimlik>); öteki alanlar yok sayılır. */
-function examAnswers(form: FormData): Map<number, QuizExamAnswer> {
-  const answers = new Map<number, QuizExamAnswer>();
+/** Birlikte gönderilen cevaplar (secim-<kimlik>, cevap-<kimlik>); öteki alanlar yok sayılır. */
+function givenAnswers(form: FormData): Map<number, QuizGivenAnswer> {
+  const answers = new Map<number, QuizGivenAnswer>();
   for (const name of new Set(form.keys())) {
     const match = EXAM_FIELD_RE.exec(name);
     if (!match) continue;
@@ -223,12 +225,22 @@ quizRoutes.post(`${QUIZ_PATH}/:slug{[a-z0-9-]{1,80}}/:id{[0-9]{1,12}}/cevap`, as
   );
 });
 
+// Alıştırmanın sonucu (yalnız betik ister): cevaplar yeniden değerlendirilir, hiçbir şey yazılmaz. Cihaz çerezi de
+// okunmaz: sonuç, gönderilen cevaplardan çıkar.
+quizRoutes.post(`${QUIZ_PATH}/:slug{[a-z0-9-]{1,80}}/sonuc`, async (c) => {
+  const form = await readForm(c, ANSWERS_BODY_LIMIT);
+  const summary = await practiceSummary(c.env.DB, c.req.param("slug"), givenAnswers(form));
+  if (!summary) throw new HttpError(404, PRACTICE_MISSING_MESSAGE);
+  c.header("Cache-Control", "no-store");
+  return c.json(summary);
+});
+
 // Deneme sınavının cevapları (sınavın sonunda hepsi birlikte). Betik çalışıyorsa JSON (sonuç sayfada açılır),
 // çalışmıyorsa sonuç sayfası döner. Sonuç henüz açılmadıysa ikisinde de yalnız sonucun zamanı vardır.
 quizRoutes.post(`${QUIZ_PATH}/:slug{[a-z0-9-]{1,80}}/sinav`, async (c) => {
   const slug = c.req.param("slug");
-  const form = await readForm(c, EXAM_BODY_LIMIT);
-  const answers = examAnswers(form);
+  const form = await readForm(c, ANSWERS_BODY_LIMIT);
+  const answers = givenAnswers(form);
   const json = (c.req.header("Accept") ?? "").includes("application/json");
   const submitted = submitExam(c.env.DB, {
     slug,

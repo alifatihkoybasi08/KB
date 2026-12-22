@@ -3,7 +3,7 @@
 //
 // Kategori sayfası herkese aynıdır ve önbelleğe alınır: bütün sorular sırayla listelenir, her sorunun kendi formu
 // vardır. Betik (src/client/quiz.ts) açıksa sorular tek tek gösterilir, cevap sayfa yenilenmeden gönderilir ve sonuç
-// kartın içinde açılır; ziyaretçinin cevapları tarayıcıda saklanır, sonunda sonuç özeti gösterilir. Betik kapalıyken
+// kartın içinde açılır; ziyaretçinin cevapları tarayıcıda saklanır, sonunda sonucu gösterilir (QuizEnd). Betik kapalıyken
 // form gönderilir ve sonuç ayrı bir sayfada gelir (QuizAnswerPage). Sonucun görünüşü iki yolda da aynıdır: betik,
 // buradaki QuizResultView ile aynı yapıyı kurar.
 import type { AppConfig } from "../../config.ts";
@@ -394,6 +394,79 @@ function QuizCard(props: {
 }
 
 // ---------------------------------------------------------------------------------------------------
+// Alıştırmanın sonu
+
+/** Yüzdenin satırı: yazısı, sayısı ve çubuğu. Sayıyı ve çubuğu betik yazar. */
+function ShareLine(props: { label: string }) {
+  return (
+    <>
+      <dt>{props.label}</dt>
+      <dd class="quiz-compare__value" data-quiz-share />
+      <dd class="quiz-compare__track" aria-hidden="true">
+        <progress class="quiz-result__bar" max={100} value={0} />
+      </dd>
+    </>
+  );
+}
+
+/**
+ * Son sorudan sonra gösterilen sonuç; bölümleri ve yazıları burada, sayıları betikte (src/client/quiz.ts). Kategorinin
+ * ayarına göre: başarı yüzdesi (sonuç gösteriliyorsa), herkesin ortalaması (istatistik de gösteriliyorsa) ve yanlışların
+ * doğruları (doğru cevap gösteriliyorsa).
+ */
+function QuizEnd(props: { texts: QuizTexts; category: QuizCategory }) {
+  const { texts, category } = props;
+  const average = category.show_stats === 1;
+  return (
+    <div class="quiz__end" id="sonuc" data-quiz-summary hidden>
+      <section class="quiz-summary" aria-labelledby="sonuc-baslik">
+        <h2 class="quiz-summary__title" id="sonuc-baslik">
+          {texts.summaryTitle}
+        </h2>
+        <div class="quiz-summary__result" data-quiz-score />
+        {category.reveal === "none" ? null : (
+          <div class="quiz-compare" data-quiz-compare hidden>
+            <dl class="quiz-compare__list">
+              <div class="quiz-compare__row quiz-compare__row--mine" data-quiz-success>
+                <ShareLine label={texts.successLabel} />
+              </div>
+              {average ? (
+                <div class="quiz-compare__row" data-quiz-average>
+                  <ShareLine label={texts.averageLabel} />
+                </div>
+              ) : null}
+            </dl>
+            {average && texts.averageNote ? (
+              <p class="quiz-note" data-quiz-average>
+                {texts.averageNote}
+              </p>
+            ) : null}
+            <p class="field__error" role="alert" data-quiz-summary-error hidden />
+          </div>
+        )}
+        <ol class="quiz-summary__list" data-quiz-marks />
+        <div class="button-row">
+          <button class="button" type="button" data-quiz-restart>
+            {texts.restartLabel}
+          </button>
+          <a class="button button--outline" href={QUIZ_PATH}>
+            {texts.allLabel}
+          </a>
+        </div>
+      </section>
+      {category.reveal === "answer" ? (
+        <section class="quiz-summary" aria-labelledby="yanlislar-baslik" data-quiz-mistakes hidden>
+          <h2 class="quiz-summary__title" id="yanlislar-baslik">
+            {texts.mistakesTitle}
+          </h2>
+          <ol class="quiz-mistakes" data-quiz-mistakes-list />
+        </section>
+      ) : null}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------------------------------
 // Kategori sayfası
 
 export function QuizCategoryPage(props: {
@@ -445,21 +518,7 @@ export function QuizCategoryPage(props: {
                   </li>
                 ))}
               </ol>
-              <section class="quiz-summary" id="sonuc" aria-labelledby="sonuc-baslik" data-quiz-summary hidden>
-                <h2 class="quiz-summary__title" id="sonuc-baslik">
-                  {texts.summaryTitle}
-                </h2>
-                <p class="quiz-summary__score" data-quiz-score />
-                <ol class="quiz-summary__list" data-quiz-marks />
-                <div class="button-row">
-                  <button class="button" type="button" data-quiz-restart>
-                    {texts.restartLabel}
-                  </button>
-                  <a class="button button--outline" href={QUIZ_PATH}>
-                    {texts.allLabel}
-                  </a>
-                </div>
-              </section>
+              <QuizEnd texts={texts} category={category} />
             </div>
           )}
         </div>

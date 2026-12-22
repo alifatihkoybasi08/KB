@@ -23,18 +23,18 @@ import {
   examResultsOpen,
   QUIZ_PATH,
   type QuizExamResult,
-  type QuizExamScore,
+  type QuizScore,
   questionAnchor,
+  quizAnsweredLine,
   quizClientTexts,
   quizClock,
-  quizExamAnsweredLine,
-  quizExamScore,
-  quizExamScoreItems,
   quizExamVerdict,
   quizMarkLabel,
   quizMarkState,
   quizNumber,
   quizPath,
+  quizScore,
+  quizScoreItems,
 } from "../../shared/quiz.ts";
 import { Icon } from "../icon.tsx";
 import { EmptyState, PageHead } from "./components.tsx";
@@ -57,12 +57,12 @@ function questionLabel(texts: QuizTexts, index: number, total: number): string {
 }
 
 /** Sınavın sonucu: doğru, yanlış, boş ve (açıksa) net; sonuç gösterilmeyen kategoride cevaplanan soru sayısı. */
-export function ExamScore(props: { texts: QuizTexts; score: QuizExamScore }) {
+export function ExamScore(props: { texts: QuizTexts; score: QuizScore }) {
   const { texts, score } = props;
-  if (!score.graded) return <p class="quiz-summary__score">{quizExamAnsweredLine(texts, score)}</p>;
+  if (!score.graded) return <p class="quiz-summary__score">{quizAnsweredLine(texts, score)}</p>;
   return (
     <dl class="quiz-score">
-      {quizExamScoreItems(texts, score).map((item) => (
+      {quizScoreItems(texts, score).map((item) => (
         <div class={`quiz-score__item quiz-score__item--${item.key}`}>
           <dt>{item.label}</dt>
           <dd>{item.value}</dd>
@@ -351,7 +351,7 @@ export function QuizExamResultPage(props: {
   const questions = new Map(props.questions.map((question) => [question.id, question]));
   // Sonuç ile sayfa okuması arasında yayından kalkan soru atlanır.
   const items = props.result.items.filter((item) => questions.has(item.id));
-  const score = quizExamScore({ penalty: props.result.penalty, items });
+  const score = quizScore({ penalty: props.result.penalty, items });
   return (
     <>
       <PageHead title={category.name} breadcrumb={quizCrumbs(texts, category)} narrow />

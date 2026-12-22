@@ -1,5 +1,5 @@
 // Kendini Dene: sayfalar, menü ve ana sayfa şeridi, cevap ve istatistik, kategorinin gösterim ayarları, sınırlar,
-// betik kapalıyken sonuç sayfası, deneme sınavı (sayfa, cevapların birlikte değerlendirilmesi, net, sınırlar, aynı anda
+// betik kapalıyken sonuç sayfası, alıştırmanın sonucu (yanlışların doğruları, herkesin ortalaması), deneme sınavı (sayfa, cevapların birlikte değerlendirilmesi, net, sınırlar, aynı anda
 // gelen gönderimler, betik kapalıyken sonuç, sonucun zamanı), önbellek, panel (kategori ve soru kaydı, denetimler, liste süzgeci,
 // istatistiği sıfırlama, silme) ve KVKK saklama süresi.
 import { env } from "cloudflare:workers";
@@ -15,11 +15,13 @@ import {
   isQuizExamPending,
   isQuizExamResult,
   isQuizResult,
+  isQuizSummary,
   QUIZ_LIMITS,
   type QuizExamResult,
   type QuizResult,
+  type QuizSummary,
   quizClientTexts,
-  quizExamScore,
+  quizScore,
 } from "../../src/shared/quiz.ts";
 import { Browser, freshDatabase, hiddenValue, ORIGIN, signedInAdmin } from "./helpers.ts";
 
@@ -706,6 +708,175 @@ function examItem(result: QuizExamResult, id: number) {
   return item;
 }
 
+describe("Alıştırmanın sonucu", () => {
+  const PRACTICE_MISSING = "Bu alıştırma şu an yayında değil. Sayfayı yenileyip tekrar dene.";
+
+  function summary(browser: Browser, fields: Record<string, string>, slug = SLUG): Promise<Response> {
+    const form = new FormData();
+    for (const [name, value] of Object.entries(fields)) form.set(name, value);
+    return browser.fetch(`/kendini-dene/${slug}/sonuc`, {
+      method: "POST",
+      body: form,
+      headers: { Accept: "application/json" },
+    });
+  }
+
+  async function summaryJson(fields: Record<string, string>, slug = SLUG): Promise<QuizSummary> {
+    const response = await summary(new Browser(), fields, slug);
+    expect(response.status, await response.clone().text()).toBe(200);
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
+    // Cihaz tanınmaz: çerez verilmez.
+    expect(response.headers.get("Set-Cookie")).toBeNull();
+    const body: unknown = await response.json();
+    expect(isQuizSummary(body)).toBe(true);
+    return body as QuizSummary;
+  }
+
+  /** Sorunun sayıları doğrudan yazılır: [A, B] ya da yazarak cevaplı soruda [cevap, doğru]. */
+  async function setCounts(id: number, first: number, second: number, kind: "choice" | "text" = "choice") {
+    await env.DB.prepare(
+      kind === "choice"
+        ? "UPDATE quiz_questions SET count_a = ?, count_b = ? WHERE id = ?"
+        : "UPDATE quiz_questions SET answer_count = ?, correct_count = ? WHERE id = ?",
+    )
+      .bind(first, second, id)
+      .run();
+  }
+
+  it("cevaplanan soruların doğruları ve herkesin ortalaması döner; cevaplanmayanın doğrusu ele verilmez, hiçbir şey yazılmaz", async () => {
+    const categoryId = await insertCategory();
+    const wrong = await insertQuestion(categoryId, { sort_order: 1 });
+    const right = await insertQuestion(categoryId, { sort_order: 2 });
+    const blank = await insertQuestion(categoryId, { sort_order: 3 });
+    const text = await textQuestion(categoryId, { sort_order: 4, accepted: "birkaç\nbirkaçı" });
+    const draft = await insertQuestion(categoryId, { sort_order: 5, status: "draft" });
+    await setCounts(wrong, 1, 3); // doğru cevap oranı %75
+    await setCounts(right, 1, 1); // %50
+    await setCounts(text, 4, 1, "text"); // %25; "blank" sorusunun hiç cevabı yok, hesaba girmez
+    await setCounts(draft, 100, 0);
+
+    expect(
+      await summaryJson({
+        [`secim-${wrong}`]: "A",
+        [`secim-${right}`]: "B",
+        [`cevap-${text}`]: "bir kaç",
+        // Yayında olmayan soru, listede olmayan şık ve başka bir kimlik yanıta girmez.
+        [`secim-${draft}`]: "A",
+        [`secim-${blank}`]: "E",
+        "secim-999999": "A",
+      }),
+    ).toEqual({
+      items: [
+        { id: wrong, correct: false, answer: "B", answerText: null },
+        { id: right, correct: true, answer: "B", answerText: null },
+        { id: text, correct: false, answer: null, answerText: "birkaç" },
+      ],
+      average: 50,
+    });
+    // Sayılar ve kayıtlar değişmez.
+    expect(await answerTotal()).toBe(0);
+    expect(await counts(wrong)).toMatchObject({ count_a: 1, count_b: 3 });
+    expect(await siteDayCount(quizDay(Date.now()))).toBeNull();
+    // Hiç cevap gönderilmezse yalnız ortalama vardır.
+    expect(await summaryJson({})).toEqual({ items: [], average: 50 });
+  });
+
+  it("kabul edilen cevabı olmayan soru değerlendirilmez ve ortalamaya girmez; hiç cevap yokken ortalama yoktur", async () => {
+    const categoryId = await insertCategory();
+    const open = await textQuestion(categoryId, { accepted: "" });
+    await setCounts(open, 5, 0, "text");
+    expect(await summaryJson({ [`cevap-${open}`]: "bir kaç" })).toEqual({
+      items: [{ id: open, correct: null, answer: null, answerText: null }],
+      average: null,
+    });
+  });
+
+  it("kategorinin ayarları: yalnız sonuç, istatistik kapalı ve hiçbiri", async () => {
+    const result = await insertCategory({ slug: "yalniz-sonuc", reveal: "result" });
+    const resultQuestion = await insertQuestion(result);
+    await setCounts(resultQuestion, 1, 3);
+    expect(await summaryJson({ [`secim-${resultQuestion}`]: "A" }, "yalniz-sonuc")).toEqual({
+      items: [{ id: resultQuestion, correct: false, answer: null, answerText: null }],
+      average: 75,
+    });
+
+    const quiet = await insertCategory({ slug: "istatistiksiz", show_stats: 0 });
+    const quietQuestion = await insertQuestion(quiet);
+    await setCounts(quietQuestion, 1, 3);
+    expect(await summaryJson({ [`secim-${quietQuestion}`]: "A" }, "istatistiksiz")).toEqual({
+      items: [{ id: quietQuestion, correct: false, answer: "B", answerText: null }],
+      average: null,
+    });
+
+    // Doğru mu yanlış mı gösterilmeyen kategoride istatistik açık olsa da ortalama dönmez.
+    const none = await insertCategory({ slug: "sonucsuz", reveal: "none", show_stats: 1 });
+    const noneQuestion = await insertQuestion(none);
+    await setCounts(noneQuestion, 1, 3);
+    expect(await summaryJson({ [`secim-${noneQuestion}`]: "A" }, "sonucsuz")).toEqual({
+      items: [{ id: noneQuestion, correct: null, answer: null, answerText: null }],
+      average: null,
+    });
+  });
+
+  it("görünmeyen kategorinin, sorusu olmayanın ve deneme sınavının sonucu verilmez; başka siteden istek reddedilir", async () => {
+    const hidden = await insertCategory({ slug: "gizli", is_active: 0 });
+    await insertQuestion(hidden);
+    await insertCategory({ slug: "bos" });
+    const exam = await insertCategory({ slug: "sinav", mode: "exam" });
+    const examQuestion = await insertQuestion(exam);
+    const visitor = new Browser();
+    for (const slug of ["gizli", "bos", "olmayan"]) {
+      expect(await problem(await summary(visitor, {}, slug)), slug).toEqual({ status: 404, detail: PRACTICE_MISSING });
+    }
+    // Deneme sınavının doğruları sınav bitmeden buradan öğrenilemez.
+    expect(await problem(await summary(visitor, { [`secim-${examQuestion}`]: "A" }, "sinav"))).toEqual({
+      status: 404,
+      detail: PRACTICE_MISSING,
+    });
+    const foreign = await visitor.fetch(`/kendini-dene/${SLUG}/sonuc`, {
+      method: "POST",
+      body: new FormData(),
+      headers: { Accept: "application/json" },
+      origin: "https://baska-site.example",
+    });
+    expect(foreign.status).toBe(403);
+    // Adres yalnız gönderimle çalışır.
+    expect((await visitor.get("/kendini-dene/sinav/sonuc")).status).toBe(404);
+  });
+
+  it("sayfadaki bölümler kategorinin ayarına göredir; yazıları panelden gelir", async () => {
+    const sections = async (slug: string) => {
+      const html = await (await new Browser().get(`/kendini-dene/${slug}`)).text();
+      return {
+        success: html.includes("data-quiz-success"),
+        average: html.includes("data-quiz-average"),
+        mistakes: html.includes("data-quiz-mistakes"),
+        html,
+      };
+    };
+    for (const [slug, fields, expected] of [
+      ["hepsi", {}, { success: true, average: true, mistakes: true }],
+      ["istatistiksiz", { show_stats: 0 }, { success: true, average: false, mistakes: true }],
+      ["yalniz-sonuc", { reveal: "result" }, { success: true, average: true, mistakes: false }],
+      ["sonucsuz", { reveal: "none" }, { success: false, average: false, mistakes: false }],
+    ] as const) {
+      await insertQuestion(await insertCategory({ slug, ...fields }));
+      expect(await sections(slug), slug).toMatchObject(expected);
+    }
+    const { html } = await sections("hepsi");
+    for (const label of [texts.successLabel, texts.averageLabel, texts.averageNote, texts.mistakesTitle]) {
+      expect(html).toContain(asHtml(label));
+    }
+    // Açıklaması panelden silinen ortalamanın altında boş satır kalmaz.
+    await env.DB.prepare("INSERT INTO settings (key, value) VALUES ('quiz', ?)")
+      .bind(JSON.stringify({ averageNote: "", averageLabel: "Bütün öğrenciler" }))
+      .run();
+    const edited = await sections("hepsi");
+    expect(edited.html).toContain("Bütün öğrenciler");
+    expect(edited.html).not.toContain('class="quiz-note" data-quiz-average');
+  });
+});
+
 describe("Kendini Dene deneme sınavı", () => {
   it("sınavın sayfası: giriş, sorular tek formda; doğru cevap ve açıklama sayfada yoktur", async () => {
     const examId = await insertExam();
@@ -818,7 +989,7 @@ describe("Kendini Dene deneme sınavı", () => {
       answered: false,
       result: { choice: null, correct: null, answer: "B", stats: { counts: [0, 0], total: 0 }, counted: false },
     });
-    expect(quizExamScore(result)).toMatchObject({ correct: 2, wrong: 1, blank: 1, ungraded: 0, net: 1.75 });
+    expect(quizScore(result)).toMatchObject({ correct: 2, wrong: 1, blank: 1, ungraded: 0, net: 1.75 });
 
     expect(await counts(first)).toMatchObject({ answer_count: 1, correct_count: 1, count_a: 0, count_b: 1 });
     expect(await counts(second)).toMatchObject({ answer_count: 1, correct_count: 0, count_a: 1, count_b: 0 });
@@ -843,7 +1014,7 @@ describe("Kendini Dene deneme sınavı", () => {
     expect(examItem(again, first).result).toMatchObject({ choice: "A", correct: false, counted: false, repeat: true });
     expect(examItem(again, second)).toMatchObject({ answered: false, result: { counted: false, repeat: false } });
     expect(examItem(again, blank).result).toMatchObject({ correct: true, counted: true, repeat: false });
-    expect(quizExamScore(again)).toMatchObject({ correct: 1, wrong: 1, blank: 2, net: 0.75 });
+    expect(quizScore(again)).toMatchObject({ correct: 1, wrong: 1, blank: 2, net: 0.75 });
     expect(await counts(first)).toMatchObject({ answer_count: 1, count_a: 0, count_b: 1 });
     expect(await counts(blank)).toMatchObject({ answer_count: 1, correct_count: 1, count_b: 1 });
     expect(await siteDayCount(today)).toBe(4);
@@ -854,7 +1025,7 @@ describe("Kendini Dene deneme sınavı", () => {
     ).toMatchObject({ counted: true, stats: { counts: [0, 2], total: 2 } });
     const empty = await examJson(new Browser("192.0.2.81"), {});
     expect(empty.items.every((item) => !item.answered && !item.result.counted)).toBe(true);
-    expect(quizExamScore(empty)).toMatchObject({ blank: 4, net: 0 });
+    expect(quizScore(empty)).toMatchObject({ blank: 4, net: 0 });
     expect(await answerTotal()).toBe(5);
   });
 
@@ -871,7 +1042,7 @@ describe("Kendini Dene deneme sınavı", () => {
       explanation: null,
       stats: null,
     });
-    expect(quizExamScore(shown)).toMatchObject({ graded: true, wrong: 1, net: null });
+    expect(quizScore(shown)).toMatchObject({ graded: true, wrong: 1, net: null });
 
     const hidden = await insertExam({ slug: "gizli-sonuc", reveal: "none", show_stats: 0 });
     const hiddenChoice = await insertQuestion(hidden);
@@ -888,7 +1059,7 @@ describe("Kendini Dene deneme sınavı", () => {
     }
     expect(examItem(none, hiddenText).answered).toBe(false);
     // Puan gösterilmez (net de); cevap yine değerlendirilip saklanır.
-    expect(quizExamScore(none)).toMatchObject({ graded: false, answered: 1, net: null });
+    expect(quizScore(none)).toMatchObject({ graded: false, answered: 1, net: null });
     expect((await answerRows(hiddenChoice))[0]?.is_correct).toBe(1);
   });
 
@@ -965,7 +1136,7 @@ describe("Kendini Dene deneme sınavı", () => {
     await setIpCount(0, QUIZ_LIMITS.perIpPerDay);
     result = await examJson(new Browser(ip), both);
     expect(result.items.map((item) => item.result.counted)).toEqual([false, false]);
-    expect(quizExamScore(result)).toMatchObject({ correct: 1, wrong: 1 });
+    expect(quizScore(result)).toMatchObject({ correct: 1, wrong: 1 });
 
     // Sitenin günlük sınırı.
     await env.DB.prepare(
@@ -1154,7 +1325,7 @@ describe("Deneme sınavında sonucun zamanı", () => {
     });
     expect(examItem(result, first).result).toMatchObject({ correct: true, answer: "B", counted: false });
     expect(examItem(result, text).result).toMatchObject({ correct: true, answerText: "birkaç", counted: false });
-    expect(quizExamScore(result)).toMatchObject({ correct: 2, wrong: 0, blank: 0 });
+    expect(quizScore(result)).toMatchObject({ correct: 2, wrong: 0, blank: 0 });
     const late = await examJson(new Browser(), { [`secim-${first}`]: "A" });
     expect(examItem(late, first).result).toMatchObject({ correct: false, answer: "B", counted: false });
     expect(await answers(first)).toBe(2);

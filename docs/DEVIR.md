@@ -419,8 +419,10 @@ doğru yazımın alt alta durduğu metin) Kendini Dene'ye deneme olacak. Depo sa
 **Bugünkü durum** (kodda ve canlıda bakıldı):
 
 - İstenen akış alıştırma türünde hazırdır (**Cevaptan sonra**: doğru cevap ve açıklama; her şıkkı kaç kişinin seçtiği).
-  Sondaki özette yalnız doğru sayısı ve soruların işaretleri var; yüzde, öteki öğrencilerle karşılaştırma ve yanlış
-  yapılan soruların doğruları yok, eklenecek.
+  Sondaki özet yalnız doğru sayısını ve soruların işaretlerini gösteriyordu; 7. cevapta istenenler (yanlış sayısı, yüzde,
+  herkesin ortalaması, yanlışların doğruları) 22 Aralık'ta bütün alıştırmalara eklendi. Görselli denemede beklenmesin
+  diye sıradaki sorunun görseli de önceden iner. Kurallar [MIMARI.md](MIMARI.md) "Kendini Dene" bölümünde ("Alıştırmanın
+  sonu"). Deneme sınavının sonucu değişmedi; orada herkesin ortalaması yoktur.
 - Örnek denemelerde 6 ve 3 soru, üç cihazdan 14 cevap var. Bağlı kayıtlar: rehberlikte üç taslak öneri (13, 14, 38) ve
   takvimdeki örnek kayıt (ikinci denemeye). Birinci kategori ve adresi (`yazim-yanlislari`) korunup soruları değişirse
   13 ve 38 bozulmaz.

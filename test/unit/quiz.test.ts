@@ -1,6 +1,7 @@
 // Kendini Dene'nin saf kuralları: yazarak verilen cevabın karşılaştırılması, panelde girilen sorunun denetimi,
-// sunucudan gelen sonucun ve sayfadaki yazıların denetimi, sonuç satırları, deneme sınavının puanı, neti ve kalan
-// süresi, sonucun zamanı ve sonuç bağlantısı, paneldeki istatistik özeti, panel metinleri ve KVKK varsayılan metni.
+// sunucudan gelen sonucun ve sayfadaki yazıların denetimi, sonuç satırları, alıştırmanın sonucu (başarı yüzdesi,
+// herkesin ortalaması), deneme sınavının puanı, neti ve kalan süresi, sonucun zamanı ve sonuç bağlantısı, paneldeki
+// istatistik özeti, panel metinleri ve KVKK varsayılan metni.
 import { describe, expect, it } from "vitest";
 import { findPageForm } from "../../src/admin/settings-forms.ts";
 import { DEFAULT_KVKK_MD } from "../../src/content/kvkk.ts";
@@ -19,28 +20,34 @@ import {
   isQuizExamResult,
   isQuizMode,
   isQuizResult,
+  isQuizSummary,
   normalizeAnswer,
   parseAccepted,
   parseExamLinkHash,
+  practiceSummaryPath,
   QUIZ_CLIENT_TEXT_KEYS,
   QUIZ_LIMITS,
   type QuizCountsRow,
   type QuizExamItem,
   type QuizQuestionInput,
   type QuizResult,
+  type QuizSummaryItem,
   questionAnchor,
+  quizAnsweredLine,
+  quizAverage,
   quizClientTexts,
   quizClock,
-  quizExamAnsweredLine,
-  quizExamScore,
-  quizExamScoreItems,
   quizExamVerdict,
   quizMarkLabel,
   quizMarkState,
   quizNet,
   quizNumber,
   quizPath,
+  quizPercent,
+  quizScore,
+  quizScoreItems,
   quizStatsSummary,
+  quizSuccess,
   quizTotalLine,
   quizVerdict,
   validateQuizQuestion,
@@ -241,6 +248,85 @@ describe("sayfadaki yazılar ve sonuç satırları", () => {
   });
 });
 
+describe("alıştırmanın sonucu", () => {
+  const summaryItem = (overrides: Partial<QuizSummaryItem> = {}): QuizSummaryItem => ({
+    id: 3,
+    correct: false,
+    answer: "B",
+    answerText: null,
+    ...overrides,
+  });
+
+  it("sonucun adresi kategorinin altındadır", () => {
+    expect(practiceSummaryPath("yazim-yanlislari")).toBe("/kendini-dene/yazim-yanlislari/sonuc");
+  });
+
+  it("yüzde tam sayıya yuvarlanır; payda sıfırsa yoktur", () => {
+    expect(quizPercent(1, 3)).toBe(33);
+    expect(quizPercent(2, 3)).toBe(67);
+    expect(quizPercent(0, 4)).toBe(0);
+    expect(quizPercent(4, 4)).toBe(100);
+    expect(quizPercent(0, 0)).toBeNull();
+  });
+
+  it("başarı yüzdesi bütün sorulara oranlanır: boş bırakılan soru düşürür, değerlendirilemeyen hesaba girmez", () => {
+    expect(quizSuccess({ correct: 14, total: 20, ungraded: 0 })).toBe(70);
+    const result = (correct: boolean | null) => ({ correct, reveal: "answer" as const });
+    const score = quizScore({
+      penalty: false,
+      items: [
+        { answered: true, result: result(true) },
+        { answered: true, result: result(false) },
+        { answered: false, result: result(null) },
+        { answered: true, result: result(null) },
+      ],
+    });
+    expect(score).toMatchObject({ total: 4, correct: 1, wrong: 1, blank: 1, ungraded: 1, net: null });
+    expect(quizSuccess(score)).toBe(33);
+    // Yalnız otomatik değerlendirilemeyen sorular varsa yüzde yoktur.
+    expect(quizSuccess({ correct: 0, total: 2, ungraded: 2 })).toBeNull();
+  });
+
+  it("herkesin ortalaması: her soru eşit sayılır, cevabı olmayan ve değerlendirilemeyen sorular atlanır", () => {
+    // İlk soruyu 100 kişi, ikinciyi 2 kişi çözdü: ortalama %50 ile %100'ün ortasıdır.
+    expect(
+      quizAverage([
+        { total: 100, correct: 50 },
+        { total: 2, correct: 2 },
+      ]),
+    ).toBe(75);
+    expect(
+      quizAverage([
+        { total: 4, correct: 1 },
+        { total: 0, correct: 0 },
+        { total: 9, correct: null },
+      ]),
+    ).toBe(25);
+    expect(quizAverage([{ total: 3, correct: 0 }])).toBe(0);
+    expect(quizAverage([{ total: 0, correct: 0 }])).toBeNull();
+    expect(quizAverage([])).toBeNull();
+  });
+
+  it("sunucudan gelen sonuç doğrulanır", () => {
+    expect(isQuizSummary({ items: [summaryItem()], average: 64 })).toBe(true);
+    expect(isQuizSummary({ items: [], average: null })).toBe(true);
+    expect(
+      isQuizSummary({ items: [summaryItem({ correct: null, answer: null, answerText: "birkaç" })], average: 0 }),
+    ).toBe(true);
+    for (const average of [-1, 101, 12.5, "64", undefined]) {
+      expect(isQuizSummary({ items: [], average }), String(average)).toBe(false);
+    }
+    expect(isQuizSummary({ average: 64 })).toBe(false);
+    expect(isQuizSummary({ items: [summaryItem({ id: 0 })], average: null })).toBe(false);
+    expect(isQuizSummary({ items: [summaryItem({ id: "3" as never })], average: null })).toBe(false);
+    expect(isQuizSummary({ items: [summaryItem({ correct: "evet" as never })], average: null })).toBe(false);
+    expect(isQuizSummary({ items: [summaryItem({ answer: "F" as never })], average: null })).toBe(false);
+    expect(isQuizSummary({ items: [summaryItem({ answerText: 5 as never })], average: null })).toBe(false);
+    expect(isQuizSummary({ items: [null], average: null })).toBe(false);
+    expect(isQuizSummary(null)).toBe(false);
+  });
+});
+
 describe("deneme sınavı", () => {
   const texts = DEFAULT_SETTINGS.quiz;
   /** Sınavda bir soru: cevaplandıysa seçilen şık A; doğru mu bilgisi sonuçtan. */
@@ -273,7 +359,7 @@ describe("deneme sınavı", () => {
       // Kabul edilen cevabı girilmemiş açık uçlu soru: cevaplandı ama değerlendirilmedi.
       item(5, true, { kind: "text", choice: null, correct: null }),
     ];
-    expect(quizExamScore({ penalty: true, items })).toEqual({
+    expect(quizScore({ penalty: true, items })).toEqual({
       total: 5,
       answered: 4,
       correct: 2,
@@ -283,33 +369,30 @@ describe("deneme sınavı", () => {
       graded: true,
       net: 1.75,
     });
-    expect(quizExamScore({ penalty: false, items }).net).toBeNull();
+    expect(quizScore({ penalty: false, items }).net).toBeNull();
     // Net eksiye düşebilir; hiç cevap yoksa sıfırdır.
-    expect(quizExamScore({ penalty: true, items: [item(1, true, { correct: false })] }).net).toBe(-0.25);
-    expect(quizExamScore({ penalty: true, items: [item(1, false)] })).toMatchObject({ blank: 1, net: 0 });
-    expect(quizExamScore({ penalty: true, items: [] })).toMatchObject({ total: 0, graded: false, net: null });
+    expect(quizScore({ penalty: true, items: [item(1, true, { correct: false })] }).net).toBe(-0.25);
+    expect(quizScore({ penalty: true, items: [item(1, false)] })).toMatchObject({ blank: 1, net: 0 });
+    expect(quizScore({ penalty: true, items: [] })).toMatchObject({ total: 0, graded: false, net: null });
   });
 
   it("sonuç gösterilmeyen kategoride puan yok; yalnız cevaplanan soru sayısı", () => {
     const hidden = { reveal: "none" as const, correct: null, answer: null, explanation: null };
-    const score = quizExamScore({ penalty: true, items: [item(1, true, hidden), item(2, false, hidden)] });
+    const score = quizScore({ penalty: true, items: [item(1, true, hidden), item(2, false, hidden)] });
     expect(score).toMatchObject({ answered: 1, blank: 1, ungraded: 0, graded: false, net: null });
-    expect(quizExamAnsweredLine(texts, score)).toBe(`1 / 2 ${texts.answeredLabel}`);
+    expect(quizAnsweredLine(texts, score)).toBe(`1 / 2 ${texts.answeredLabel}`);
   });
 
   it("sonucun sayıları sırayla: doğru, yanlış, boş, (varsa) değerlendirilmeyen ve (açıksa) net", () => {
     const items = [item(1, true, { correct: true }), item(2, true, { correct: false }), item(3, false)];
-    expect(quizExamScoreItems(texts, quizExamScore({ penalty: false, items }))).toEqual([
+    expect(quizScoreItems(texts, quizScore({ penalty: false, items }))).toEqual([
       { key: "correct", label: texts.correctCountLabel, value: "1" },
       { key: "wrong", label: texts.wrongCountLabel, value: "1" },
       { key: "blank", label: texts.blankCountLabel, value: "1" },
     ]);
     const withText = [...items, item(4, true, { kind: "text", choice: null, correct: null })];
     expect(
-      quizExamScoreItems(texts, quizExamScore({ penalty: true, items: withText })).map((entry) => [
-        entry.key,
-        entry.value,
-      ]),
+      quizScoreItems(texts, quizScore({ penalty: true, items: withText })).map((entry) => [entry.key, entry.value]),
     ).toEqual([
       ["correct", "1"],
       ["wrong", "1"],

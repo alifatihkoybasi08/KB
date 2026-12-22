@@ -411,7 +411,7 @@ Ana sayfadaki vurgulu şerit ve üst menüdeki **Kendini Dene** bağlantısı, s
   - **Doğru cevabı ve açıklamayı göster** (ilk hâli),
   - **Yalnız doğru mu yanlış mı olduğunu göster**,
   - **Hiçbirini gösterme** (ziyaretçi yalnız “Cevabın alındı.” görür; deneme sınavında puan ve net de gösterilmez, ziyaretçi yalnız kaç soruyu cevapladığını görür).
-- **Cevaptan sonra her şıkkı kaç kişinin seçtiğini göster:** İstatistik (deneme sınavında sınav bitince, her sorunun sonucunda). Kaldırırsanız sayılar yine tutulur, yalnız ziyaretçiye gösterilmez.
+- **Cevaptan sonra her şıkkı kaç kişinin seçtiğini göster:** İstatistik (deneme sınavında sınav bitince, her sorunun sonucunda). Alıştırmada son sorudan sonra herkesin ortalaması da görünür. Kaldırırsanız sayılar yine tutulur, yalnız ziyaretçiye gösterilmez.
 - **Sonuçların açılacağı zaman (Türkiye saati):** Yalnız deneme sınavında. Boş bırakırsanız sonuç ve doğru cevaplar sınav bitince görünür. Bir zaman girerseniz o zamana kadar kimse sonucunu ve doğru cevapları göremez (aşağıda, “Sonucu belirlediğiniz zamanda açmak”).
 - **Sınavdan sonra rehberlik analizini göster:** Yalnız deneme sınavında. Sınav bitince öğrenci hangi konularda eksiği olduğunu ve ne çalışacağını görür (7. bölüm). Türkçe dışındaki bir denemede işareti kaldırın.
 - **Sıra:** Kendini Dene sayfasındaki sırası; küçük sayı önce gelir.
@@ -453,7 +453,8 @@ Metin her sorunun üstünde görünür; öğrenci isterse kapatıp açar. Deneme
 ### Ziyaretçi ne görür?
 
 - Kategori sayfasında sorular tek tek gelir (“Soru 3 / 12”). Ziyaretçi cevaplayınca sonuç aynı kartta açılır: kategorinin ayarına göre doğru şık, kendi cevabı, her şıkkın yüzdesi ve toplam cevap sayısı (yazarak cevaplanan soruda doğru cevap oranı) ve açıklamanız. **Sonraki soru** ile devam eder; istemediği soruyu atlayabilir.
-- Son sorudan sonra sonuç özeti gelir: kaç sorunun doğru olduğu ve her sorunun durumu. **Baştan çöz** ile yeniden başlar.
+- Son sorudan sonra sonuç gelir: doğru, yanlış ve boş sayısı, başarı yüzdesi, herkesin ortalaması ve her sorunun durumu. Altında yanlış yaptığı soruların doğruları kendi cevabıyla birlikte listelenir; numaraya dokununca soru açıklamasıyla açılır. Boş bıraktığı sorunun doğrusu yazılmaz. **Baştan çöz** ile yeniden başlar.
+- Neyin görüneceğini kategorinin ayarı belirler: herkesin ortalaması istatistik gösteriliyorsa, yanlışların doğruları doğru cevap gösteriliyorsa çıkar.
 - Cevaplar yalnız ziyaretçinin kendi tarayıcısında saklanır (üye olmak gerekmez). Sayfaya döndüğünde kaldığı sorudan devam eder. Kendini Dene sayfasında yarım bıraktığı kategorinin düğmesi **Devam et**, bitirdiğininki **Sonucu gör** olur.
 - Doğru cevap sayfanın içinde yazmaz; ziyaretçi ancak cevapladıktan sonra görür. Görsele dokunulursa tam boyutu yeni sekmede açılır.
 
@@ -487,12 +488,13 @@ Sınavı birçok öğrenci aynı günlerde çözüyorsa, sınavı erken bitiren 
 - Her cihazın bir soruya verdiği **ilk cevap** sayılır. Aynı kişi soruyu yeniden çözerse sonucunu görür ama sayılara eklenmez; kartta “Bu soruyu daha önce cevaplamıştın; istatistiğe ilk cevabın sayıldı.” yazar.
 - Aynı ağdan (okul, yurt) bir günde çok sayıda cevap gelirse fazlası sayılmaz (bir ağdan bir soruya günde 200, bütün sorulara günde 3.000 cevap); ziyaretçi yine sonucunu görür. Bütün siteden bir günde 10.000'den çok cevap gelirse de o gün fazlası sayılmaz: sitenin ücretsiz planındaki günlük veritabanı hakkı soru gönderme, iletişim formu ve panel için kalır. Çözme her durumda sürer.
 - Sorunun düzenleme sayfasındaki **İstatistik** bölümünde toplam cevap, doğru cevap oranı ve her şıkkın sayısı görünür. Şıkları ya da doğru cevabı soru cevaplanmaya başladıktan sonra değiştirdiyseniz **İstatistiği sıfırla** düğmesine basın: eski sayılar yeni şıklara karışmasın. Sıfırlama geri alınamaz ve **İşlem kaydı**na yazılır.
+- Alıştırmanın sonundaki **Herkesin ortalaması**, sorularınızın doğru cevap oranlarının ortalamasıdır: her soru eşit sayılır. Hiç cevaplanmamış sorular ve kabul edilen cevabı girilmemiş sorular hesaba katılmaz.
 - Silinen sorunun istatistiği de silinir. Soruyu geçici olarak kaldırmak için durumunu **Taslak** yapın.
 - Ziyaretçilerin tek tek cevap kayıtları (cihaz özetiyle) 30 gün sonra kendiliğinden silinir; toplu sayılar kalır. Bir ağdan gelen cevapların günlük sayısı (bağlantı özetiyle) yalnız o günün sınırı için tutulur ve ertesi gün silinir. Yazılan cevapların metni hiç saklanmaz. Bunlar KVKK metninde anlatılır.
 
 ### Yazılar
 
-Kendini Dene sayfalarındaki yazılar (sayfanın başlığı ve giriş yazısı, düğmeler, “Doğru!”, “Yanlış.”, “Doğru cevap”, “Senin cevabın”, “Toplam cevap”, sonuç özetinin yazıları…) **Sayfa metinleri → Kendini Dene** bölümündedir. Deneme sınavının yazıları (**Sınava başla**, sınavın giriş yazısı, “4 yanlış 1 doğruyu götürür.”, **Kalan süre**, **Sınavı bitir**, onay penceresinin yazıları, sonuçtaki Doğru, Yanlış, Boş ve Net, sonuç belirlenen zamanda açılacaksa “Cevapların kaydedildi” ekranı ve sonuç bağlantısının yazıları…) aynı formun sonundadır. Ana sayfadaki şeridin başlığı, yazısı ve düğmesi **Sayfa metinleri → Ana sayfa** bölümündedir (**Kendini Dene şeridi başlığı**, **Kendini Dene şeridi yazısı**, **Kendini Dene şeridinin düğmesi**). Menüdeki “Kendini Dene” adı sitenin yapısının parçasıdır, değişmez.
+Kendini Dene sayfalarındaki yazılar (sayfanın başlığı ve giriş yazısı, düğmeler, “Doğru!”, “Yanlış.”, “Doğru cevap”, “Senin cevabın”, “Toplam cevap”, sonucun yazıları: “Sonucun”, “Senin başarın”, “Herkesin ortalaması” ve altındaki not, “Yanlışlarının doğruları”…) **Sayfa metinleri → Kendini Dene** bölümündedir. Deneme sınavının yazıları (**Sınava başla**, sınavın giriş yazısı, “4 yanlış 1 doğruyu götürür.”, **Kalan süre**, **Sınavı bitir**, onay penceresinin yazıları, sonuçtaki Doğru, Yanlış, Boş ve Net, sonuç belirlenen zamanda açılacaksa “Cevapların kaydedildi” ekranı ve sonuç bağlantısının yazıları…) aynı formun sonundadır. Ana sayfadaki şeridin başlığı, yazısı ve düğmesi **Sayfa metinleri → Ana sayfa** bölümündedir (**Kendini Dene şeridi başlığı**, **Kendini Dene şeridi yazısı**, **Kendini Dene şeridinin düğmesi**). Menüdeki “Kendini Dene” adı sitenin yapısının parçasıdır, değişmez.
 
 ## 7. Rehberlik
 

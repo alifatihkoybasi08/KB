@@ -310,6 +310,83 @@ export function isQuizResult(value: unknown): value is QuizResult {
 }
 
 // ---------------------------------------------------------------------------------------------------
+// Alıştırmanın sonucu (sunucudan tarayıcıya)
+
+/** Alıştırmanın sonucunun alındığı adres: /kendini-dene/<kısa ad>/sonuc. */
+export function practiceSummaryPath(slug: string): string {
+  return `${quizPath(slug)}/sonuc`;
+}
+
+/** Alıştırmanın sonunda cevaplanmış bir sorunun sonucu. Cevaplanmamış soru yanıtta yoktur: doğrusu ele verilmez. */
+export interface QuizSummaryItem {
+  /** Sorunun kimliği. */
+  id: number;
+  /** Cevap doğru mu; otomatik değerlendirilemeyen soruda null. */
+  correct: boolean | null;
+  /** Doğru şık (yalnız doğru cevabı gösteren kategoride). */
+  answer: QuizLetter | null;
+  /** Yazarak cevaplanan soruda kabul edilen ilk cevap (yalnız doğru cevabı gösteren kategoride). */
+  answerText: string | null;
+}
+
+export interface QuizSummary {
+  items: QuizSummaryItem[];
+  /** Herkesin ortalaması (yüzde): yalnız kategoride istatistik gösteriliyorsa ve soruların cevabı varsa. */
+  average: number | null;
+}
+
+function isSummaryItem(value: unknown): value is QuizSummaryItem {
+  if (!value || typeof value !== "object") return false;
+  const item = value as Record<string, unknown>;
+  return (
+    Number.isSafeInteger(item.id) &&
+    (item.id as number) > 0 &&
+    (item.correct === null || typeof item.correct === "boolean") &&
+    (item.answer === null || isQuizLetter(item.answer)) &&
+    (item.answerText === null || typeof item.answerText === "string")
+  );
+}
+
+const isPercent = (value: unknown): value is number => isCount(value) && value <= 100;
+
+/** Tarayıcı, sunucudan gelen alıştırma sonucunu kullanmadan önce biçimini doğrular. */
+export function isQuizSummary(value: unknown): value is QuizSummary {
+  if (!value || typeof value !== "object") return false;
+  const summary = value as Record<string, unknown>;
+  return (
+    Array.isArray(summary.items) &&
+    summary.items.every(isSummaryItem) &&
+    (summary.average === null || isPercent(summary.average))
+  );
+}
+
+/** Yüzde (tam sayı); payda sıfırsa null. */
+export function quizPercent(part: number, whole: number): number | null {
+  return whole > 0 ? Math.round((part / whole) * 100) : null;
+}
+
+/** Başarı yüzdesi: doğruların bütün sorulara oranı. Otomatik değerlendirilemeyen cevaplar hesaba girmez. */
+export function quizSuccess(score: Pick<QuizScore, "correct" | "total" | "ungraded">): number | null {
+  return quizPercent(score.correct, score.total - score.ungraded);
+}
+
+/**
+ * Herkesin ortalaması: soruların doğru cevap oranlarının ortalaması (yüzde). Her soru eşit sayılır: baştaki sorular,
+ * alıştırmayı yarıda bırakanlar yüzünden daha çok cevap alsa da ortalamaya ağır basmaz. Cevabı olmayan ya da otomatik
+ * değerlendirilemeyen sorular hesaba girmez; hiç soru kalmazsa null.
+ */
+export function quizAverage(counts: readonly { total: number; correct: number | null }[]): number | null {
+  let sum = 0;
+  let questions = 0;
+  for (const { total, correct } of counts) {
+    if (correct === null || total <= 0) continue;
+    sum += correct / total;
+    questions += 1;
+  }
+  return quizPercent(sum, questions);
+}
+
+// ---------------------------------------------------------------------------------------------------
 // Deneme sınavının sonucu (sunucudan tarayıcıya)
 
 /** Deneme sınavında bir sorunun sonucu. */
@@ -451,8 +528,11 @@ export function parseExamLinkHash(hash: string): ExamLinkAnswers | null {
   return order.length > 0 ? { order, answers } : null;
 }
 
-export interface QuizExamScore {
-  /** Sınavdaki soru sayısı. */
+// ---------------------------------------------------------------------------------------------------
+// Puan: alıştırmanın ve deneme sınavının sonunda gösterilen sayılar
+
+export interface QuizScore {
+  /** Soru sayısı. */
   total: number;
   answered: number;
   correct: number;
@@ -468,11 +548,14 @@ export interface QuizExamScore {
 }
 
 /**
- * Deneme sınavının sonucu: doğru, yanlış, boş ve (kategoride açıksa) net. Net, yanlış cevapların dörtte biri doğru
- * sayısından düşülerek bulunur (ÖSYM'deki gibi; eksiye düşebilir). Yanlış/4 her zaman 0,25'in katıdır: kayan nokta
- * hatası olmaz.
+ * Alıştırmanın ya da deneme sınavının sonucu: doğru, yanlış, boş ve (deneme sınavı kategorisinde açıksa) net. Net,
+ * yanlış cevapların dörtte biri doğru sayısından düşülerek bulunur (ÖSYM'deki gibi; eksiye düşebilir). Yanlış/4 her
+ * zaman 0,25'in katıdır: kayan nokta hatası olmaz.
  */
-export function quizExamScore(exam: QuizExamResult): QuizExamScore {
+export function quizScore(exam: {
+  penalty: boolean;
+  items: readonly { answered: boolean; result: Pick<QuizResult, "correct" | "reveal"> }[];
+}): QuizScore {
   let answered = 0;
   let correct = 0;
   let wrong = 0;
@@ -501,14 +584,14 @@ export type QuizScoreKey = "correct" | "wrong" | "blank" | "ungraded" | "net";
 /**
  * Sonuçta gösterilen sayılar, sırasıyla: doğru, yanlış, boş, (varsa) değerlendirilmeyen ve (kategoride açıksa) net.
  * Sunucudaki sonuç sayfası ve tarayıcı aynı sırayla yazar. Sonuç gösterilmeyen kategoride kullanılmaz
- * (quizExamAnsweredLine).
+ * (quizAnsweredLine).
  */
-export function quizExamScoreItems(
+export function quizScoreItems(
   texts: Pick<
     QuizClientTexts,
     "correctCountLabel" | "wrongCountLabel" | "blankCountLabel" | "ungradedCountLabel" | "netLabel"
   >,
-  score: QuizExamScore,
+  score: QuizScore,
 ): { key: QuizScoreKey; label: string; value: string }[] {
   const items: { key: QuizScoreKey; label: string; value: string }[] = [
     { key: "correct", label: texts.correctCountLabel, value: quizNumber(score.correct) },
@@ -523,7 +606,7 @@ export function quizExamScoreItems(
 }
 
 /** Sonuç gösterilmeyen kategoride sonucun satırı: "11 / 12 cevaplanan soru". */
-export function quizExamAnsweredLine(texts: Pick<QuizClientTexts, "answeredLabel">, score: QuizExamScore): string {
+export function quizAnsweredLine(texts: Pick<QuizClientTexts, "answeredLabel">, score: QuizScore): string {
   return `${quizNumber(score.answered)} / ${quizNumber(score.total)} ${texts.answeredLabel}`;
 }
 
@@ -562,16 +645,15 @@ export interface QuizClientTexts {
   correctRateLabel: string;
   explanationTitle: string;
   repeatText: string;
-  scoreLabel: string;
   answeredLabel: string;
   unansweredLabel: string;
-  // Deneme sınavı
-  answeredStateText: string;
   correctCountLabel: string;
   wrongCountLabel: string;
   blankCountLabel: string;
-  netLabel: string;
   ungradedCountLabel: string;
+  // Deneme sınavı
+  answeredStateText: string;
+  netLabel: string;
 }
 
 export const QUIZ_CLIENT_TEXT_KEYS = [
@@ -589,15 +671,14 @@ export const QUIZ_CLIENT_TEXT_KEYS = [
   "correctRateLabel",
   "explanationTitle",
   "repeatText",
-  "scoreLabel",
   "answeredLabel",
   "unansweredLabel",
-  "answeredStateText",
   "correctCountLabel",
   "wrongCountLabel",
   "blankCountLabel",
-  "netLabel",
   "ungradedCountLabel",
+  "answeredStateText",
+  "netLabel",
 ] as const satisfies readonly (keyof QuizClientTexts)[];
 
 /** Ayarlardaki Kendini Dene yazılarından betiğin kullandıkları. */

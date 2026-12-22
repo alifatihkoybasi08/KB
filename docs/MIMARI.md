@@ -617,6 +617,9 @@ sonunda; aşağıda). Üyelik yoktur; ziyaretçi cihaz çerezinin özetiyle tan�
  Alıştırma:
  Tarayıcı ──POST /kendini-dene/<kategori>/<soru>/cevap (JSON)──▶ Worker: değerlendirir, ilk cevapsa sayar (batch)
           ◀── doğru mu · doğru cevap ve açıklama (ayara göre) · sayılar (ayara göre) · sayıldı mı, tekrar mı
+ Alıştırmanın sonunda (tarayıcıda saklı cevaplarla):
+ Tarayıcı ──POST /kendini-dene/<kategori>/sonuc (JSON)──▶ Worker: yeniden değerlendirir, hiçbir şey yazmaz
+          ◀── cevaplanan soruların doğruları · herkesin ortalaması (ayara göre)
  Deneme sınavı (sınavın sonunda, bütün cevaplar birlikte):
  Tarayıcı ──POST /kendini-dene/<kategori>/sinav (JSON)──▶ Worker: bütün soruları değerlendirir, ilk cevapları sayar
           ◀── her sorunun sonucu (alıştırmadaki gibi) · 4 yanlış 1 doğruyu götürür mü
@@ -644,11 +647,22 @@ sonunda; aşağıda). Üyelik yoktur; ziyaretçi cihaz çerezinin özetiyle tan�
   italik, altı çizili; Ctrl+B, I, U; `src/client/form-tools.ts`, kuralları `mark-rules.ts`). Betik kapalıyken işaretler
   elle yazılır.
 - **Tarayıcı** (`src/client/quiz.ts`, yalnız bu sayfalarda yüklenir): soruları tek tek gösterir ("Soru 3 / 12",
-  adres `#soru-3`), cevabı sayfa yenilenmeden gönderir ve sonucu kartta açar. Cevaplar yalnız bu tarayıcıda
-  saklanır (`localStorage`, sunucuya gitmez): dönen ziyaretçi kaldığı sorudan devam eder, son sorudan sonra sonuç
-  özeti gelir; kategoriler sayfasında düğme "Devam et" ya da "Sonucu gör" olur. Betik kapalıyken sorular alt alta
-  görünür, cevap form olarak gider ve sonuç ayrı bir sayfada gelir (`…/<soru>/cevap`, ziyaretçiye özel,
-  `no-store`). Sonucun görünüşü iki yolda aynıdır: betik, sunucudaki `QuizResultView` ile aynı yapıyı kurar.
+  adres `#soru-3`), cevabı sayfa yenilenmeden gönderir ve sonucu kartta açar. Ekrandaki sorunun görseli inince
+  sıradakininkini indirir (yalnız bir sonrakini). Cevaplar yalnız bu tarayıcıda saklanır (`localStorage`; sunucuda
+  cevap metni ve kime ait olduğu durmaz): dönen ziyaretçi kaldığı sorudan devam eder, son sorudan sonra sonuç gelir;
+  kategoriler sayfasında düğme "Devam et" ya da "Sonucu gör" olur. Betik kapalıyken sorular alt alta görünür, cevap
+  form olarak gider ve sonuç ayrı bir sayfada gelir (`…/<soru>/cevap`, ziyaretçiye özel, `no-store`); alıştırmanın
+  sonundaki sonuç yalnız betikledir. Sonucun görünüşü iki yolda aynıdır: betik, sunucudaki `QuizResultView` ile aynı
+  yapıyı kurar.
+- **Alıştırmanın sonu** (`QuizEnd`, `practiceSummary`): doğru, yanlış ve boş sayısı, başarı yüzdesi (doğruların bütün
+  sorulara oranı: boş bırakılan soru da düşürür) ve soruların işaretleri tarayıcıda saklı cevaplardan hemen çizilir.
+  Geri kalanı sunucudan gelir (`…/sonuc`; saklı cevaplar form alanlarının adlarıyla gider): **herkesin ortalaması**
+  (kategoride istatistik gösteriliyorsa) ve **yanlışların doğruları** (doğru cevap gösteriliyorsa). Ortalama,
+  soruların doğru cevap oranlarının ortalamasıdır (`quizAverage`): her soru eşit sayılır, alıştırmayı yarıda
+  bırakanlar baştaki soruları ağır bastırmaz. Yanıt gelene kadar ortalamanın yeri ayrılmıştır, yanlışlar ayrı bir
+  kutuda en alta eklenir: gelince üstteki hiçbir şey kaymaz. Yanıt alınamazsa bu söylenir, sayılar durur; özet yeniden
+  açılınca yine denenir, aynı cevaplarla bir kez istenir. Sunucu cevapları yeniden değerlendirir, hiçbir şey yazmaz,
+  cihaz çerezini de okumaz. Cevaplanmayan sorunun doğrusu yanıtta yoktur; adres deneme sınavına kapalıdır (404).
 - **Cevap** (`src/services/quiz.ts`): soru yayında, kategorisi görünür değilse 404. Yazarak verilen cevap
   `normalizeAnswer` ile karşılaştırılır: baştaki ve sondaki boşluklar, aradaki fazla boşluklar, sondaki nokta, ünlem ve
   soru işareti, cevabı saran tırnaklar yok sayılır, kesme işaretinin türleri eşitlenir; büyük/küçük harf, soruda ayar
@@ -673,7 +687,7 @@ sonunda; aşağıda). Üyelik yoktur; ziyaretçi cihaz çerezinin özetiyle tan�
   (istatistiğe yeniden sayılmaz). Betik kapalıyken sorular alt alta görünür, form "Sınavı bitir" ile gider ve sonuç
   ayrı bir sayfada gelir (`QuizExamResultPage`, `no-store`; süre ve karışık sıra yalnız betikle). Sonuç: doğru,
   yanlış, boş, (varsa) değerlendirilmeyen (kabul edilen cevabı girilmemiş açık uçlu soru) ve kategoride açıksa
-  **net = doğru − yanlış / 4** (`quizExamScore`). "Hiçbirini gösterme" seçili kategoride puan da gösterilmez; yalnız
+  **net = doğru − yanlış / 4** (`quizScore`). "Hiçbirini gösterme" seçili kategoride puan da gösterilmez; yalnız
   cevaplanan soru sayısı. Sunucu kategorinin yayındaki bütün sorularını tek sorguda okur ve hepsini değerlendirir
   (gönderilmeyen soru boştur; sorunun şıkları arasında olmayan harf boş sayılır). Kurallar alıştırmadaki gibidir: ilk
   cevap sayılır, ağ ve site sınırları uygulanır. Bir gönderim ağın ve sitenin günlük sınırına ya bütünüyle sayılır ya
@@ -706,8 +720,9 @@ sonunda; aşağıda). Üyelik yoktur; ziyaretçi cihaz çerezinin özetiyle tan�
 - **Maliyet** (D1'in `rows_read` ve `rows_written` değerleriyle, 20.000 cevap kaydı ve 5.000 sayaç varken
   ölçüldü): sayılan cevap 7–10 satır okur, 6 satır yazar; tekrar cevap 6 satır okur, yazmaz. Ücretsiz planın günlük
   100.000 satırlık yazma hakkından Kendini Dene en çok 60.000 satır kullanır (sitenin günlük sınırı); kalanı
-  sorulara, iletişime ve panele kalır. Worker isteği: 20 soruluk görselli bir çözüm yaklaşık 41 istektir (sayfa,
-  20 görsel, 20 cevap); görseller kenar önbelleğinden gelse de Worker'dan geçer ve sayılır. Deneme sınavı (aynı
+  sorulara, iletişime ve panele kalır. Alıştırmanın sonucu yazmaz, kategorinin yayındaki sorularını bir kez okur.
+  Worker isteği: 20 soruluk görselli bir çözüm yaklaşık 42 istektir (sayfa, 20 görsel, 20 cevap, sonuç); görseller kenar
+  önbelleğinden gelse de Worker'dan geçer ve sayılır. Deneme sınavı (aynı
   koşullarda, 20 soru): bütün soruları cevaplanıp sayılan gönderim 401 satır okur, 82 satır yazar (7 sorgu; sayılan
   cevap başına yaklaşık 4 satır yazma); tekrar gönderim 63 satır okur, yazmaz (1 sorgu). 20 soruluk sınav 21 istektir
   (sayfa, 20 görsel ve sınavın sonunda tek gönderim).
@@ -1159,8 +1174,9 @@ kalır. YouTube eşitlemesi 50 videoluk her sayfa için iki sorgu yapar ve bir t
   yayın bitince sohbetin kapanması, betik kapalıyken görünüm), canlı soru (şıklı ve açık uçlu soru, sonuçlar, soru kartı
   açılıp değişirken sayfa kaymasının ölçülmesi), soru seti (düğmeyle ve süreyle sırayla verme, izleyicinin geri sayımı
   ve başlığa sığması, duraklatma, kendiliğinden geçişte sayfanın kaymaması), Kendini Dene (ana sayfa şeridi, soruları
-  tek tek çözme, sonuç özeti, kaldığı yerden devam, deneme sınavı: karışık sıra, soru numaraları, cevabı silme, onay
-  penceresi, sonuç ve net, kaldığı yerden devam, süre dolması, kalan süre şeridinin soruyu örtmemesinin ölçülmesi,
+  tek tek çözme, alıştırmanın sonu: yüzde, herkesin ortalaması, yanlışların doğruları ve gelince sayfanın kaymaması,
+  sonraki görselin önceden inmesi, kaldığı yerden devam, deneme sınavı: karışık sıra, soru numaraları, cevabı silme,
+  onay penceresi, sonuç ve net, kaldığı yerden devam, süre dolması, kalan süre şeridinin soruyu örtmemesinin ölçülmesi,
   sonucun belirlenen zamanda açılması ve sonuç bağlantısının başka tarayıcıda açılması;
   betik kapalıyken çözme, panelde görselli soru ve istatistik, masaüstü menüsünün tek satıra sığması), rehberlik (15
   soruluk denemeden analiz, soru numaraları, "Tamamladım", toplam sayfası ve silme, sunucuya ulaşılamayınca uyarı, betik

@@ -1325,7 +1325,7 @@ export const RESOURCES: ResourceDef[] = [
         required: true,
         initial: "answer",
         options: QUIZ_REVEALS.map((reveal) => ({ value: reveal, label: QUIZ_REVEAL_LABELS[reveal] })),
-        hint: "Alıştırmada her cevaptan hemen sonra, deneme sınavında sınav bitince gösterilir. Deneme sınavında “Hiçbirini gösterme” seçilirse puan da gösterilmez; ziyaretçi yalnız kaç soruyu cevapladığını görür.",
+        hint: "Alıştırmada her cevaptan hemen sonra, deneme sınavında sınav bitince gösterilir. Alıştırmanın sonunda yanlışların doğruları yalnız doğru cevap gösteriliyorsa listelenir. “Hiçbirini gösterme” seçilirse puan ve yüzde de gösterilmez; ziyaretçi yalnız kaç soruyu cevapladığını görür.",
       },
       {
         name: "show_stats",
@@ -1333,7 +1333,7 @@ export const RESOURCES: ResourceDef[] = [
         listLabel: "İstatistik",
         kind: "bool",
         initial: "1",
-        hint: "Deneme sınavında sınav bitince, her sorunun sonucunda gösterilir.",
+        hint: "Alıştırmada son sorudan sonra herkesin ortalaması da görünür. Deneme sınavında sınav bitince, her sorunun sonucunda gösterilir.",
       },
       {
         name: "results_at",

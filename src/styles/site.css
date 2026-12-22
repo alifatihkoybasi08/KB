@@ -4438,7 +4438,23 @@ p {
   margin-top: 24px;
 }
 
-/* Sonuç özeti: doğru sayısı ve soru numaraları (doğru, yanlış, cevaplanmadı). */
+/* Alıştırmanın sonu: sonuç ve yanlışların doğruları, alt alta iki kutu. */
+.quiz__end {
+  display: grid;
+  gap: 24px;
+}
+
+/* Doğru, yanlış ve boş en dar telefonda da yan yana durur. */
+.quiz__end .quiz-score {
+  grid-template-columns: repeat(auto-fit, minmax(4.6rem, 1fr));
+  gap: 8px;
+}
+
+.quiz__end .quiz-score__item {
+  padding: 12px;
+}
+
+/* Sonuç özeti: sayılar ve soru numaraları (doğru, yanlış, cevaplanmadı). */
 .quiz-summary {
   display: grid;
   gap: 18px;
@@ -4523,6 +4539,89 @@ p {
 .quiz-mark--none {
   border-style: dashed;
   color: var(--muted);
+}
+
+/* Başarı yüzdesi ve herkesin ortalaması: aynı ölçekte iki çubuk; ziyaretçininki koyu. */
+.quiz-compare {
+  display: grid;
+  gap: 10px;
+}
+
+.quiz-compare__list {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+}
+
+.quiz-compare__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  column-gap: 12px;
+  font-weight: 700;
+}
+
+.quiz-compare__value {
+  margin: 0;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.quiz-compare__track {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.quiz-compare__row:not(.quiz-compare__row--mine) .quiz-result__bar::-webkit-progress-value {
+  background: rgb(var(--ink-rgb) / 0.35);
+}
+
+.quiz-compare__row:not(.quiz-compare__row--mine) .quiz-result__bar::-moz-progress-bar {
+  background: rgb(var(--ink-rgb) / 0.35);
+}
+
+/* Yanlışların doğruları: soru numarası (soruya götürür), doğru cevap ve altında ziyaretçinin cevabı. */
+.quiz-mistakes {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.quiz-mistake {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+  padding: 12px 0;
+  border-top: 2px solid var(--line);
+}
+
+.quiz-mistake:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.quiz-mistake:last-child {
+  padding-bottom: 0;
+}
+
+.quiz-mistake__correct,
+.quiz-mistake__mine {
+  margin: 0;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.quiz-mistake__correct {
+  font-size: 1.1rem;
+  font-weight: 800;
+}
+
+.quiz-mistake__mine {
+  color: var(--muted);
+  font-size: 0.95rem;
+  font-weight: 600;
 }
 
 /* ---------- Ders notları (src/views/public/notes.tsx, src/client/notebook.ts) ---------- */

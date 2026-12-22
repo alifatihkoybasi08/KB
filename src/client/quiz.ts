@@ -4,31 +4,42 @@
 //   * Kategori sayfasında soruları tek tek gösterir ("Soru 3 / 12", önceki ve sonraki soru), cevabı sayfa
 //     yenilenmeden gönderir ve sonucu kartın içinde açar. Sonucun yapısı sunucudaki QuizResultView ile aynıdır
 //     (src/views/public/quiz.tsx).
-//   * Ziyaretçinin cevaplarını bu tarayıcıda saklar (yalnız bu cihazda kalır, sunucuya gönderilmez): sayfaya
-//     dönen ziyaretçi kaldığı sorudan devam eder; daha önce cevapladığı soruya dönünce sonucu yeniden alınır
-//     (istatistiğe yeniden sayılmaz). Son sorudan sonra sonuç özeti gösterilir.
+//   * Ziyaretçinin cevaplarını bu tarayıcıda saklar (sunucuda saklanmaz): sayfaya dönen ziyaretçi kaldığı sorudan
+//     devam eder; daha önce cevapladığı soruya dönünce sonucu yeniden alınır (istatistiğe yeniden sayılmaz).
+//   * Son sorudan sonra sonucu gösterir: doğru, yanlış ve boş sayısı, başarı yüzdesi, soruların numaraları; kategorinin
+//     ayarına göre herkesin ortalaması ve yanlışların doğruları. Son ikisi sunucudan gelir (saklanan cevaplar
+//     yeniden değerlendirilir, hiçbir şey yazılmaz); beklerken sayfa kaymaz. Alınamazsa sonucun geri kalanı durur.
+//   * Sonraki sorunun görselini, ziyaretçi bu soruyu çözerken indirir.
 //   * Kategoriler sayfasında, yarıda bırakılan kategorinin düğmesini "Devam et", bitirileninkini "Sonucu gör" yapar.
 //   * Deneme sınavı kategorisinin sayfasını src/client/quiz-exam.ts, bütün denemelerin toplam analizini (Rehberlik)
 //     src/client/guidance.ts yönetir.
 //
 // Doğru şık, açıklama ve sayılar sayfada yoktur; yalnız cevabın yanıtıyla gelir. Satır içi stil kullanılmaz.
 import {
+  examFieldName,
   isQuizClientTexts,
   isQuizLetter,
   isQuizResult,
+  isQuizReveal,
+  isQuizSummary,
+  practiceSummaryPath,
+  QUIZ_LETTERS,
   type QuizClientTexts,
   type QuizLetter,
-  quizMarkLabel,
-  quizMarkState,
+  type QuizReveal,
+  type QuizSummary,
   quizNumber,
+  quizScore,
+  quizSuccess,
 } from "../shared/quiz.ts";
 import { initGuidanceTotal } from "./guidance.ts";
 import {
   $all,
   element,
-  icon,
   openPassages,
+  renderMarks,
   renderResult,
+  renderScore,
   SLUG_RE,
   SUMMARY_HASH,
   setHash,
@@ -90,6 +101,14 @@ function writeAnswers(store: Storage | null, slug: string, answers: SavedAnswers
 // ---------------------------------------------------------------------------------------------------
 // Kategori sayfası
 
+/** Sonucun sunucudan gelen bölümü (herkesin ortalaması ve yanlışların doğruları). */
+interface RemoteSummary {
+  /** Hangi cevaplarla istendi (alanların JSON'u). */
+  key: string;
+  status: "loading" | "ready" | "failed";
+  data: QuizSummary | null;
+}
+
 interface Card {
   id: string;
   item: HTMLElement;
@@ -116,12 +135,20 @@ function initQuiz(root: HTMLElement): void {
   if (!SLUG_RE.test(slug) || !isQuizClientTexts(texts)) return;
   const t: QuizClientTexts = texts;
   const sprite = root.dataset.quizIcons ?? "";
-  // Doğru mu yanlış mı gösterilmeyen kategoride özet yalnız cevaplanan soruları sayar.
-  const graded = root.dataset.quizReveal !== "none";
+  // Doğru mu yanlış mı gösterilmeyen kategoride (none) özet yalnız cevaplanan soruları sayar.
+  const setting = root.dataset.quizReveal;
+  const reveal: QuizReveal = isQuizReveal(setting) ? setting : "none";
   const summary = root.querySelector<HTMLElement>("[data-quiz-summary]");
   const score = root.querySelector<HTMLElement>("[data-quiz-score]");
   const marks = root.querySelector<HTMLElement>("[data-quiz-marks]");
   const restart = root.querySelector<HTMLButtonElement>("[data-quiz-restart]");
+  // Kategorinin ayarına göre sayfada olmayabilir: başarı yüzdesi, herkesin ortalaması, yanlışların doğruları.
+  const compare = root.querySelector<HTMLElement>("[data-quiz-compare]");
+  const success = root.querySelector<HTMLElement>("[data-quiz-success]");
+  const averages = $all<HTMLElement>("[data-quiz-average]", root);
+  const summaryError = root.querySelector<HTMLElement>("[data-quiz-summary-error]");
+  const mistakes = root.querySelector<HTMLElement>("[data-quiz-mistakes]");
+  const mistakesList = root.querySelector<HTMLElement>("[data-quiz-mistakes-list]");
   const store = storage();
 
   const cards: Card[] = [];
@@ -202,35 +229,147 @@ function initQuiz(root: HTMLElement): void {
     card.nav.hidden = false;
   };
 
-  const renderSummary = () => {
-    let correct = 0;
-    let answered = 0;
-    let evaluated = 0;
-    const items = cards.map((card, index) => {
+  /** Saklanan cevaplar, form alanlarının adlarıyla: sonucun sunucudan gelen bölümü bunlarla istenir. */
+  const savedFields = (): [string, string][] => {
+    const fields: [string, string][] = [];
+    for (const card of cards) {
       const saved = answers[card.id];
-      const state = quizMarkState(saved !== undefined, saved?.ok ?? null);
-      if (saved) answered += 1;
-      if (saved && saved.ok !== null) evaluated += 1;
-      if (state === "correct") correct += 1;
-      const label = quizMarkLabel(t, state);
-      // Görünen: soru numarası ve (doğru ya da yanlışsa) simgesi; ekran okuyucu "Soru 3: Yanlış." okur.
-      const link = element("a", `quiz-mark quiz-mark--${state}`);
-      link.href = `#soru-${card.id}`;
-      link.append(
-        element("span", "visually-hidden", `${t.questionLabel} `),
-        element("span", "quiz-mark__number", quizNumber(index + 1)),
-      );
-      if (state === "correct" || state === "wrong") link.append(icon(sprite, state === "correct" ? "check" : "close"));
-      link.append(element("span", "visually-hidden", `: ${label}`));
-      const item = element("li");
-      item.append(link);
-      return item;
+      if (saved?.c) fields.push([examFieldName("choice", card.id), saved.c]);
+      else if (saved?.t) fields.push([examFieldName("text", card.id), saved.t]);
+    }
+    return fields;
+  };
+
+  let remote: RemoteSummary | null = null;
+  const remoteKey = () => JSON.stringify(savedFields());
+
+  /** Yüzdeyi satırına yazar (sayı ve çubuk); yanıt beklenirken sayının yerinde üç nokta durur. */
+  const setShare = (row: HTMLElement | null, value: number | null) => {
+    const number = row?.querySelector<HTMLElement>("[data-quiz-share]");
+    const bar = row?.querySelector<HTMLProgressElement>("progress");
+    if (number) number.textContent = value === null ? "…" : `%${value}`;
+    if (bar) bar.value = value ?? 0;
+  };
+
+  /** Cevabın yazısı: şıklı soruda şıkkın kendisi (altı çizili parçalarıyla), yazarak cevaplı soruda yazılan metin. */
+  const answerNodes = (card: Card, letter: QuizLetter | null, text: string | null): Node[] => {
+    const option = letter ? card.options[QUIZ_LETTERS.indexOf(letter)] : undefined;
+    if (option) return Array.from(option.childNodes, (node) => node.cloneNode(true));
+    return text ? [document.createTextNode(text)] : [];
+  };
+
+  /** Yanlış cevaplanan soruların doğruları: soru numarası (soruya götürür), doğru cevap ve ziyaretçinin cevabı. */
+  const renderMistakes = (data: QuizSummary | null) => {
+    if (!mistakes || !mistakesList) return;
+    const rows: HTMLElement[] = [];
+    cards.forEach((card, index) => {
+      const saved = answers[card.id];
+      const item = data?.items.find((entry) => String(entry.id) === card.id);
+      if (!saved || item?.correct !== false) return;
+      const right = answerNodes(card, item.answer, item.answerText);
+      if (right.length === 0) return;
+      const number = element("a", "quiz-mark quiz-mistake__number");
+      number.href = `#soru-${card.id}`;
+      number.append(element("span", "visually-hidden", `${t.questionLabel} `), quizNumber(index + 1));
+      const correct = element("p", "quiz-mistake__correct");
+      correct.append(element("span", "visually-hidden", `${t.correctLabel}: `), ...right);
+      const lines = element("div", "quiz-mistake__lines");
+      lines.append(correct);
+      const given = answerNodes(card, saved.c, saved.t);
+      if (given.length > 0) {
+        const mine = element("p", "quiz-mistake__mine", `${t.mineLabel}: `);
+        mine.append(...given);
+        lines.append(mine);
+      }
+      const row = element("li", "quiz-mistake");
+      row.append(number, lines);
+      rows.push(row);
     });
-    marks.replaceChildren(...items);
-    score.textContent =
-      graded && evaluated > 0
-        ? `${quizNumber(correct)} / ${quizNumber(cards.length)} ${t.scoreLabel}`
-        : `${quizNumber(answered)} / ${quizNumber(cards.length)} ${t.answeredLabel}`;
+    mistakesList.replaceChildren(...rows);
+    mistakes.hidden = rows.length === 0;
+  };
+
+  const renderSummary = () => {
+    const items = cards.map((card) => {
+      const saved = answers[card.id];
+      return { id: card.id, answered: saved !== undefined, correct: saved?.ok ?? null };
+    });
+    const result = quizScore({
+      penalty: false,
+      items: items.map(({ answered, correct }) => ({ answered, result: { correct, reveal } })),
+    });
+    renderScore(score, t, result);
+    renderMarks(marks, t, sprite, items);
+
+    const loaded = remote?.key === remoteKey() ? remote : null;
+    const average = loaded?.data?.average ?? null;
+    if (compare) compare.hidden = result.correct + result.wrong === 0;
+    setShare(success, quizSuccess(result));
+    // Ortalama beklenirken satırı yerindedir: gelince sayfa kaymaz. Kategoride ortalama yoksa satır gizlenir.
+    for (const part of averages) {
+      part.hidden = average === null && loaded?.status !== "loading";
+      setShare(part, average);
+    }
+    if (summaryError) summaryError.hidden = loaded?.status !== "failed";
+    renderMistakes(loaded?.data ?? null);
+  };
+
+  /**
+   * Sonucun sunucudan gelen bölümünü ister: herkesin ortalaması ve yanlışların doğruları. Aynı cevaplarla bir kez
+   * istenir (alınamadıysa özet yeniden açılınca yine denenir). Özet bu bölüm beklenmeden görünür.
+   */
+  const loadSummary = async (): Promise<void> => {
+    const fields = savedFields();
+    if (fields.length === 0 || (averages.length === 0 && !mistakes)) return;
+    const key = remoteKey();
+    if (remote?.key === key && remote.status !== "failed") return;
+    const request: RemoteSummary = { key, status: "loading", data: null };
+    remote = request;
+    const body = new FormData();
+    for (const [name, value] of fields) body.set(name, value);
+    let message = "Sonucun bir bölümü alınamadı. Lütfen biraz sonra sayfayı yenile.";
+    try {
+      const response = await fetch(practiceSummaryPath(slug), {
+        method: "POST",
+        headers: { Accept: "application/json" },
+        body,
+        credentials: "same-origin",
+      });
+      const data: unknown = await response.json().catch(() => null);
+      if (response.ok && isQuizSummary(data)) request.data = data;
+      else {
+        const detail = (data as { detail?: unknown } | null)?.detail;
+        if (typeof detail === "string" && detail) message = detail;
+      }
+    } catch {
+      // Bağlantı yok: ileti gösterilir, sonucun geri kalanı durur.
+    }
+    // Yanıt gelene kadar baştan başlandıysa ya da başka bir soru cevaplandıysa eski yanıt kullanılmaz.
+    if (remote !== request) return;
+    request.status = request.data ? "ready" : "failed";
+    if (summaryError && !request.data) summaryError.textContent = message;
+    // Hoca sorunun doğru cevabını sonradan düzelttiyse saklanan sonuç da düzelir.
+    for (const item of request.data?.items ?? []) {
+      const saved = answers[String(item.id)];
+      if (saved) saved.ok = item.correct;
+    }
+    writeAnswers(store, slug, answers);
+    renderSummary();
+  };
+
+  /** Sonraki sorunun görselini, ekrandaki sorununki indikten sonra indirir: soru değişince görsel beklenmez. */
+  const preloadNext = (index: number) => {
+    const card = cards[index];
+    const next = cards[index + 1];
+    if (!card || !next) return;
+    const start = () => {
+      for (const image of $all<HTMLImageElement>('img[loading="lazy"]', next.item)) image.loading = "eager";
+    };
+    const waiting = $all<HTMLImageElement>("img", card.item).find(
+      (image) => !image.complete || image.naturalWidth === 0,
+    );
+    if (waiting) waiting.addEventListener("load", start, { once: true });
+    else start();
   };
 
   /** Soruyu (ya da index kartların sayısına eşitse sonuç özetini) gösterir. */
@@ -242,6 +381,7 @@ function initQuiz(root: HTMLElement): void {
     });
     let focusTarget: HTMLElement | null;
     if (target === cards.length) {
+      void loadSummary();
       renderSummary();
       summaryBox.hidden = false;
       setHash(SUMMARY_HASH);
@@ -252,6 +392,7 @@ function initQuiz(root: HTMLElement): void {
       if (!card) return;
       updateNav(card, target);
       setHash(`#soru-${card.id}`);
+      preloadNext(target);
       focusTarget = card.heading;
       // Daha önce cevaplanan soruya dönüldü: sonucu sunucudan yeniden alınır (istatistiğe sayılmaz).
       // Kayıtlı cevap artık soruya uymuyorsa (ör. şık kaldırıldı) form boş kalır, ziyaretçi yeniden cevaplar.
@@ -323,6 +464,7 @@ function initQuiz(root: HTMLElement): void {
   restart?.addEventListener("click", () => {
     for (const id of Object.keys(answers)) delete answers[id];
     writeAnswers(store, slug, answers);
+    remote = null;
     for (const card of cards) {
       fill(card, undefined);
       setError(card, "");

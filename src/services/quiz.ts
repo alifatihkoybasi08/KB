@@ -15,6 +15,9 @@
 //   * Yazarak verilen cevabın metni saklanmaz, yalnız doğru mu yanlış mı olduğu. Cevap kayıtları 30 gün sonra, ağ
 //     sayaçları ertesi gün silinir (KVKK; bakım görevi); sorunun sayıları korunur.
 //   * Kayıt yazılamazsa (ör. veritabanının günlük yazma sınırı dolduysa) cevap yine değerlendirilir, sayılmaz.
+//   * Alıştırmanın sonunda (practiceSummary) ziyaretçinin tarayıcısında saklı cevapları yeniden değerlendirilir: yanlış
+//     cevapların doğruları ve herkesin ortalaması döner. Hiçbir şey yazılmaz, cihaz da tanınmaz; cevaplar tek tek
+//     verilirken sayılmıştı.
 //   * Deneme sınavında (kategorinin türü exam) sorular tek tek cevaplanmaz: ziyaretçi sınavı bitirince bütün cevaplar
 //     birlikte gelir (submitExam), sonuç ve cevaplar birlikte döner. Kurallar aynıdır (ilk cevap sayılır, ağ ve site
 //     sınırları); yazma, soru sayısından bağımsız olarak birkaç ifadedir (cevaplar tek JSON parametresiyle gider).
@@ -45,6 +48,10 @@ import {
   type QuizResult,
   type QuizReveal,
   type QuizStats,
+  type QuizSummary,
+  type QuizSummaryItem,
+  quizAnswerCounts,
+  quizAverage,
 } from "../shared/quiz.ts";
 import type { GuidanceExamQuestion } from "./guidance.ts";
 
@@ -122,7 +129,7 @@ type Evaluation =
  * edilen cevabı olmayan yazarak cevaplı soruda doğru mu bilgisi null'dır.
  */
 function evaluate(
-  state: StateRow,
+  state: Pick<StateRow, "kind" | "correct" | "case_sensitive">,
   options: readonly string[],
   accepted: readonly string[],
   choice: string | null,
@@ -268,14 +275,63 @@ export async function answerQuiz(db: D1Database, input: QuizAnswerInput): Promis
 }
 
 // ---------------------------------------------------------------------------------------------------
-// Deneme sınavı
+// Birlikte gönderilen cevaplar (alıştırmanın sonu ve deneme sınavı)
 
-export interface QuizExamAnswer {
+export interface QuizGivenAnswer {
   /** Şıklı soruda seçilen şık ("A".."E"). */
   choice: string | null;
   /** Yazarak cevaplanan soruda ziyaretçinin yazdığı. */
   text: string | null;
 }
+
+type SummaryRow = Omit<StateRow, "explanation_md" | "answered" | "ip_day" | "ip_question" | "site_day">;
+
+/**
+ * Alıştırmanın sonucu: yayındaki sorulardan cevaplananların doğru olup olmadığı, doğru cevapları (kategorinin ayarına
+ * göre) ve herkesin ortalaması. Cevaplanmayan soru yanıtta yoktur: doğrusu ele verilmez. Sorunun şıkları arasında
+ * olmayan (ör. hoca şıkkı kaldırdı) ya da okunamayan cevap, cevaplanmamış sayılır. Kategori görünür bir alıştırma
+ * değilse ya da yayında sorusu yoksa null.
+ */
+export async function practiceSummary(
+  db: D1Database,
+  slug: string,
+  answers: ReadonlyMap<number, QuizGivenAnswer>,
+): Promise<QuizSummary | null> {
+  const rows = await db
+    .prepare(
+      `SELECT q.id, q.kind, q.option_a, q.option_b, q.option_c, q.option_d, q.option_e, q.correct, q.accepted,
+              q.case_sensitive, q.answer_count, q.correct_count, q.count_a, q.count_b, q.count_c, q.count_d, q.count_e,
+              c.reveal, c.show_stats
+         FROM quiz_questions q JOIN quiz_categories c ON c.id = q.category_id
+        WHERE c.slug = ? AND c.is_active = 1 AND c.mode = 'practice' AND q.status = 'published'
+        ORDER BY q.sort_order, q.id`,
+    )
+    .bind(slug)
+    .all<SummaryRow>();
+  const first = rows.results[0];
+  if (!first) return null;
+  // Kategoride sonuç hiç gösterilmiyorsa doğru sayısı da ortalama da dönmez.
+  const graded = first.reveal !== "none";
+  const showAnswer = first.reveal === "answer";
+  const items: QuizSummaryItem[] = [];
+  for (const row of rows.results) {
+    const given = answers.get(row.id);
+    if (!given) continue;
+    const accepted = parseAccepted(row.accepted);
+    const evaluation = evaluate(row, questionOptions(row), accepted, given.choice, given.text);
+    if (evaluation.kind !== "answer") continue;
+    items.push({
+      id: row.id,
+      correct: graded ? evaluation.correct : null,
+      answer: showAnswer && row.kind === "choice" ? row.correct : null,
+      answerText: showAnswer && row.kind === "text" ? (accepted[0] ?? null) : null,
+    });
+  }
+  return { items, average: graded && first.show_stats === 1 ? quizAverage(rows.results.map(quizAnswerCounts)) : null };
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Deneme sınavı
 
 export interface QuizExamInput {
   /** Kategorinin kısa adı: kategori görünür bir deneme sınavı değilse cevaplar kabul edilmez. */
@@ -283,7 +339,7 @@ export interface QuizExamInput {
   deviceHash: string;
   ipHash: string | null;
   /** Soru kimliğine göre cevaplar (formdaki secim-<kimlik> ve cevap-<kimlik> alanları); olmayan soru boş sayılır. */
-  answers: ReadonlyMap<number, QuizExamAnswer>;
+  answers: ReadonlyMap<number, QuizGivenAnswer>;
   /** Sonuca bakmak için gönderildi (sınavı bitirmiş ziyaretçi): cevaplar değerlendirilir ama hiç sayılmaz. */
   lookup?: boolean;
   nowMs?: number;

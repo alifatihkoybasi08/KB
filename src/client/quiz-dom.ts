@@ -1,11 +1,18 @@
 // Kendini Dene betiklerinin ortak parçaları (alıştırma: quiz.ts, deneme sınavı: quiz-exam.ts): öğe kurma, simge,
-// tarayıcı deposu ve cevabın sonucu. Sonucun yapısı sunucudaki QuizResultView ile aynıdır (src/views/public/quiz.tsx).
+// tarayıcı deposu, cevabın sonucu ve sonuç özetinin sayılarıyla soru numaraları. Yapıları sunucudaki sonuç
+// sayfalarıyla aynıdır (QuizResultView: src/views/public/quiz.tsx; ExamScore: src/views/public/quiz-exam.tsx).
 // Satır içi stil kullanılmaz.
 import {
   QUIZ_LETTERS,
   type QuizClientTexts,
   type QuizResult,
+  type QuizScore,
   type QuizVerdictTone,
+  quizAnsweredLine,
+  quizMarkLabel,
+  quizMarkState,
+  quizNumber,
+  quizScoreItems,
   quizTotalLine,
   quizVerdict,
   sharePercents,
@@ -157,6 +164,62 @@ export function renderResult(
   }
   container.replaceChildren(...parts);
   return head;
+}
+
+/** Sonucun sayıları: doğru, yanlış, boş (ve varsa ötekiler); sonuç gösterilmeyen kategoride cevaplanan soru sayısı. */
+export function renderScore(container: HTMLElement, texts: QuizClientTexts, score: QuizScore): void {
+  if (!score.graded) {
+    container.replaceChildren(element("p", "quiz-summary__score", quizAnsweredLine(texts, score)));
+    return;
+  }
+  const list = element("dl", "quiz-score");
+  for (const item of quizScoreItems(texts, score)) {
+    const row = element("div", `quiz-score__item quiz-score__item--${item.key}`);
+    row.append(element("dt", undefined, item.label), element("dd", undefined, item.value));
+    list.append(row);
+  }
+  container.replaceChildren(list);
+}
+
+/** Sonuç özetinde bir sorunun numarası: soruya götürür. */
+export interface QuizMark {
+  /** Sorunun kimliği. */
+  id: number | string;
+  answered: boolean;
+  correct: boolean | null;
+}
+
+/**
+ * Sorunun numarası (doğru, yanlış, cevaplandı ya da cevaplanmadı). Görünen: numara ve doğru ya da yanlışsa simgesi;
+ * ekran okuyucu "Soru 3: Yanlış." okur. index: sorunun yeri (0'dan).
+ */
+function markLink(texts: QuizClientTexts, sprite: string, mark: QuizMark, index: number): HTMLAnchorElement {
+  const state = quizMarkState(mark.answered, mark.correct);
+  const link = element("a", `quiz-mark quiz-mark--${state}`);
+  link.href = `#soru-${mark.id}`;
+  link.append(
+    element("span", "visually-hidden", `${texts.questionLabel} `),
+    element("span", "quiz-mark__number", quizNumber(index + 1)),
+  );
+  if (state === "correct" || state === "wrong") link.append(icon(sprite, state === "correct" ? "check" : "close"));
+  link.append(element("span", "visually-hidden", `: ${quizMarkLabel(texts, state)}`));
+  return link;
+}
+
+/** Sonuç özetindeki soru numaraları, soruların sırasıyla. */
+export function renderMarks(
+  container: HTMLElement,
+  texts: QuizClientTexts,
+  sprite: string,
+  marks: readonly QuizMark[],
+): void {
+  container.replaceChildren(
+    ...marks.map((mark, index) => {
+      const row = element("li");
+      row.append(markLink(texts, sprite, mark, index));
+      return row;
+    }),
+  );
 }
 
 /** Ortak metinlerin kutuları: sorular tek tek gösterilirken açık, alt alta sonuçlarda kapalı durur. */

@@ -1,4 +1,5 @@
-// Kendini Dene: ana sayfa şeridi, soruların tek tek çözülmesi, sonuç ve istatistik, sonuç özeti, kaldığı yerden devam,
+// Kendini Dene: ana sayfa şeridi, soruların tek tek çözülmesi, sonuç ve istatistik, alıştırmanın sonu (sayılar, başarı
+// yüzdesi, herkesin ortalaması, yanlışların doğruları), sonraki görselin önceden indirilmesi, kaldığı yerden devam,
 // deneme sınavı (karışık sıra, soru numaraları, cevabı silme, onay penceresi, sonuç ve net, kaldığı yerden devam, süre
 // dolması, sonucun belirlenen zamanda açılması ve sonuç bağlantısı), betik kapalıyken kullanım, panelden görselli soru
 // ekleme ve masaüstünde altı bağlantılı menü (yedi bağlantılısı test/e2e/ders-notlari.spec.ts'te).
@@ -43,6 +44,18 @@ async function type(page: Page, text: string): Promise<void> {
 
 async function next(page: Page, label = "Sonraki soru"): Promise<void> {
   await current(page).getByRole("button", { name: label }).click();
+}
+
+/** Sonuçtaki sayılar, etiketleriyle: doğru, yanlış, boş (sınavda net de). */
+async function scoreOf(summary: Locator): Promise<Record<string, string>> {
+  const items = summary.locator(".quiz-score__item");
+  // Bitirilmiş sınavın sayfası yeniden açılınca özet hemen görünür, puan sunucunun yanıtıyla gelir.
+  await expect(items.first()).toBeVisible();
+  const score: Record<string, string> = {};
+  for (const item of await items.all()) {
+    score[(await item.locator("dt").textContent()) ?? ""] = (await item.locator("dd").textContent()) ?? "";
+  }
+  return score;
 }
 
 /** Sonucun altındaki satırdaki toplam cevap sayısı. */
@@ -159,17 +172,44 @@ test("sorular tek tek çözülür: doğru şık, açıklama ve istatistik görü
   await expect(summary).toBeVisible();
   await expect(quiz(page).locator(".quiz__item:visible")).toHaveCount(0);
   await expect(page).toHaveURL(/#sonuc$/);
-  await expect(summary.locator("h2")).toBeFocused();
-  await expect(summary.locator("[data-quiz-score]")).toHaveText("2 / 6 doğru cevap");
-  await expect(summary.locator(".quiz-mark")).toHaveCount(6);
+  await expect(summary.locator("#sonuc-baslik")).toBeFocused();
+  expect(await scoreOf(summary)).toEqual({ Doğru: "2", Yanlış: "2", Boş: "2" });
+  const marks = summary.locator("[data-quiz-marks] .quiz-mark");
+  await expect(marks).toHaveCount(6);
   await expect(summary.locator(".quiz-mark--correct")).toHaveCount(2);
   await expect(summary.locator(".quiz-mark--wrong")).toHaveCount(2);
   await expect(summary.locator(".quiz-mark--none")).toHaveCount(2);
   // Ekran okuyucu numarayla birlikte durumu da okur (görünen yalnız numara ve simgedir).
-  await expect(summary.locator(".quiz-mark").nth(2)).toHaveAccessibleName(/^Soru 3 ?: Cevaplanmadı$/);
+  await expect(marks.nth(2)).toHaveAccessibleName(/^Soru 3 ?: Cevaplanmadı$/);
+
+  // Başarı yüzdesi (altı sorudan ikisi) ve herkesin ortalaması; çubuklar sayılarla aynıdır.
+  const mine = summary.locator("[data-quiz-success]");
+  await expect(mine.locator("dt")).toHaveText("Senin başarın");
+  await expect(mine.locator("[data-quiz-share]")).toHaveText("%33");
+  await expect(mine.locator("progress")).toHaveJSProperty("value", 33);
+  const everyone = summary.locator(".quiz-compare__row[data-quiz-average]");
+  await expect(everyone.locator("dt")).toHaveText("Herkesin ortalaması");
+  await expect(everyone.locator("[data-quiz-share]")).toHaveText(/^%\d{1,3}$/);
+  const average = Number(((await everyone.locator("[data-quiz-share]").textContent()) ?? "").slice(1));
+  await expect(everyone.locator("progress")).toHaveJSProperty("value", average);
+
+  // Yanlışların doğruları: soru numarası, doğru cevap ve ziyaretçinin cevabı. Boş bırakılan sorunun doğrusu yazılmaz.
+  const mistakes = summary.locator("[data-quiz-mistakes]");
+  await expect(mistakes.locator("h2")).toHaveText("Yanlışlarının doğruları");
+  await expect(mistakes.locator(".quiz-mistake")).toHaveCount(2);
+  await expect(mistakes.locator(".quiz-mistake__correct")).toHaveText([
+    "Doğru cevap: Herkese %50 indirim",
+    "Doğru cevap: birkaç",
+  ]);
+  await expect(mistakes.locator(".quiz-mistake__mine")).toHaveText([
+    "Senin cevabın: Herkeze %50 indirim",
+    "Senin cevabın: bir kaç",
+  ]);
+  await expect(mistakes.locator(".quiz-mark").nth(1)).toHaveAccessibleName("Soru 4");
+  await expectNoHorizontalOverflow(page);
 
   // Özetten atlanan soruya gidilip cevaplanır; özet yenilenir.
-  await summary.locator(".quiz-mark").nth(2).click();
+  await marks.nth(2).click();
   await expect(current(page).locator(".quiz-card__count")).toHaveText("Soru 3 / 6");
   await expect(current(page).locator("[data-quiz-form]")).toBeVisible();
   await choose(page, "Orijinal yedek parça");
@@ -179,7 +219,18 @@ test("sorular tek tek çözülür: doğru şık, açıklama ve istatistik görü
   await next(page);
   await next(page);
   await next(page, "Sonucu gör");
-  await expect(summary.locator("[data-quiz-score]")).toHaveText("3 / 6 doğru cevap");
+  expect(await scoreOf(summary)).toEqual({ Doğru: "3", Yanlış: "2", Boş: "1" });
+  await expect(mine.locator("[data-quiz-share]")).toHaveText("%50");
+  await expect(mistakes.locator(".quiz-mistake")).toHaveCount(2);
+
+  // Yanlışlar listesindeki numara soruyu sonucuyla açar.
+  await mistakes.locator(".quiz-mark").nth(1).click();
+  await expect(summary).toBeHidden();
+  await expect(current(page).locator(".quiz-card__count")).toHaveText("Soru 4 / 6");
+  await expect(current(page).locator(".quiz-verdict")).toHaveText("Yanlış.");
+  await next(page);
+  await next(page);
+  await next(page, "Sonucu gör");
 
   // Baştan çöz: cevaplar bu tarayıcıdan silinir, ilk soru boş formla açılır.
   await summary.getByRole("button", { name: "Baştan çöz" }).click();
@@ -191,6 +242,103 @@ test("sorular tek tek çözülür: doğru şık, açıklama ve istatistik görü
   expect(await page.evaluate(() => window.localStorage.getItem("kb-kendini-dene:yazim-yanlislari"))).toBeNull();
   await expectNoHorizontalOverflow(page);
   expect(errors).toEqual([]);
+});
+
+test("sonuç: ortalama ve yanlışların doğruları gelince sayfa kaymaz; alınamazsa söylenir, yeniden denenir", async ({
+  page,
+}) => {
+  // En dar telefon: doğru, yanlış ve boş yan yana durur, yazılar taşmaz.
+  await page.setViewportSize({ width: 320, height: 640 });
+  let requests = 0;
+  let answer = "fail";
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/kendini-dene/yazim-yanlislari/sonuc", async (route) => {
+    requests += 1;
+    if (answer === "fail") {
+      await route.abort();
+      return;
+    }
+    await held;
+    await route.continue();
+  });
+  const toEnd = async (from: number) => {
+    for (let index = from; index < 6; index += 1) await next(page);
+    await next(page, "Sonucu gör");
+  };
+  await openQuiz(page, PRACTICE);
+  await choose(page, "Herkeze %50 indirim");
+  const summary = quiz(page).locator("[data-quiz-summary]");
+  const everyone = summary.locator(".quiz-compare__row[data-quiz-average]");
+  const mistakes = summary.locator("[data-quiz-mistakes]");
+  const error = summary.locator("[data-quiz-summary-error]");
+
+  // Bağlantı yok: sayılar ve başarı yüzdesi yine görünür, geri kalanın alınamadığı söylenir.
+  await toEnd(1);
+  await expect(error).toHaveText("Sonucun bir bölümü alınamadı. Lütfen biraz sonra sayfayı yenile.");
+  expect(await scoreOf(summary)).toEqual({ Doğru: "0", Yanlış: "1", Boş: "5" });
+  await expect(summary.locator("[data-quiz-success] [data-quiz-share]")).toHaveText("%0");
+  await expect(everyone).toBeHidden();
+  await expect(mistakes).toBeHidden();
+  const tops = await summary
+    .locator(".quiz-score__item")
+    .evaluateAll((items) => items.map((item) => Math.round(item.getBoundingClientRect().top)));
+  expect(new Set(tops).size).toBe(1);
+  await expectNoHorizontalOverflow(page);
+  expect(requests).toBe(1);
+
+  // Özet yeniden açılınca yeniden istenir. Yanıt beklenirken ortalamanın yeri ayrılmıştır: gelince üstteki hiçbir şey
+  // yer değiştirmez, yanlışların kutusu en alta eklenir.
+  answer = "hold";
+  await summary.locator("[data-quiz-marks] .quiz-mark").nth(0).click();
+  await toEnd(1);
+  await expect(everyone.locator("[data-quiz-share]")).toHaveText("…");
+  await expect(error).toBeHidden();
+  await expect(mistakes).toBeHidden();
+  const layout = () =>
+    summary
+      .locator(".quiz-score, .quiz-compare__row, [data-quiz-marks], [data-quiz-restart]")
+      .evaluateAll((parts) => parts.map((part) => Math.round(part.getBoundingClientRect().top)));
+  const before = await layout();
+  release();
+  await expect(mistakes).toBeVisible();
+  await expect(everyone.locator("[data-quiz-share]")).toHaveText(/^%\d{1,3}$/);
+  expect(await layout()).toEqual(before);
+  expect(requests).toBe(2);
+
+  // Aynı cevaplarla özet yeniden açılınca bir daha istenmez; sayfa yenilenince sonuç yeniden gelir.
+  await mistakes.locator(".quiz-mark").first().click();
+  await toEnd(1);
+  await expect(mistakes).toBeVisible();
+  expect(requests).toBe(2);
+  await page.reload();
+  await expect(mistakes.locator(".quiz-mistake__correct")).toHaveText("Doğru cevap: Herkese %50 indirim");
+  expect(requests).toBe(3);
+
+  // Hiç cevap yokken yüzde de istek de yoktur.
+  await summary.getByRole("button", { name: "Baştan çöz" }).click();
+  await toEnd(1);
+  expect(await scoreOf(summary)).toEqual({ Doğru: "0", Yanlış: "0", Boş: "6" });
+  await expect(summary.locator("[data-quiz-compare]")).toBeHidden();
+  await expect(mistakes).toBeHidden();
+  expect(requests).toBe(3);
+});
+
+test("sonraki sorunun görseli, ekrandaki soru çözülürken iner", async ({ page }) => {
+  await openQuiz(page, PRACTICE);
+  const picture = (index: number) => quiz(page).locator(".quiz__item").nth(index).locator(".quiz-card__figure img");
+  const width = (index: number) =>
+    picture(index).evaluate((img: HTMLImageElement) => (img.complete ? img.naturalWidth : 0));
+  await expect(picture(1)).toBeHidden();
+  await expect.poll(() => width(1)).toBeGreaterThan(0);
+  // Yalnız sıradaki görsel önceden iner; daha sonrakiler beklenir (telefonda gereksiz veri harcanmaz).
+  await expect(picture(2)).toHaveAttribute("loading", "lazy");
+  expect(await width(2)).toBe(0);
+  await next(page);
+  await expect(picture(1)).toBeVisible();
+  await expect.poll(() => width(2)).toBeGreaterThan(0);
 });
 
 test("cevaplar tarayıcıda saklanır: kaldığı yerden devam edilir, aynı cihazın cevabı bir kez sayılır", async ({
@@ -254,16 +402,9 @@ async function pick(page: Page, option: string): Promise<void> {
   await expect(current(page).locator("label.quiz-option", { hasText: option }).locator("input")).toBeChecked();
 }
 
-/** Sonuçtaki sayılar: doğru, yanlış, boş, net. */
-async function examScore(page: Page): Promise<Record<string, string>> {
-  const items = exam(page).locator("[data-exam-summary] .quiz-score__item");
-  // Bitirilmiş sınavın sayfası yeniden açılınca özet hemen görünür, puan sunucunun yanıtıyla gelir.
-  await expect(items.first()).toBeVisible();
-  const score: Record<string, string> = {};
-  for (const item of await items.all()) {
-    score[(await item.locator("dt").textContent()) ?? ""] = (await item.locator("dd").textContent()) ?? "";
-  }
-  return score;
+/** Sınavın sonucundaki sayılar: doğru, yanlış, boş, net. */
+function examScore(page: Page): Promise<Record<string, string>> {
+  return scoreOf(exam(page).locator("[data-exam-summary]"));
 }
 
 test("deneme sınavı: sorular karışık sırayla tek tek gelir; cevaplar silinir, değişir, sınav onayla biter", async ({

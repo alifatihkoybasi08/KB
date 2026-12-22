@@ -35,24 +35,20 @@ import {
   type QuizExamItem,
   type QuizExamPending,
   type QuizExamResult,
-  type QuizExamScore,
   type QuizLetter,
   quizClock,
-  quizExamAnsweredLine,
-  quizExamScore,
-  quizExamScoreItems,
   quizExamVerdict,
-  quizMarkLabel,
-  quizMarkState,
   quizNumber,
+  quizScore,
 } from "../shared/quiz.ts";
 import { saveGuidanceRecord, showExamGuidance } from "./guidance.ts";
 import {
   $all,
   element,
-  icon,
   openPassages,
+  renderMarks,
   renderResult,
+  renderScore,
   SLUG_RE,
   SUMMARY_HASH,
   setHash,
@@ -519,40 +515,6 @@ export function initExam(root: HTMLElement): void {
     startTimer();
   };
 
-  const renderScore = (score: QuizExamScore) => {
-    if (!score.graded) {
-      scoreBox.replaceChildren(element("p", "quiz-summary__score", quizExamAnsweredLine(t, score)));
-      return;
-    }
-    const list = element("dl", "quiz-score");
-    for (const item of quizExamScoreItems(t, score)) {
-      const row = element("div", `quiz-score__item quiz-score__item--${item.key}`);
-      row.append(element("dt", undefined, item.label), element("dd", undefined, item.value));
-      list.append(row);
-    }
-    scoreBox.replaceChildren(list);
-  };
-
-  /** Sonuçtaki soru numaraları (sunucudaki sonuç sayfasıyla aynı yapı): doğru, yanlış, cevaplandı, boş. */
-  const renderMarks = (items: QuizExamItem[]) => {
-    marks.replaceChildren(
-      ...items.map((item, index) => {
-        const mark = quizMarkState(item.answered, item.result.correct);
-        const link = element("a", `quiz-mark quiz-mark--${mark}`);
-        link.href = `#soru-${item.id}`;
-        link.append(
-          element("span", "visually-hidden", `${t.questionLabel} `),
-          element("span", "quiz-mark__number", quizNumber(index + 1)),
-        );
-        if (mark === "correct" || mark === "wrong") link.append(icon(sprite, mark === "correct" ? "check" : "close"));
-        link.append(element("span", "visually-hidden", `: ${quizMarkLabel(t, mark)}`));
-        const row = element("li");
-        row.append(link);
-        return row;
-      }),
-    );
-  };
-
   /** Sınavın sonucu: özet ve soruların sonuçları (sınavdaki sırayla). */
   const showDone = (result: QuizExamResult, moveFocus: boolean) => {
     if (!state) return;
@@ -575,8 +537,13 @@ export function initExam(root: HTMLElement): void {
       card.nav.hidden = true;
       card.item.classList.remove("quiz__item--current");
     }
-    renderScore(quizExamScore({ penalty: result.penalty, items: shown }));
-    renderMarks(shown);
+    renderScore(scoreBox, t, quizScore({ penalty: result.penalty, items: shown }));
+    renderMarks(
+      marks,
+      t,
+      sprite,
+      shown.map((item) => ({ id: item.id, answered: item.answered, correct: item.result.correct })),
+    );
     showGuidance(result);
     openPassages(form, false);
     if (summaryError) summaryError.hidden = true;
