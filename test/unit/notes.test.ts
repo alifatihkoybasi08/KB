@@ -204,7 +204,9 @@ describe("gösterim ve düz yazı", () => {
     expect(shown("<td>-yor/-makta</td>")).toBe("<td>-|yor/-|makta</td>");
     expect(shown("<p>“-ın, –İN” (-de) &amp;-ki</p>")).toBe("<p>“-|ın, –|İN” (-|de) &amp;-|ki</p>");
     expect(shown("<li>Kök: <strong>-cı</strong></li>")).toBe("<li>Kök: <strong>-|cı</strong></li>");
-    const untouched = '<ol type="a" start="2"><li>gel-di, 5-6, -5, a – b, sev- - </li></ol>';
+    // Kökü ayrı etikette duran ek ve art arda iki çizgi.
+    expect(shown("<p><strong>gel</strong>-di, --lar</p>")).toBe("<p><strong>gel</strong>-|di, --|lar</p>");
+    const untouched = '<ol type="a" start="2"><li>gel-di, 5-6, -5, a – b, sev- - , 2-lik</li></ol>';
     expect(shown(untouched)).toBe(untouched);
     // Etiketlerin içine (görselin açıklaması gibi) karışmaz.
     const image = clean(`<img data-gorsel="${KEY}" alt="-lar eki">`);

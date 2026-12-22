@@ -570,9 +570,9 @@ Oranlar soruların istatistiğinden hesaplanır (6. bölüm, “İstatistik”):
 
 ## 8. Ders notları
 
-Ders notlarınız sitede spiral bir defterde, el yazısıyla yazılmış gibi görünür. Bilgisayarda defter iki yana açılır, telefonda tek sayfa görünür. Ziyaretçi sayfaları **Sonraki sayfa** ve **Önceki sayfa** düğmeleriyle, klavyede ← ve → oklarıyla, telefonda parmağını sağa sola kaydırarak çevirir. El yazısını okumakta zorlanan ziyaretçi **Düz yazı** düğmesiyle sitenin yazı tipine geçer; seçimi kendi tarayıcısında saklanır.
+Ders notlarınız sitede tek bir kitap gibi, spiral bir defterde ve el yazısıyla yazılmış gibi görünür. Notlar peş peşe sürer: bir not bitince sonraki not aynı sayfadan devam eder, her kategori yeni sayfadan başlar. Bilgisayarda defter iki yana açılır, telefonda tek sayfa görünür. Yazı ekrana uyar; bu yüzden toplam sayfa sayısı telefonda daha çoktur. Ziyaretçi sayfaları **Sonraki sayfa** ve **Önceki sayfa** düğmeleriyle, klavyede ← ve → oklarıyla, telefonda parmağını sağa sola kaydırarak çevirir. El yazısını okumakta zorlanan ziyaretçi **Düz yazı** düğmesiyle sitenin yazı tipine geçer; seçimi kendi tarayıcısında saklanır.
 
-Defterin ilk sayfası **İçindekiler**dir: kategoriler, açıklamaları ve notların adları. Ziyaretçi bir notun adına dokununca o not açılır. Her notun kendi adresi vardır (ör. kadirbasar.com/ders-notlari/paragrafta-ana-dusunce); bu adresi öğrencilerinizle paylaşabilirsiniz. Notun son sayfasında sıradaki notun bağlantısı durur.
+Kitap **İçindekiler** ile başlar: kategoriler, açıklamaları, notların adları ve sayfa numaraları. Ziyaretçi bir notun adına dokununca kitap o sayfadan açılır. Defterin üstündeki **İçindekiler** düğmesi ziyaretçiyi, okuduğu notun İçindekiler'deki yerine geri götürür. Her notun kendi adresi vardır (ör. kadirbasar.com/ders-notlari/paragrafta-ana-dusunce); bu adresi öğrencilerinizle paylaşabilirsiniz: kitap o nottan açılır.
 
 Notlar sitede yalnız okunur. İndirme düğmesi yoktur; metin seçilemez ve kopyalanamaz; sağ tık ve resmi sürükleme çalışmaz. Sayfa yazdırılmak ya da PDF olarak kaydedilmek istenince kâğıtta yalnız “Ders notları yazdırılamaz.” uyarısı çıkar. Ekran görüntüsü almayı ise hiçbir site engelleyemez.
 
@@ -593,11 +593,11 @@ Notu olan kategori silinemez: önce notlarını silin ya da başka bir kategoriy
 
 **Ders notları → Notlar → Yeni not**:
 
-1. **Kategori** ve **Notun adı** (ör. “Paragrafta ana düşünce”). Ad, İçindekiler'de ve notun ilk sayfasında görünür.
+1. **Kategori** ve **Notun adı** (ör. “Paragrafta ana düşünce”). Ad, İçindekiler'de ve kitapta notun başlığı olarak görünür.
 2. **Adres (kısa ad):** Boş bırakırsanız addan üretilir. Sonradan değiştirirseniz paylaşılmış eski bağlantılar çalışmaz.
-3. **Kısa açıklama** (isteğe bağlı): İçindekiler'de notun adının yanında, notun ilk sayfasında başlığın altında ve Google sonuçlarında görünür.
+3. **Kısa açıklama** (isteğe bağlı): Google sonuçlarında görünür. İçindekiler'de de görünsün isterseniz **Sayfa metinleri → Ders notları** bölümünde **İçindekiler'de notların kısa açıklaması görünsün** kutusunu işaretleyin; İçindekiler uzar.
 4. **Notun metni:** Word'deki notu kopyalayıp buraya yapıştırırsınız (aşağıda).
-5. **Durum** (**Yayında** ya da **Taslak**) ve **Sıra** (kategorideki sırası; küçük sayı önce gelir).
+5. **Durum** (**Yayında** ya da **Taslak**) ve **Sıra** (kategorideki, dolayısıyla kitaptaki sırası; küçük sayı önce gelir).
 6. **Not ekle** ile kaydedin; **Sitede gör** bağlantısıyla notu defterde görün.
 
 Taslak not sitede görünmez. Notu geçici olarak kaldırmak için silmek yerine durumunu **Taslak** yapın.
@@ -624,7 +624,7 @@ Yapıştırdıktan sonra metni düzenleyebilirsiniz. Üstteki araç çubuğunda 
 
 Uzun tablo defterde sayfadan sayfaya geçer; başlık satırı her sayfanın başında yinelenir. Sayfaya sığmayan geniş tablonun yazısı küçülür: telefonda rahat okunsun diye tabloyu iki ya da üç sütunda tutun.
 
-Alanın altında notun uzunluğu ve resim sayısı yazar. Bir not en çok 100.000 karakter (defterde yaklaşık 60–100 sayfa) ve 200 resim olabilir; daha uzun notu iki ayrı nota bölün.
+Alanın altında notun uzunluğu ve resim sayısı yazar. Bir not en çok 100.000 karakter (defterde yaklaşık 60–100 sayfa) ve 200 resim olabilir; daha uzun notu iki ayrı nota bölün (kitapta yine peş peşe okunurlar).
 
 ### Resimler
 
@@ -641,7 +641,7 @@ Alanın altında notun uzunluğu ve resim sayısı yazar. Bir not en çok 100.00
 ### Google ve yazılar
 
 - **Google'da görünsün** kutusu **Sayfa metinleri → Ders notları** bölümündedir. Açıkken notlar Google'da çıkabilir ve site haritasında yer alır; kapalıyken arama motorlarına kapalıdır, sitede yine okunur.
-- Ders notları sayfalarındaki yazılar da aynı bölümdedir: sayfanın başlığı ve giriş yazısı, İçindekiler başlığı, not yokken gösterilen yazı, sayfa çevirme düğmeleri, sayfa numarasının yazısı (“Sayfa 3 / 8”), sıradaki notun bağlantısı, **Düz yazı** ve **El yazısı** düğmeleri ve yazdırma uyarısı.
+- Ders notları sayfalarındaki yazılar da aynı bölümdedir: sayfanın başlığı ve giriş yazısı, İçindekiler başlığı (defterin üstündeki düğmede de yazar), not yokken gösterilen yazı, sayfa çevirme düğmeleri, sayfa numarasının yazısı (“Sayfa 3 / 353”), **Düz yazı** ve **El yazısı** düğmeleri ve yazdırma uyarısı.
 - Ana sayfadaki şeridin yazıları **Sayfa metinleri → Ana sayfa** bölümündedir (**Ders notları şeridi başlığı**, **Ders notları şeridi yazısı**, **Ders notları şeridinin düğmesi**). Menüdeki “Ders Notları” adı sitenin yapısının parçasıdır, değişmez.
 - Ders notları ziyaretçilerden hiçbir bilgi toplamaz; KVKK metnine bir şey eklemek gerekmez.
 

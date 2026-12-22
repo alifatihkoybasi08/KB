@@ -35,9 +35,10 @@ Türkçe öğretmeni Kadir Başar'ın kişisel sitesi. ALES ve DGS'ye hazırlana
   birikir. Panelde öğrencilerin hangi konularda zorlandığı görünür; konular, öneriler, kurallar ve yazılar panelden
   düzenlenir.
 - **Ders notları:** hoca notlarını panelde yazar ya da Word'den yapıştırır (başlıklar, listeler, renkli yazı,
-  tablolar ve resimlerle). Sitede notlar kategorilere ayrılmış bir İçindekiler'de listelenir; her not spiral bir
-  defterde, el yazısıyla okunur: sayfalara bölünür, düğmeyle, klavyeyle ya da parmakla çevrilir. İndirme yoktur;
-  metin seçilemez, kopyalanamaz ve yazdırılamaz. Notların Google'da görünüp görünmeyeceği panelden seçilir.
+  tablolar ve resimlerle). Sitede bütün notlar tek bir kitaptır: spiral bir defterde, el yazısıyla, İçindekiler'in
+  ardından peş peşe okunur; sayfalar düğmeyle, klavyeyle ya da parmakla çevrilir, her notun kendi adresi vardır.
+  İndirme yoktur; metin seçilemez, kopyalanamaz ve yazdırılamaz. Notların Google'da görünüp görünmeyeceği panelden
+  seçilir.
 - **Takvim:** hoca denemeyi, canlı yayını, ders notunu ya da videoyu hangi gün paylaşacağını panelde takvime yazar.
   Ziyaretçi ana sayfada ayın küçük takvimini ve sıradaki kayıtları, takvim sayfasında ayları ve yılın tamamını görür.
   Planlanan canlı yayınlar takvime kendiliğinden yazılır; içerik sitede açılınca takvimdeki bağlantısı kendiliğinden

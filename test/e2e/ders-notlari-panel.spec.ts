@@ -84,8 +84,8 @@ test("Word'den yapıştırılan not biçimleri ve resmiyle kaydedilir; defterde 
   expect(href).toBe(`/ders-notlari/word-denemesi-${testInfo.project.name}`);
   await page.goto(href);
   await expect(page.locator(".notebook--paged")).toBeVisible();
-  await expect(page.locator(".notebook__title").first()).toHaveText(`Word denemesi ${testInfo.project.name}`);
   const text = page.locator("[data-notebook-source] .notebook__text");
+  await expect(text.locator(".notebook__title")).toHaveText(`Word denemesi ${testInfo.project.name}`);
   await expect(text.locator("h2")).toHaveText("Paragrafın Yapısı");
   await expect(text.locator("mark")).toHaveText("Bu cümleyi bulun.");
   await expect(text.locator(`img[src="/medya/${key}"]`)).toHaveCount(1);

@@ -787,15 +787,17 @@ ekler. Kurala dayalıdır, yapay zekâ kullanılmaz: aynı cevaplar her zaman ay
 
 ## Ders notları
 
-Hocanın ders notları sitede spiral bir defterde, el yazısıyla okunur (`note_categories`, `notes`, göç `0014`).
-Notlar yalnız okunur: indirme yoktur, metin seçilemez ve kopyalanamaz, yazdırılamaz. Ziyaretçiden hiçbir veri
-toplanmaz (KVKK metni değişmedi).
+Hocanın ders notları sitede spiral bir defterde, el yazısıyla okunur (`note_categories`, `notes`, göç `0014`). Bütün
+notlar tek bir kitaptır: önce İçindekiler, sonra kategoriler (ana konular) ve altlarındaki notlar peş peşe akar. Notlar
+yalnız okunur: indirme yoktur, metin seçilemez ve kopyalanamaz, yazdırılamaz. Ziyaretçiden hiçbir veri toplanmaz (KVKK
+metni değişmedi).
 
 ```text
  Panel:  Word'de kopyala ──yapıştır──▶ düzenleyici (tarayıcıda: Word HTML'i ve RTF'teki resimler → sınırlı HTML)
          resim ──POST /yonetim/icerik/ders-notlari/gorsel──▶ Worker: doğrular, MEDIA'ya yazar (24 saat bekleme payı)
          Not ekle (body_html) ──▶ Worker: yeniden temizler, yeni resimlerin depoda olduğunu denetler, tek batch
- Site:   GET /ders-notlari, /ders-notlari/<not> (önbellekten, herkese aynı) ──▶ tarayıcı metni defter sayfalarına böler
+ Site:   GET /ders-notlari, /ders-notlari/<not> (önbellekten, herkese aynı) ──▶ sayfadaki parça: İçindekiler ya da not
+         GET /api/ders-notlari/<sürüm> (bir gün önbellekte) ──▶ kitabın tamamı; tarayıcı defterin sayfalarına böler
 ```
 
 - **Veri:** `note_categories` (ad, kısa ad, açıklama, sıra, sitede göster) ve `notes` (kategori, ad, adres, kısa
@@ -813,33 +815,51 @@ toplanmaz (KVKK metni değişmedi).
   sınırlıdır. Sayfada `img`'nin `src`'si gösterimde anahtardan kurulur (`noteHtmlForDisplay`): metinde hiçbir adres
   saklanmaz.
 - **Sayfalar** (`src/routes/notes.tsx`, `src/views/public/notes.tsx`, `src/data/notes.ts`): `/ders-notlari`
-  İçindekiler'dir (görünür kategoriler ve yayındaki notları sırayla), `/ders-notlari/<not>` notun kendisi (başlık,
-  kategori, kısa açıklama, metin, sıradaki not). İkisi de herkese aynıdır ve önbelleğe alınır. Taslak not ve gizli
-  kategorideki not 404'tür. Menüdeki **Ders Notları** ve ana sayfa şeridi, görünür bir kategoride yayında not varken
-  çıkar; Kendini Dene de varsa şerit ikiye bölünür. **Sayfa metinleri → Ders notları**ndaki **Google'da görünsün**
-  kapalıyken (ya da hiç not yokken) sayfalara `noindex` konur ve notlar site haritasından çıkar.
+  İçindekiler'dir (görünür kategoriler ve yayındaki notları sırayla), `/ders-notlari/<not>` o notun metnidir (kategori,
+  başlık, metin). Betik kapalıyken ve arama motorlarında her adreste kitabın yalnız o parçası görünür. İkisi de herkese
+  aynıdır ve önbelleğe alınır. Taslak not ve gizli kategorideki not 404'tür. Notun kısa açıklaması arama sonuçlarındaki
+  açıklamadır; İçindekiler'de yalnız **İçindekiler'de notların kısa açıklaması görünsün** açıkken görünür (metin hep
+  sayfadadır, `notebook--brief` gizler). Menüdeki **Ders Notları** ve ana sayfa şeridi, görünür bir kategoride yayında
+  not varken çıkar; Kendini Dene de varsa şerit ikiye bölünür. **Sayfa metinleri → Ders notları**ndaki **Google'da
+  görünsün** kapalıyken (ya da hiç not yokken) sayfalara `noindex` konur ve notlar site haritasından çıkar.
+- **Kitabın metni** (`GET /api/ders-notlari/<sürüm>`, `BookText`): ilk bölüm İçindekiler, ardından her ana konu bir
+  bölüm, içinde notları. Sürüm; biçim numarası (`BOOK_FORMAT`), derleme, yayındaki notların sayısı ve son değişikliğin
+  tarihidir: not ya da kategori değişince adres de değişir, bu yüzden yanıt tarayıcıda ve kenar önbelleğinde bir gün
+  durur (`immutable`) ve ayrıca silinmez. Önbellekteki eski bir sayfa eski sürümü isterse güncele yönlendirilir (302,
+  saklanmaz). Adres çubuğuna yazılırsa İçindekiler açılır; `/api/` robots.txt'de kapalıdır ve yanıt `noindex` taşır.
+  Kitap tek istekte üretildiği için hazırlama kodu hızlı olmalıdır (ücretsiz planda istek başına 10 ms işlemci): 60 not
+  ve 390 KB için yerelde yaklaşık 5 ms ölçüldü. Metin altı saniyede gelmezse ya da alınamazsa defterde yalnız o sayfanın
+  notu görünür, bağlantılar sayfayı yükler.
 - **Defter** (`src/client/notebook.ts`, `src/styles/site.css` "Ders notları"; yalnız ders notu sayfalarında yüklenir):
-  - Betik kapalıyken not tek uzun kâğıttır. Betik metni sayfalara böler: `.notebook__flow` sayfa boyunda, tek
-    sütunlu bir CSS çok sütun kutusudur; içerik sağa doğru yeni sütunlara taşar, her sütun bir sayfadır. Her sayfa
-    yuvası (sol, sağ, çevrilen yaprağın iki yüzü) metnin bir kopyasını taşır ve `scrollLeft` ile kendi sütununu
-    gösterir. Sayfa sayısı, metnin sonuna eklenen `.notebook__tail` öğesinin konumundan okunur. Asıl metin sayfada
-    kalır ama görünmezdir: ekran okuyucular onu okur, defterdeki kopyalar `aria-hidden`'dır.
+  - Betik kapalıyken sayfadaki parça tek uzun kâğıttır. Betik kitabı sayfalara böler: `.notebook__flow` sayfa boyunda,
+    tek sütunlu bir CSS çok sütun kutusudur; içerik sağa doğru yeni sütunlara taşar, her sütun bir sayfadır. Bölüm
+    (İçindekiler ya da bir ana konu) yeni sayfadan başlar, notları birbirinin ardından sürer. Bölümler başta tek tek
+    ölçülür (40 ms'de bir tarayıcıya fırsat verilir); sayfa sayısı, metnin sonuna eklenen `.notebook__tail` öğesinin
+    konumundan okunur. Her sayfa yuvası (sol, sağ, çevrilen yaprağın iki yüzü) yalnız gösterdiği sayfanın bölümünü
+    taşır ve `scrollLeft` ile kendi sütununu gösterir. Sayfa sayısı ekrana ve yazı tipine göre değişir; notların sayfa
+    numarası İçindekiler'e ölçümden sonra yazılır.
+  - Asıl metin (kâğıt) sayfada kalır ama görünmezdir: ekran okuyucular onu okur, defterdeki kopyalar `aria-hidden`'dır.
+    Kâğıtta hep okunan konunun metni vardır.
+  - Adres okunan konunundur (`src/shared/note-book.ts`): konunun başladığı sayfada `/ders-notlari/<not>`, sonrakilerde
+    ayrıca `#sayfa-N` (konunun kaçıncı sayfası). Sayfa çevrildikçe adres, sekmenin başlığı ve sayfa başındaki yol
+    değişir, geçmişe kayıt eklenmez; İçindekiler'deki bir ada ya da **İçindekiler** düğmesine basınca sayfa yeniden
+    yüklenmeden kitap orada açılır ve geçmişe kayıt eklenir (geri düğmesi çalışır). Düğme, okunan notun yazılı olduğu
+    İçindekiler sayfasını açar ve adını kısa süre işaretler.
+  - Ekranın boyu ya da yazı tipi değişince kitap yeniden ölçülür, okunan yer açık kalır (açık sayfada başlayan ilk öğe
+    not edilir). Bu sırada tarayıcının pencereyi kendiliğinden kaydırması sayfa çevirme sayılmaz (`measuredBy`).
   - Satır aralığı (`--nb-line`) her yerde aynıdır; başlık, liste ve tablo boşlukları çizgi katıdır, tablo kenarları
     gölgeyle çizilir (yer kaplamaz). Görselin yüksekliğini betik çizgi katına yuvarlar (`data-satir`, en çok yarım
     sayfa); sığmayan geniş tabloyu kademe kademe sıkıştırır (`data-sik` 1–3: önce yazı ve hücre boşluğu küçülür, en
     sonda sözcükler de bölünür). Satır içi stil yoktur.
   - Sayfa sonları: uzun tablo satırların arasından bölünür ve başlık satırı her sayfada yinelenir (destekleyen
     tarayıcıda); hücresinde liste olan satırın kendisi de bölünür. Başlık iki sayfaya bölünmez, ardından gelen satırdan
-    ayrılmaz; İçindekiler'de notun adı ile açıklaması da ayrılmaz. Notun sonundaki bağlantılar metnin son satırlarıyla
-    aynı sayfadadır; bunun için metnin kutusu ve sondaki madde imli listenin kutusu yok sayılır (`display: contents`):
-    Chromium, önceki sayfada başlayan bir listenin içinden bölme yeri seçemiyor. Not uzun bir tabloyla ya da numaralı
-    listeyle bitiyorsa ve son sayfa tam doluyorsa bağlantılar yine kendi sayfasına geçebilir. Eklerin başındaki çizgi
-    ("-lar") satır sonunda ekinden ayrılmaz: `noteHtmlForDisplay` çizginin ardına görünmez birleştirici (U+2060) koyar;
-    kayıtlı metne yazılmaz.
+    ayrılmaz; İçindekiler'de notun adı, sayfa numarası ve açıklaması da ayrılmaz. Eklerin başındaki çizgi ("-lar") satır
+    sonunda ekinden ayrılmaz: `noteHtmlForDisplay` çizginin ardına görünmez birleştirici (U+2060) koyar; kayıtlı metne
+    yazılmaz.
   - 880 pikselden geniş defter iki yana açılır, daha darı tek sayfadır. Sayfa düğmelerle, klavyede ← ve → ile,
-    telefonda parmakla kaydırarak çevrilir (iki parmakla büyütülmüşken kaydırmak görüntüyü gezdirir, sayfayı çevirmez);
-    adresteki `#sayfa-N` o sayfayı açar, çevirdikçe adres güncellenir (geçmişe kayıt eklenmez). Çevirme Web Animations
-    ile 3B bir yapraktır; hareketi azaltma ayarında animasyon yoktur.
+    telefonda parmakla kaydırarak çevrilir (iki parmakla büyütülmüşken kaydırmak görüntüyü gezdirir, sayfayı çevirmez).
+    Çevirme Web Animations ile 3B bir yapraktır; hareketi azaltma ayarında animasyon yoktur. Sayfanın üst kenarında ana
+    konunun (solda) ve notun (sağda; tek sayfada yalnız notun) adı yazar.
   - Yazı tipi Kalam'dır (`@fontsource/kalam`, 400 ve 700, latin ve latin-ext, yaklaşık 68 KB; OFL); yalnız bu
     sayfalarda yüklenir. **Düz yazı** sitenin yazı tipine geçer; tercih tarayıcıda saklanır (`localStorage`).
   - Koruma: defterde `user-select: none`; `copy` ve `cut` (seçim defterdeyse), `contextmenu`, `dragstart` ve

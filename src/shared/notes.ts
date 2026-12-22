@@ -426,17 +426,30 @@ export function noteImageKeys(html: string): string[] {
   return keys;
 }
 
-/** Ekin ya da konuşmanın başındaki çizgi: önünde harf ve rakam yok, ardında harf var ("-lar", "/-makta"). */
-const LEADING_DASH = /(^|[^\p{L}\p{N}])([-–])(?=\p{L})/gu;
+/** Ardında harf olan çizgi ("-lar", "gel-di", "/-makta"). */
+const DASH_BEFORE_LETTER = /[-–](?=\p{L})/gu;
+const ENDS_WITH_LETTER_OR_DIGIT = /[\p{L}\p{N}]$/u;
 
 /**
  * Baştaki kısa çizgi satır sonunda ekinden ayrılmaz: ardına görünmez birleştirici (U+2060) konur, yoksa tarayıcı "-lar"
  * ekini "-" ve "lar" diye iki satıra bölebilir. Sözcük içindeki çizgi ("gel-di") bölünebilir kalır.
+ *
+ * Önce çizgiler bulunur, sonra yalnız onların önüne bakılır: kitabın tamamı (/api/ders-notlari) tek istekte hazırlanır,
+ * her harfe ayrı ayrı bakan bir ifade ücretsiz planın işlemci sınırını (istek başına 10 ms) tek başına doldururdu.
  */
 function keepSuffixesWhole(html: string): string {
-  return html.replace(/<[^>]*>|[^<]+/g, (part) =>
-    part.startsWith("<") ? part : part.replace(LEADING_DASH, "$1$2\u2060"),
-  );
+  const parts: string[] = [];
+  let done = 0;
+  for (const { index } of html.matchAll(DASH_BEFORE_LETTER)) {
+    // Etiketin içindeki çizgi (data-gorsel) ve sözcüğün içindeki çizgi olduğu gibi kalır.
+    if (ENDS_WITH_LETTER_OR_DIGIT.test(html.slice(Math.max(0, index - 2), index))) continue;
+    if (html.lastIndexOf("<", index) > html.lastIndexOf(">", index)) continue;
+    parts.push(html.slice(done, index + 1), "\u2060");
+    done = index + 1;
+  }
+  if (done === 0) return html;
+  parts.push(html.slice(done));
+  return parts.join("");
 }
 
 /**

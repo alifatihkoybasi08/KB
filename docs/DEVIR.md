@@ -373,38 +373,38 @@ hafta yineleme, birkaç gün süren kayıt, ÖSYM'nin sınav günlerinin hazır 
 
 ## Ders notları kitap gibi (22 Aralık'ta istendi)
 
-Durum: istendi, sorular cevaplandı, yapılıyor. Bugünkü düzen (her not ayrı defter) depo sahibinin istediği değil.
+Durum: yapıldı (göç yok). Kurallar [MIMARI.md](MIMARI.md) "Ders notları" bölümünde.
 
 Depo sahibinin isteği, kendi sözleriyle: "Notları bölmüşsün, ben peş peşe devam etsin istiyorum. 500 sayfaysa 500 sayfa.
 Her içeriğin zaten başlığı var, alt başlığı var. Bu yapı içindekilerde dursun. İçindekiler butonu ile geri gidilsin
 içindekilere. Sayfa sonlarındaki içindekiler ve sonraki nota gerek yok. Bu bir kitap sonuçta. Mantık öyle olmalı."
 
-**Yapılacak:**
+**Yapılan:**
 
 1. Bütün notlar tek bir kitaptır: bir konunun son sayfası çevrilince sıradaki konu gelir. Ana konu (kategori) yeni
    sayfadan başlar, altındaki konular birbirinin ardından sürer. Sayfa numarası kitap boyunca artar.
-2. İçindekiler bugünkü yapısıyla kalır (ana konu, altında konular); konuya basınca kitap o sayfada açılır. Kitabın her
-   sayfasından İçindekiler düğmesiyle geri dönülür.
-3. Konu sonundaki "İçindekiler" ve sonraki not bağlantıları kalkar (`.notebook__end`; "sonraki not" yazısının paneldeki
-   alanı da).
+2. İçindekiler'de ana konular, altlarında konular ve sayfa numaraları durur; konuya basınca kitap o sayfada açılır.
+   Kitabın her sayfasından İçindekiler düğmesiyle, okunan konunun yazılı olduğu yere dönülür. Konuların kısa açıklaması
+   İçindekiler'i uzattığı için kapalı gelir; **Sayfa metinleri → Ders notları**ndan açılır.
+3. Konu sonundaki "İçindekiler" ve sonraki not bağlantıları kalktı ("sonraki not" yazısının paneldeki alanı da).
+4. Notların adresleri (`/ders-notlari/<not>`) korundu: rehberlik önerileri, takvim kayıtları, site haritası ve
+   paylaşılmış bağlantılar kitabı o konuda açar. Panelde notlar ayrı kayıt olarak kalır: hoca kitabı konu konu düzenler.
 
-**Tasarım notları:**
-
-- Notların adresleri (`/ders-notlari/<not>`) korunur: rehberlik önerileri, takvim kayıtları, site haritası ve
-  paylaşılmış bağlantılar onları kullanır. Adres, kitabı o konuda açar.
-- Panelde notlar ayrı kayıt olarak kalır: hoca kitabı konu konu düzenler, sıra panelden değişir.
-- Ölçüm (22 Aralık, canlıdaki 64 not tek akışta): 354.000 karakter HTML, 8.400 öğe; 1280 piksellik ekranda 381, 390
-  piksellik telefonda 531 sayfa. Yerleşim 0,2 saniye, işlemcisi dört kat yavaşlatılmış telefonda 0,9 saniye. Defter
-  bugün her sayfa yuvasına metnin tam kopyasını koyuyor (dört yuva): kitapta kopyalar azaltılmalı ya da sonradan
-  kurulmalı.
+**Ölçüm (22 Aralık, 64 notla yerelde):** 1280 piksellik ekranda 353, 390 piksellik telefonda 470 sayfa. Kitap 0,6
+saniyede, işlemcisi dört kat yavaşlatılmış telefonda 2,3 saniyede açılır. 17 genişlikte (320–1920) bütün sayfalar tek
+tek denetlendi: kenardan taşan yazı ve boş sayfa yok. Ekran boyu ve yazı tipi değişince okunan yer 80 denemenin
+hiçbirinde kaymadı.
 
 **Cevaplar (22 Aralık):** yazı ekrana uyar, sayfa sayısı cihaza göre değişir. Canlıdaki örnekler (dört not, üç kategori ve
 takvimdeki "Örnek kayıt") silinir; silmeden önce onlara bağlı dört taslak rehberlik önerisi yeni notlara bağlanır.
 
 ## Yazım yanlışları slaytından deneme (22 Aralık'ta istendi)
 
-Durum: istendi, sorular cevaplandı; slayt dosyası bekleniyor (34 MB; depo sahibi kapalı `kadirbasar-uploads` kovasına
-yükler, işlenince oradan silinir).
+Durum: yapılıyor. Slayt dosyası geldi (kapalı `kadirbasar-uploads` kovasında, `Slayt/` altında; deneme bitince oradan
+silinir) ve okundu: 207 slaytın 71'i fotoğraf, 136'sı iki yazımın alt alta durduğu metin. İşletme adı görünenler
+kırpılınca ya da çıkarılınca yaklaşık 58 fotoğraf kalır. Plan: yirmişer soruluk 10 bölüm; bir bölümde 6–7 gerçek
+fotoğraf, 13–14 üretilmiş görsel. Birden çok yanlışı olan birkaç fotoğraftan ikinci bir soru çıkar. Sıradaki iş: iki
+görsel tarzından örnek, sonra 10 soruluk örnek.
 
 Hocanın yazım yanlışları slaytı (yaklaşık 200 slayt: bir bölümü gerçek tabela ve ilan fotoğrafı, bir bölümü yanlış ve
 doğru yazımın alt alta durduğu metin) Kendini Dene'ye deneme olacak. Depo sahibinin istedikleri:
@@ -427,15 +427,19 @@ doğru yazımın alt alta durduğu metin) Kendini Dene'ye deneme olacak. Depo sa
   yazılır): 200 soruluk bir denemede bu yaklaşık 50 öğrencidir, sonrası çözer ama sayılmaz. 200 görselli soru, öğrenci
   başına yaklaşık 400 Worker isteğidir (ücretsiz planda günde 100.000). Bölümlere ayırmak ve cevapları deneme
   sınavındaki gibi toplu yazmak değerlendirilir.
-- Bu ortamda görsel üreten bir araç yok. Cloudflare Workers AI'nin günlük ücretsiz hakkı kullanılabilir; kurulum
-  token'ında izni yok, depo sahibinden istendi (Workers AI / Edit; token yenilenmez). Görseldeki yazı üreticiye
-  bırakılmaz, gerçek yazı tipiyle sonradan yerleştirilir: harfler kesin doğru olur.
+- Bu ortamda görsel üreten bir araç yok; Cloudflare Workers AI'nin günlük ücretsiz hakkı kullanılır (hak dolunca istek
+  reddedilir, ücret yazılmaz). Kurulum token'ına izni depo sahibi 22 Aralık'ta ekledi (Workers AI / Read ve Edit; token
+  yenilenmedi). Görseldeki yazı üreticiye bırakılmaz, gerçek yazı tipiyle sonradan yerleştirilir: harfler kesin doğru
+  olur.
 - Sözcükler TDK'den denetlenir: `https://sozluk.gov.tr/gts?ara=<sözcük>` (ortamın izinli adreslerine depo sahibinin
-  onayıyla eklendi). `/yazim` adresi JSON dönmez. İlk bakılanlar: TDK'de "çıyan" ve "çalı kuşu" var; slaytların ikisinde
-  koyu yazılan biçim ("çiyan", "çalıkuşu") yok.
+  onayıyla eklendi). `/yazim` adresi JSON dönmez; Ç ve İ ile başlayan sözcükler küçük harfle aranır (yoksa bulunmaz).
+  Metin slaytlarındaki 136 çiftin hepsi arandı: hocanın doğrusu bugünkü sözlükle aynı. Slaytta koyu yazılan biçim her
+  zaman ikinci yazımdır, doğrusu demek değildir; doğrusu yapıştırılmış sözlük görüntüsündedir. Altı çiftte iki yazım da
+  sözlükte vardır, anlamları ayrıdır (el vermek, göz altı, iki yüzlü, takdir, yer altı; "makina" "makine"ye gönderir):
+  soruda bağlam verilir.
 
 **Kurallar:** slayt, fotoğraflar ve soruların metni depoya girmez. Fotoğraflardaki plaka, telefon, kullanıcı adı ve
-yüzler kapatılır. Doğru cevaplar yayından önce denetlenir; slaytla sözlüğün uyuşmadığı sözcükler hocaya sorulur.
+yüzler kapatılır. Doğru cevaplar yayından önce denetlenir.
 
 **Cevaplar (22 Aralık):**
 
@@ -486,8 +490,8 @@ yüzler kapatılır. Doğru cevaplar yayından önce denetlenir; slaytla sözlü
   kurulum kaydında "Gerçek ders notları"). Açık kararlar: örnek notların silinmesi, yeni notların rehberlikteki gizli
   kategorilere bağlanması, hocanın düzeltme listesi.
 - 22 Aralık (akşamüstü): depo sahibi iki iş verdi ve önce soru sorulmasını istedi: ders notları tek kitap gibi aksın,
-  hocanın yazım yanlışları slaytından deneme hazırlansın (yukarıdaki iki bölüm). Sorular soruldu; cevap gelmeden kod ve
-  canlı içerik değiştirilmez.
+  hocanın yazım yanlışları slaytından deneme hazırlansın (yukarıdaki iki bölüm). Sorular cevaplandı, slayt ve görsel
+  üretme izni geldi. Kitap yapıldı; sırada canlıdaki örneklerin silinmesi (onaylı) ve deneme var.
 - İnceleyen hesabın raporu bir ara rapordu: ikinci dalga (nesne düzeyinde yetki envanteri, kapsam eleştirmeni, ikinci
   doğrulayıcı) sürüyordu. Son rapor gelince yeni bulgular aynı yolla değerlendirilir: kaynakta doğrula, fazla, tek tek
   teslim et.

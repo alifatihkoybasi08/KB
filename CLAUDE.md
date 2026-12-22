@@ -118,15 +118,17 @@ Bu durumda ya `npm install -g npm@11` ile npm'i güncelleyin ya da araçları do
 
 ## Açık işler
 
-- **Ders notları kitap gibi olacak (istendi, yapılıyor).** Depo sahibinin düzeltmesi (22 Aralık): notlar ayrı ayrı
-  açılan parçalar değil, peş peşe akan tek bir kitap olacak. Başlıklar İçindekiler'de durur, düğmesiyle geri dönülür;
-  konu sonundaki "İçindekiler" ve sonraki not bağlantıları kalkar. Yazı ekrana uyar, sayfa sayısı cihaza göre değişir.
-  Canlıdaki örnek notların, üç kategorinin ve takvimdeki örnek kaydın silinmesi onaylandı. Kendi sözleri ve tasarım
-  notları [docs/DEVIR.md](docs/DEVIR.md) "Ders notları kitap gibi" bölümünde.
-- **Yazım yanlışları slaytından deneme (istendi, yapılmadı).** Depo sahibinin isteği (22 Aralık): hocanın slaytındaki
-  gerçek fotoğraflar ve metinler Kendini Dene'ye deneme olacak; metinler, yapay zekâ işi gibi durmayan görsellere
-  çevrilecek; canlıdaki iki örnek deneme yenisi hazır olunca silinecek. Sorular cevaplandı (yirmişer soruluk bölümler,
-  TDK esas, işletme adı görünen fotoğraf kullanılmaz, önce 10 soruluk örnek); slayt dosyası bekleniyor
+- **Ders notları tek kitap oldu.** Depo sahibinin düzeltmesi (22 Aralık): notlar ayrı ayrı açılan parçalar değil, peş
+  peşe akan tek bir kitaptır. Başlıklar ve sayfa numaraları İçindekiler'de durur, düğmesiyle geri dönülür; konu
+  sonundaki "İçindekiler" ve sonraki not bağlantıları kalktı. Yazı ekrana uyar, sayfa sayısı cihaza göre değişir.
+  Notların kısa açıklaması İçindekiler'de kapalı gelir (**Sayfa metinleri → Ders notları**ndan açılır). Kendi sözleri ve
+  ölçümler [docs/DEVIR.md](docs/DEVIR.md) "Ders notları kitap gibi", kurallar [docs/MIMARI.md](docs/MIMARI.md) "Ders
+  notları" bölümünde. Göç gerekmedi. Yalnız Chromium'da denendi: Safari'de (iPhone) ve Firefox'ta sayfaların bölünüşüne
+  depo sahibi bir kez bakmalı.
+- **Yazım yanlışları slaytından deneme (yapılıyor).** Depo sahibinin isteği (22 Aralık): hocanın slaytındaki gerçek
+  fotoğraflar ve metinler Kendini Dene'ye deneme olacak; metinler, yapay zekâ işi gibi durmayan görsellere çevrilecek;
+  canlıdaki iki örnek deneme yenisi hazır olunca silinecek. Sorular cevaplandı (yirmişer soruluk bölümler, TDK esas,
+  işletme adı görünen fotoğraf kullanılmaz, önce 10 soruluk örnek), slayt ve Workers AI izni geldi
   ([docs/DEVIR.md](docs/DEVIR.md) "Yazım yanlışları slaytından deneme"). Slaytın içeriği depoya girmez.
 - **Rehberlik modülü yapıldı.** Depo sahibinin ve hocanın isteği (21 Aralık): deneme sınavını bitiren öğrenciye hangi
   konularda eksiği olduğunu ve o konular için hocanın seçtiği içeriği (ders notu, video, alıştırma, kitap, bağlantı)

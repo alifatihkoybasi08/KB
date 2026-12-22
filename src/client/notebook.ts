@@ -63,6 +63,14 @@ interface Section {
   pages: number;
 }
 
+/** Okunan yer: açık sayfada başlayan ilk öğe ya da uzun bir öğenin ortasındaysa o öğe ve kaçıncı sayfası olduğu. */
+interface Bookmark {
+  section: number;
+  /** Öğenin bölümdeki sırası (BLOCKS). */
+  block: number;
+  offset: number;
+}
+
 /** Bağlantısıyla açılan yer: bir konu; İçindekiler'de ayrıca adı işaretlenen not (kısa adı, yoksa boş). */
 interface Opened {
   topic: number;
@@ -203,18 +211,26 @@ function setup(root: HTMLElement): void {
   let topic = -1;
   /** Bağlantısıyla açılan yer; sayfa çevrilince unutulur. Yeniden ölçülünce kitap onun sayfasında kalır. */
   let opened: Opened | null = null;
-  /** Açık sayfada başlayan ilk öğe; sayfa çevrilince unutulur (art arda ölçmelerde okunan yer kaymasın). */
-  let bookmark: { section: number; block: number } | null = null;
+  /** Okunan yer; sayfa çevrilince unutulur (art arda ölçmelerde kaymasın). */
+  let bookmark: Bookmark | null = null;
   let ready = false;
   let pending: (() => void) | null = null;
-  let observed = "";
+  /** Sayfaların ölçüldüğü koşullar (measuredBy). */
+  let measured = "";
   let resizeTimer = 0;
   let restTimer = 0;
   let openedTimer = 0;
 
+  const wantedMode = (): Mode => (root.clientWidth >= SPREAD_MIN_WIDTH ? "spread" : "single");
   const perView = () => (mode === "spread" ? 2 : 1);
   const lastStart = () => Math.floor((pages - 1) / perView()) * perView();
   const align = (index: number) => Math.min(lastStart(), Math.max(0, Math.floor(index / perView()) * perView()));
+  /** Sayfaların ölçüsünü belirleyenler: pencerenin boyu ve yazı tipi. Değişince sayfalar yeniden ölçülür. */
+  const measuredBy = () => {
+    const view = slots[0]?.window;
+    const font = root.classList.contains("notebook--plain") ? labels.plain : labels.hand;
+    return `${view?.clientWidth}x${view?.clientHeight} ${font}`;
+  };
 
   // -------------------------------------------------------------------------------------------------
   // Kitabın bölümleri
@@ -265,7 +281,7 @@ function setup(root: HTMLElement): void {
 
   function build(): void {
     book?.remove();
-    mode = root.clientWidth >= SPREAD_MIN_WIDTH ? "spread" : "single";
+    mode = wantedMode();
     root.classList.toggle("notebook--spread", mode === "spread");
     root.classList.toggle("notebook--single", mode === "single");
     book = element("div", "notebook__book");
@@ -289,7 +305,6 @@ function setup(root: HTMLElement): void {
         : [makeSlot(leaf, "notebook__face notebook__page--single")];
     spiral = element("div", "notebook__spiral", spread);
     source.before(book);
-    observed = "";
     resizeObserver.disconnect();
     const first = slots[0];
     if (first) resizeObserver.observe(first.window);
@@ -364,7 +379,9 @@ function setup(root: HTMLElement): void {
     const line = Number.parseFloat(style.lineHeight) || 30;
     const padTop = Number.parseFloat(style.paddingTop) || 0;
     indent = Number.parseFloat(style.paddingLeft) || 0;
-    const columnWidth = flow.clientWidth - indent - (Number.parseFloat(style.paddingRight) || 0);
+    // Kesirli genişlik yuvarlanmaz (clientWidth yuvarlar): fark her sayfada birikir, uzun bölümde yazı yana kayardı.
+    const width = flow.getBoundingClientRect().width;
+    const columnWidth = width - indent - (Number.parseFloat(style.paddingRight) || 0);
     step = columnWidth + (Number.parseFloat(style.columnGap) || 0);
     fitTables(flow, columnWidth);
     sizeImages(flow, line, Math.max(1, Math.round((flow.clientHeight - padTop) / line)));
@@ -577,6 +594,9 @@ function setup(root: HTMLElement): void {
 
   function onWindowScroll(slot: Slot): void {
     if (slot.shown < 0 || pending || !slots.includes(slot)) return;
+    // Ekranın boyu ya da yazı tipi değişince tarayıcı pencereyi kısalan yazının sonuna çekebilir. Bu, okuyucunun sayfa
+    // çevirmesi değildir; sayfalar birazdan yeniden ölçülür.
+    if (measuredBy() !== measured) return;
     const first = firstPages[slot.section] ?? 0;
     const expected = (slot.shown - first) * step;
     if (Math.abs(slot.window.scrollLeft - expected) <= 2) return;
@@ -735,50 +755,46 @@ function setup(root: HTMLElement): void {
     const slot = slots[0];
     if (opened || bookmark || !slot || slot.section < 0) return;
     const local = current - (firstPages[slot.section] ?? 0);
-    const blocks = Array.from(slot.flow.querySelectorAll(BLOCKS));
-    const found = blocks.findIndex((node) => pageIn(slot, node) >= local);
-    bookmark = { section: slot.section, block: found < 0 ? blocks.length - 1 : found };
+    const starts = Array.from(slot.flow.querySelectorAll(BLOCKS), (node) => pageIn(slot, node));
+    const next = starts.findIndex((page) => page >= local);
+    const block = starts[next] === local ? next : (next < 0 ? starts.length : next) - 1;
+    if (block >= 0) bookmark = { section: slot.section, block, offset: local - (starts[block] ?? local) };
   }
 
-  function relayout(rebuild: boolean): void {
+  /** Not edilen yerin yeni ölçülerdeki sayfası. */
+  function bookmarkedPage(slot: Slot, place: Bookmark): number {
+    fill(slot, place.section);
+    const blocks = slot.flow.querySelectorAll(BLOCKS);
+    const node = blocks[place.block];
+    const following = blocks[place.block + 1];
+    const last = following ? pageIn(slot, following) : (sections[place.section]?.pages ?? 1) - 1;
+    const local = node ? Math.min(pageIn(slot, node) + place.offset, last) : 0;
+    return (firstPages[place.section] ?? 0) + local;
+  }
+
+  function relayout(): void {
     settle();
     // Okunan yer henüz not edilmediyse (sayfa yeni çevrildi) bölümün aynı oranındaki sayfada kalınır.
     const at = sectionAt(firstPages, current);
     const ratio = (current - (firstPages[at] ?? 0)) / (sections[at]?.pages ?? 1);
-    if (rebuild) build();
+    if (wantedMode() !== mode) build();
+    measured = measuredBy();
     for (let index = 0; index < sections.length; index += 1) measureSection(index);
     numberPages();
     let page = (firstPages[at] ?? 0) + Math.round(ratio * (sections[at]?.pages ?? 1));
     const slot = slots[0];
-    if (opened) {
-      page = openedPage(opened);
-    } else if (bookmark && slot) {
-      fill(slot, bookmark.section);
-      const node = slot.flow.querySelectorAll(BLOCKS)[bookmark.block];
-      if (node) page = (firstPages[bookmark.section] ?? 0) + pageIn(slot, node);
-    }
+    if (opened) page = openedPage(opened);
+    else if (bookmark && slot) page = bookmarkedPage(slot, bookmark);
     turn(page, false);
     followTopic();
     if (opened && topics[opened.topic]?.slug !== "") return;
     writeAddress(addressAt(topics, current, perView()), false);
   }
 
-  const wantedMode = (): Mode => (root.clientWidth >= SPREAD_MIN_WIDTH ? "spread" : "single");
-
-  const resizeObserver = new ResizeObserver((entries) => {
-    const box = entries[0]?.contentRect;
-    if (!box) return;
-    const size = `${Math.round(box.width)}x${Math.round(box.height)}`;
-    if (observed === "") {
-      observed = size;
-      return;
-    }
-    if (size === observed) return;
-    observed = size;
+  const resizeObserver = new ResizeObserver(() => {
     window.clearTimeout(resizeTimer);
-    resizeTimer = window.setTimeout(() => {
-      if (ready) relayout(wantedMode() !== mode);
-    }, 150);
+    if (!ready || measuredBy() === measured) return;
+    resizeTimer = window.setTimeout(relayout, 150);
   });
 
   // -------------------------------------------------------------------------------------------------
@@ -872,11 +888,11 @@ function setup(root: HTMLElement): void {
       fontButton.textContent = plain ? labels.hand : labels.plain;
       storePlain(plain);
       // Yazı hemen değişir; kitabın yeniden ölçülmesi (yavaş telefonda bir iki saniye) ondan sonraya kalır.
-      window.requestAnimationFrame(() => window.setTimeout(() => relayout(false)));
+      window.requestAnimationFrame(() => window.setTimeout(relayout));
     });
 
     // Yazı tipi geç yüklendiyse sayfalar yeniden ölçülür.
-    document.fonts?.addEventListener("loadingdone", () => relayout(false));
+    document.fonts?.addEventListener("loadingdone", relayout);
     ready = true;
   }
 
@@ -905,8 +921,7 @@ function setup(root: HTMLElement): void {
     if (parts && known) useBook(parts);
     else useSheet();
     build();
-    const size = () => `${root.clientWidth}x${slots[0]?.window.clientHeight}`;
-    const measured = size();
+    measured = measuredBy();
     await measureBook();
     numberPages();
     root.classList.add("notebook--paged");
@@ -916,7 +931,7 @@ function setup(root: HTMLElement): void {
     openAddress();
     bindEvents();
     // Ölçme sürerken ekranın boyu değiştiyse (telefon döndürüldü) sayfalar yeniden ölçülür.
-    if (size() !== measured) relayout(wantedMode() !== mode);
+    if (measuredBy() !== measured) relayout();
   }
 
   protect(root);

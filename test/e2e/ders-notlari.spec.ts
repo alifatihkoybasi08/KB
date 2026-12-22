@@ -1,5 +1,6 @@
-// Ders notları: ana sayfadaki ikiye bölünmüş şerit, masaüstünde yedi bağlantılı menü, İçindekiler ve spiral defter
-// (sayfalara bölme, çevirme, kopyalama ve yazdırma koruması). Paneldeki düzenleyici: ders-notlari-panel.spec.ts.
+// Ders notları: ana sayfadaki ikiye bölünmüş şerit, masaüstünde yedi bağlantılı menü ve spiral defterdeki kitap
+// (İçindekiler, peş peşe akan notlar, çevirme, adresler, sayfalara bölme, kopyalama ve yazdırma koruması). Paneldeki
+// düzenleyici: ders-notlari-panel.spec.ts.
 //
 // Örnek veri (seed/ders-notlari.json): üç kategoride dört not. Kendini Dene'de de yayında soru olduğu için ana sayfa
 // şeridi ikiye bölünür ve menüde yedi bağlantı vardır.
@@ -128,57 +129,290 @@ async function clickInBook(page: Page, label: string): Promise<void> {
   await page.mouse.click(point.x, point.y);
 }
 
-/** Defterin durum satırı: "Sayfa 1–2 / 5" (iki yana açık) ya da "Sayfa 1 / 5" (tek sayfa). */
+/** Defterin durum satırı: "Sayfa 1–2 / 25" (iki yana açık) ya da "Sayfa 1 / 25" (tek sayfa). */
 function pageStatus(first: number, perView: number, pages: number): string {
   const last = Math.min(pages, first + perView - 1);
   return `Sayfa ${last > first ? `${first}–${last}` : first} / ${pages}`;
 }
 
-test("İçindekiler'den açılan not deftere bölünür; düğmeyle ve klavyeyle çevrilir, adres sayfayı gösterir", async ({
+/** Açık sayfaların ilki ve kitabın sayfa sayısı (durum satırından). */
+async function bookStatus(page: Page): Promise<{ first: number; pages: number }> {
+  const text = (await page.locator("[data-notebook-status]").textContent()) ?? "";
+  const [, first, pages] = /^Sayfa (\d+)(?:–\d+)? \/ (\d+)$/.exec(text) ?? [];
+  if (!first || !pages) throw new Error(`Durum satırı okunamadı: ${text}`);
+  return { first: Number(first), pages: Number(pages) };
+}
+
+async function openBook(page: Page, path: string): Promise<void> {
+  await page.goto(path);
+  await expect(page.locator(".notebook--paged")).toBeVisible();
+}
+
+/** Açık bir sayfada görünenler: numarası, üst kenarındaki yazı, orada başlayan ana konu ve notlar, satır sayısı. */
+interface OpenPage {
+  number: number;
+  running: string;
+  chapter: string | null;
+  topics: string[];
+  lines: number;
+}
+
+function openPages(page: Page): Promise<OpenPage[]> {
+  return page.evaluate(() => {
+    const slots = document.querySelectorAll(".notebook__spread > .notebook__page:not(.notebook__page--blank)");
+    return Array.from(slots, (slot) => {
+      const view = slot.querySelector(".notebook__window")?.getBoundingClientRect() ?? new DOMRect();
+      const starts = (node: Element) => {
+        const first = node.getClientRects()[0];
+        return first !== undefined && first.left >= view.left - 1 && first.left < view.right - 1;
+      };
+      const shown = (selector: string) => Array.from(slot.querySelectorAll(selector)).filter(starts);
+      const range = document.createRange();
+      range.selectNodeContents(slot.querySelector(".notebook__flow") as Node);
+      const rows = Array.from(range.getClientRects()).filter(
+        (part) => part.width > 0 && part.left >= view.left - 1 && part.left < view.right - 1,
+      );
+      return {
+        number: Number(slot.querySelector(".notebook__number")?.textContent),
+        running: slot.querySelector(".notebook__running")?.textContent ?? "",
+        chapter: shown(".notebook__chapter")[0]?.textContent ?? null,
+        topics: shown("[data-topic] > .notebook__title").map(
+          (title) => title.parentElement?.getAttribute("data-topic") ?? "",
+        ),
+        lines: new Set(rows.map((part) => Math.round(part.top))).size,
+      };
+    });
+  });
+}
+
+/** İçindekiler'de yazan sayfa numaraları (asıl metinden). */
+const listedPages = (page: Page) =>
+  page
+    .locator("[data-notebook-source] [data-page-of]")
+    .evaluateAll((cells) =>
+      cells.map((cell) => ({ slug: cell.getAttribute("data-page-of") ?? "", page: Number(cell.textContent) })),
+    );
+
+test("notlar tek kitap olarak peş peşe akar: sayfalar baştan sona sayılır, notlar İçindekiler'de yazan sayfada başlar", async ({
   page,
   isMobile,
 }) => {
   const errors = watchErrors(page);
-  await page.goto("/ders-notlari");
-  await expect(page.locator("h1")).toHaveText("Ders Notları");
-  await expect(page.locator(".notebook--paged")).toBeVisible();
-  await expect(page.locator("[data-notebook-source] .notebook-contents h3")).toHaveText([
-    "Sözcükte anlam",
-    "Paragraf",
-    "Yazım kuralları",
-  ]);
-  await clickInBook(page, "Gerçek, yan ve mecaz anlam");
-  await expect(page).toHaveURL(/\/ders-notlari\/gercek-yan-mecaz-anlam$/);
-  await expect(page.locator(".notebook--paged")).toBeVisible();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await openBook(page, "/ders-notlari");
   await expect(page.locator(".notebook")).toHaveClass(isMobile ? /notebook--single/ : /notebook--spread/);
-
-  const status = page.locator("[data-notebook-status]");
-  const previous = page.getByRole("button", { name: "Önceki sayfa" });
+  const listed = await listedPages(page);
+  expect(listed.length).toBeGreaterThanOrEqual(4);
   const next = page.getByRole("button", { name: "Sonraki sayfa" });
-  const perView = isMobile ? 1 : 2;
-  const pages = Number(/\/ (\d+)$/.exec((await status.textContent()) ?? "")?.[1] ?? 0);
-  expect(pages).toBeGreaterThan(perView);
-  await expect(status).toHaveText(pageStatus(1, perView, pages));
-  await expect(previous).toBeDisabled();
+  const { pages } = await bookStatus(page);
 
-  await next.click();
-  await expect(status).toHaveText(pageStatus(1 + perView, perView, pages));
-  await expect(page).toHaveURL(new RegExp(`#sayfa-${1 + perView}$`));
-  await expect(previous).toBeEnabled();
-  await page.keyboard.press("ArrowLeft");
-  await expect(status).toHaveText(pageStatus(1, perView, pages));
-  await expect(page).toHaveURL(/\/gercek-yan-mecaz-anlam$/);
-  await page.keyboard.press("ArrowRight");
-  await expect(status).toHaveText(pageStatus(1 + perView, perView, pages));
+  // Kitap baştan sona çevrilir.
+  const seen: OpenPage[] = await openPages(page);
+  while (await next.isEnabled()) {
+    await next.click();
+    seen.push(...(await openPages(page)));
+  }
+  expect(seen.map((item) => item.number)).toEqual(Array.from({ length: pages }, (_, index) => index + 1));
+  // Hiçbir sayfa boş kalmaz; notlar İçindekiler'deki sırayla ve orada yazan sayfada başlar.
+  for (const item of seen) expect(item.lines, `${item.number}. sayfa`).toBeGreaterThan(0);
+  expect(seen.flatMap((item) => item.topics.map((slug) => ({ slug, page: item.number })))).toEqual(listed);
 
-  // Adresteki #sayfa-N o sayfayı açar; son sayfada "Sonraki sayfa" kapalıdır.
-  await page.goto(`/ders-notlari/gercek-yan-mecaz-anlam#sayfa-${pages}`);
-  await page.reload();
-  const lastFirst = pages - ((pages - 1) % perView);
-  await expect(status).toHaveText(pageStatus(lastFirst, perView, pages));
-  await expect(next).toBeDisabled();
+  const chapters = seen.filter((item) => item.chapter !== null);
+  expect(chapters.slice(0, 3).map((item) => item.chapter)).toEqual(["Sözcükte anlam", "Paragraf", "Yazım kuralları"]);
+  // Ana konu yeni sayfadan başlar, ilk notu aynı sayfadadır; adı zaten başlıkta olduğu için üst kenar boştur.
+  for (const item of chapters) {
+    expect(item.topics.length, `${item.number}. sayfa`).toBeGreaterThan(0);
+    expect(item.running, `${item.number}. sayfa`).toBe("");
+  }
+  // İkinci not yeni sayfa açmaz, birincinin ardından sürer.
+  const second = seen.find((item) => item.topics.includes("es-ve-zit-anlamli-sozcukler"));
+  expect(second?.chapter).toBeNull();
+  expect(second?.running).toBe(
+    !isMobile && (second?.number ?? 0) % 2 === 1 ? "Sözcükte anlam" : "Eş ve zıt anlamlı sözcükler",
+  );
+  await expect(page).toHaveTitle("Büyük harflerin kullanımı | Kadir Başar");
   await expectNoHorizontalOverflow(page);
   expect(errors).toEqual([]);
+});
+
+test("İçindekiler'deki ad kitabı o sayfada açar; İçindekiler düğmesi ve tarayıcının geri düğmesi geri götürür", async ({
+  page,
+  isMobile,
+}) => {
+  const errors = watchErrors(page);
+  await openBook(page, "/ders-notlari");
+  await expect(page.locator("h1")).toHaveText("Ders Notları");
+  await expect(page.locator("[data-notebook-source] .notebook-contents h3").first()).toHaveText("Sözcükte anlam");
+  const back = page.getByRole("link", { name: "İçindekiler" });
+  await expect(back).toBeHidden();
+  const perView = isMobile ? 1 : 2;
+  const startOf = (listed: { slug: string; page: number }[], slug: string) =>
+    listed.find((item) => item.slug === slug)?.page ?? 0;
+  const viewOf = (number: number) => number - ((number - 1) % perView);
+  const { pages } = await bookStatus(page);
+  const start = startOf(await listedPages(page), "es-ve-zit-anlamli-sozcukler");
+  // Sayfanın yeniden yüklenmediği bununla anlaşılır.
+  await page.evaluate(() => document.documentElement.setAttribute("data-ayni-sayfa", ""));
+
+  await clickInBook(page, "Eş ve zıt anlamlı sözcükler");
+  const status = page.locator("[data-notebook-status]");
+  await expect(status).toHaveText(pageStatus(viewOf(start), perView, pages));
+  await expect(page).toHaveURL(/\/ders-notlari\/es-ve-zit-anlamli-sozcukler$/);
+  await expect(page).toHaveTitle("Eş ve zıt anlamlı sözcükler | Kadir Başar");
+  await expect(page.locator(".breadcrumb li")).toHaveText(["Ana sayfa", "Ders Notları", "Eş ve zıt anlamlı sözcükler"]);
+  // Notun başlığı açık sayfada işaretlenir; asıl metin (ekran okuyucular için) o nottur.
+  await expect(page.locator(".notebook__spread > .notebook__page .is-opened").first()).toHaveText(
+    "Eş ve zıt anlamlı sözcükler",
+  );
+  await expect
+    .poll(async () => (await openPages(page)).flatMap((item) => item.topics))
+    .toContain("es-ve-zit-anlamli-sozcukler");
+  const source = page.getByRole("article", { name: "Eş ve zıt anlamlı sözcükler" });
+  await expect(source.locator(".notebook__title")).toHaveText("Eş ve zıt anlamlı sözcükler");
+  await expect(source.locator(".notebook__category")).toHaveText("Sözcükte anlam");
+
+  // Sayfa çevrilince adres konunun kaçıncı sayfasında olunduğunu gösterir; ok tuşları da çevirir.
+  await page.getByRole("button", { name: "Sonraki sayfa" }).click();
+  const second = viewOf(start) + perView;
+  await expect(status).toHaveText(pageStatus(second, perView, pages));
+  await page.keyboard.press("ArrowLeft");
+  await expect(status).toHaveText(pageStatus(viewOf(start), perView, pages));
+  await page.keyboard.press("ArrowRight");
+  await expect(status).toHaveText(pageStatus(second, perView, pages));
+
+  // İçindekiler düğmesi gelinen notun yazılı olduğu sayfayı açar ve adını işaretler; oradan da başına dönülür.
+  await expect(back).toBeVisible();
+  const here = page.url();
+  await back.click();
+  await expect(page).toHaveURL(/\/ders-notlari(#sayfa-\d+)?$/);
+  await expect(page).toHaveTitle("Ders Notları | Kadir Başar");
+  await expect(page.locator(".breadcrumb li")).toHaveText(["Ana sayfa", "Ders Notları"]);
+  await expect(page.getByRole("article", { name: "İçindekiler" })).toHaveCount(1);
+  await expect(page.locator(".notebook__spread > .notebook__page a.is-opened").first()).toBeVisible();
+
+  await page.goBack();
+  await expect(page).toHaveURL(here);
+  await expect(status).toHaveText(pageStatus(second, perView, pages));
+  await page.goBack();
+  await expect(page).toHaveURL(/\/ders-notlari$/);
+  await expect(status).toHaveText(pageStatus(1, perView, pages));
+  await expect(back).toBeHidden();
+  expect(await page.evaluate(() => document.documentElement.hasAttribute("data-ayni-sayfa"))).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test("notun adresi kitabı o konuda açar; #sayfa-N konunun o sayfasını; son sayfada Sonraki sayfa kapalı", async ({
+  page,
+  isMobile,
+}) => {
+  await openBook(page, "/ders-notlari/buyuk-harflerin-kullanimi");
+  const perView = isMobile ? 1 : 2;
+  const { first, pages } = await bookStatus(page);
+  expect(first).toBeGreaterThan(perView);
+  expect((await openPages(page)).flatMap((item) => item.topics)).toContain("buyuk-harflerin-kullanimi");
+  const start = (await openPages(page)).find((item) => item.topics.includes("buyuk-harflerin-kullanimi"))?.number ?? 0;
+  const status = page.locator("[data-notebook-status]");
+
+  // Konunun ikinci sayfası; adres konunun dışına taşarsa son sayfası.
+  await page.goto("/ders-notlari/buyuk-harflerin-kullanimi#sayfa-2");
+  await page.reload();
+  const secondView = start + 1 - (start % perView);
+  await expect(status).toHaveText(pageStatus(secondView, perView, pages));
+  await page.goto("/ders-notlari/buyuk-harflerin-kullanimi#sayfa-99");
+  await expect.poll(async () => (await bookStatus(page)).first).toBeGreaterThanOrEqual(secondView);
+
+  // Sayfadaki başka bir bağlantı ("İçeriğe geç") kitabın yerini değiştirmez.
+  const before = await status.textContent();
+  await page.locator(".skip-link").focus();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/#icerik$/);
+  await expect(status).toHaveText(before ?? "");
+
+  const next = page.getByRole("button", { name: "Sonraki sayfa" });
+  for (let turn = 0; turn < pages && (await next.isEnabled()); turn += 1) await next.click();
+  await expect(next).toBeDisabled();
+  await expect(status).toHaveText(new RegExp(`${pages} / ${pages}$`));
+});
+
+test("klavye: İçindekiler'deki bağlantıya gelince defter o sayfayı açıp işaretler, Enter notu açar", async ({
+  page,
+}) => {
+  await openBook(page, "/ders-notlari");
+  const link = page.locator("[data-notebook-source]").getByRole("link", { name: "Büyük harflerin kullanımı" });
+  await link.focus();
+  await expect(page.locator(".notebook__spread > .notebook__page a.is-focused").first()).toHaveText(
+    "Büyük harflerin kullanımı",
+  );
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/ders-notlari\/buyuk-harflerin-kullanimi$/);
+  // Odak açılan notun metnine geçer.
+  await expect(page.getByRole("article", { name: "Büyük harflerin kullanımı" })).toBeFocused();
+  await expect(page.locator(".notebook__flow a.is-focused")).toHaveCount(0);
+});
+
+test("ekranın boyu değişince okunan yer açık kalır", async ({ page, isMobile }) => {
+  test.skip(isMobile, "Masaüstünde pencere daraltılır.");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  // Uzun bölüm: pencere daralınca tarayıcı, artık daha kısa olan yazının sonuna kayar. Bu, sayfa çevirme sayılmamalı.
+  await openNoteWith(page, Array.from({ length: 500 }, (_, index) => `<p>${index + 1}. örnek cümle.</p>`).join(""));
+  await page.goto("/ders-notlari/paragrafta-ana-dusunce#sayfa-27");
+  await expect.poll(async () => (await bookStatus(page)).first).toBeGreaterThan(25);
+  // Sol sayfada başlayan ilk cümle: okunan yerin işareti.
+  const text = await page.evaluate((note) => {
+    const slot = document.querySelector(".notebook__spread > .notebook__page");
+    const view = slot?.querySelector(".notebook__window")?.getBoundingClientRect() ?? new DOMRect();
+    const lines = Array.from(slot?.querySelectorAll(`${note} p`) ?? []);
+    return lines.find((line) => line.getBoundingClientRect().left >= view.left - 1)?.textContent ?? "";
+  }, LONG_NOTE);
+  expect(Number.parseInt(text, 10)).toBeGreaterThan(350);
+  const isShown = () =>
+    page.evaluate((wanted) => {
+      const slots = document.querySelectorAll(".notebook__spread > .notebook__page");
+      return Array.from(slots).some((slot) => {
+        const view = slot.querySelector(".notebook__window")?.getBoundingClientRect() ?? new DOMRect();
+        return Array.from(slot.querySelectorAll("p")).some((line) => {
+          const { left } = line.getBoundingClientRect();
+          return line.textContent === wanted && left >= view.left - 1 && left < view.right - 1;
+        });
+      });
+    }, text);
+  const notebook = page.locator(".notebook");
+  const status = page.locator("[data-notebook-status]");
+  const before = (await status.textContent()) ?? "";
+  // Okunan yer, sayfa yerine oturunca not edilir.
+  await page.waitForTimeout(500);
+  for (const [width, height, mode] of [
+    [860, 720, /notebook--single/],
+    [420, 720, /notebook--single/],
+    [1280, 720, /notebook--spread/],
+  ] as const) {
+    const was = (await status.textContent()) ?? "";
+    await page.setViewportSize({ width, height });
+    await expect(notebook).toHaveClass(mode);
+    // Sayfa sayısı değişince ölçme bitmiştir (420'de satırlar yine tek satırdır, sayı aynı kalabilir: süre beklenir).
+    if (width !== 420) await expect(status).not.toHaveText(was);
+    await page.waitForTimeout(400);
+    await expect.poll(isShown, { message: `${width} piksel` }).toBe(true);
+  }
+  await expect(status).toHaveText(before);
+});
+
+test("kitabın metni alınamazsa defterde yalnız o not vardır, bağlantılar sayfayı yükler", async ({ page }) => {
+  await page.route("**/api/ders-notlari/**", (route) => route.abort());
+  await openBook(page, "/ders-notlari/buyuk-harflerin-kullanimi");
+  expect((await bookStatus(page)).first).toBe(1);
+  await expect(page.locator(".notebook__flow").first().locator(".notebook__title")).toHaveText(
+    "Büyük harflerin kullanımı",
+  );
+  await page.getByRole("link", { name: "İçindekiler" }).click();
+  await expect(page).toHaveURL(/\/ders-notlari$/);
+  await expect(page.locator("h1")).toHaveText("Ders Notları");
+  await expect(page.locator(".notebook--paged")).toBeVisible();
+  // Kitap ölçülemediği için sayfa numarası da yoktur.
+  await expect(page.locator("[data-notebook-source] [data-page-of]").first()).toHaveText("");
+  await clickInBook(page, "Gerçek, yan ve mecaz anlam");
+  await expect(page).toHaveURL(/\/ders-notlari\/gercek-yan-mecaz-anlam$/);
+  await expect(page.locator("h1")).toHaveText("Gerçek, yan ve mecaz anlam");
 });
 
 test("defterde metin seçilemez; kopyalama, sağ tık, sürükleme, kaydetme ve yazdırma kapalı", async ({ page }) => {
@@ -241,6 +475,11 @@ test("“Düz yazı” el yazısı yerine sitenin yazı tipini gösterir; tercih
   await page.getByRole("button", { name: "Düz yazı" }).click();
   await expect(notebook).toHaveClass(/notebook--plain/);
   await expect(page.getByRole("button", { name: "El yazısı" })).toBeVisible();
+  // Sayfalar yeniden bölünür, açık olan not açık kalır.
+  await expect
+    .poll(async () => (await openPages(page)).flatMap((item) => item.topics))
+    .toContain("paragrafta-ana-dusunce");
+  await expect(page).toHaveURL(/\/ders-notlari\/paragrafta-ana-dusunce$/);
   await page.reload();
   await expect(page.locator(".notebook--paged")).toBeVisible();
   await expect(notebook).toHaveClass(/notebook--plain/);
@@ -250,36 +489,46 @@ test("“Düz yazı” el yazısı yerine sitenin yazı tipini gösterir; tercih
 
 // ---------------------------------------------------------------------------------------------------
 // Uzun notların sayfalara bölünmesi. Örnek notlarda uzun tablo, uzun liste ve çok satırlı başlık yoktur: notun metni
-// sunucunun yanıtında değiştirilir, sayfanın geri kalanı olduğu gibi kalır.
+// sunucunun yanıtlarında (not sayfası ve kitabın metni) değiştirilir, kalanı olduğu gibi kalır.
+
+/** Metni değiştirilen not; kategorisinin ilk notudur, yeni sayfanın başında başlar. */
+const LONG_NOTE = 'article[data-topic="paragrafta-ana-dusunce"]';
 
 async function openNoteWith(page: Page, body: string): Promise<void> {
   await page.unrouteAll();
-  await page.route("**/ders-notlari/paragrafta-ana-dusunce", async (route) => {
-    const response = await route.fetch();
-    const original = await response.text();
-    const changed = original.replace(
-      /(<div class="notebook__body">).*?(<\/div><footer class="notebook__end">)/s,
-      (_whole, open: string, close: string) => `${open}${body}${close}`,
-    );
-    expect(changed).not.toBe(original);
-    await route.fulfill({ response, body: changed });
-  });
-  await page.goto("/ders-notlari/paragrafta-ana-dusunce");
-  await expect(page.locator(".notebook--paged")).toBeVisible();
+  const rewrite = async (url: string, pattern: RegExp) => {
+    await page.route(url, async (route) => {
+      const response = await route.fetch();
+      const original = await response.text();
+      const changed = original.replace(pattern, (_whole, open: string, close: string) => `${open}${body}${close}`);
+      expect(changed).not.toBe(original);
+      await route.fulfill({ response, body: changed });
+    });
+  };
+  await rewrite(
+    "**/ders-notlari/paragrafta-ana-dusunce",
+    /(<h1 class="notebook__title">.*?<\/h1>).*?(<\/div><\/article>)/s,
+  );
+  await rewrite(
+    "**/api/ders-notlari/**",
+    /(data-topic="paragrafta-ana-dusunce"><h3 class="notebook__title">.*?<\/h3>).*?(<\/article>)/s,
+  );
+  await openBook(page, "/ders-notlari/paragrafta-ana-dusunce");
 }
 
-/** Bir öğenin sayfalardaki parçaları: kaçıncı sayfada, sayfanın kaçıncı satırında (ikisi de 0'dan), ne genişlikte. */
+/** Bir öğenin sayfalardaki parçaları: bölümünün kaçıncı sayfasında, kaçıncı satırda (ikisi de 0'dan), ne genişlikte. */
 interface Place {
   page: number;
   line: number;
   width: number;
 }
 
-/** Defterin ölçüsü ve seçilen öğelerin yerleri (ilk sayfa yuvasındaki kopyada; ötekiler onunla aynıdır). */
+/** Defterin ölçüsü ve seçilen öğelerin yerleri (açık sayfalardan, o öğelerin bölümünü gösterenindeki kopyada). */
 function measureBook(page: Page, selector: string) {
   return page.evaluate((wanted) => {
-    const flow = document.querySelector<HTMLElement>(".notebook__flow");
-    if (!flow) throw new Error("Defter kurulmamış.");
+    const flows = document.querySelectorAll<HTMLElement>(".notebook__spread > .notebook__page .notebook__flow");
+    const flow = Array.from(flows).find((node) => node.querySelector(wanted));
+    if (!flow) throw new Error(`Açık sayfaların bölümünde yok: ${wanted}`);
     const style = getComputedStyle(flow);
     const size = (value: string) => Number.parseFloat(value) || 0;
     const box = flow.getBoundingClientRect();
@@ -320,8 +569,8 @@ test("uzun tablo sayfalara bölünür: sığıyorsa küçültülmez, başlık sa
     `<p>Uzun tablo.</p><table>${header}<tbody>${rows.join("")}</tbody></table>` +
       `<p>Geniş tablo.</p><table><tbody>${wideRow}</tbody></table>`,
   );
-  const tables = await measureBook(page, "table");
-  const heads = await measureBook(page, "thead");
+  const tables = await measureBook(page, `${LONG_NOTE} table`);
+  const heads = await measureBook(page, `${LONG_NOTE} thead`);
   const [long = [], wide = []] = tables.places;
   // Tablo ilk sayfada başlar, en az üç sayfa sürer. Başlık satırı her parçada vardır (Chromium yinelenen satırın yerini
   // hep ilk sayfada bildirir; burada yalnız sayısına bakılır).
@@ -330,7 +579,7 @@ test("uzun tablo sayfalara bölünür: sığıyorsa küçültülmez, başlık sa
   expect(heads.places[0]).toHaveLength(long.length);
   for (const part of [...long, ...wide]) expect(part.width).toBeLessThanOrEqual(tables.column + 1);
   const levels = await page
-    .locator(".notebook__flow")
+    .locator(`.notebook__spread > .notebook__page ${LONG_NOTE}`)
     .first()
     .locator("table")
     .evaluateAll((nodes) => nodes.map((node) => (node as HTMLElement).dataset.sik ?? null));
@@ -339,34 +588,41 @@ test("uzun tablo sayfalara bölünür: sığıyorsa küçültülmez, başlık sa
   expect(errors).toEqual([]);
 });
 
+test("pencerenin genişliği kesirliyken uzun bölümün son sayfalarında da yazı yerindedir", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, "Genişlik masaüstünde seçilir.");
+  await page.setViewportSize({ width: 640, height: 750 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await openNoteWith(page, Array.from({ length: 500 }, (_, index) => `<p>${index + 1}. örnek cümle.</p>`).join(""));
+  // Sayfanın soldan kayması: orada başlayan ilk paragrafın yeri ile pencerenin iç kenarı arasındaki fark.
+  const shift = () =>
+    page.evaluate((note) => {
+      const slot = document.querySelector(".notebook__spread > .notebook__page");
+      const view = slot?.querySelector(".notebook__window")?.getBoundingClientRect() ?? new DOMRect();
+      const flow = slot?.querySelector(".notebook__flow");
+      const indent = flow ? Number.parseFloat(getComputedStyle(flow).paddingLeft) : 0;
+      const lines = Array.from(slot?.querySelectorAll(`${note} p`) ?? [], (line) => line.getBoundingClientRect().left);
+      const left = lines.find((value) => value > view.left - 20 && value < view.right) ?? Number.NaN;
+      return { fraction: view.width % 1, shift: Math.abs(left - view.left - indent) };
+    }, LONG_NOTE);
+  // Ölçünün kesirli olduğu bir genişlikte denenir; değilse bu test bir şey göstermez.
+  expect((await shift()).fraction).toBeGreaterThan(0.05);
+  const { first } = await bookStatus(page);
+  await page.goto(`/ders-notlari/paragrafta-ana-dusunce#sayfa-28`);
+  await expect.poll(async () => (await bookStatus(page)).first).toBe(first + 27);
+  expect((await shift()).shift).toBeLessThan(1);
+});
+
 test("hücrelerinde liste olan tek satırlık uzun tablo ilk sayfada başlar, sayfadan sayfaya bölünür", async ({
   page,
 }) => {
   const cell = (label: string) => `<td><ul>${listItems(40, label)}</ul></td>`;
   await openNoteWith(page, `<p>Giriş.</p><table><tbody><tr>${cell("sol")}${cell("sağ")}</tr></tbody></table>`);
-  const { places } = await measureBook(page, "table");
+  const { places } = await measureBook(page, `${LONG_NOTE} table`);
   expect(places[0]?.[0]?.page).toBe(0);
   expect(places[0]?.length).toBeGreaterThanOrEqual(2);
-});
-
-test("notun sonundaki bağlantılar son sayfada tek başına kalmaz", async ({ page }) => {
-  const list = (count: number) => `<p>Giriş.</p><ul>${listItems(count, "madde")}</ul>`;
-  await openNoteWith(page, list(30));
-  const first = await measureBook(page, ".notebook__body > ul > li");
-  const lastLine = first.places.at(-1)?.at(-1)?.line ?? 0;
-  // Son maddesi sayfanın son satırına denk gelen liste: bağlantılar için sayfada yer kalmaz.
-  const full = 30 + first.linesPerPage - 1 - lastLine;
-  for (const count of [full - 2, full - 1, full]) {
-    await openNoteWith(page, list(count));
-    const items = await measureBook(page, ".notebook__body > ul > li");
-    const links = await measureBook(page, ".notebook__end a");
-    expect(items.places, `${count} madde`).toHaveLength(count);
-    const lastPage = items.places.at(-1)?.at(-1)?.page;
-    expect(lastPage, `${count} madde`).toBeGreaterThan(0);
-    for (const link of links.places.flat()) expect(link.page, `${count} madde`).toBe(lastPage);
-    // Listenin kutusu yok sayılırken maddeler yerinde kalır: ilk madde ile son madde aynı girintidedir.
-    expect(items.places.at(-1)?.[0]?.width).toBeCloseTo(items.places[0]?.[0]?.width ?? 0, 0);
-  }
 });
 
 test("çok satırlı başlık iki sayfaya bölünmez, ardından gelen satırdan da ayrılmaz", async ({ page }) => {
@@ -377,40 +633,53 @@ test("çok satırlı başlık iki sayfaya bölünmez, ardından gelen satırdan 
     (_, index) => `${"<p>Satır.</p>".repeat(index)}<h2>${title}</h2><p class="orta">Ardından gelen satır.</p>`,
   );
   await openNoteWith(page, parts.join(""));
-  const headings = await measureBook(page, ".notebook__body h2");
-  const following = await measureBook(page, ".notebook__body h2 + p");
+  const headings = await measureBook(page, `${LONG_NOTE} h2`);
+  const following = await measureBook(page, `${LONG_NOTE} h2 + p`);
   expect(headings.places).toHaveLength(22);
   expect(headings.places.map((pieces) => pieces.length)).toEqual(Array(22).fill(1));
   expect(following.places.map((pieces) => pieces[0]?.page)).toEqual(headings.places.map((pieces) => pieces[0]?.page));
 });
 
 test("uzun İçindekiler'de notun adı ile açıklaması, kategori ile ilk notu ayrı sayfalara düşmez", async ({ page }) => {
-  // Sayfadaki kategoriler sekiz kez yinelenir: örnek veride üç kategori, dört not. Panel testleri not eklemiş olabilir;
-  // sayılar bu yüzden en az olarak denetlenir.
-  await page.route("**/ders-notlari", async (route) => {
-    const response = await route.fetch();
-    const original = await response.text();
-    const changed = original.replace(
-      /<section class="notebook-contents">.*<\/section>(?=<\/div><\/article>)/s,
-      (sections) => sections.repeat(8),
-    );
-    expect(changed).not.toBe(original);
-    await route.fulfill({ response, body: changed });
-  });
-  await page.goto("/ders-notlari");
-  await expect(page.locator(".notebook--paged")).toBeVisible();
+  // İçindekiler'deki kategoriler sekiz kez yinelenir: örnek veride üç kategori, dört not. Panel testleri not eklemiş
+  // olabilir; sayılar bu yüzden en az olarak denetlenir. Notların kısa açıklaması panelden açılmış gibidir.
+  const rewrite = async (url: string, change: (html: string) => string) => {
+    await page.route(url, async (route) => {
+      const response = await route.fetch();
+      const original = await response.text();
+      const changed = change(original);
+      expect(changed).not.toBe(original);
+      await route.fulfill({ response, body: changed });
+    });
+  };
+  await rewrite("**/ders-notlari", (html) => html.replace('"notebook notebook--brief"', '"notebook"'));
+  await rewrite("**/api/ders-notlari/**", (html) =>
+    html.replace(/<section class="notebook-contents">.*<\/section>(?=<\/section><section data-name)/s, (list) =>
+      list.repeat(8),
+    ),
+  );
+  await openBook(page, "/ders-notlari");
   const pagesOf = async (selector: string) =>
     (await measureBook(page, selector)).places.map((pieces) => pieces.map((piece) => piece.page));
   const notes = await pagesOf(".notebook-contents__list > li");
   expect(notes.length).toBeGreaterThanOrEqual(32);
   expect(notes.every((pages) => pages.length === 1)).toBe(true);
-  const names = await pagesOf(".notebook-contents > h3");
-  expect(names.length).toBeGreaterThanOrEqual(24);
-  expect(names.at(-1)?.[0]).toBeGreaterThan(3);
-  expect(await pagesOf(".notebook-contents__list > li:first-child")).toEqual(names);
-  const summaries = await pagesOf(".notebook-contents > .notebook__aside");
-  expect(summaries.length).toBeGreaterThanOrEqual(24);
-  expect(summaries).toEqual(await pagesOf(".notebook-contents:has(> .notebook__aside) > h3"));
+  // Notun sayfa numarası adıyla aynı sayfada ve aynı satırdadır.
+  const names = (await measureBook(page, ".notebook-contents__list > li > a")).places.map((pieces) => pieces[0]);
+  const numbers = (await measureBook(page, ".notebook-contents__page")).places.map((pieces) => pieces[0]);
+  expect(numbers.map((piece) => [piece?.page, piece?.line])).toEqual(names.map((piece) => [piece?.page, piece?.line]));
+  const summaries = await pagesOf(".notebook-contents__summary");
+  expect(summaries.length).toBeGreaterThanOrEqual(32);
+  expect(summaries.map((pages) => pages[0])).toEqual(
+    (await pagesOf(".notebook-contents__list > li:has(> .notebook-contents__summary)")).map((pages) => pages[0]),
+  );
+  const categories = await pagesOf(".notebook-contents > h3");
+  expect(categories.length).toBeGreaterThanOrEqual(24);
+  expect(categories.at(-1)?.[0]).toBeGreaterThan(3);
+  expect(await pagesOf(".notebook-contents__list > li:first-child")).toEqual(categories);
+  const descriptions = await pagesOf(".notebook-contents > .notebook__aside");
+  expect(descriptions.length).toBeGreaterThanOrEqual(24);
+  expect(descriptions).toEqual(await pagesOf(".notebook-contents:has(> .notebook__aside) > h3"));
 });
 
 test("telefonda parmakla kaydırmak sayfayı çevirir; sayfa iki parmakla büyütülmüşken çevirmez", async ({
@@ -418,10 +687,9 @@ test("telefonda parmakla kaydırmak sayfayı çevirir; sayfa iki parmakla büyü
   isMobile,
 }) => {
   test.skip(!isMobile, "Dokunmatik ekran gerekir.");
-  await page.goto("/ders-notlari/gercek-yan-mecaz-anlam");
-  await expect(page.locator(".notebook--paged")).toBeVisible();
+  await openBook(page, "/ders-notlari/gercek-yan-mecaz-anlam");
   const status = page.locator("[data-notebook-status]");
-  await expect(status).toHaveText(/^Sayfa 1 \//);
+  const { first, pages } = await bookStatus(page);
   // Dokunuşun defterin içinde başladığı ve o andaki büyütme sayfada kaydedilir (test boşa geçmesin).
   await page.evaluate(() => {
     document.addEventListener(
@@ -453,7 +721,7 @@ test("telefonda parmakla kaydırmak sayfayı çevirir; sayfa iki parmakla büyü
 
   await swipeLeft();
   expect(await touch()).toBe("true 1");
-  await expect(status).toHaveText(/^Sayfa 2 \//);
+  await expect(status).toHaveText(pageStatus(first + 1, 1, pages));
 
   // Büyütülmüşken parmak görüntüyü gezdirir. Görüntü sağ kenara dayandıktan sonra da sayfa çevrilmez: parmak artık
   // görüntüyle birlikte gitmez, betik onu kaydırma sanabilirdi.
@@ -467,10 +735,10 @@ test("telefonda parmakla kaydırmak sayfayı çevirir; sayfa iki parmakla büyü
     return view ? window.innerWidth - view.offsetLeft - view.width : null;
   });
   expect(room).toBeCloseTo(0, 0);
-  await expect(status).toHaveText(/^Sayfa 2 \//);
+  await expect(status).toHaveText(pageStatus(first + 1, 1, pages));
 
   await cdp.send("Emulation.setPageScaleFactor", { pageScaleFactor: 1 });
   await swipeLeft();
   expect(await touch()).toBe("true 1");
-  await expect(status).toHaveText(/^Sayfa 3 \//);
+  await expect(status).toHaveText(pageStatus(first + 2, 1, pages));
 });
