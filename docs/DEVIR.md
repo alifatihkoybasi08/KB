@@ -371,6 +371,72 @@ Durum: canlıda (göç `0016` 22 Aralık 11.31'de, `3a385f6`, derleme `ced6e6bc`
 **Yapılmayanlar (öneri olarak raporda):** telefon takvimine abonelik (.ics), içeriği gününde kendiliğinden yayınlama, her
 hafta yineleme, birkaç gün süren kayıt, ÖSYM'nin sınav günlerinin hazır girilmesi.
 
+## Ders notları kitap gibi (22 Aralık'ta istendi)
+
+Durum: istendi, yapılmadı; sorulara cevap bekleniyor. Bugünkü düzen (her not ayrı defter) depo sahibinin istediği değil.
+
+Depo sahibinin isteği, kendi sözleriyle: "Notları bölmüşsün, ben peş peşe devam etsin istiyorum. 500 sayfaysa 500 sayfa.
+Her içeriğin zaten başlığı var, alt başlığı var. Bu yapı içindekilerde dursun. İçindekiler butonu ile geri gidilsin
+içindekilere. Sayfa sonlarındaki içindekiler ve sonraki nota gerek yok. Bu bir kitap sonuçta. Mantık öyle olmalı."
+
+**Yapılacak:**
+
+1. Bütün notlar tek bir kitaptır: bir konunun son sayfası çevrilince sıradaki konu gelir. Ana konu (kategori) yeni
+   sayfadan başlar, altındaki konular birbirinin ardından sürer. Sayfa numarası kitap boyunca artar.
+2. İçindekiler bugünkü yapısıyla kalır (ana konu, altında konular); konuya basınca kitap o sayfada açılır. Kitabın her
+   sayfasından İçindekiler düğmesiyle geri dönülür.
+3. Konu sonundaki "İçindekiler" ve sonraki not bağlantıları kalkar (`.notebook__end`; "sonraki not" yazısının paneldeki
+   alanı da).
+
+**Tasarım notları:**
+
+- Notların adresleri (`/ders-notlari/<not>`) korunur: rehberlik önerileri, takvim kayıtları, site haritası ve
+  paylaşılmış bağlantılar onları kullanır. Adres, kitabı o konuda açar.
+- Panelde notlar ayrı kayıt olarak kalır: hoca kitabı konu konu düzenler, sıra panelden değişir.
+- Ölçüm (22 Aralık, canlıdaki 64 not tek akışta): 354.000 karakter HTML, 8.400 öğe; 1280 piksellik ekranda 381, 390
+  piksellik telefonda 531 sayfa. Yerleşim 0,2 saniye, işlemcisi dört kat yavaşlatılmış telefonda 0,9 saniye. Defter
+  bugün her sayfa yuvasına metnin tam kopyasını koyuyor (dört yuva): kitapta kopyalar azaltılmalı ya da sonradan
+  kurulmalı.
+
+**Sorulanlar:** sayfaların cihaza göre mi değişeceği (yazı ekrana uyar) yoksa her cihazda aynı mı olacağı; canlıdaki
+örnek notların silinmesi.
+
+## Yazım yanlışları slaytından deneme (22 Aralık'ta istendi)
+
+Durum: istendi, yapılmadı; slayt dosyası ve sorulara cevap bekleniyor.
+
+Hocanın yazım yanlışları slaytı (yaklaşık 200 slayt: bir bölümü gerçek tabela ve ilan fotoğrafı, bir bölümü yanlış ve
+doğru yazımın alt alta durduğu metin) Kendini Dene'ye deneme olacak. Depo sahibinin istedikleri:
+
+1. Fotoğraflar tek tek incelenir, yanlış araştırılır, şıklar ve açıklama yazılır.
+2. Her metin slaytı, sözcükle ilgili bir görsele çevrilir; görseller yapay zekâ işi gibi durmamalıdır.
+3. Sorular bir gerçek fotoğraf, bir üretilmiş görsel diye sıralanır; sayılar tutmazsa iki üretilmiş, bir gerçek.
+4. Cevaptan sonra, doğruda da yanlışta da doğru cevap ve açıklama görünür. Denemenin sonunda öğrenci istatistiği görür.
+5. Canlıdaki iki örnek deneme, yenisi hazır olunca silinir. Hız önemli değil.
+
+**Bugünkü durum** (kodda ve canlıda bakıldı):
+
+- İstenen akış alıştırma türünde hazırdır (**Cevaptan sonra**: doğru cevap ve açıklama; her şıkkı kaç kişinin seçtiği).
+  Sondaki özette yalnız doğru sayısı ve soruların işaretleri var; yüzde, öteki öğrencilerle karşılaştırma ve yanlış
+  yapılan soruların doğruları yok, eklenecek.
+- Örnek denemelerde 6 ve 3 soru, üç cihazdan 14 cevap var. Bağlı kayıtlar: rehberlikte üç taslak öneri (13, 14, 38) ve
+  takvimdeki örnek kayıt (ikinci denemeye). Birinci kategori ve adresi (`yazim-yanlislari`) korunup soruları değişirse
+  13 ve 38 bozulmaz.
+- İstatistiğe bütün siteden günde en çok 10.000 cevap sayılır (`QUIZ_LIMITS.perSitePerDay`; cevap başına 6 satır
+  yazılır): 200 soruluk bir denemede bu yaklaşık 50 öğrencidir, sonrası çözer ama sayılmaz. 200 görselli soru, öğrenci
+  başına yaklaşık 400 Worker isteğidir (ücretsiz planda günde 100.000). Bölümlere ayırmak ve cevapları deneme
+  sınavındaki gibi toplu yazmak değerlendirilir.
+- Bu ortamda görsel üreten bir araç yok. Cloudflare Workers AI'nin günlük ücretsiz hakkı kullanılabilir; kurulum
+  token'ında izni yok, depo sahibi isterse ekler. Görseldeki yazı üreticiye bırakılmaz, gerçek yazı tipiyle sonradan
+  yerleştirilir: harfler kesin doğru olur.
+- `sozluk.gov.tr` bu ortamın ağ ayarına kapalı; sözcükler şimdilik yalnız web aramasıyla denetlenebiliyor.
+
+**Kurallar:** slayt, fotoğraflar ve soruların metni depoya girmez. Fotoğraflardaki plaka, telefon, kullanıcı adı ve
+yüzler kapatılır. Doğru cevaplar yayından önce denetlenir; slaytla sözlüğün uyuşmadığı sözcükler hocaya sorulur.
+
+**Sorulanlar:** tek deneme mi bölümler mi; görsellerin tarzı; doğru cevapta TDK mi slayt mı; şık sayısı; internetten
+alınmış fotoğraflar; işletme adları; sondaki istatistiğin içeriği; yayından önce kontrol; örneklerin silinmesi.
+
 ## Nerede kalındı
 
 - 13 Aralık: değerlendirme yapıldı, bu plan yazıldı. Faz 1, Faz 2 (`b7a8f15`, derleme `c62cedfb`) ve Faz 3
@@ -407,6 +473,9 @@ hafta yineleme, birkaç gün süren kayıt, ÖSYM'nin sınav günlerinin hazır 
 - 22 Aralık (öğleden sonra): depo sahibinin verdiği konu anlatımı PDF'i ders notlarına aktarıldı (9 kategori, 60 not;
   kurulum kaydında "Gerçek ders notları"). Açık kararlar: örnek notların silinmesi, yeni notların rehberlikteki gizli
   kategorilere bağlanması, hocanın düzeltme listesi.
+- 22 Aralık (akşamüstü): depo sahibi iki iş verdi ve önce soru sorulmasını istedi: ders notları tek kitap gibi aksın,
+  hocanın yazım yanlışları slaytından deneme hazırlansın (yukarıdaki iki bölüm). Sorular soruldu; cevap gelmeden kod ve
+  canlı içerik değiştirilmez.
 - İnceleyen hesabın raporu bir ara rapordu: ikinci dalga (nesne düzeyinde yetki envanteri, kapsam eleştirmeni, ikinci
   doğrulayıcı) sürüyordu. Son rapor gelince yeni bulgular aynı yolla değerlendirilir: kaynakta doğrula, fazla, tek tek
   teslim et.
