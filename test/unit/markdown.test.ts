@@ -26,6 +26,25 @@ describe("Markdown (yalnız yönetici metinleri)", () => {
     expect(renderMarkdown("![x](https://ornek.com/a.png)", 3)).not.toContain("<img");
   });
 
+  it("ekin başındaki çizgi satır sonunda ekinden ayrılmaz; sözcük içindeki çizgiye ve adreslere dokunulmaz", () => {
+    // Görünmez birleştirici (U+2060) burada "|" ile gösterilir.
+    const shown = (source: string) => renderMarkdown(source, 4).replaceAll("\u2060", "|");
+    expect(shown("ortadaki *-si-* hecesi düşmez")).toBe("<p>ortadaki <em>-|si-</em> hecesi düşmez</p>\n");
+    expect(shown("*-mez*dir; **-lık** eki, (-de)")).toBe(
+      "<p><em>-|mez</em>dir; <strong>-|lık</strong> eki, (-|de)</p>\n",
+    );
+    expect(shown("gel-di, 5-6, a - b, i-ni-si")).toBe("<p>gel-di, 5-6, a - b, i-ni-si</p>\n");
+    // Adres yazısı kopyalanınca da çalışır; yazılı bağlantının yazısı ise düz metin gibi işlenir.
+    const address = "https://youtu.be/-kZk1xmZ2sQ";
+    expect(shown(address)).toBe(
+      `<p><a href="${address}" target="_blank" rel="noopener noreferrer">${address}</a></p>\n`,
+    );
+    expect(shown(`<${address}>`)).toContain(`>${address}</a>`);
+    expect(shown("[-ki eki](/ders-notlari)")).toBe('<p><a href="/ders-notlari">-|ki eki</a></p>\n');
+    // Özet, sayfa açıklaması ve arama metnine geçmez.
+    expect(markdownToText("*-mez*dir")).toBe("-mezdir");
+  });
+
   it("metnin en büyük başlığı, hangi işaretle yazılmış olursa olsun, sayfadaki yerinin bir altına yerleşir", () => {
     // Sayfa başlığının (h1) hemen altındaki metin: "#" de "##" de h2 olur, alt başlıklar ona göre iner.
     expect(renderMarkdown("# Başlık", 2)).toBe("<h2>Başlık</h2>\n");

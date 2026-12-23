@@ -872,8 +872,8 @@ metni değişmedi).
   - Sayfa sonları: uzun tablo satırların arasından bölünür ve başlık satırı her sayfada yinelenir (destekleyen
     tarayıcıda); hücresinde liste olan satırın kendisi de bölünür. Başlık iki sayfaya bölünmez, ardından gelen satırdan
     ayrılmaz; İçindekiler'de notun adı, sayfa numarası ve açıklaması da ayrılmaz. Eklerin başındaki çizgi ("-lar") satır
-    sonunda ekinden ayrılmaz: `noteHtmlForDisplay` çizginin ardına görünmez birleştirici (U+2060) koyar; kayıtlı metne
-    yazılmaz.
+    sonunda ekinden ayrılmaz: `keepSuffixesWhole` (`src/shared/text.ts`) çizginin ardına görünmez birleştirici
+    (U+2060) koyar; kayıtlı metne yazılmaz. Panelden yazılan bütün Markdown metinlerinde de aynı işlev çalışır.
   - 880 pikselden geniş defter iki yana açılır, daha darı tek sayfadır. Sayfa düğmelerle, klavyede ← ve → ile,
     telefonda parmakla kaydırarak çevrilir (iki parmakla büyütülmüşken kaydırmak görüntüyü gezdirir, sayfayı çevirmez).
     Çevirme Web Animations ile 3B bir yapraktır; hareketi azaltma ayarında animasyon yoktur. Sayfanın üst kenarında ana
@@ -1089,6 +1089,8 @@ stillerde sabit renk yoktur.
   top)`): metnin en büyük başlığı bulunduğu bölümün bir altına (`h2`, `h3` ya da `h4`) iner ve düzey atlanmaz; ekran
   okuyucu başlıkların sırasını doğru okur. Özet, sayfa açıklaması ve arama metni (`markdownToText`) aynı ayrıştırıcıdan
   çıkarılır: sayfada görünen yazının aynısıdır (işaret sayılmayan `*` ve `_`, boşluk doldurmadaki `___` korunur).
+  Eklerin başındaki çizgi satır sonunda ekinden ayrılmaz (`keepSuffixesWhole`); kendisi yazılmış adreslere dokunulmaz:
+  kopyalanan adres de çalışmalı.
   Videonun başlangıç zamanı ve süresi en çok 99:59:59'dur (`parseClock`); başlangıç, süresi girilmiş videonun içinde
   olmalıdır.
 - **Arama:** Sitede ve paneldeki aramalar `LIKE` ile yapılır. D1'de bir `LIKE` deseni en çok 50 bayttır;

@@ -8,6 +8,7 @@
 // Markdown'da olmayan tek ek, altı çizili yazıdır: "++metin++" (src/shared/markup.ts).
 import MarkdownIt from "markdown-it";
 import { underlineAt } from "../shared/markup.ts";
+import { keepSuffixesWhole } from "../shared/text.ts";
 
 const md = new MarkdownIt({ html: false, linkify: true, typographer: false, breaks: true });
 md.disable(["image"]);
@@ -30,6 +31,14 @@ md.inline.ruler.after("backticks", "underline", (state, silent) => {
   state.pos = found.after;
   return true;
 });
+
+// Eklerin başındaki çizgi ("-mez", "-lık") satır sonunda ekinden ayrılmaz. Adresin kendisi yazılmış bağlantıya
+// dokunulmaz: yazısı kopyalanınca da çalışan bir adres kalmalı.
+md.renderer.rules.text = (tokens, idx) => {
+  const html = md.utils.escapeHtml(tokens[idx]?.content ?? "");
+  const before = tokens[idx - 1];
+  return before?.type === "link_open" && before.info === "auto" ? html : keepSuffixesWhole(html);
+};
 
 md.renderer.rules.link_open = (tokens, idx, options, _env, self) => {
   const token = tokens[idx];

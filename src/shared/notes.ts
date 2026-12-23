@@ -10,6 +10,8 @@
 // bozamaz. Panel yapıştırılan Word metnini önce tarayıcıda bu biçime çevirir (src/client/note-editor.ts); sunucu
 // kaydederken aynı işlevle yeniden temizler.
 
+import { keepSuffixesWhole } from "./text.ts";
+
 export const NOTES_PATH = "/ders-notlari";
 
 /** Notun sayfası: /ders-notlari/<kısa ad>. */
@@ -424,32 +426,6 @@ export function noteImageKeys(html: string): string[] {
     if (isNoteImageKey(key) && !keys.includes(key)) keys.push(key);
   }
   return keys;
-}
-
-/** Ardında harf olan çizgi ("-lar", "gel-di", "/-makta"). */
-const DASH_BEFORE_LETTER = /[-–](?=\p{L})/gu;
-const ENDS_WITH_LETTER_OR_DIGIT = /[\p{L}\p{N}]$/u;
-
-/**
- * Baştaki kısa çizgi satır sonunda ekinden ayrılmaz: ardına görünmez birleştirici (U+2060) konur, yoksa tarayıcı "-lar"
- * ekini "-" ve "lar" diye iki satıra bölebilir. Sözcük içindeki çizgi ("gel-di") bölünebilir kalır.
- *
- * Önce çizgiler bulunur, sonra yalnız onların önüne bakılır: kitabın tamamı (/api/ders-notlari) tek istekte hazırlanır,
- * her harfe ayrı ayrı bakan bir ifade ücretsiz planın işlemci sınırını (istek başına 10 ms) tek başına doldururdu.
- */
-function keepSuffixesWhole(html: string): string {
-  const parts: string[] = [];
-  let done = 0;
-  for (const { index } of html.matchAll(DASH_BEFORE_LETTER)) {
-    // Etiketin içindeki çizgi (data-gorsel) ve sözcüğün içindeki çizgi olduğu gibi kalır.
-    if (ENDS_WITH_LETTER_OR_DIGIT.test(html.slice(Math.max(0, index - 2), index))) continue;
-    if (html.lastIndexOf("<", index) > html.lastIndexOf(">", index)) continue;
-    parts.push(html.slice(done, index + 1), "\u2060");
-    done = index + 1;
-  }
-  if (done === 0) return html;
-  parts.push(html.slice(done));
-  return parts.join("");
 }
 
 /**
