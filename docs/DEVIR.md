@@ -401,11 +401,12 @@ takvimdeki "Örnek kayıt") aynı akşam silindi; onlara bağlı dört taslak re
 
 ## Yazım yanlışları slaytından deneme (22 Aralık'ta istendi)
 
-Durum (23 Aralık, sabaha karşı): yapılıyor, canlıya hiçbir şey yazılmadı. İlk on bölümün 136 görselinden 118'i hazır,
-kalan 18'i 24 Aralık'ta 03.00'ten sonra üretilecek; hepsi geçince on bölüm canlıya alınır. Slayt dosyası geldi (kapalı
-`kadirbasar-uploads` kovasında, `Slayt/` altında; deneme bitince oradan silinir) ve okundu: 207 slaytın 71'i fotoğraf,
-136'sı iki yazımın alt alta durduğu metin. İşletme adı görünenler ve tekrarlar çıkarılınca 57 fotoğraf kaldı; plaka,
-telefon, kişi ve işletme adları kapatıldı.
+Durum (23 Aralık): **ilk on bölüm 182 soruyla canlıda** (10.46; kurulum kaydında "Yazım yanlışları: ilk on bölüm").
+Depo sahibi hazır olanların hemen açılmasını istedi ("Elimizde kilerden canlıya alabileceğimiz yok mu"). Eksik 18 soru
+yayında yer tutuyor (sıra numaraları boş): görselleri 24 Aralık'ta 03.00'ten sonra üretilir, geçenler kendi yerlerine
+eklenir. Sonra 11–16. bölümler gelir. Slayt dosyası (kapalı `kadirbasar-uploads` kovasında, `Slayt/` altında) son
+eklemeyle birlikte silinir. Slayt 207 sayfa: 71'i fotoğraf, 136'sı iki yazımın alt alta durduğu metin. İşletme adı
+görünenler ve tekrarlar çıkarılınca 57 fotoğraf kaldı; plaka, telefon, kişi ve işletme adları kapatıldı.
 
 - **Sorular tamam:** yirmişer soruluk 10 bölüm; 64 soru gerçek fotoğraflardan (birden çok yanlışı olan birkaçından
   ikinci soru çıktı), 136 soru üretilen görselle. Bir bölümde 6–7 gerçek fotoğraf var, arada iki üretilen görsel
@@ -423,8 +424,8 @@ telefon, kişi ve işletme adları kapatıldı.
   yoldan geçer. Elenen 18'inin sahnesi yeniden yazıldı (tek ana nesne, düz ya da bulanık arka plan, insan ve ikinci yazı
   yok); önce birer görsel üretilir, geçmeyenler için ikinci kez denenir. Modelin bozduğu harfler yeni istekle değil,
   doğru yazı gerçek yazı tipiyle tabelanın perspektifinde basılarak düzeltilir. Günlük ücretsiz hak (yaklaşık 93 görsel)
-  Türkiye saatiyle 03.00'te yenilenir. 1., 3. ve 4. bölüm yerel kopyada masaüstü ve telefonda baştan sona çözülmüştü;
-  görselleri değişince yeniden bakılır.
+  Türkiye saatiyle 03.00'te yenilenir. On bölümün hepsi yayından önce yerel kopyada masaüstünde ve telefonda baştan
+  sona çözüldü.
 - **Metinlerin son okuması (23 Aralık):** on altı bölümün 320 sorusu baştan sona bir kez daha okundu (soru, şıklar,
   doğru cevap, açıklama, görseldeki yazı, görsel açıklaması). Açıklamalardaki köken bilgileri ve örnek sözcükler TDK'nin
   sözlüğünde tek tek arandı; üç açıklamanın cümlesi düzeltildi.
@@ -432,7 +433,10 @@ telefon, kişi ve işletme adları kapatıldı.
   ve uzun yazılarda harfler bozuluyor. Müzik aleti, el aleti, çok bacaklı hayvan, küçük gazete yazısı ve yaka kartı
   zor sahnelerdir. Model kimi zaman sahneyi hiç kurmayıp yalnız yazı örneğini kopyalıyor (93 görselin altısı): üretim
   betiği bunu artık kendisi anlayıp bir kez daha dener. Bu yüzden 11–16. bölümlerin 24 yazısı kısaltıldı, dokuzunun yazı
-  tipi değiştirildi.
+  tipi değiştirildi. Pangolin yazı tipinin harf kenarları kendiliğinden boncukludur, model bunu tabelaya aynen geçirir:
+  örnek yazı artık yumuşatılarak basılır, yayındaki on iki görselin harfleri de düzeltildi. Yazı tanıma aracı eğik ve
+  bulanık küçük etiketleri görmez (bir teneke kutunun uydurma yazılı etiketi böyle kaçmıştı): görseller 30'ar derece
+  döndürülerek de taranır.
 - **Slaytın dışından 120 sözcük daha (22 Aralık gecesi istendi).** Depo sahibinin sözleri: "Soru işi kalsın o zaman ya.
   Sen resimlere çalış. Hatta bulabilirsen daha da çok yazım yanlışı bul ve görselleştir." Slaytta olmayan 120 sözcük
   seçildi, hepsi TDK'nin sözlüğünden doğrulandı, soruları, açıklamaları ve sahneleri yazıldı: 11–16. bölümler (yirmişer
@@ -441,13 +445,13 @@ telefon, kişi ve işletme adları kapatıldı.
 - **Listede her bölümün kendi tanıtımı var.** On altı kartta aynı açıklama tekrar ediyordu. Artık karta kategorinin kısa
   açıklamasının yalnız ilk satırı çıkar (`quizCardText`), tamamı kategorinin sayfasındadır. İlk satır o bölümün
   görsellerinden üç dört sahnedir; ortak not (yazım doğru da olabilir, TDK, görseller temsilî) alt satırdadır.
-- **Canlıya alma:** onay var (tarz ve yöntem onaylandı); ilk on bölümün bütün görselleri geçmeden canlıya hiçbir şey
-  yazılmaz. 11–16. bölümler bitince ayrıca yazılır. Siyasi slogan içeren bir fotoğraf (slayt 30) dışarıda, karar depo
-  sahibinin.
-- **Canlıya alınınca:** 1. bölüm canlıdaki `yazim-yanlislari` kategorisinin yerine geçer (adresi değişmez), öbür dokuz
-  bölüm yeni kategori olur; örnek iki deneme ve R2'deki slayt silinir. Bağlı öneriler: 13 ve 38 birinci bölümde kalır,
-  14 ikinci bölüme bağlanır. Yazma betiği canlının yerel kopyasında denendi (22 Aralık): tek toplu işlemdir; canlıdaki
-  kayıtlar beklenen hâlde değilse, canlı yayın sürüyorsa ya da ikinci kez gönderilirse hiçbir şey yazmaz.
+- **Canlıya alma (23 Aralık 10.46):** 1. bölüm canlıdaki `yazim-yanlislari` kategorisinin yerine geçti (adresi
+  değişmedi), öbür dokuz bölüm `yazim-yanlislari-2` … `-10` adresleriyle yeni kategori oldu. Örnek iki deneme silindi;
+  onlara bağlı taslak önerilerden 13 ve 38 birinci bölümde kaldı, 14 ikinci bölüme bağlandı. Kalan sorular ve 11–16.
+  bölümler aynı yolla yazılır: tek toplu işlem; canlı yayın sürüyorsa, sıra doluysa ya da işlem ikinci kez gönderilirse
+  hiçbir şey yazılmaz. Yayındaki bir sorunun görseli değişince yeni anahtarla yüklenir (görseller bir yıl önbellekte
+  kalır). Sonradan soru eklenmesi güvenlidir: öğrencinin tarayıcısındaki yarım deneme kaybolmaz, yeni soru cevapsız
+  görünür. Siyasi slogan içeren bir fotoğraf (slayt 30) dışarıda, karar depo sahibinin.
 
 Çalışma dosyaları (sorular, betikler, görseller) bu oturumun geçici klasöründedir, depoda değil.
 
@@ -460,7 +464,7 @@ doğru yazımın alt alta durduğu metin) Kendini Dene'ye deneme olacak. Depo sa
 4. Cevaptan sonra, doğruda da yanlışta da doğru cevap ve açıklama görünür. Denemenin sonunda öğrenci istatistiği görür.
 5. Canlıdaki iki örnek deneme, yenisi hazır olunca silinir. Hız önemli değil.
 
-**Bugünkü durum** (kodda ve canlıda bakıldı):
+**22 Aralık'taki durum** (kodda ve canlıda bakıldı):
 
 - İstenen akış alıştırma türünde hazırdır (**Cevaptan sonra**: doğru cevap ve açıklama; her şıkkı kaç kişinin seçtiği).
   Sondaki özet yalnız doğru sayısını ve soruların işaretlerini gösteriyordu; 7. cevapta istenenler (yanlış sayısı, yüzde,
@@ -468,9 +472,8 @@ doğru yazımın alt alta durduğu metin) Kendini Dene'ye deneme olacak. Depo sa
   "Alıştırmanın sonuç ekranı"). Görselli denemede beklenmesin diye sıradaki sorunun görseli de önceden iner. Kurallar
   [MIMARI.md](MIMARI.md) "Kendini Dene" bölümünde ("Alıştırmanın sonu"). Deneme sınavının sonucu değişmedi; orada
   herkesin ortalaması yoktur.
-- Örnek denemelerde 6 ve 3 soru, üç cihazdan 14 cevap var. Bağlı kayıtlar: rehberlikte üç taslak öneri (13, 14, 38) ve
-  takvimdeki örnek kayıt (ikinci denemeye). Birinci kategori ve adresi (`yazim-yanlislari`) korunup soruları değişirse
-  13 ve 38 bozulmaz.
+- Örnek denemelerde 6 ve 3 soru vardı; rehberlikte üç taslak öneri (13, 14, 38) onlara bağlıydı. İkisi de 23 Aralık'ta
+  silindi (yukarıda "Canlıya alma").
 - İstatistiğe bütün siteden günde en çok 10.000 cevap sayılır (`QUIZ_LIMITS.perSitePerDay`; cevap başına 6 satır
   yazılır): 200 soruluk bir denemede bu yaklaşık 50 öğrencidir, sonrası çözer ama sayılmaz. 200 görselli soru, öğrenci
   başına yaklaşık 400 Worker isteğidir (ücretsiz planda günde 100.000). Bölümlere ayırmak ve cevapları deneme
@@ -568,6 +571,13 @@ zorluk) alınır; cümle, metin ve şıklar sıfırdan yazılır, kurallar hocan
   hocanın yazım yanlışları slaytından deneme hazırlansın (yukarıdaki iki bölüm). Sorular cevaplandı, slayt ve görsel
   üretme izni geldi. Kitap canlıya alındı, canlıdaki örnekler silindi. Görsel tarzından iki örnek gösterildi; seçim
   bekleniyor. Tarzdan bağımsız işler sürüyor: fotoğrafların kırpılması, sorular ve denemenin sonundaki istatistik.
+- 22 Aralık (akşam ve gece): denemenin sonundaki istatistik ve kitabın son düzeltmeleri canlıya alındı. Depo sahibi
+  fotoğraf gibi olan tarzı seçti; görseller Workers AI ile üretilip tek tek incelendi. Çıkmış sınav sorularından yeni
+  soru üretme işi sorulduğu gece bırakıldı.
+- 23 Aralık: sitenin genel taramasından kalan küçük düzeltmeler canlıya alındı, ana sayfadaki fotoğraf onayla hafif
+  kopyasıyla değiştirildi. "Yazım yanlışları"nın ilk on bölümü 182 soruyla açıldı (10.46). Sırada: günlük ücretsiz
+  hak yenilenince (24 Aralık 03.00) eksik 18 sorunun görselleri, ardından slaytta olmayan 120 sözcüğün altı bölümü
+  (yukarıda "Yazım yanlışları slaytından deneme").
 - İnceleyen hesabın raporu bir ara rapordu: ikinci dalga (nesne düzeyinde yetki envanteri, kapsam eleştirmeni, ikinci
   doğrulayıcı) sürüyordu. Son rapor gelince yeni bulgular aynı yolla değerlendirilir: kaynakta doğrula, fazla, tek tek
   teslim et.

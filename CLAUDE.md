@@ -125,17 +125,18 @@ Bu durumda ya `npm install -g npm@11` ile npm'i güncelleyin ya da araçları do
   ölçümler [docs/DEVIR.md](docs/DEVIR.md) "Ders notları kitap gibi", kurallar [docs/MIMARI.md](docs/MIMARI.md) "Ders
   notları" bölümünde. 22 Aralık'ta canlıya alındı (göç yok; kurulum kaydında "Ders notları tek kitap"). Yalnız
   Chromium'da denendi: Safari'de (iPhone) ve Firefox'ta sayfaların bölünüşüne depo sahibi bir kez bakmalı.
-- **Yazım yanlışları slaytından deneme (yapılıyor).** Depo sahibinin isteği (22 Aralık): hocanın slaytındaki gerçek
-  fotoğraflar ve metinler Kendini Dene'ye deneme olacak; metinler, yapay zekâ işi gibi durmayan görsellere çevrilecek;
-  canlıdaki iki örnek deneme yenisi hazır olunca silinecek. Kararlar: yirmişer soruluk bölümler, TDK esas, işletme adı
-  görünen fotoğraf kullanılmaz, görseller fotoğraf gibi. Şartı, her görselin tam boyutta incelenmesi ve yapay zekâ
-  hatası kalmaması. Aynı gece slaytta olmayan yazım yanlışlarının da bulunup görselleştirilmesini istedi: 120 sözcük
+- **Yazım yanlışları slaytından deneme (yapılıyor, ilk on bölüm canlıda).** Depo sahibinin isteği (22 Aralık): hocanın
+  slaytındaki gerçek fotoğraflar ve metinler Kendini Dene'ye deneme olacak; metinler, yapay zekâ işi gibi durmayan
+  görsellere çevrilecek. Kararlar: yirmişer soruluk bölümler, TDK esas, işletme adı görünen fotoğraf kullanılmaz,
+  görseller fotoğraf gibi. Şartı, her görselin tam boyutta incelenmesi ve yapay zekâ hatası kalmaması. 23 Aralık'ta
+  "Yazım yanlışları 1–10" 182 soruyla açıldı, örnek iki deneme silindi (kurulum kaydında "Yazım yanlışları: ilk on
+  bölüm"); eksik 18 soru görselleri geçince kendi yerlerine eklenir. Aynı istekle slaytta olmayan 120 sözcük daha
   TDK'den doğrulanıp yazıldı (11–16. bölümler, yalnız üretilmiş görsel). Görseller Workers AI'nin günlük ücretsiz
-  hakkıyla geceleri üretilir; ilk on bölüm, bütün görselleri geçince canlıya alınır. Durum, sayılar ve kurallar
-  [docs/DEVIR.md](docs/DEVIR.md) "Yazım yanlışları slaytından deneme" bölümünde. Slaytın içeriği ve soruların metni
-  depoya girmez. İstediği sonuç ekranı bütün alıştırmalara eklendi ve 22 Aralık'ta canlıya alındı (göç yok): doğru,
-  yanlış, boş, başarı yüzdesi, herkesin ortalaması ve yanlışların doğruları; yazıları **Sayfa metinleri → Kendini
-  Dene**'de, kurallar [docs/MIMARI.md](docs/MIMARI.md) "Kendini Dene" bölümünde ("Alıştırmanın sonu").
+  hakkıyla geceleri üretilir. Durum, sayılar ve kurallar [docs/DEVIR.md](docs/DEVIR.md) "Yazım yanlışları slaytından
+  deneme" bölümünde. Slaytın içeriği ve soruların metni depoya girmez. İstediği sonuç ekranı bütün alıştırmalara
+  eklendi ve 22 Aralık'ta canlıya alındı (göç yok): doğru, yanlış, boş, başarı yüzdesi, herkesin ortalaması ve
+  yanlışların doğruları; yazıları **Sayfa metinleri → Kendini Dene**'de, kurallar [docs/MIMARI.md](docs/MIMARI.md)
+  "Kendini Dene" bölümünde ("Alıştırmanın sonu").
 - **Çıkmış sınav sorularından yeni soru üretmek (vazgeçildi).** Depo sahibi 22 Aralık'ta sordu, aynı gece vazgeçti
   ("Soru işi kalsın o zaman ya."). İstenmedikçe yapılmaz, yeniden sorulmaz. Gerekçeler [docs/DEVIR.md](docs/DEVIR.md)
   "Çıkmış soruların kalıbından özgün sorular" bölümünde.
@@ -259,18 +260,17 @@ Bu durumda ya `npm install -g npm@11` ile npm'i güncelleyin ya da araçları do
   8"). Faz 7 17 Aralık'ta ölçüldü (DEVIR'de); isteğe bağlı iki öneri (soğuk başlangıcın kısaltılması, kapakların WebP
   ve `srcset` ile hafifletilmesi) depo sahibinin kararında.
 - **Kendini Dene.** 4. aşama 10 Aralık'ta, deneme sınavı türü 12 Aralık'ta canlıya alındı (kurulum kaydında "Yayından
-  sonraki değişiklikler"). Canlıdaki örnek soruları depo sahibi kendi soruları gelince silecek; onaysız silinmez.
-  Deneme sınavı süreli olabilir; doğru cevaplar ve puan sınav bitince görünür. Kurallar [docs/MIMARI.md](docs/MIMARI.md)
-  "Kendini Dene" bölümünde. Depo sahibinin kararları: "4 yanlış 1 doğruyu götürür" kategori başına panelden seçilir;
-  her denemede yalnız soruların sırası karışır, şıkların harfleri değişmez. Canlıdaki "Yazım kuralları denemesi"
-  kategorisi alıştırma olarak kaldı (canlı içerik onaysız değiştirilmez); deneme sınavına çevirmek isterse depo sahibi
-  panelden çevirir (**Kendini Dene → Kategoriler → Tür**). **Sonucun zamanı yapıldı (Faz 2, docs/DEVIR.md):** depo
-  sahibi 13 Aralık'ta doğru cevapların sınav biter bitmez görünmesini sordu (biri sonuca gelip cevapları öğrenir,
-  başkası onlarla tam puan alır). Claude'un önerisini onayladı ("Önerin mantıklı. Ekle."): kategoride **Sonuçların
-  açılacağı zaman** (boşsa sonuç sınav bitince görünür). Zamandan önce gönderim sayılır ama yalnız "Cevapların
-  kaydedildi", zaman ve kişisel sonuç bağlantısı (cevaplar `#` sonrasında) görünür; sonuç aynı tarayıcıda sayfa
-  yeniden açılınca ya da bağlantıyla açılır. Zamandan sonraki gönderimler sayılmaz. Sunucuda yeni veri tutulmaz.
-  13 Aralık'ta canlıya alındı (göç `0012` koddan önce; kurulum kaydında "Faz 2").
+  sonraki değişiklikler"). Canlıda yalnız alıştırmalar var ("Yazım yanlışları" bölümleri); deneme sınavı türünde
+  kategori yok, hoca ilkini panelden açar (**Kendini Dene → Kategoriler → Tür**). Canlı içerik onaysız silinmez ve
+  değiştirilmez. Deneme sınavı süreli olabilir; doğru cevaplar ve puan sınav bitince görünür. Kurallar
+  [docs/MIMARI.md](docs/MIMARI.md) "Kendini Dene" bölümünde. Depo sahibinin kararları: "4 yanlış 1 doğruyu götürür"
+  kategori başına panelden seçilir; her denemede yalnız soruların sırası karışır, şıkların harfleri değişmez. **Sonucun
+  zamanı yapıldı (Faz 2, docs/DEVIR.md):** depo sahibi 13 Aralık'ta doğru cevapların sınav biter bitmez görünmesini
+  sordu (biri sonuca gelip cevapları öğrenir, başkası onlarla tam puan alır). Claude'un önerisini onayladı ("Önerin
+  mantıklı. Ekle."): kategoride **Sonuçların açılacağı zaman** (boşsa sonuç sınav bitince görünür). Zamandan önce
+  gönderim sayılır ama yalnız "Cevapların kaydedildi", zaman ve kişisel sonuç bağlantısı (cevaplar `#` sonrasında)
+  görünür; sonuç aynı tarayıcıda sayfa yeniden açılınca ya da bağlantıyla açılır. Zamandan sonraki gönderimler sayılmaz.
+  Sunucuda yeni veri tutulmaz. 13 Aralık'ta canlıya alındı (göç `0012` koddan önce; kurulum kaydında "Faz 2").
 - **Kurulumun kalanı.** Site canlıda. Yapılanlar ve kullanılan değerler [docs/KURULUM-KAYDI.md](docs/KURULUM-KAYDI.md)
   dosyasına yazılır. Hazır olanlar (8–9 Aralık 2026): Cloudflare hesabı, D1 (`database_id` `wrangler.jsonc`'de, göçler
   canlı veritabanına uygulandı), iki kapalı R2 kovası, Turnstile, Zero Trust ve Google girişi, Access uygulaması

@@ -289,8 +289,8 @@ panelden girilmiş gibidir: her biri için **İşlem kaydı**'nda bir "Kayıt ek
   - **Örnek içerik (15.42):** depo sahibinin isteğiyle yerel demodaki örnekler (`seed/kendini-dene.json`) canlıya
     aktarıldı: "Yazım yanlışları" (6 soru) ve "Yazım kuralları denemesi" (3 soru) kategorileri, 5 görsel
     (`kadirbasar-media` kovasında `kendini-dene/` altında). Sayılar sıfırdan başlar. Kayıtlar panelden girilmiş
-    gibidir: **İşlem kaydı**'nda "kurulum" adıyla 11 satır. Depo sahibi kendi sorularını ekleyince örnekleri panelden
-    silecek (aşağıda "Sonraya kalanlar").
+    gibidir: **İşlem kaydı**'nda "kurulum" adıyla 11 satır. Örnekler 23 Aralık'ta silindi (aşağıda "Yazım yanlışları:
+    ilk on bölüm").
   - **KVKK (15.43):** canlıdaki metne Kendini Dene paragrafları eklendi: toplanan veri (cihaz özeti 30 gün; aynı
     ağdan gelen cevapların günlük sayısı bağlantı özetiyle, ertesi gün silinir), amaç ve hukuki sebep (meşru
     menfaat), toplu sayıların kimseyle ilişkilendirilmeden saklanması. Son güncelleme tarihi 10 Aralık 2026 olarak
@@ -785,6 +785,32 @@ panelden girilmiş gibidir: her biri için **İşlem kaydı**'nda bir "Kayıt ek
   - **Hız (canlıda, gerçek Chromium, 1,6 Mbit/sn ve 150 ms gecikmeli ağ, üçer ölçüm):** ana sayfa yaklaşık 13 saniye
     yerine 3,7 saniyede yüklenir; inen veri 2,4 MB'tan 0,64 MB'a indi.
   - Kendi görseli olmayan sayfaların paylaşım görseli de bu dosyadır.
+- **Yazım yanlışları: ilk on bölüm (23 Aralık 2026, 10.46, kod ve göç yok):** depo sahibinin isteğiyle, hocanın
+  slaytından hazırlanan deneme hazır olan 182 soruyla açıldı.
+  - **İçerik:** on bölüm ("Yazım yanlışları 1" … "10"; adresler `yazim-yanlislari`, `yazim-yanlislari-2` … `-10`), bölüm
+    başına 16–20 soru; 64'ü gerçek fotoğraftan, 118'i üretilmiş görselden. Bölümler alıştırmadır: cevaptan sonra doğru
+    cevap ve açıklama, sonda istatistik görünür. Eksik 18 sorunun sıra numaraları boş bırakıldı; görselleri hazır olunca
+    yerlerine eklenir. Hepsi panelden düzenlenir (**Kendini Dene → Sorular** ve **Kategoriler**).
+  - **Örnekler silindi:** "Yazım kuralları denemesi" kategorisi, dokuz örnek soru, cevapları ve beş görseli. İlk
+    kategori ve adresi korundu, adı "Yazım yanlışları 1" oldu. Silinen kategoriye bağlı taslak rehberlik önerisi ikinci
+    bölüme bağlandı; 38 önerinin hepsi yerinde.
+  - **Yazma:** 182 görsel (21 MB) `kadirbasar-media` kovasında `kendini-dene/` altına yüklendi ve siteden okunup bayt
+    bayt karşılaştırıldı. Sorular tek işlemde yazıldı (**İşlem kaydı**'nda "kurulum" adıyla 30 satır).
+  - **Denetim (canlıda, gerçek Chromium, masaüstü ve telefon):** liste ve on bölüm açılıyor, 182 sorunun hepsi ve
+    görselleri yükleniyor; taşma ve sayfa hatası yok. Canlıda cevap gönderilmedi: bölümler yayından önce yerel kopyada
+    baştan sona çözüldü.
+  - **Harf düzeltmesi (11.13):** üretilmiş on iki görselde harflerin kenarı boncuk gibiydi (kullanılan yazı tipinin
+    çizimi); düzeltilmiş kopyaları yeni anahtarla yüklendi ve sorulara bağlandı. Birinde masadaki kutunun etiketindeki
+    uydurma yazı da silindi. Görsellerin yazı dışında kalan yerleri değişmedi.
+- **Eklerin başındaki çizgi (23 Aralık 2026, `1080cfc`, derleme `8ab7d845`, 11.17'de yayında, göç yok):** Kendini
+  Dene'nin yeni açıklamaları telefonda denetlenirken görüldü.
+  - **Davranış:** "-mez", "-lık" gibi bir ekin çizgisi satır sonunda kalıp ek alt satıra inmez. Ders notlarında olan
+    kural artık panelden yazılan bütün Markdown metinlerinde çalışır. Kayıtlı metin değişmez; sözcük içindeki çizgiye ve
+    kendisi yazılmış adreslere dokunulmaz.
+  - **Denetim:** Vitest 816 ve Playwright 193 testi geçti. Canlıda 129 adresin hepsi 200; ders notlarındaki ekler
+    yerinde. Açıklama canlıda ancak cevap gönderilince göründüğü için orada denenmedi, yerel kopyada bakıldı.
+  - **Canlı içerik ve ayarlar:** değişmedi.
+  - **Gönderim:** canlıda süren ya da planlı yayın yoktu.
 - **Önizleme güncellenmedi:** aşağıda Kapanışta yapılacaklar.
 
 ## Diğer kayıtlar (gizli değil)
@@ -837,13 +863,9 @@ Depo sahibinin kararıyla (9 Aralık 2026):
   - KVKK metninin bir hukukçuya okutulması: **Sayfa metinleri → KVKK aydınlatma metni**.
   - Hocanın fotoğrafı: ana sayfada var (9 Aralık 2026'da panelden yüklendi). Hakkımda sayfasında fotoğraf yok:
     **Sayfa metinleri → Hakkımda → Fotoğraf**.
-  - Kendini Dene'deki örnek sorular ve kategoriler (10 Aralık 2026'da eklendi): kendi sorular eklendikten sonra
-    **Kendini Dene → Sorular** ve **Kendini Dene → Kategoriler**'den silinir. Sorusu olan kategori silinemez; önce
-    sorular silinir.
-  - Deneme sınavı (12 Aralık 2026'da canlıya alındı): canlıdaki "Yazım kuralları denemesi" alıştırma olarak duruyor.
-    Deneme sınavı yapılmak istenirse **Kendini Dene → Kategoriler → kategori → Tür**'den çevrilir; süre ve "4 yanlış 1
-    doğruyu götürür" aynı formdadır. Kategorinin açıklaması da düzeltilir: şimdiki açıklama "cevaptan sonra yalnız
-    doğru mu yanlış mı olduğu görünür" diyor, deneme sınavında sonuç sınavın sonunda görünür.
+  - Deneme sınavı (12 Aralık 2026'da canlıya alındı): canlıda deneme sınavı türünde kategori yok, bütün bölümler
+    alıştırmadır. Hoca ilkini **Kendini Dene → Kategoriler → Yeni kategori → Tür**'den açar; süre ve "4 yanlış 1 doğruyu
+    götürür" aynı formdadır.
   - Cevap dosyası (video 12 Aralık, ses kaydı ve tarayıcıda kayıt 13 Aralık 2026'da canlıya alındı): gerçek telefonda
     (iPhone'da Safari, Android'de Chrome) ve bilgisayarda Chrome ile bir kez denenmeli: **Öğrenciler → Sorular → soru →
     Cevap dosyası → Ses ya da video ekle**. Dosya seçerek video ve ses kaydı yüklemek, kamerayla ve mikrofonla orada
