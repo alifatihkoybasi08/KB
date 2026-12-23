@@ -760,8 +760,8 @@ panelden girilmiş gibidir: her biri için **İşlem kaydı**'nda bir "Kayıt ek
   - **Canlı içerik ve ayarlar:** değişmedi. KVKK metni değişmedi: yeni bir veri toplanmıyor.
   - **Gönderim:** canlıda süren ya da planlı yayın yoktu.
 - **Site taramasından kalanlar (23 Aralık 2026, `97931c1`, derleme `9c71d944`, 02.14'te yayında, göç yok; yazı
-  tiplerinin son hâli hemen ardından gelen gönderimde):** depo sahibinin 9 Aralık'ta istediği taramanın onayladığı küçük
-  düzeltmeleri.
+  tiplerinin son hâli `f90552a`, derleme `dd04ce63`, 02.31'de yayında):** depo sahibinin 9 Aralık'ta istediği taramanın
+  onayladığı küçük düzeltmeleri.
   - **Yazı tipleri:** metnin yazı tipi sayfa başında istenir; inene kadar görünen yedek onunla aynı genişliğe
     ölçeklenir. Yavaş ağda sayfa kaymaz. İlk gönderim dört dosyayı da önceden istiyordu; canlıda ölçülünce KVKK
     metninde küçük bir kayma (0,076) kaldığı görüldü, yalnız ana dosya bırakıldı.

@@ -401,10 +401,11 @@ takvimdeki "Örnek kayıt") aynı akşam silindi; onlara bağlı dört taslak re
 
 ## Yazım yanlışları slaytından deneme (22 Aralık'ta istendi)
 
-Durum (22 Aralık gecesi): yapılıyor, canlıya hiçbir şey yazılmadı; sıradaki iş kalan 93 görselin üretilip incelenmesi. Slayt dosyası geldi (kapalı `kadirbasar-uploads`
-kovasında, `Slayt/` altında; deneme bitince oradan silinir) ve okundu: 207 slaytın 71'i fotoğraf, 136'sı iki yazımın
-alt alta durduğu metin. İşletme adı görünenler ve tekrarlar çıkarılınca 57 fotoğraf kaldı; plaka, telefon, kişi ve
-işletme adları kapatıldı.
+Durum (23 Aralık, sabaha karşı): yapılıyor, canlıya hiçbir şey yazılmadı. İlk on bölümün 136 görselinden 118'i hazır,
+kalan 18'i 24 Aralık'ta 03.00'ten sonra üretilecek; hepsi geçince on bölüm canlıya alınır. Slayt dosyası geldi (kapalı
+`kadirbasar-uploads` kovasında, `Slayt/` altında; deneme bitince oradan silinir) ve okundu: 207 slaytın 71'i fotoğraf,
+136'sı iki yazımın alt alta durduğu metin. İşletme adı görünenler ve tekrarlar çıkarılınca 57 fotoğraf kaldı; plaka,
+telefon, kişi ve işletme adları kapatıldı.
 
 - **Sorular tamam:** yirmişer soruluk 10 bölüm; 64 soru gerçek fotoğraflardan (birden çok yanlışı olan birkaçından
   ikinci soru çıktı), 136 soru üretilen görselle. Bir bölümde 6–7 gerçek fotoğraf var, arada iki üretilen görsel
@@ -413,18 +414,30 @@ işletme adları kapatıldı.
 - **Tarz seçildi (22 Aralık gecesi):** fotoğraf gibi olan. Depo sahibinin şartı: her görsel gerçekten incelensin, saçma
   yapay zekâ hataları olmasın, sahneler tamamlansın; acele yok. Görseller bu yüzden küçük tabloda değil tam boyutta tek
   tek incelenir; kusurlu olan geçmez.
-- **Görseller:** 136 görselin 43'ü geçti (18'i kırpma, silme ya da bulanıklaştırmayla düzeltildi). Kalan 93'ü
-  üretilecek: 23'ü tam boyutta incelemede elendi (örnek: iki başlı martı, dizilişi yanlış piyano tuşları, bedensiz
-  kollar, bozuk makas, arka planda anlamsız yazılar), 70'i hiç üretilmemişti. 93'ünün sahnesi yeniden yazıldı: tek ana
-  nesne, düz ya da bulanık arka plan, insan ve ikinci yazı yok. Modelin bozduğu harfler yeni istekle değil, doğru yazı
-  gerçek yazı tipiyle tabelanın perspektifinde basılarak düzeltilir. Günlük ücretsiz hak (yaklaşık 93 görsel) Türkiye
-  saatiyle 03.00'te yenilenir. 1., 3. ve 4. bölüm yerel kopyada masaüstü ve telefonda baştan sona çözülmüştü;
+- **Görseller:** 22 Aralık'ta 43 görsel geçmişti. 23 Aralık 03.06'da kalan 93'ü üretildi ve tek tek tam boyutta
+  incelendi: 39'u olduğu gibi geçti, 36'sının yazısı ya da küçük bir kusuru düzeltildi, 18'i elendi. Hazır 118 görselin
+  hepsine sonra bir kez daha bakıldı, altı küçük kusur daha giderildi (örnek: havaalanı levhasında uçak simgesi son
+  harfe nokta gibi biniyordu). Ardından hepsi bir yazı tanıma aracıyla tarandı: sekiz görselin arka planında gözden
+  kaçmış küçücük uydurma yazı ya da iz bulundu ve silindi, görseldeki yazılar sorudaki yazımla harf harf karşılaştırıldı.
+  Aynı araç 64 gerçek fotoğrafta da çalıştırıldı: açıkta telefon, plaka ya da işletme adı kalmamış. Yeni görseller de bu
+  yoldan geçer. Elenen 18'inin sahnesi yeniden yazıldı (tek ana nesne, düz ya da bulanık arka plan, insan ve ikinci yazı
+  yok); önce birer görsel üretilir, geçmeyenler için ikinci kez denenir. Modelin bozduğu harfler yeni istekle değil,
+  doğru yazı gerçek yazı tipiyle tabelanın perspektifinde basılarak düzeltilir. Günlük ücretsiz hak (yaklaşık 93 görsel)
+  Türkiye saatiyle 03.00'te yenilenir. 1., 3. ve 4. bölüm yerel kopyada masaüstü ve telefonda baştan sona çözülmüştü;
   görselleri değişince yeniden bakılır.
+- **Metinlerin son okuması (23 Aralık):** on altı bölümün 320 sorusu baştan sona bir kez daha okundu (soru, şıklar,
+  doğru cevap, açıklama, görseldeki yazı, görsel açıklaması). Açıklamalardaki köken bilgileri ve örnek sözcükler TDK'nin
+  sözlüğünde tek tek arandı; üç açıklamanın cümlesi düzeltildi.
+- **Üretimde öğrenilenler:** sekiz ile on beş harflik yazı en temiz çıkıyor; ince el yazısı tiplerinde (kalam, caveat)
+  ve uzun yazılarda harfler bozuluyor. Müzik aleti, el aleti, çok bacaklı hayvan, küçük gazete yazısı ve yaka kartı
+  zor sahnelerdir. Model kimi zaman sahneyi hiç kurmayıp yalnız yazı örneğini kopyalıyor (93 görselin altısı): üretim
+  betiği bunu artık kendisi anlayıp bir kez daha dener. Bu yüzden 11–16. bölümlerin 24 yazısı kısaltıldı, dokuzunun yazı
+  tipi değiştirildi.
 - **Slaytın dışından 120 sözcük daha (22 Aralık gecesi istendi).** Depo sahibinin sözleri: "Soru işi kalsın o zaman ya.
   Sen resimlere çalış. Hatta bulabilirsen daha da çok yazım yanlışı bul ve görselleştir." Slaytta olmayan 120 sözcük
   seçildi, hepsi TDK'nin sözlüğünden doğrulandı, soruları, açıklamaları ve sahneleri yazıldı: 11–16. bölümler (yirmişer
   soru). Gerçek fotoğrafların hepsi ilk on bölümde olduğu için bu bölümlerde yalnız üretilmiş görsel vardır; görselleri
-  ilk on bölüm bittikten sonra üretilir.
+  ilk on bölümün eksikleri bittikten sonra, günlük hakkın kalanıyla üretilir (yaklaşık iki gece).
 - **Listede her bölümün kendi tanıtımı var.** On altı kartta aynı açıklama tekrar ediyordu. Artık karta kategorinin kısa
   açıklamasının yalnız ilk satırı çıkar (`quizCardText`), tamamı kategorinin sayfasındadır. İlk satır o bölümün
   görsellerinden üç dört sahnedir; ortak not (yazım doğru da olabilir, TDK, görseller temsilî) alt satırdadır.
