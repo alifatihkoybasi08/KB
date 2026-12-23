@@ -771,12 +771,20 @@ panelden girilmiş gibidir: her biri için **İşlem kaydı**'nda bir "Kayıt ek
   - **Video başlıkları:** aynı adlı dersler sekmede ve arama sonuçlarında seriyle ayrılır; sayfadaki başlık değişmedi.
   - **Erişilebilirlik:** duyuru şeridi ekran okuyucuda adı olan bir bölgedir; yazı logosunun adı görünen yazıdır.
   - **Panel:** kapaklar, ana sayfa ile Hakkımda fotoğrafı ve paylaşım görseli yüklenmeden önce tarayıcıda küçültülür (uzun
-    kenar en çok 1400 piksel); saydam arka plan saydam kalır. Eskiden yüklenmiş görseller değişmedi: ana sayfadaki
-    fotoğraf 2 MB'lık bir PNG'dir, sayfanın en ağır parçasıdır. Hafif kopyasıyla değiştirilmesi depo sahibinin
-    onayını bekliyor.
+    kenar en çok 1400 piksel); saydam arka plan saydam kalır. Eskiden yüklenmiş görseller bununla değişmedi; ana
+    sayfadaki 2 MB'lık fotoğraf aynı gün hafif kopyasıyla değiştirildi (sıradaki madde).
   - **Denetim (canlıda, gerçek Chromium, yavaş ağ, masaüstü ve telefon):** on iki sayfa 200; taşma ve sayfa hatası yok.
   - **Canlı içerik ve ayarlar:** değişmedi. KVKK metni değişmedi: yeni bir veri toplanmıyor.
   - **Gönderim:** canlıda süren ya da planlı yayın yoktu.
+- **Ana sayfadaki fotoğrafın hafif kopyası (23 Aralık 2026, 10.14, kod ve göç yok):** depo sahibinin onayıyla
+  hocanın 2,0 MB'lık PNG fotoğrafı aynı boyuttaki (1254×1254) 186 KB'lık JPEG kopyasıyla değiştirildi.
+  - **Yazma:** panelden kaydedilmiş gibi, sürüm koşuluyla ve işlem kaydıyla tek işlemde (İşlem kaydında "kurulum", **Ana
+    sayfa**). Ayarın öteki alanları değişmedi. Eski dosya, panelin yaptığı gibi `kadirbasar-media` kovasından silindi.
+  - **Görünüş:** iki dosya piksel piksel karşılaştırıldı (en büyük fark 15/255), en farklı bölge iki kat büyütülüp gözle
+    bakıldı; masaüstünde ve telefonda aynı.
+  - **Hız (canlıda, gerçek Chromium, 1,6 Mbit/sn ve 150 ms gecikmeli ağ, üçer ölçüm):** ana sayfa yaklaşık 13 saniye
+    yerine 3,7 saniyede yüklenir; inen veri 2,4 MB'tan 0,64 MB'a indi.
+  - Kendi görseli olmayan sayfaların paylaşım görseli de bu dosyadır.
 - **Önizleme güncellenmedi:** aşağıda Kapanışta yapılacaklar.
 
 ## Diğer kayıtlar (gizli değil)
